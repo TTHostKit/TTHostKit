@@ -25,6 +25,10 @@ class TikTokError(Exception):
     pass
 
 
+class Hidden(TikTokError):
+    """The account owner has made this list private."""
+
+
 class NotFound(TikTokError):
     pass
 
@@ -128,6 +132,64 @@ class TikTokClient:
             raise TikTokError(f"HTTP {r.status_code}")
         return parse_profile_html(r.text, handle)
 
+    async def list_relations(self, handle: str, sec_uid: str, kind: str, cap: int, page_delay: float = 1.5,
+                             gate=None, on_page=None) -> tuple[list[dict], bool]:
+        """Followers or following of an account, newest first, up to `cap`. Returns (users, complete);
+        complete is False when the cap stopped the read. `gate` is an asyncio.Semaphore held per page."""
+        import asyncio
+        import random
+        from curl_cffi.requests import AsyncSession
+        from curl_cffi.requests.exceptions import RequestException
+        params = {"aid": "1988", "app_language": "en", "app_name": "tiktok_web", "browser_language": "en-US",
+                  "browser_name": "Mozilla", "browser_online": "true", "browser_platform": "Win32",
+                  "browser_version": "5.0 (Windows)", "channel": "tiktok_web", "cookie_enabled": "true",
+                  "device_id": str(random.randint(7_250_000_000_000_000_000, 7_325_099_899_999_994_577)),
+                  "device_platform": "web_pc", "focus_state": "true", "from_page": "user", "history_len": "2",
+                  "is_fullscreen": "false", "is_page_visible": "true", "language": "en", "os": "windows",
+                  "region": "US", "screen_height": "1080", "screen_width": "1920", "tz_name": "UTC",
+                  "webcast_language": "en", "count": "30", "scene": RELATION_SCENE[kind], "secUid": sec_uid,
+                  "minCursor": "0", "maxCursor": "0"}
+        users: list[dict] = []
+        seen: set[str] = set()
+        try:
+            async with AsyncSession() as s:
+                await s.get(f"https://www.tiktok.com/@{handle}", **self._kw())  # cookies the API expects
+                while True:
+                    if gate is not None:
+                        await gate.acquire()
+                    try:
+                        r = await s.get("https://www.tiktok.com/api/user/list/", params=params,
+                                        headers={"referer": f"https://www.tiktok.com/@{handle}"}, **self._kw())
+                    finally:
+                        if gate is not None:
+                            gate.release()
+                    if r.status_code != 200:
+                        raise TikTokError(f"{kind} list: HTTP {r.status_code}")
+                    try:
+                        data = json.loads(r.text or "")
+                    except ValueError:
+                        raise TikTokError(f"{kind} list: TikTok returned no data (it may ask for sign-in or a bot check)")
+                    page, more, cursors = parse_relations_page(data)
+                    if not page and not users and (data.get("statusCode") or data.get("status_code")) == 10222:
+                        raise Hidden(f"@{handle} keeps their {kind} list private")
+                    if not page and not users and (data.get("statusCode") or data.get("status_code")):
+                        raise TikTokError(f"{kind} list refused (status {data.get('statusCode') or data.get('status_code')}): "
+                                          f"{data.get('statusMsg') or data.get('status_msg') or 'no reason given'}")
+                    fresh = [u for u in page if u["id"] not in seen]
+                    if on_page and fresh:
+                        on_page(fresh[: max(0, cap - len(users))])
+                    for u in fresh:
+                        seen.add(u["id"])
+                        users.append(u)
+                        if len(users) >= cap:
+                            return users, False
+                    if not more or not fresh:
+                        return users, True
+                    params.update(cursors)
+                    await asyncio.sleep(page_delay)
+        except RequestException as e:
+            raise Blocked(f"network error: {e}") from e
+
     async def download_file(self, url: str, dest: Path) -> Path:
         from curl_cffi.requests import AsyncSession
         async with AsyncSession() as s:
@@ -177,6 +239,20 @@ class TikTokClient:
         data = json.loads(out or "{}")
         return [normalize_entry(e, handle) for e in data.get("entries") or [] if e and e.get("id")]
 
+    async def list_stories(self, handle: str) -> list[dict]:
+        """Current stories (they expire after 24 hours). Public, no login; listed with gallery-dl."""
+        args = [str(paths.venv_script("gallery-dl")), "-j", "--no-download", f"https://www.tiktok.com/@{handle}/stories"]
+        if self.proxy:
+            args[1:1] = ["--proxy", self.proxy]
+        code, out, err = await run_proc(args, timeout=self.timeout * 4)
+        try:
+            data = json.loads(out or "[]")
+        except ValueError:
+            raise TikTokError(f"story list failed: {last_line(err)}")
+        if not isinstance(data, list):
+            raise TikTokError(f"story list failed: {last_line(err)}")
+        return parse_stories(data, handle)
+
     async def download_post(self, url: str, folder: Path, fmt: str, timeout: int, gallery_fallback: bool) -> dict:
         folder.mkdir(parents=True, exist_ok=True)
         tmpl = str(folder / "%(upload_date>%Y-%m-%d|0000-00-00)s_%(id)s.%(ext)s")
@@ -220,6 +296,52 @@ def normalize_entry(e: dict, handle: str) -> dict:
             "thumb_url": thumbs[-1] if thumbs else "",
             "created_ts": ts, "duration": e.get("duration"), "views": e.get("view_count"),
             "likes": e.get("like_count"), "kind": kind}
+
+
+RELATION_SCENE = {"following": "21", "followers": "67"}
+
+
+def parse_relations_page(data: dict) -> tuple[list[dict], bool, dict]:
+    """One page of api/user/list -> (users, has more, cursor parameters for the next page)."""
+    out = []
+    for row in data.get("userList") or []:
+        u = (row or {}).get("user") or {}
+        uid = str(u.get("id") or "")
+        if not uid:
+            continue
+        st = row.get("stats") or {}
+        out.append({"id": uid, "handle": u.get("uniqueId") or "", "nickname": u.get("nickname") or "",
+                    "avatar": u.get("avatarThumb") or "", "followers": st.get("followerCount"),
+                    "verified": bool(u.get("verified"))})
+    cursors = {"minCursor": str(data.get("minCursor") or 0), "maxCursor": str(data.get("maxCursor") or 0)}
+    return out, bool(data.get("hasMore")), cursors
+
+
+def parse_stories(data: list, handle: str) -> list[dict]:
+    """gallery-dl -j output -> story dicts shaped like posts. Entries are [2, meta] per story and [3, url, meta] per file."""
+    out: dict[str, dict] = {}
+    for e in data:
+        if not isinstance(e, list) or len(e) < 2 or not isinstance(e[-1], dict):
+            continue
+        m = e[-1]
+        sid = str(m.get("id") or "")
+        if not sid:
+            continue
+        video = m.get("video") or {}
+        stats = m.get("stats") or {}
+        try:
+            ts = float(m.get("createTime") or 0) or tiktok_id_ts(sid)
+        except (TypeError, ValueError):
+            ts = tiktok_id_ts(sid)
+        s = out.setdefault(sid, {"id": sid, "kind": "story", "media": "video", "created_ts": ts,
+                                 "title": (m.get("desc") or "").strip() or "Story",
+                                 "duration": video.get("duration") or None, "views": stats.get("playCount"),
+                                 "likes": stats.get("diggCount"), "thumb_url": video.get("cover") or "",
+                                 "url": f"https://www.tiktok.com/@{handle}/video/{sid}"})
+        if e[0] == 3 and m.get("type") == "image":
+            s["media"] = "photo"
+            s["url"] = f"https://www.tiktok.com/@{handle}/photo/{sid}"
+    return sorted(out.values(), key=lambda s: s["created_ts"] or 0)
 
 
 def tiktok_id_ts(post_id: str) -> float | None:

@@ -22,7 +22,7 @@ from .live import LiveSession
 from .notifier import Notifier
 from .recorder import Recorder, safe_name
 from .settings import Settings
-from .tiktok import Blocked, NotFound, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
+from .tiktok import Blocked, Hidden, NotFound, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
 
 log = logging.getLogger("tiktokwatch.engine")
 
@@ -31,9 +31,10 @@ class AccountWorker:
     def __init__(self, account_id: int):
         self.account_id = account_id
         self.tasks: list[asyncio.Task] = []
-        self.wake = {"profile": asyncio.Event(), "posts": asyncio.Event(), "live": asyncio.Event()}
-        self.fails = {"profile": 0, "posts": 0, "live": 0}
-        self.next_at = {"profile": 0.0, "posts": 0.0, "live": 0.0}
+        kinds = ("profile", "posts", "live", "stories", "relations")
+        self.wake = {k: asyncio.Event() for k in kinds}
+        self.fails = {k: 0 for k in kinds}
+        self.next_at = {k: 0.0 for k in kinds}
         self.last_live_true = 0.0
 
 
@@ -139,7 +140,7 @@ class Engine(QObject):
         self.call(_apply)
         self.state_changed.emit()
 
-    def check_now(self, account_id: int | None = None, what: tuple[str, ...] = ("profile", "posts", "live")) -> None:
+    def check_now(self, account_id: int | None = None, what: tuple[str, ...] = ("profile", "posts", "live", "stories")) -> None:  # lists sync on their own timer
         def _wake():
             for aid, w in self.workers.items():
                 if account_id is None or aid == account_id:
@@ -180,7 +181,8 @@ class Engine(QObject):
                     w = AccountWorker(aid)
                     self.workers[aid] = w
                     delay = i * stagger
-                    for kind, fn in (("live", self.check_live), ("profile", self.check_profile), ("posts", self.check_posts)):
+                    for kind, fn in (("live", self.check_live), ("profile", self.check_profile), ("posts", self.check_posts),
+                                     ("stories", self.check_stories), ("relations", self.check_relations)):
                         w.tasks.append(asyncio.ensure_future(self._loop_for(w, kind, fn, delay)))
                         delay += 1.5
             except Exception:
@@ -194,15 +196,20 @@ class Engine(QObject):
             acc = self.db.account(w.account_id)
             if not acc or not acc["enabled"]:
                 return
-            if kind == "posts" and not self.acc_get(acc, "posts.enabled"):
+            if kind in ("posts", "stories", "relations") and not self.acc_get(acc, f"{kind}.enabled"):
                 delay = 300.0
             else:
                 ok = True
                 try:
-                    async with self._sem:
-                        if self.offline and kind != "live":
+                    if kind == "relations":  # long job: takes a request slot per page, not for its whole run
+                        if self.offline:
                             raise Blocked("offline")
                         await fn(acc)
+                    else:
+                        async with self._sem:
+                            if self.offline and kind != "live":
+                                raise Blocked("offline")
+                            await fn(acc)
                     w.fails[kind] = 0
                 except asyncio.CancelledError:
                     raise
@@ -336,6 +343,70 @@ class Engine(QObject):
             if self.acc_get(acc, "posts.auto_download"):
                 self.loop.create_task(self._download(acc, p))
 
+    async def check_relations(self, acc: dict) -> None:
+        """Cache the follower and following lists locally, up to the configured cap."""
+        for _ in range(24):  # a new account has no ids until its first profile check
+            if acc.get("sec_uid"):
+                break
+            await asyncio.sleep(5)
+            acc = self.db.account(acc["id"]) or acc
+        if not acc.get("sec_uid"):
+            return
+        cap = int(self.acc_get(acc, "relations.cap"))
+        delay = float(self.settings.get("relations.page_delay"))
+        for kind in ("followers", "following"):
+            if not self.acc_get(acc, f"relations.{kind}"):
+                continue
+            first = self.db.relation_counts(acc["id"], kind)["total"] == 0
+            flag = f"relations_hidden:{acc['id']}:{kind}"
+            got = {"new": 0}
+
+            def keep(page: list[dict], aid=acc["id"], kind=kind, got=got) -> None:
+                # saved page by page, so a long read that is interrupted keeps what it reached
+                got["new"] += self.db.merge_relations(aid, kind, page, complete=False)[0]
+            try:
+                users, complete = await self.client().list_relations(acc["handle"], acc["sec_uid"], kind, cap, delay,
+                                                                     self._sem, keep)
+            except Hidden:
+                self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (flag, str(time.time())))
+                log.info("@%s keeps their %s list private", acc["handle"], kind)
+                continue
+            self.db.x("DELETE FROM meta WHERE key=?", (flag,))
+            removed = self.db.merge_relations(acc["id"], kind, users, complete)[1]
+            added = got["new"]
+            log.info("@%s %s list: %d read, %d new, %d gone%s", acc["handle"], kind, len(users), added, removed,
+                     "" if complete else f" (stopped at the cap of {cap})")
+            if not first and (added or removed):
+                word = "followers" if kind == "followers" else "accounts followed"
+                bits = ([f"{added} new"] if added else []) + ([f"{removed} gone"] if removed else [])
+                self.emit_event("relations_change", f"{self.who(acc)}: {word} changed", ", ".join(bits), acc,
+                                data={"kind": kind, "added": added, "removed": removed}, notify=False)
+        self.account_updated.emit(acc["id"])
+
+    async def check_stories(self, acc: dict) -> None:
+        """Stories vanish after 24 hours, so every story found is saved (when auto-download is on).
+        The first check is silent; later ones alert."""
+        listed = await self.client().list_stories(acc["handle"])
+        known = self.db.known_post_ids(acc["id"])
+        fresh = [s for s in listed if s["id"] not in known]
+        flag = f"stories_baselined:{acc['id']}"
+        first = self.db.one("SELECT value FROM meta WHERE key=?", (flag,)) is None
+        for s in fresh:
+            self.db.add_post(acc["id"], s, baseline=first)
+            if s.get("thumb_url"):
+                self.loop.create_task(self._fetch_thumb(acc["id"], s))
+        self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (flag, str(time.time())))
+        auto = self.acc_get(acc, "stories.auto_download")
+        for s in fresh:
+            if not first:
+                self.emit_event("new_story", f"{self.who(acc)} added to their story", s["title"] if s["title"] != "Story" else "",
+                                acc, s["url"], {"post_id": s["id"]}, image=acc.get("avatar_path") or "",
+                                image_url=s.get("thumb_url", ""), buttons=[("Open", f"open:{s['url']}"), ("Mute", "mute")])
+            if auto:
+                self.loop.create_task(self._download(acc, s, notify=False))
+        if fresh:
+            self.event_added.emit({"kind": "stories"})
+
     async def _fetch_thumb(self, account_id: int, p: dict) -> None:
         dest = self.dp.cache / "thumbs" / f"{p['id']}.jpg"
         try:
@@ -356,8 +427,11 @@ class Engine(QObject):
     async def _download(self, acc: dict, p: dict, notify: bool = True) -> None:
         async with self._sem:
             try:
+                folder = self.post_folder(acc["handle"], p.get("created_ts"))
+                if p.get("kind") == "story":
+                    folder = folder / "Stories"
                 res = await self.client().download_post(
-                    p["url"], self.post_folder(acc["handle"], p.get("created_ts")), self.settings.get("posts.format"),
+                    p["url"], folder, self.settings.get("posts.format"),
                     int(self.settings.get("posts.download_timeout")), bool(self.settings.get("posts.gallery_fallback")))
                 self.db.update_post(acc["id"], p["id"], downloaded=1, file_path=res["file"], thumb_path=res.get("thumb", ""),
                                     info_path=res.get("info", ""), error=None)
@@ -369,6 +443,19 @@ class Engine(QObject):
             except Exception as e:
                 self.db.update_post(acc["id"], p["id"], error=str(e)[:500])
                 log.warning("download %s: %s", p["url"], e)
+
+    async def playable_file(self, url: str, post_id: str) -> str:
+        """A local file for a post so the native player can show it (Qt's web engine has no H.264).
+        Uses a saved download when we have one, else a cached copy fetched with yt-dlp."""
+        r = self.db.one("SELECT file_path FROM posts WHERE id=? AND downloaded=1", (post_id,))
+        if r and r["file_path"] and Path(r["file_path"]).exists() and Path(r["file_path"]).suffix.lower() in (".mp4", ".mkv", ".webm", ".mov"):
+            return r["file_path"]
+        folder = self.dp.cache / "play"
+        hit = next(iter(folder.glob(f"*{post_id}.*")), None) if folder.exists() else None
+        if hit and hit.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov"):
+            return str(hit)
+        res = await self.client().download_post(url, folder, "b[ext=mp4]/b", 180, gallery_fallback=False)
+        return res["file"]
 
     def download_post(self, account_id: int, post_id: str) -> None:
         acc = self.db.account(account_id)
@@ -507,8 +594,11 @@ class Engine(QObject):
     def _on_live(self, sess: LiveSession, acc: dict, kind: str, p: dict, buf: collections.deque) -> None:
         handle = acc["handle"]
         if kind == "connected":
-            sess.session_id = self.db.start_session(acc["id"], p["room_id"], p["title"],
-                                                    str(sess.chatlog) if sess.chatlog else "")
+            if sess.session_id:  # a reconnect to the same room continues the same session row
+                self.db.update_session(sess.session_id, ended_ts=None, room_id=p["room_id"])
+            else:
+                sess.session_id = self.db.start_session(acc["id"], p["room_id"], p["title"],
+                                                        str(sess.chatlog) if sess.chatlog else "")
             self.db.update_account(acc["id"], room_id=p["room_id"], live_title=p["title"])
             fresh = self.db.account(acc["id"])
             if fresh and not fresh["is_live"]:
@@ -523,6 +613,8 @@ class Engine(QObject):
             self.account_updated.emit(acc["id"])
         elif kind in ("comment", "gift", "social", "join"):
             buf.append((kind, p))
+            if kind == "comment":
+                self._keyword_check(acc, p)
         elif kind == "stats" and sess.session_id:
             st = sess.stats
             self.db.update_session(sess.session_id, peak_viewers=st.peak, total_viewers=st.total_viewers,
@@ -585,6 +677,34 @@ class Engine(QObject):
                 else:
                     self.check_now(acc["id"], ("live",))
             self.state_changed.emit()
+
+    def _keyword_check(self, acc: dict, p: dict) -> None:
+        """Alert when a chat message contains one of the user's keywords (their name, 'collab', a question...)."""
+        words = [w.strip().lower() for w in str(self.acc_get(acc, "live.keywords") or "").replace("\n", ",").split(",")]
+        words = [w for w in words if w]
+        text = (p.get("text") or "").lower()
+        if not words or not text:
+            return
+        hit = next((w for w in words if w in text), None)
+        if not hit:
+            return
+        key = ("kw", hit, acc["handle"])
+        if time.time() - self.spot_cooldown.get(key, 0) < float(self.settings.get("live.keyword_cooldown")):
+            return
+        self.spot_cooldown[key] = time.time()
+        u = p.get("user") or {}
+        self.emit_event("chat_keyword", f"\"{hit}\" in {self.who(acc)}'s chat",
+                        f"{logic.who(u.get('nickname'), u.get('handle') or 'viewer')}: {(p.get('text') or '')[:200]}",
+                        acc, f"https://www.tiktok.com/@{acc['handle']}/live", {"keyword": hit, "user": u},
+                        buttons=[("Watch", f"watch:{acc['handle']}"), ("Mute", "mute")])
+
+    def mark_moment(self, handle: str, note: str = "") -> float | None:
+        """Mark 'now' in a connected live; returns seconds since the broadcast was joined."""
+        s = self.sessions.get(handle)
+        if not s or not s.connected:
+            return None
+        ts = s.mark(note)
+        return ts - s.stats.started
 
     # -- recording -----------------------------------------------------------------
     def toggle_recording(self, handle: str) -> None:
@@ -663,6 +783,10 @@ class Engine(QObject):
                 used = {a.get("avatar_path") for a in self.db.accounts()}
                 for f in self.dp.avatars.glob("*"):
                     if str(f) not in used and f.stat().st_mtime < cut_cache:
+                        f.unlink(missing_ok=True)
+                # videos fetched only for the Browse player: keep two days
+                for f in (self.dp.cache / "play").glob("*"):
+                    if f.stat().st_mtime < time.time() - 2 * 86400:
                         f.unlink(missing_ok=True)
             except Exception:
                 log.exception("housekeeping")

@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS sightings(
   user_id TEXT, handle TEXT, nickname TEXT, kind TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS users_cache(
   user_id TEXT PRIMARY KEY, handle TEXT, nickname TEXT, avatar TEXT, last_seen REAL);
+CREATE TABLE IF NOT EXISTS relations(
+  account_id INTEGER NOT NULL, kind TEXT NOT NULL, user_id TEXT NOT NULL, handle TEXT, nickname TEXT,
+  avatar TEXT, followers INTEGER, verified INTEGER DEFAULT 0, first_seen REAL, last_seen REAL, gone_ts REAL,
+  PRIMARY KEY(account_id, kind, user_id));
 CREATE INDEX IF NOT EXISTS ix_guests2 ON guests(session_id, guest_key);
 CREATE INDEX IF NOT EXISTS ix_sightings ON sightings(session_id);
 CREATE INDEX IF NOT EXISTS ix_events_acc ON events(account_id, ts);
@@ -110,7 +114,7 @@ class Database:
     def remove_account(self, account_id: int) -> None:
         with self._wlock:
             c = self.conn()
-            for t in ("profile_history", "posts", "live_sessions"):
+            for t in ("profile_history", "posts", "live_sessions", "relations"):
                 c.execute(f"DELETE FROM {t} WHERE account_id=?", (account_id,))
             c.execute("DELETE FROM accounts WHERE id=?", (account_id,))
             c.commit()
@@ -231,6 +235,57 @@ class Database:
 
     def cached_user(self, user_id: str) -> sqlite3.Row | None:
         return self.one("SELECT * FROM users_cache WHERE user_id=?", (user_id,))
+
+    # -- followers / following ---------------------------------------------------
+    def merge_relations(self, account_id: int, kind: str, users: list[dict], complete: bool,
+                        now: float | None = None) -> tuple[int, int]:
+        """Store one fetched list ('followers' or 'following'). Returns (newly seen, no longer listed).
+        People are only marked gone when the whole list was read; a capped or interrupted read cannot tell."""
+        now = now or time.time()
+        with self._wlock:
+            c = self.conn()
+            known = {r["user_id"]: r["gone_ts"] for r in c.execute(
+                "SELECT user_id, gone_ts FROM relations WHERE account_id=? AND kind=?", (account_id, kind))}
+            seen: set[str] = set()
+            added = 0
+            for u in users:
+                uid = str(u.get("id") or "")
+                if not uid or uid in seen:
+                    continue
+                seen.add(uid)
+                if uid not in known or known[uid]:
+                    added += 1
+                c.execute(
+                    "INSERT INTO relations(account_id, kind, user_id, handle, nickname, avatar, followers, verified, "
+                    "first_seen, last_seen) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id, kind, user_id) DO UPDATE SET "
+                    "handle=excluded.handle, nickname=excluded.nickname, avatar=excluded.avatar, "
+                    "followers=excluded.followers, verified=excluded.verified, last_seen=excluded.last_seen, gone_ts=NULL",
+                    (account_id, kind, uid, u.get("handle") or "", u.get("nickname") or "", u.get("avatar") or "",
+                     u.get("followers"), 1 if u.get("verified") else 0, now, now))
+            removed = 0
+            if complete:
+                gone = [uid for uid, g in known.items() if uid not in seen and not g]
+                removed = len(gone)
+                c.executemany("UPDATE relations SET gone_ts=? WHERE account_id=? AND kind=? AND user_id=?",
+                              [(now, account_id, kind, uid) for uid in gone])
+            c.commit()
+        return added, removed
+
+    def relations(self, account_id: int, kind: str, search: str = "", limit: int = 2000,
+                  gone: bool = False) -> list[sqlite3.Row]:
+        where = ["account_id=?", "kind=?", "gone_ts IS NOT NULL" if gone else "gone_ts IS NULL"]
+        args: list[Any] = [account_id, kind]
+        if search:
+            where.append("(handle LIKE ? OR nickname LIKE ?)")
+            args += [f"%{search}%"] * 2
+        order = "gone_ts DESC" if gone else "first_seen DESC, rowid DESC"
+        return self.q(f"SELECT * FROM relations WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ?", (*args, limit))
+
+    def relation_counts(self, account_id: int, kind: str) -> dict:
+        r = self.one("SELECT COUNT(*) total, SUM(gone_ts IS NULL) current, MAX(last_seen) synced FROM relations "
+                     "WHERE account_id=? AND kind=?", (account_id, kind))
+        return {"total": r["total"] or 0, "current": r["current"] or 0, "gone": (r["total"] or 0) - (r["current"] or 0),
+                "synced": r["synced"]}
 
     # -- housekeeping ------------------------------------------------------------
     def prune(self, activity_days: int) -> int:

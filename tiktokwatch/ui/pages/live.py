@@ -50,11 +50,14 @@ class LivePage(Page):
         lc.add(self.live_list, 1)
         self.live_empty = EmptyState("radio", "Nobody is live", "Watched accounts appear here when they go live.",
                                      compact=True)
-        lc.add(self.live_empty)
+        lc.add(self.live_empty, 1)
         left.addWidget(lc, 1)
         hc = Card(pad=12)
         hc.add(CardHeader("Recent lives", "clock"))
         self.hist = QListWidget()
+        self.hist.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.hist.setTextElideMode(Qt.ElideRight)
+        self.hist.itemDoubleClicked.connect(lambda _it: self.win.go("insights"))
         hc.add(self.hist, 1)
         self.hist_empty = label("Past live sessions you connected to are listed here.", "small", wrap=True)
         hc.add(self.hist_empty)
@@ -117,17 +120,15 @@ class LivePage(Page):
                 it.setSelected(True)
         self.live_empty.setVisible(not live)
         self.live_list.setVisible(bool(live))
-        rows = self.db.sessions(20)
+        from ... import insights as ins
+        rows = ins.group_broadcasts(self.db.sessions(400))[:20]  # reconnects to one room are one broadcast
         self.hist.clear()
         for r in rows:
-            end = r["ended_ts"] or time.time()
-            dur = human_duration(end - (r["started_ts"] or end))
-            from ...logic import who
-            txt = (f"{who(r['nickname'], r['handle'])}  ·  {human_ago(time.time() - r['started_ts'])}  ·  {dur}"
-                   f"\npeak {r['peak_viewers'] or 0:,} · {r['comments'] or 0:,} comments · {r['diamonds'] or 0:,} diamonds")
+            end = time.time() if r["open"] else r["end"]
+            txt = (f"@{r['handle']}  ·  {human_ago(time.time() - r['start'])}  ·  {human_duration(end - r['start'])}"
+                   f"\npeak {r['peak_viewers']:,} viewers · {r['diamonds']:,} diamonds")
             it = QListWidgetItem(txt)
-            if r["recording_path"]:
-                it.setToolTip(r["recording_path"])
+            it.setToolTip("Double-click for the full report in Insights")
             self.hist.addItem(it)
         self.hist_empty.setVisible(not rows)
 

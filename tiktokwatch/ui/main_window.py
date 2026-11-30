@@ -22,15 +22,48 @@ log = logging.getLogger("tiktokwatch.ui")
 
 NAV = [("dashboard", "Dashboard", "dashboard"), ("live", "Live", "radio"), ("browse", "Browse", "compass"),
        ("accounts", "Accounts", "users"),
-       ("activity", "Activity", "activity"), ("library", "Library", "library"),
+       ("activity", "Activity", "activity"), ("insights", "Insights", "chart"),
        None,
        ("settings", "Settings", "settings"), ("logs", "Logs", "logs"), ("about", "About", "info")]
+
+
+SIDE_OPEN = 232
+SIDE_RAIL = 74
+
+
+class Sidebar(QFrame):
+    """Floats over the page so it can slide open on hover without reflowing content."""
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        self.setObjectName("Sidebar")
+        self._open_timer = QTimer(self)
+        self._open_timer.setSingleShot(True)
+        self._open_timer.timeout.connect(lambda: self.win.set_sidebar_open(True))
+        self._close_timer = QTimer(self)
+        self._close_timer.setSingleShot(True)
+        self._close_timer.timeout.connect(lambda: self.win.set_sidebar_open(False))
+
+    def enterEvent(self, e):
+        super().enterEvent(e)
+        self._close_timer.stop()
+        if self.win.sidebar_mode == "auto":
+            self._open_timer.start(140)
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        self._open_timer.stop()
+        if self.win.sidebar_mode == "auto":
+            self._close_timer.start(300)
 
 
 class NavButton(QPushButton):
     def __init__(self, key: str, text: str, icon: str):
         super().__init__("  " + text)
         self.key = key
+        self.full_text = text
+        self.collapsed = False
         self.icon_name = icon
         self.setObjectName("NavButton")
         self.setCheckable(True)
@@ -45,16 +78,28 @@ class NavButton(QPushButton):
         t = theme.current()
         self.setIcon(icons.icon(self.icon_name, t.muted, 18, active_color=t.accent if not t.dark else "#B9B0FF"))
 
+    def set_collapsed(self, c: bool):
+        self.collapsed = c
+        self.setText("" if c else "  " + self.full_text)
+        self.setToolTip(self.full_text if c else "")
+        self._place_badge()
+
     def set_badge(self, n: int):
         self.badge.setText(str(n))
         self.badge.adjustSize()
         self.badge.setVisible(n > 0)
-        self.badge.move(self.width() - self.badge.width() - 10, (self.height() - self.badge.height()) // 2)
+        self._place_badge()
+
+    def _place_badge(self):
+        if self.collapsed:  # small counter on the icon's corner
+            self.badge.move(26, 2)
+        else:
+            self.badge.move(self.width() - self.badge.width() - 10, (self.height() - self.badge.height()) // 2)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
         if self.badge.isVisible():
-            self.badge.move(self.width() - self.badge.width() - 10, (self.height() - self.badge.height()) // 2)
+            self._place_badge()
 
 
 class MainWindow(QMainWindow):
@@ -77,7 +122,7 @@ class MainWindow(QMainWindow):
         self.go("dashboard")
 
     # -- layout ----------------------------------------------------------------
-    PAGE_KEYS = ["dashboard", "live", "browse", "accounts", "activity", "library", "settings", "logs", "about"]
+    PAGE_KEYS = ["dashboard", "live", "browse", "accounts", "activity", "insights", "settings", "logs", "about"]
 
     def _page_class(self, key: str):
         from .pages.about import AboutPage
@@ -85,12 +130,12 @@ class MainWindow(QMainWindow):
         from .pages.activity import ActivityPage
         from .pages.browse import BrowsePage
         from .pages.dashboard import DashboardPage
-        from .pages.library import LibraryPage
+        from .pages.insights import InsightsPage
         from .pages.live import LivePage
         from .pages.logs import LogsPage
         from .pages.settings_page import SettingsPage
         return {"dashboard": DashboardPage, "live": LivePage, "browse": BrowsePage, "accounts": AccountsPage,
-                "activity": ActivityPage, "library": LibraryPage, "settings": SettingsPage, "logs": LogsPage,
+                "activity": ActivityPage, "insights": InsightsPage, "settings": SettingsPage, "logs": LogsPage,
                 "about": AboutPage}[key]
 
     def page(self, key: str):
@@ -207,7 +252,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         self._toast = Toast(self.stack)
 
-        for i, key in enumerate(["dashboard", "live", "browse", "accounts", "activity", "library", "settings", "logs", "about"]):
+        for i, key in enumerate(["dashboard", "live", "browse", "accounts", "activity", "insights", "settings", "logs", "about"]):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda k=key: self.go(k))
         QShortcut(QKeySequence("F5"), self, activated=lambda: (self.engine.check_now(), self.toast("Checking all accounts…")))
         QShortcut(QKeySequence("Ctrl+W"), self, activated=self.hide)

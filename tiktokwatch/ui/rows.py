@@ -15,12 +15,14 @@ from .widgets import Avatar, Pill, Sparkline, button, flatten, label
 EVENT_STYLE = {
     "live_start": ("radio", "live", "live"), "live_end": ("radio", "neutral", "live"),
     "recording_start": ("record", "live", "live"), "recording_done": ("film", "success", "live"),
-    "new_post": ("film", "accent", "posts"), "download_done": ("download", "success", "posts"),
+    "new_post": ("film", "accent", "posts"), "new_story": ("clock", "accent", "posts"), "download_done": ("download", "success", "posts"),
     "baseline": ("check", "neutral", "posts"),
     "guest_join": ("users", "info", "people"), "guest_watched": ("star", "warning", "people"),
     "audience_spotted": ("eye", "warning", "people"),
+    "chat_keyword": ("message", "accent", "people"),
     "profile_nickname": ("pencil", "accent", "profile"), "profile_bio": ("pencil", "accent", "profile"),
     "profile_avatar": ("image", "accent", "profile"), "followers_milestone": ("trending-up", "success", "profile"),
+    "relations_change": ("users", "info", "profile"),
     "error": ("alert", "danger", "system"), "update": ("refresh-cw", "neutral", "system"),
 }
 

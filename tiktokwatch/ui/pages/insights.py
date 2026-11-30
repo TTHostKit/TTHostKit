@@ -1,0 +1,534 @@
+"""Insights: broadcast reports, highlight moments with clip export, supporters and best times.
+Everything is computed from saved chat logs by tiktokwatch.insights."""
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QListWidget,
+                               QListWidgetItem, QMenu, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
+
+from ... import insights as ins
+from ... import paths
+from ...logic import human_count, human_duration
+from ...recorder import safe_name
+from ...tiktok import run_proc
+from .. import theme
+from ..widgets import AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
+from .base import Page
+
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+METRICS = [("comments", "Comments"), ("diamonds", "Diamonds"), ("viewers", "Viewers")]
+HEAT = [("diamonds_per_hour", "Diamonds / hour"), ("comments_per_min", "Comments / min"), ("avg_viewers", "Viewers"),
+        ("minutes", "Minutes live")]
+
+
+def person(r: dict) -> str:
+    nick = flatten(r.get("nickname") or "")[:28]
+    h = r.get("handle") or ""
+    return f"{nick}  @{h}" if nick and h else (nick or (f"@{h}" if h else "viewer"))
+
+
+def make_table(headers: list[str], stretch: int = 0, row_h: int = 36) -> QTableWidget:
+    t = QTableWidget(0, len(headers))
+    t.setHorizontalHeaderLabels(headers)
+    t.verticalHeader().hide()
+    t.verticalHeader().setDefaultSectionSize(row_h)
+    t.setShowGrid(False)
+    t.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    t.setSelectionBehavior(QAbstractItemView.SelectRows)
+    t.setSelectionMode(QAbstractItemView.SingleSelection)
+    t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    hh = t.horizontalHeader()
+    hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    for i in range(len(headers)):
+        hh.setSectionResizeMode(i, QHeaderView.Stretch if i == stretch else QHeaderView.ResizeToContents)
+    return t
+
+
+def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12) -> None:
+    t.setRowCount(len(rows))
+    for r, row in enumerate(rows):
+        for c, v in enumerate(row):
+            it = QTableWidgetItem(str(v))
+            if isinstance(v, (int, float)) or (isinstance(v, str) and v[:1].isdigit() and c > 0):
+                it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            t.setItem(r, c, it)
+    if fit:
+        n = min(max(1, len(rows)), max_rows)
+        t.setFixedHeight(t.horizontalHeader().sizeHint().height() + n * t.verticalHeader().defaultSectionSize() + 6)
+
+
+class Heatmap(QWidget):
+    """Seven days by twenty-four hours; the stronger the colour, the better that hour has been."""
+
+    def __init__(self):
+        super().__init__()
+        self.grid: list[list[dict]] = []
+        self.metric_key = "diamonds_per_hour"
+        self.setMinimumHeight(250)
+        self.setMouseTracking(True)
+
+    def set(self, grid: list[list[dict]], metric: str) -> None:
+        self.grid, self.metric_key = grid, metric
+        self.update()
+
+    def _geom(self):
+        left, top = 44, 22
+        cw = max(8.0, (self.width() - left - 6) / 24)
+        ch = max(8.0, (self.height() - top - 6) / 7)
+        return left, top, cw, ch
+
+    def mouseMoveEvent(self, e):
+        if not self.grid:
+            return
+        left, top, cw, ch = self._geom()
+        h, d = int((e.position().x() - left) // cw), int((e.position().y() - top) // ch)
+        if 0 <= d < 7 and 0 <= h < 24:
+            c = self.grid[d][h]
+            if c["minutes"]:
+                self.setToolTip(f"{DAYS[d]} {h:02d}:00 · {c['minutes']:.0f} min live · {c['comments']} comments · "
+                                f"{c['diamonds']:,} diamonds" + (f" · {c['avg_viewers']} avg viewers" if c["avg_viewers"] else ""))
+            else:
+                self.setToolTip(f"{DAYS[d]} {h:02d}:00 · no live recorded")
+
+    def paintEvent(self, _e):
+        t = theme.current()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        f = QFont(self.font())
+        f.setPixelSize(11)
+        p.setFont(f)
+        left, top, cw, ch = self._geom()
+        p.setPen(QColor(t.muted))
+        for h in range(0, 24, 3):
+            p.drawText(QRectF(left + h * cw, 0, cw * 3, top - 4), Qt.AlignLeft | Qt.AlignVCenter, f"{h:02d}:00")
+        mx = max([c[self.metric_key] for row in self.grid for c in row] + [0]) if self.grid else 0
+        acc = QColor(t.accent)
+        for d in range(7):
+            p.setPen(QColor(t.muted))
+            p.drawText(QRectF(0, top + d * ch, left - 8, ch), Qt.AlignRight | Qt.AlignVCenter, DAYS[d])
+            for h in range(24):
+                r = QRectF(left + h * cw + 1.5, top + d * ch + 1.5, cw - 3, ch - 3)
+                c = self.grid[d][h] if self.grid else None
+                col = QColor(t.border)
+                if c and c["minutes"]:
+                    col = QColor(acc)
+                    col.setAlpha(40 + int(215 * (c[self.metric_key] / mx)) if mx else 40)
+                p.setPen(Qt.NoPen)
+                p.setBrush(col)
+                p.drawRoundedRect(r, 4, 4)
+
+
+class InsightsPage(Page):
+    job_done = Signal(str, str)  # (output path or "", error text)
+
+    def __init__(self, win):
+        self.acc = QComboBox()
+        self.acc.setMinimumWidth(200)
+        self.tab = Segmented([("broadcasts", "Broadcasts"), ("supporters", "Supporters"), ("times", "Best times")],
+                             "broadcasts")
+        super().__init__(win, "Insights", "Broadcast reports, clip tools, supporters and your best hours",
+                         [self.acc, self.tab])
+        self._cache: dict[str, tuple] = {}
+        self._sig = None
+        self.cur: dict | None = None      # selected broadcast
+        self.cur_a: dict | None = None    # its analysis
+        self.cur_ev: list[dict] = []
+        self.cur_recs: list[tuple[Path, float]] = []
+        self.blist: list[dict] = []
+        self.acc.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
+        self.tab.changed.connect(lambda _k: self.refresh(force=True))
+        self.job_done.connect(self._job_done)
+
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self._build_broadcasts())
+        self.stack.addWidget(self._build_supporters())
+        self.stack.addWidget(self._build_times())
+        self.empty = Card()
+        self.empty.add(EmptyState("chart", "No broadcasts recorded yet",
+                                  "A report appears here after TikTok Watch has been connected to a live with "
+                                  "\"Save chat logs\" on. Watch your own account to get your own numbers."), 1)
+        self.stack.addWidget(self.empty)
+        self.body.addWidget(self.stack, 1)
+
+    # -- building ----------------------------------------------------------------
+    def _build_broadcasts(self) -> QWidget:
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(16)
+        lc = Card(pad=12)
+        lc.add(CardHeader("Broadcasts", "radio"))
+        self.list = QListWidget()
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setMinimumHeight(520)
+        self.list.currentRowChanged.connect(self._pick)
+        lc.add(self.list, 1)
+        lc.setFixedWidth(290)
+        h.addWidget(lc, 0, Qt.AlignTop)
+
+        right = QVBoxLayout()
+        right.setSpacing(16)
+        head = QHBoxLayout()
+        tv = QVBoxLayout()
+        tv.setSpacing(2)
+        self.b_title = label("", "h2")
+        self.b_sub = label("", "small", wrap=True)
+        self.b_sub.setTextFormat(Qt.PlainText)
+        tv.addWidget(self.b_title)
+        tv.addWidget(self.b_sub)
+        head.addLayout(tv, 1)
+        self.export_btn = button("Export", "download", "primary", "Report, markers, chapters and chat for editing")
+        m = QMenu(self.export_btn)
+        for key, text in (("report", "Broadcast report (HTML)"), ("chapters", "Chapter list (.txt)"),
+                          ("markers", "Highlight markers (.csv)"), ("edl", "DaVinci Resolve markers (.edl)"),
+                          ("srt", "Chat as subtitles (.srt)"), ("chat", "Chat and gifts (.csv)")):
+            m.addAction(text, lambda k=key: self._export(k))
+        m.addSeparator()
+        m.addAction("Export everything", lambda: self._export("all"))
+        self.export_btn.setMenu(m)
+        head.addWidget(self.export_btn, 0, Qt.AlignTop)
+        right.addLayout(head)
+
+        g = QGridLayout()
+        g.setSpacing(12)
+        self.kpi: dict[str, StatCard] = {}
+        for i, (key, icon, title, tone) in enumerate((
+                ("duration", "clock", "Time live", "accent"), ("viewers", "eye", "Peak viewers", "info"),
+                ("comments", "message", "Comments", "accent"), ("diamonds", "gift", "Diamonds", "warning"),
+                ("money", "trending-up", "Estimated earnings", "success"), ("follows", "user-plus", "New followers", "live"))):
+            c = StatCard(icon, title, tone)
+            self.kpi[key] = c
+            g.addWidget(c, i // 3, i % 3)
+        right.addLayout(g)
+
+        cc = Card()
+        self.metric_key = Segmented(METRICS, "comments")
+        self.metric_key.changed.connect(lambda _k: self._draw_chart())
+        cc.add(CardHeader("Minute by minute", "activity", "", [self.metric_key]))
+        self.chart = AreaChart()
+        self.chart.floor = 0
+        self.chart.setMinimumHeight(210)
+        cc.add(self.chart)
+        right.addWidget(cc)
+
+        hc = Card()
+        hc.add(CardHeader("Highlights", "sparkles", "Moments worth clipping, found from chat, gifts and viewers"))
+        self.rec_lbl = label("", "small", wrap=True)
+        hc.add(self.rec_lbl)
+        self.hl = make_table(["Time", "Moment", "Detail", ""], stretch=2, row_h=46)
+        self.hl.horizontalHeader().setSectionResizeMode(3, QHeaderView.Fixed)
+        self.hl.setColumnWidth(3, 96)
+        self.hl.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.hl.customContextMenuRequested.connect(self._hl_menu)
+        hc.add(self.hl)
+        self.hl_empty = label("No stand-out moments in this broadcast. Use \"Mark\" in the live viewer to flag your own.",
+                              "muted", wrap=True)
+        hc.add(self.hl_empty)
+        right.addWidget(hc)
+
+        two = QHBoxLayout()
+        two.setSpacing(16)
+        gc = Card()
+        gc.add(CardHeader("Top gifters", "gift"))
+        self.gifters = make_table(["Viewer", "Diamonds", "Gifts"])
+        gc.add(self.gifters)
+        two.addWidget(gc, 1, Qt.AlignTop)
+        tc = Card()
+        tc.add(CardHeader("Most active in chat", "message"))
+        self.chatters = make_table(["Viewer", "Comments"])
+        tc.add(self.chatters)
+        two.addWidget(tc, 1, Qt.AlignTop)
+        right.addLayout(two)
+        right.addStretch(1)
+        h.addLayout(right, 1)
+        return w
+
+    def _build_supporters(self) -> QWidget:
+        c = Card()
+        self.sup_search = SearchBox("Find a viewer")
+        self.sup_search.setFixedWidth(220)
+        self.sup_search.textChanged.connect(lambda _t: self._fill_supporters())
+        ex = button("Export CSV", "download", "", "Save this table for a spreadsheet")
+        ex.clicked.connect(lambda: self._export("supporters"))
+        self.sup_head = CardHeader("Supporters", "heart", "Everyone who gifted or chatted, across every broadcast",
+                                   [self.sup_search, ex])
+        c.add(self.sup_head)
+        self.sup = make_table(["Viewer", "Diamonds", "Est. value", "Gifts", "Comments", "Lives", "Last seen"], row_h=38)
+        self.sup.setMinimumHeight(520)
+        c.add(self.sup, 1)
+        self.sup_rows: list[dict] = []
+        return c
+
+    def _build_times(self) -> QWidget:
+        c = Card()
+        self.heat_metric = Segmented(HEAT, "diamonds_per_hour")
+        self.heat_metric.changed.connect(lambda _k: self._fill_times())
+        c.add(CardHeader("Best times to go live", "clock", "Built from your own broadcasts, in your local time",
+                         [self.heat_metric]))
+        self.best_lbl = label("", "h3", wrap=True)
+        c.add(self.best_lbl)
+        self.heat = Heatmap()
+        self.heat.setFixedHeight(300)
+        c.add(self.heat)
+        c.lay.addStretch(1)
+        self.heat_note = label("", "small", wrap=True)
+        c.add(self.heat_note)
+        self.times: dict | None = None
+        return c
+
+    # -- data ----------------------------------------------------------------------
+    def _load(self, b: dict) -> tuple[dict, list[dict]]:
+        sig = tuple((p, os.path.getmtime(p) if os.path.exists(p) else 0) for p in b["logs"]) + (b["end"], b["open"])
+        hit = self._cache.get(b["key"])
+        if hit and hit[0] == sig:
+            return hit[1], hit[2]
+        ev = ins.load_events(b["logs"])
+        a = ins.analyse(ev, b["start"], time.time() if b["open"] else b["end"])
+        self._cache[b["key"]] = (sig, a, ev)
+        return a, ev
+
+    def _rate(self) -> tuple[float, str]:
+        return float(self.settings.get("insights.diamond_value")), str(self.settings.get("insights.currency") or "$")
+
+    def refresh(self, force: bool = False):
+        rows = self.db.sessions(5000)
+        with_data = {r["account_id"] for r in rows}
+        accs = [a for a in self.db.accounts() if a["id"] in with_data]
+        ids = [a["id"] for a in accs]
+        if [self.acc.itemData(i) for i in range(self.acc.count())] != ids:
+            cur = self.acc.currentData()
+            self.acc.blockSignals(True)
+            self.acc.clear()
+            for a in accs:
+                self.acc.addItem(f"@{a['handle']}", a["id"])
+            if cur in ids:
+                self.acc.setCurrentIndex(ids.index(cur))
+            self.acc.blockSignals(False)
+        aid = self.acc.currentData()
+        self.acc.setVisible(len(ids) > 1)
+        bl = ins.group_broadcasts([r for r in rows if r["account_id"] == aid]) if aid else []
+        tab = self.tab.value()
+        sig = (aid, tab, tuple((b["key"], int(b["end"]), b["open"], b["comments"]) for b in bl), int(time.time() // 60))
+        if sig == self._sig and not force:
+            return
+        self._sig = sig
+        self.blist = bl
+        if not bl:
+            self.stack.setCurrentWidget(self.empty)
+            return
+        self.stack.setCurrentIndex({"broadcasts": 0, "supporters": 1, "times": 2}[tab])
+        if tab == "broadcasts":
+            keep = self.cur["key"] if self.cur else None
+            self.list.blockSignals(True)
+            self.list.clear()
+            sel = 0
+            for i, b in enumerate(bl):
+                dur = human_duration((time.time() if b["open"] else b["end"]) - b["start"])
+                a = self._load(b)[0]  # cached; counts here match the report (chat replays removed)
+                txt = (time.strftime("%a %d %b %Y · %H:%M", time.localtime(b["start"])) + ("   LIVE" if b["open"] else "")
+                       + f"\n{dur} · {a['comments']:,} comments · {a['diamonds']:,} diamonds")
+                it = QListWidgetItem(txt)
+                it.setSizeHint(QSize(100, 52))
+                self.list.addItem(it)
+                if b["key"] == keep:
+                    sel = i
+            self.list.setCurrentRow(sel)
+            self.list.blockSignals(False)
+            self._pick(sel)
+        elif tab == "supporters":
+            self.sup_rows = ins.supporters([self._load(b)[1] for b in bl[:200]])
+            self._fill_supporters()
+        else:
+            self.times = ins.best_times([self._load(b)[0] for b in bl[:200]])
+            self._fill_times()
+
+    def _pick(self, row: int):
+        if not (0 <= row < len(self.blist)):
+            return
+        b = self.blist[row]
+        a, ev = self._load(b)
+        self.cur, self.cur_a, self.cur_ev = b, a, ev
+        rate, sym = self._rate()
+        self.b_title.setText(time.strftime("%A %d %B %Y, %H:%M", time.localtime(a["start"])))
+        bits = [flatten(b.get("nickname") or "") + f" @{b['handle']}"]
+        if b.get("title"):
+            bits.append(flatten(b["title"])[:80])
+        if a["guests"]:
+            named = ["@" + g["handle"] for g in a["guests"] if g["handle"]]
+            rest = len(a["guests"]) - len(named[:8])
+            n = len(a["guests"])
+            bits.append(f"{n} guest{'s' if n != 1 else ''} on screen"
+                        + (": " + ", ".join(named[:8]) + (f" and {rest} more" if rest else "") if named else ""))
+        self.b_sub.setText(" · ".join(x for x in bits if x.strip()))
+        peak = a["peak_viewers"] or b["peak_viewers"]
+        self.kpi["duration"].set(human_duration(a["duration"]))
+        self.kpi["viewers"].set(human_count(peak) if peak else "–",
+                                f"avg {human_count(a['avg_viewers'])}" if a["avg_viewers"] else "")
+        self.kpi["comments"].set(f"{a['comments']:,}", f"{a['chatters']} people")
+        self.kpi["diamonds"].set(f"{a['diamonds']:,}", f"{a['gifts']} gifts · {a['gifters']} gifters")
+        self.kpi["money"].set(ins.money(a["diamonds"], rate, sym), f"at {sym}{rate:g} per diamond")
+        self.kpi["follows"].set(f"{a['follows']:,}")
+        self._draw_chart()
+        acc = self.db.account(b["account_id"]) or {}
+        self.cur_recs = ins.recordings_for(self.engine.dp.recordings / safe_name(acc.get("handle") or b["handle"]),
+                                           a["start"], a["end"], b["recordings"])
+        if self.cur_recs:
+            self.rec_lbl.setText("Recording: " + ", ".join(p.name for p, _t in self.cur_recs)
+                                 + ". \"Clip\" cuts the moment out of it with ffmpeg.")
+        else:
+            self.rec_lbl.setText("No recording of this broadcast, so clips cannot be cut. Turn on auto-record in "
+                                 "Settings → Live. Markers, chapters and chat exports still work.")
+        hl = a["highlights"]
+        self.hl.setRowCount(len(hl))
+        for r, h in enumerate(hl):
+            for c, v in enumerate((ins.clock(h["ts"] - a["start"]), h["label"], h["detail"])):
+                self.hl.setItem(r, c, QTableWidgetItem(v))
+            cb = button("Clip", "film", "ghost", "Export this moment as a video clip")
+            cb.setEnabled(self._rec_for(h) is not None)
+            cb.clicked.connect(lambda _=False, hh=h: self._clip(hh))
+            self.hl.setCellWidget(r, 3, cb)
+        self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * 46 + 6)
+        self.hl.setVisible(bool(hl))
+        self.hl_empty.setVisible(not hl)
+        fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"][:10]])
+        fill(self.chatters, [[person(r), r["comments"]] for r in a["top_chatters"][:10]])
+
+    def _draw_chart(self):
+        a = self.cur_a
+        if not a:
+            return
+        key = self.metric_key.value()
+        pts = [(s["t"], s[key]) for s in a["series"] if s[key] is not None]
+        self.chart.empty_text = ("Viewer counts are saved from this version on; older broadcasts have none"
+                                 if key == "viewers" else "Nothing recorded")
+        self.chart.set_points(pts if len(pts) > 1 else [], dict(METRICS)[key])
+
+    def _fill_supporters(self):
+        rate, sym = self._rate()
+        q = self.sup_search.text().strip().lower()
+        rows = [r for r in self.sup_rows if not q or q in r["handle"].lower() or q in r["nickname"].lower()]
+        fill(self.sup, [[person(r), f"{r['diamonds']:,}", ins.money(r["diamonds"], rate, sym) if r["diamonds"] else "",
+                         r["gifts"] or "", r["comments"] or "", r["lives"],
+                         time.strftime("%d %b %Y", time.localtime(r["last"]))] for r in rows[:500]], fit=False)
+        self.sup_head.sub.setText(f"{len(self.sup_rows):,} people across {len(self.blist)} broadcast"
+                                  f"{'s' if len(self.blist) != 1 else ''}")
+
+    def _fill_times(self):
+        if not self.times:
+            return
+        self.heat.set(self.times["grid"], self.heat_metric.value())
+        best = self.times["best"]
+        mins = sum(c["minutes"] for row in self.times["grid"] for c in row)
+        self.best_lbl.setText(f"Strongest hour so far: {DAYS[best[0]]} {best[1]:02d}:00" if best
+                              else "Not enough live time yet to name a best hour")
+        self.heat_note.setText(f"Based on {mins / 60:.1f} hours across {len(self.blist)} broadcast"
+                               f"{'s' if len(self.blist) != 1 else ''}. An hour needs at least 10 minutes of live time "
+                               "to count. Empty squares mean no live was recorded then, not that the hour is bad.")
+
+    # -- clips ---------------------------------------------------------------------
+    def _rec_for(self, h: dict) -> tuple[Path, float] | None:
+        ok = [r for r in self.cur_recs if r[1] <= h["ts"] + max(1, h["dur"])]
+        return ok[-1] if ok else None
+
+    def _hl_menu(self, pos):
+        r = self.hl.rowAt(pos.y())
+        if r < 0 or not self.cur_a:
+            return
+        h = self.cur_a["highlights"][r]
+        m = QMenu(self)
+        can = self._rec_for(h) is not None
+        m.addAction("Export clip", lambda: self._clip(h)).setEnabled(can)
+        m.addAction("Export clip, frame-accurate", lambda: self._clip(h, "exact")).setEnabled(can)
+        m.addAction("Export audio only", lambda: self._clip(h, "audio")).setEnabled(can)
+        m.exec(self.hl.viewport().mapToGlobal(pos))
+
+    def _clip(self, h: dict, mode: str = ""):
+        rec = self._rec_for(h)
+        if not rec or not self.cur:
+            self.win.toast("No recording covers this moment", "warning")
+            return
+        mode = mode or str(self.settings.get("insights.clip_mode"))
+        off, length = ins.clip_window(h["ts"], h["dur"], rec[1], float(self.settings.get("insights.clip_before")),
+                                      float(self.settings.get("insights.clip_after")))
+        folder = self.engine.dp.clips / safe_name(self.cur["handle"])
+        folder.mkdir(parents=True, exist_ok=True)
+        ext = ".m4a" if mode == "audio" else ".mp4"
+        out = folder / (f"{safe_name(self.cur['handle'])}_{time.strftime('%Y-%m-%d', time.localtime(h['ts']))}_"
+                        f"{ins.clock(h['ts'] - rec[1]).replace(':', '-')}_{h['kind']}{ext}")
+        args = ins.clip_args(paths.find_ffmpeg(self.settings.get("live.ffmpeg_path")), rec[0], off, length, out, mode)
+        self.win.toast("Cutting clip…")
+
+        async def go():
+            code, _o, err = await run_proc(args, timeout=1800)
+            return code, err
+
+        def done(fut):
+            try:
+                code, err = fut.result()
+                ok = code == 0 and out.exists() and out.stat().st_size > 0
+                self.job_done.emit(str(out) if ok else "", "" if ok else (err.strip()[-200:] or "ffmpeg failed"))
+            except Exception as e:  # the worker thread must never raise into Qt
+                self.job_done.emit("", str(e))
+        self.engine.submit(go()).add_done_callback(done)
+
+    def _job_done(self, path: str, err: str):
+        if path:
+            self.win.toast("Clip saved: " + Path(path).name, "success")
+            self.win.reveal(path)
+        else:
+            self.win.toast("Clip failed: " + err, "danger")
+
+    # -- exports -------------------------------------------------------------------
+    def _export(self, what: str):
+        b, a = self.cur, self.cur_a
+        if what == "supporters":
+            b = b or (self.blist[0] if self.blist else None)
+        if not b or (what != "supporters" and not a):
+            return
+        folder = self.engine.dp.exports / safe_name(b["handle"])
+        folder.mkdir(parents=True, exist_ok=True)
+        rate, sym = self._rate()
+        written: list[Path] = []
+
+        def write(name: str, text: str, bom: bool = False):
+            p = folder / name
+            p.write_text(text, encoding="utf-8-sig" if bom else "utf-8", newline="")
+            written.append(p)
+
+        if what == "supporters":
+            write(f"{safe_name(b['handle'])}_supporters.csv", ins.supporters_csv(self.sup_rows), bom=True)
+        else:
+            base = f"{safe_name(b['handle'])}_{time.strftime('%Y-%m-%d_%H-%M', time.localtime(a['start']))}"
+            hl = a["highlights"]
+            # markers and subtitles line up with the recording when there is one, else with the first minute we saw
+            origin = self.cur_recs[0][1] if self.cur_recs else a["start"]
+            want = (lambda k: what in (k, "all"))
+            if want("report"):
+                write(base + "_report.html", ins.report_html(b, a, rate, sym))
+            if want("chapters"):
+                write(base + "_chapters.txt", ins.chapters_text(hl, origin))
+            if want("markers"):
+                write(base + "_markers.csv", ins.markers_csv(hl, origin), bom=True)
+            if want("edl"):
+                write(base + "_markers.edl", ins.markers_edl(hl, origin, base))
+            if want("chat"):
+                write(base + "_chat.csv", ins.chat_csv(self.cur_ev, origin), bom=True)
+            if want("srt"):
+                hold = float(self.settings.get("insights.subtitle_hold"))
+                if self.cur_recs:
+                    for p, t0 in self.cur_recs:  # same name as the video, so players pick it up
+                        write(p.stem + ".srt", ins.chat_srt(self.cur_ev, t0, hold))
+                else:
+                    write(base + "_chat.srt", ins.chat_srt(self.cur_ev, origin, hold))
+        if written:
+            self.win.toast(f"Saved {len(written)} file{'s' if len(written) != 1 else ''} to Exports", "success")
+            if what == "report":
+                self.win.open_path(written[0])
+            else:
+                self.win.reveal(written[0])

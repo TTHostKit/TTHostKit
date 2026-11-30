@@ -224,7 +224,7 @@ class LiveSession:
             self.emit("connected", {"room_id": self.room_id, "title": self.title, "stream_url": self.stream_url,
                                     "cover": ((self.room_info.get("cover") or {}).get("url_list") or [""])[0],
                                     "viewers": self.stats.viewers})
-            self._log({"t": "connect", "room_id": self.room_id, "title": self.title})
+            self._log({"t": "connect", "ts": time.time(), "room_id": self.room_id, "title": self.title})
 
         @c.on(E.CommentEvent)
         async def _on_comment(e):
@@ -419,8 +419,19 @@ class LiveSession:
             self._log({"t": "guests", "guests": list(self.guests.values()), "ts": time.time()})
             self._emit_stats(force=True)
 
+    def mark(self, note: str = "") -> float:
+        """Drop a marker into the chat log (a moment the user wants to find again when editing)."""
+        ts = time.time()
+        self._log({"t": "marker", "ts": ts, "note": note})
+        return ts
+
     def _emit_stats(self, force: bool = False) -> None:
         now = time.time()
+        if now - getattr(self, "_last_stats_log", 0.0) >= 15:  # viewer curve for the broadcast report
+            self._last_stats_log = now
+            st = self.stats
+            self._log({"t": "stats", "ts": now, "viewers": st.viewers, "likes": st.likes,
+                       "total_viewers": st.total_viewers})
         if force or now - self._last_stats_emit > 2:
             self._last_stats_emit = now
             self.emit("stats", self.stats.as_dict() | {"guests": [g_ for g_ in self.guests.values() if not g_.get("left")]})

@@ -12,7 +12,10 @@ from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
 from ..widgets import (AreaChart, Avatar, Card, CardHeader, EmptyState, Pill, SearchBox, Segmented, Toggle, button,
                        flatten, hsep, label)
+from ... import paths
 from .base import Page
+from .library import LibraryPanel, fmt_size
+from .relations import RelationsPanel
 
 
 class AddDialog(QDialog):
@@ -205,7 +208,20 @@ class AccountsPage(Page):
         self.b_remove.clicked.connect(self._remove)
         self.d_enabled.toggled.connect(self._toggle_enabled)
 
+        self.section = Segmented([("overview", "Overview"), ("posts", "Posts & stories"),
+                                  ("recordings", "Recordings"), ("chat", "Chat logs"),
+                                  ("followers", "Followers"), ("following", "Following")], "overview")
+        self.section.changed.connect(lambda _k: self._show_section())
+        srow = QHBoxLayout()
+        srow.addWidget(self.section)
+        srow.addStretch(1)
+        self.section_row = QWidget()
+        self.section_row.setLayout(srow)
+        srow.setContentsMargins(0, 0, 0, 0)
+        self.dv.addWidget(self.section_row)
+
         cc = Card()
+        self.chart_card = cc
         self.range = Segmented([("1", "24h"), ("7", "7d"), ("30", "30d"), ("0", "All")], "30")
         self.range.changed.connect(lambda _k: self._fill_chart())
         cc.add(CardHeader("Follower history", "trending-up", "", [self.range]))
@@ -215,16 +231,44 @@ class AccountsPage(Page):
         self.dv.addWidget(cc)
 
         pc = Card()
-        lib = button("Library", "chevron-right", "ghost")
-        lib.clicked.connect(lambda: self.win.go("library"))
-        pc.add(CardHeader("Posts", "film", "Newest first", [lib]))
+        self.posts_card = pc
+        lib = button("All posts", "chevron-right", "ghost")
+        lib.clicked.connect(lambda: self.open_library("posts"))
+        pc.add(CardHeader("Latest posts", "film", "Newest first", [lib]))
         self.posts_box = QVBoxLayout()
         self.posts_box.setSpacing(0)
         pc.add(self.posts_box)
         self.dv.addWidget(pc)
+        self.library = LibraryPanel(self.win)
+        self.library.setMinimumHeight(640)
+        self.dv.addWidget(self.library, 10)
+        self.relations = RelationsPanel(self.win)
+        self.relations.setMinimumHeight(640)
+        self.dv.addWidget(self.relations, 10)
         self.dv.addStretch(1)
         self.detail_empty = EmptyState("user", "Select an account", "Pick an account on the left to see its details.")
         self.dv.insertWidget(0, self.detail_empty)
+
+    def open_library(self, key: str = "posts", account_id: int | None = None):
+        if account_id is not None:
+            self.selected = account_id
+            self._data_sig = None
+            self.refresh()
+        self.section.set(key)
+        self._show_section()
+
+    def _show_section(self):
+        key = self.section.value()
+        has = self._acc() is not None
+        self.chart_card.setVisible(has and key == "overview")
+        self.posts_card.setVisible(has and key == "overview")
+        rel = key in ("followers", "following")
+        self.library.setVisible(has and key in ("posts", "recordings", "chat"))
+        self.relations.setVisible(has and rel)
+        if has and rel:
+            self.relations.show_section(key, self.selected)
+        elif has and key != "overview":
+            self.library.show_section(key, self.selected)
 
     def _acc(self):
         return self.db.account(self.selected) if self.selected else None
@@ -259,12 +303,38 @@ class AccountsPage(Page):
         a = self._acc()
         if not a:
             return
-        r = QMessageBox.question(self, "Remove account",
-                                 f"Stop watching @{a['handle']} and delete its history, posts list and sessions from "
-                                 "the database? Downloaded files and recordings stay on disk.")
-        if r == QMessageBox.Yes:
+        folders = self.engine.dp.account_folders(a["handle"])
+        n, size = paths.folder_stats(folders)
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle("Remove account")
+        box.setText(f"Stop watching @{a['handle']}?")
+        box.setInformativeText("Its follower history, post list and live sessions are deleted from the app."
+                               + ("" if n else " It has no saved files."))
+        also = None
+        if n:
+            from PySide6.QtWidgets import QCheckBox
+            also = QCheckBox(f"Also remove its library: {n:,} file{'s' if n != 1 else ''}, {fmt_size(size)} of posts, "
+                             "stories, recordings, chat logs, clips and exports (moved to the Recycle Bin)")
+            box.setCheckBox(also)
+        rm = box.addButton("Remove", QMessageBox.DestructiveRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(QMessageBox.Cancel)
+        box.exec()
+        if box.clickedButton() is rm:
+            if a["handle"] in self.engine.recorders:
+                self.engine.toggle_recording(a["handle"])  # stop the recording before its folder goes
             self.engine.disconnect_live(a["handle"])
             self.db.remove_account(a["id"])
+            if also is not None and also.isChecked():
+                from PySide6.QtCore import QFile
+                failed = [f for f in folders if not QFile.moveToTrash(str(f))]
+                if failed:
+                    self.win.toast("Could not move to the Recycle Bin: " + ", ".join(f.parent.name for f in failed), "danger")
+                else:
+                    self.win.toast(f"@{a['handle']} removed; library moved to the Recycle Bin", "success")
+            elif n:
+                self.win.toast(f"@{a['handle']} removed; its files stay in the data folder")
             self.selected = None
             self.engine.accounts_changed.emit()
             self._data_sig = None
@@ -321,6 +391,7 @@ class AccountsPage(Page):
             w = self.dv.itemAt(i).widget()
             if w:
                 w.setVisible(has)
+        self._show_section()
         if not has:
             return
         self.d_avatar.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])

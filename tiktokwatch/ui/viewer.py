@@ -144,6 +144,10 @@ class LiveViewer(QWidget):
         self.rec_btn = button("Record", "record", "", "Start or stop recording with ffmpeg")
         self.rec_btn.clicked.connect(lambda: self.engine.toggle_recording(handle))
         hh.addWidget(self.rec_btn)
+        mk = button("Mark", "pin", "", "Mark this moment (Ctrl+M). It shows up under Insights → Highlights, ready to clip.")
+        mk.setShortcut("Ctrl+M")
+        mk.clicked.connect(self._mark)
+        hh.addWidget(mk)
         ob = button("", "compass", "ghost", "Open this live in the in-app browser")
         ob.clicked.connect(lambda: self.win.browse(handle, "live"))
         hh.addWidget(ob)
@@ -283,6 +287,14 @@ class LiveViewer(QWidget):
         url = s.stream_url if s and s.stream_url else self.stream_url
         self.player.stop()
         self._play(url)
+
+    def _mark(self):
+        off = self.engine.mark_moment(self.handle)
+        if off is None:
+            self.win.toast("Not connected to the live yet", "warning")
+        else:
+            from ..logic import human_duration
+            self.win.toast(f"Moment marked at {human_duration(off)}", "success")
 
     def _toggle_mute(self):
         self.audio.setMuted(not self.audio.isMuted())

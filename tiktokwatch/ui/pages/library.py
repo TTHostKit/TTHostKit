@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, Q
 from ...logic import human_count
 from .. import icons, theme
 from ..widgets import Card, EmptyState, SearchBox, Segmented, button, flatten, label
-from .base import Page
+from ...recorder import safe_name
 
 TW, TH = 168, 300
 
@@ -83,7 +83,9 @@ class PostDelegate(QStyledItemDelegate):
             x += badge(x, img.top() + 8, "SAVED", t.success) + 4
         elif d.get("error"):
             x += badge(x, img.top() + 8, "FAILED", t.warning) + 4
-        if d.get("kind") == "photo":
+        if d.get("kind") == "story":
+            badge(x, img.top() + 8, "STORY", t.accent)
+        elif d.get("kind") == "photo":
             badge(x, img.top() + 8, "PHOTO", "#000000")
         if d.get("duration"):
             s = int(d["duration"])
@@ -119,26 +121,37 @@ def fmt_size(n: int) -> str:
     return f"{n:.1f} TB"
 
 
-class LibraryPage(Page):
+class LibraryPanel(QWidget):
+    """One account's library: posts and stories, recordings and chat logs. Lives inside the Accounts page."""
+
     def __init__(self, win):
-        self.search = SearchBox("Search library")
+        super().__init__()
+        self.win = win
+        self.engine = win.engine
+        self.db = win.db
+        self.settings = win.settings
+        self.account_id: int | None = None
+        self.key = "posts"
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(0, 0, 0, 0)
+        self.body.setSpacing(12)
+        self.search = SearchBox("Search this library")
+        self.search.setFixedWidth(240)
         self.folder_btn = button("Open folder", "folder-open")
-        super().__init__(win, "Library", "Posts, recordings and chat logs", [self.search, self.folder_btn],
-                         scroll=False)
         bar = QHBoxLayout()
-        self.tab = Segmented([("posts", "Posts"), ("recordings", "Recordings"), ("chat", "Chat logs")], "posts")
-        self.tab.changed.connect(self._switch)
-        bar.addWidget(self.tab)
+        bar.setSpacing(10)
+        bar.setContentsMargins(6, 0, 0, 0)
+        self.summary = label("", "small")
+        bar.addWidget(self.summary)
         bar.addStretch(1)
-        self.acc = QComboBox()
-        self.acc.setMinimumWidth(170)
-        self.acc.currentIndexChanged.connect(lambda _i: self.refresh())
-        bar.addWidget(self.acc)
+        bar.addWidget(self.search)
         self.show_all = QComboBox()
         self.show_all.addItem("Saved only", True)
         self.show_all.addItem("All tracked posts", False)
+        self.show_all.addItem("Stories", "stories")
         self.show_all.currentIndexChanged.connect(lambda _i: self.refresh())
         bar.addWidget(self.show_all)
+        bar.addWidget(self.folder_btn)
         self.body.addLayout(bar)
         self.search.textChanged.connect(lambda _t: self.refresh())
         self.folder_btn.clicked.connect(self._open_folder)
@@ -199,14 +212,23 @@ class LibraryPage(Page):
         self.stack.addWidget(split)
         self.body.addWidget(self.stack, 1)
 
-    def _switch(self, key: str):
+    def show_section(self, key: str, account_id: int | None):
+        """key is posts, recordings or chat."""
+        self.key = key
+        self.account_id = account_id
         self.stack.setCurrentIndex({"posts": 0, "recordings": 1, "chat": 2}[key])
         self.show_all.setVisible(key == "posts")
         self.refresh()
 
+    def _handle(self) -> str:
+        a = self.db.account(self.account_id) if self.account_id else None
+        return a["handle"] if a else ""
+
     def _open_folder(self):
         dp = self.engine.dp
-        self.win.open_path({"posts": dp.downloads, "recordings": dp.recordings, "chat": dp.chatlogs}[self.tab.value()])
+        root = {"posts": dp.downloads, "recordings": dp.recordings, "chat": dp.chatlogs}[self.key]
+        mine = root / safe_name(self._handle())
+        self.win.open_path(mine if self._handle() and mine.exists() else root)
 
     def _post_menu(self, pos):
         it = self.grid.itemAt(pos)
@@ -224,28 +246,18 @@ class LibraryPage(Page):
         m.addAction(icons.icon("compass", t.text2), "Open in browser tab", lambda: self.win.open_url(d["url"]))
         m.exec(self.grid.viewport().mapToGlobal(pos))
 
-    def _accounts_combo(self):
-        accs = self.db.accounts()
-        ids = [None] + [a["id"] for a in accs]
-        if [self.acc.itemData(i) for i in range(self.acc.count())] != ids:
-            cur = self.acc.currentData()
-            self.acc.blockSignals(True)
-            self.acc.clear()
-            self.acc.addItem("All accounts", None)
-            for a in accs:
-                self.acc.addItem(f"@{a['handle']}", a["id"])
-            if cur in ids:
-                self.acc.setCurrentIndex(ids.index(cur))
-            self.acc.blockSignals(False)
-        return {a["id"]: a["handle"] for a in accs}
-
     def refresh(self):
-        handles = self._accounts_combo()
+        aid = self.account_id
+        if not aid:
+            return
+        handles = {aid: safe_name(self._handle())}
         q = self.search.text().strip().lower()
-        aid = self.acc.currentData()
-        key = self.tab.value()
+        key = self.key
         if key == "posts":
-            rows = [dict(r) for r in self.db.posts(aid, downloaded_only=bool(self.show_all.currentData()), limit=1000)]
+            mode = self.show_all.currentData()
+            rows = [dict(r) for r in self.db.posts(aid, downloaded_only=mode is True, limit=1000)]
+            if mode == "stories":
+                rows = [r for r in rows if r.get("kind") == "story"]
             if q:
                 rows = [r for r in rows if q in (r.get("title") or "").lower() or q in r["handle"]]
             sig = [(r["id"], r["downloaded"], r.get("thumb_path")) for r in rows]
@@ -257,6 +269,8 @@ class LibraryPage(Page):
                     it.setData(Qt.UserRole, r)
                     it.setToolTip(flatten(r.get("title") or "")[:300])
                     self.grid.addItem(it)
+            saved = sum(1 for r in rows if r["downloaded"])
+            self.summary.setText(f"{len(rows)} item{'s' if len(rows) != 1 else ''} · {saved} saved to disk")
             self.posts_empty.setVisible(not rows)
             self.grid.setVisible(bool(rows))
         elif key == "recordings":
@@ -277,6 +291,8 @@ class LibraryPage(Page):
                 self.rec.setItem(i, 1, QTableWidgetItem("@" + f.parent.name + live))
                 self.rec.setItem(i, 2, QTableWidgetItem(fmt_size(st.st_size)))
                 self.rec.setItem(i, 3, QTableWidgetItem(time.strftime("%d %b %Y %H:%M", time.localtime(st.st_mtime))))
+            self.summary.setText(f"{len(files)} recording{'s' if len(files) != 1 else ''} · "
+                                 + fmt_size(sum(f.stat().st_size for f in files)))
             self.rec_empty.setVisible(not files)
             self.rec.setVisible(bool(files))
         else:
@@ -295,7 +311,11 @@ class LibraryPage(Page):
                 if str(f) == cur:
                     self.logs.setCurrentItem(it)
             self.logs.blockSignals(False)
+            self.summary.setText(f"{len(files)} chat log{'s' if len(files) != 1 else ''}")
             self.logs_empty.setVisible(not files)
+            self.logs.setVisible(bool(files))
+            if not files:
+                self.chat_view.clear()
             if files and not self.logs.currentItem():
                 self.logs.setCurrentRow(0)
 

@@ -13,7 +13,7 @@ import os
 
 DEMO = bool(os.environ.get("TIKTOKWATCH_DEMO"))
 # demo mode: no Browse (it would load real tiktok.com) and no live viewer (needs a real stream)
-PAGES = [p for p in ["dashboard", "live", "browse", "accounts", "activity", "library", "settings", "logs", "about"]
+PAGES = [p for p in ["dashboard", "live", "browse", "accounts", "activity", "insights", "settings", "logs", "about"]
          if not (DEMO and p == "browse")]
 
 
@@ -76,7 +76,31 @@ class ScreenshotRunner:
         self.win.go("settings")
         sp.nav.setCurrentRow(5)  # notifications
         QTimer.singleShot(600, lambda: self._grab(f"{th}_settings_notifications"))
-        return 1000
+        ap = self.win.page("accounts")
+        for n, key in enumerate(("posts", "followers", "chat")):
+            QTimer.singleShot(3900 + n * 900, lambda key=key: (self.win.go("accounts"), ap.open_library(key)))
+            QTimer.singleShot(4500 + n * 900, lambda key=key: self._grab(f"{th}_accounts_{key}"))
+        QTimer.singleShot(6500, lambda: ap.open_library("overview"))
+        ip = self.win.page("insights")
+
+        def tab(key):
+            self.win.go("insights")
+            ip.tab.set(key)
+            ip.refresh(force=True)
+        QTimer.singleShot(900, lambda: tab("supporters"))
+        QTimer.singleShot(1500, lambda: self._grab(f"{th}_insights_supporters"))
+        QTimer.singleShot(1700, lambda: tab("times"))
+        QTimer.singleShot(2300, lambda: self._grab(f"{th}_insights_times"))
+        QTimer.singleShot(2400, lambda: tab("broadcasts"))
+
+        def lower():
+            from PySide6.QtWidgets import QScrollArea
+            sa = ip.findChild(QScrollArea)
+            if sa:
+                sa.verticalScrollBar().setValue(sa.verticalScrollBar().maximum())
+        QTimer.singleShot(2900, lower)
+        QTimer.singleShot(3400, lambda: self._grab(f"{th}_insights_lower"))
+        return 7000
 
     def _viewer(self):
         if DEMO or not self.win.engine._started:

@@ -198,7 +198,8 @@ class Avatar(QWidget):
         self._pm = QPixmap()
         self._live = False
         self._pulse = 0.0
-        self.setFixedSize(size + 8, size + 8)
+        self._pad = 9  # room for the ring, the pulse and the LIVE tag
+        self.setFixedSize(size + 2 * self._pad, size + 2 * self._pad)
         self._anim = QTimer(self)
         self._anim.timeout.connect(self._tick)
 
@@ -224,34 +225,43 @@ class Avatar(QWidget):
         if not self.isVisible() or not self.window().isVisible():
             self._anim.stop()
             return
-        self._pulse = (self._pulse + 0.05) % 1.0
+        self._pulse = (self._pulse + 0.04) % 1.0
         self.update()
 
     def paintEvent(self, _e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        o = 4
-        p.drawPixmap(o, o, self._pm)
+        o = self._pad
+        s = self._size
+        center = QPointF(o + s / 2, o + s / 2)
         if self._live:
             t = T()
             c = QColor(t.live)
-            p.setPen(QPen(c, 2.2))
+            # expanding halo, fading out (drawn first, behind the photo)
+            ease = 1 - (1 - self._pulse) ** 2
+            halo = QColor(t.live)
+            halo.setAlphaF(0.55 * (1 - self._pulse))
+            p.setPen(QPen(halo, 2.4))
             p.setBrush(Qt.NoBrush)
-            p.drawEllipse(QRectF(o - 2.5, o - 2.5, self._size + 5, self._size + 5))
-            c2 = QColor(t.live)
-            c2.setAlphaF(max(0.0, 0.6 * (1 - self._pulse)))
-            p.setPen(QPen(c2, 2))
-            grow = 2 + 3 * self._pulse
-            p.drawEllipse(QRectF(o - 2.5 - grow, o - 2.5 - grow, self._size + 5 + 2 * grow, self._size + 5 + 2 * grow))
-            # LIVE tag
-            r = QRectF(o + self._size / 2 - 15, o + self._size - 6, 30, 13)
-            p.setPen(Qt.NoPen)
+            rad = s / 2 + 3 + 5.5 * ease
+            p.drawEllipse(center, rad, rad)
+        p.drawPixmap(o, o, self._pm)
+        if self._live:
+            # solid ring with a gap between it and the photo
+            p.setPen(QPen(c, 2.4))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(center, s / 2 + 2.5, s / 2 + 2.5)
+            # LIVE tag, fully inside the widget
+            tw, th = max(28.0, s * 0.62), max(13.0, min(17.0, s * 0.27))
+            r = QRectF(center.x() - tw / 2, o + s - th / 2 + 1, tw, th)
+            p.setPen(QPen(QColor(T().surface), 1.6))
             p.setBrush(c)
-            p.drawRoundedRect(r, 4, 4)
+            p.drawRoundedRect(r, th / 2.6, th / 2.6)
             p.setPen(QColor("white"))
             f = QFont()
-            f.setPixelSize(8)
+            f.setPixelSize(int(th * 0.62))
             f.setBold(True)
+            f.setLetterSpacing(QFont.AbsoluteSpacing, 0.6)
             p.setFont(f)
             p.drawText(r, Qt.AlignCenter, "LIVE")
 
@@ -388,7 +398,7 @@ class Segmented(QFrame):
         self.group.setExclusive(True)
         self.buttons: dict[str, QPushButton] = {}
         for key, text in options:
-            b = button(text, kind="seg", checkable=True)
+            b = button(text.replace("&", "&&"), kind="seg", checkable=True)
             b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
             self.group.addButton(b)
             self.buttons[key] = b
@@ -431,6 +441,8 @@ class AreaChart(QWidget):
         self.setMinimumHeight(200)
         self.hover: int | None = None
         self.label = "Followers"
+        self.empty_text = "History builds up as checks run"
+        self.floor: float | None = None  # lowest value the axis may show (0 for counts)
 
     def set_points(self, pts: list[tuple[float, float]], label: str = "Followers") -> None:
         self.points = [(float(t), float(v)) for t, v in pts if v is not None]
@@ -476,12 +488,14 @@ class AreaChart(QWidget):
         p.setFont(f)
         if len(self.points) < 1:
             p.setPen(QColor(t.muted))
-            p.drawText(self.rect(), Qt.AlignCenter, "History builds up as checks run")
+            p.drawText(self.rect(), Qt.AlignCenter, self.empty_text)
             return
         vals = [v for _, v in self.points]
         vmin, vmax = min(vals), max(vals)
         pad = max(2.0, (vmax - vmin) * 0.15)
         vmin, vmax = vmin - pad, vmax + pad
+        if self.floor is not None:
+            vmin = max(self.floor, vmin)
         tmin, tmax = self.points[0][0], self.points[-1][0]
         # grid + y labels
         grid = QColor(t.border)

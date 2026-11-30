@@ -52,7 +52,7 @@ From then on you're alerted about new posts, lives, name, bio and avatar changes
 | Watch a live with chat, gifts and guests | **Live → pick a person**, or **Watch** on a notification |
 | Scroll someone's TikTok inside the app | **Browse** |
 | Record a live | **Record** in the viewer, or switch on auto-record (Settings → Live, or per account) |
-| Find a downloaded video | **Library**, or tray → **Open downloads** |
+| Find a downloaded video | **Accounts** → the account → **Posts & stories**, or tray → **Open downloads** |
 | Pause everything | Tray → **Pause monitoring** |
 | Silence alerts | Tray → **Do not disturb**, or set quiet hours |
 

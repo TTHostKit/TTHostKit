@@ -1,19 +1,31 @@
-"""Browse: a real TikTok web browser (Chromium via QtWebEngine) with a rail of
-your watched accounts. Sessions persist, so you can sign in here if you want."""
+"""Browse: a real TikTok browser (Chromium via QtWebEngine) with a rail of your
+watched accounts. Sessions persist, so you can sign in here if you want.
+
+Qt's web engine ships without H.264, the codec TikTok uses, so videos can't play
+inside the web page. Opening a video therefore plays it in a native player panel
+(Qt Multimedia + FFmpeg), and lives open in the in-app live viewer."""
 from __future__ import annotations
 
+import re
+import time
 import webbrowser
+from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar, QVBoxLayout,
-                               QWidget)
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar, QSlider,
+                               QVBoxLayout, QWidget)
 
-from ...logic import human_count
-from .. import icons, theme
-from ..widgets import Avatar, Card, Pill, SearchBox, Segmented, button, flatten, label, set_icon
+from ...logic import human_count, who
+from .. import theme
+from ..viewer import VideoSurface
+from ..widgets import Avatar, Card, Pill, SearchBox, button, flatten, label, set_icon
 from .base import Page
 
 HOME = "https://www.tiktok.com/"
+VIDEO_RE = re.compile(r"tiktok\.com/@([^/?#]+)/video/(\d+)")
+LIVE_RE = re.compile(r"tiktok\.com/@([^/?#]+)/live")
 _PROFILE = None
 
 
@@ -27,12 +39,153 @@ def web_profile(storage_dir: str):
         p.setCachePath(storage_dir + "/cache")
         p.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies)
         s = p.settings()
-        for attr in ("PlaybackRequiresUserGesture",):
-            if hasattr(QWebEngineSettings.WebAttribute, attr):
-                s.setAttribute(getattr(QWebEngineSettings.WebAttribute, attr), False)
+        s.setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
         s.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
         _PROFILE = p
     return _PROFILE
+
+
+def fmt_ms(ms: int) -> str:
+    s = max(0, int(ms // 1000))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+class PlayerPanel(QFrame):
+    """Native player for TikTok videos opened in Browse."""
+
+    def __init__(self, page: "BrowsePage"):
+        super().__init__()
+        self.page = page
+        self.setProperty("card", "true")
+        self.setFixedWidth(420)
+        self.url = ""
+        self.post_id = ""
+        self.handle = ""
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 12, 12, 12)
+        v.setSpacing(10)
+        top = QHBoxLayout()
+        self.title = label("", "h3")
+        self.title.setTextFormat(Qt.PlainText)
+        self.title.setWordWrap(True)
+        top.addWidget(self.title, 1)
+        close = button("", "x", "ghost", "Close player (Esc)")
+        close.clicked.connect(self.close_player)
+        top.addWidget(close)
+        v.addLayout(top)
+        self.video = VideoSurface()
+        self.video.setMinimumSize(260, 420)
+        self.video.set_message("")
+        v.addWidget(self.video, 1)
+        self.seek = QSlider(Qt.Horizontal)
+        self.seek.setRange(0, 0)
+        self.seek.sliderMoved.connect(lambda p: self.player.setPosition(p))
+        v.addWidget(self.seek)
+        ctl = QHBoxLayout()
+        ctl.setSpacing(6)
+        self.play_btn = button("", "pause", "ghost", "Play / pause (Space)")
+        self.play_btn.clicked.connect(self.toggle)
+        self.mute_btn = button("", "volume", "ghost", "Mute / unmute")
+        self.mute_btn.clicked.connect(self._mute)
+        self.time = label("0:00 / 0:00", "small")
+        ctl.addWidget(self.play_btn)
+        ctl.addWidget(self.mute_btn)
+        ctl.addWidget(self.time)
+        ctl.addStretch(1)
+        self.save_btn = button("Save", "download", "", "Save to your Library")
+        self.save_btn.clicked.connect(self._save)
+        ctl.addWidget(self.save_btn)
+        ext = button("", "external-link", "ghost", "Open in your web browser")
+        ext.clicked.connect(lambda: self.url and webbrowser.open(self.url))
+        ctl.addWidget(ext)
+        v.addLayout(ctl)
+        self.player = QMediaPlayer(self)
+        self.audio = QAudioOutput(self)
+        self.audio.setVolume(0.8)
+        self.player.setAudioOutput(self.audio)
+        self.player.setVideoSink(self.video.sink)
+        self.player.setLoops(QMediaPlayer.Infinite)
+        self.player.positionChanged.connect(self._pos)
+        self.player.durationChanged.connect(lambda d: self.seek.setRange(0, d))
+        self.player.playbackStateChanged.connect(self._state)
+        self.player.errorOccurred.connect(lambda _e, m: self.video.set_message(f"Can't play this video: {m}"))
+        self._req = 0
+        self.hide()
+
+    def open(self, url: str, handle: str, post_id: str):
+        if post_id == self.post_id and self.isVisible():
+            return
+        self.url, self.handle, self.post_id = url, handle, post_id
+        self._req += 1
+        req = self._req
+        a = self.page.db.account(handle=handle)
+        self.title.setText(who(a.get("nickname") if a else None, handle))
+        row = self.page.db.one("SELECT title, downloaded FROM posts WHERE id=?", (post_id,))
+        if row and row["title"]:
+            self.title.setText(self.title.text() + "  ·  " + flatten(row["title"])[:50] + ("…" if len(flatten(row["title"])) > 50 else ""))
+        self.save_btn.setVisible(bool(a) and not (row and row["downloaded"]))
+        self.player.stop()
+        self.video.clear()
+        self.video.set_message("Loading video…")
+        self.show()
+        fut = self.page.engine.submit(self.page.engine.playable_file(url, post_id))
+
+        def done(f):
+            try:
+                path = f.result()
+                err = None
+            except Exception as e:  # noqa: BLE001
+                path, err = None, str(e)
+            QTimer.singleShot(0, self, lambda: self._ready(req, path, err))
+        fut.add_done_callback(done)
+
+    def _ready(self, req: int, path: str | None, err: str | None):
+        if req != self._req or not self.isVisible():
+            return
+        if not path:
+            self.video.set_message("Couldn't load this video.\n" + (err or "")[:160])
+            return
+        self.video.set_message("")
+        self.player.setSource(QUrl.fromLocalFile(path))
+        self.player.play()
+
+    def toggle(self):
+        if self.player.playbackState() == QMediaPlayer.PlayingState:
+            self.player.pause()
+        else:
+            self.player.play()
+
+    def _state(self, st):
+        set_icon(self.play_btn, "pause" if st == QMediaPlayer.PlayingState else "play")
+
+    def _mute(self):
+        self.audio.setMuted(not self.audio.isMuted())
+        set_icon(self.mute_btn, "volume-x" if self.audio.isMuted() else "volume")
+
+    def _pos(self, p: int):
+        if not self.seek.isSliderDown():
+            self.seek.setValue(p)
+        self.time.setText(f"{fmt_ms(p)} / {fmt_ms(self.player.duration())}")
+
+    def _save(self):
+        a = self.page.db.account(handle=self.handle)
+        if not a:
+            return
+        if not self.page.db.one("SELECT 1 FROM posts WHERE account_id=? AND id=?", (a["id"], self.post_id)):
+            self.page.db.add_post(a["id"], {"id": self.post_id, "url": self.url, "created_ts": None}, baseline=True)
+        self.page.engine.download_post(a["id"], self.post_id)
+        self.save_btn.hide()
+        self.page.win.toast("Saving to your Library…")
+
+    def close_player(self):
+        self.player.stop()
+        self.player.setSource(QUrl())
+        self.post_id = ""
+        self.hide()
+
+    def pause(self):
+        if self.player.playbackState() == QMediaPlayer.PlayingState:
+            self.player.pause()
 
 
 class RailItem(QWidget):
@@ -51,6 +204,8 @@ class RailItem(QWidget):
         v.addWidget(n)
         v.addWidget(label(f"@{a['handle']}", "small"))
         h.addLayout(v, 1)
+        if a["is_live"]:
+            h.addWidget(Pill("LIVE", "live"))
 
 
 class BrowsePage(Page):
@@ -58,7 +213,6 @@ class BrowsePage(Page):
         super().__init__(win, "Browse", "TikTok, inside the app", scroll=False)
         self.view = None
         self.handle: str | None = None
-        self.mode = "profile"
         h = QHBoxLayout()
         h.setSpacing(16)
 
@@ -67,7 +221,8 @@ class BrowsePage(Page):
         self.search = SearchBox("Find account")
         self.search.textChanged.connect(self._fill_rail)
         rail.add(self.search)
-        home = button("TikTok home", "globe", "ghost")
+        home = button("  TikTok home", "globe", "ghost")
+        home.setStyleSheet("text-align: left; padding-left: 10px;")
         home.clicked.connect(lambda: self._open(None))
         rail.add(home)
         self.rail = QListWidget()
@@ -77,7 +232,6 @@ class BrowsePage(Page):
 
         right = QVBoxLayout()
         right.setSpacing(12)
-        # profile strip
         self.strip = Card(pad=14, spacing=6)
         sh = QHBoxLayout()
         sh.setSpacing(12)
@@ -100,16 +254,14 @@ class BrowsePage(Page):
         self.s_bio.setTextFormat(Qt.PlainText)
         sv.addWidget(self.s_bio)
         sh.addLayout(sv, 1)
-        self.tabs = Segmented([("profile", "Profile"), ("live", "Live")], "profile")
-        self.tabs.changed.connect(self._set_mode)
-        sh.addWidget(self.tabs)
-        self.watch_btn = button("Watch in app", "play", "live")
+        self.watch_btn = button("Watch live", "play", "live", "Open the live in the in-app viewer")
         self.watch_btn.clicked.connect(lambda: self.handle and self.win.watch(self.handle))
         sh.addWidget(self.watch_btn)
         self.strip.add(sh)
         right.addWidget(self.strip)
 
-        # browser card
+        content = QHBoxLayout()
+        content.setSpacing(12)
         bc = QFrame()
         bc.setProperty("card", "true")
         bv = QVBoxLayout(bc)
@@ -131,6 +283,10 @@ class BrowsePage(Page):
         ext.clicked.connect(lambda: self.view and webbrowser.open(self.view.url().toString()))
         bar.addWidget(ext)
         bv.addLayout(bar)
+        self.notice = QLabel()
+        self.notice.setWordWrap(True)
+        self.notice.hide()
+        bv.addWidget(self.notice)
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
         self.progress.setFixedHeight(2)
@@ -143,10 +299,15 @@ class BrowsePage(Page):
         self.placeholder.setAlignment(Qt.AlignCenter)
         self.placeholder.setProperty("role", "muted")
         self.host.addWidget(self.placeholder, 1)
-        right.addWidget(bc, 1)
+        content.addWidget(bc, 1)
+        self.player = PlayerPanel(self)
+        content.addWidget(self.player)
+        right.addLayout(content, 1)
         h.addLayout(right, 1)
         self.body.addLayout(h, 1)
         self._sig = None
+        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.player.close_player)
+        QShortcut(QKeySequence(Qt.Key_Space), self.player, activated=self.player.toggle)
 
     # -- browser ---------------------------------------------------------------
     def _ensure_view(self):
@@ -159,7 +320,7 @@ class BrowsePage(Page):
         page = QWebEnginePage(prof, self.view)
         self.view.setPage(page)
         page.fullScreenRequested.connect(lambda req: req.accept())
-        self.view.urlChanged.connect(lambda u: self.url.setText(u.toString()[:120]))
+        self.view.urlChanged.connect(self._url_changed)
         self.view.loadProgress.connect(self.progress.setValue)
         self.view.loadFinished.connect(lambda _ok: self.progress.setValue(0))
         self.b_back.clicked.connect(self.view.back)
@@ -168,40 +329,54 @@ class BrowsePage(Page):
         self.placeholder.hide()
         self.host.addWidget(self.view, 1)
 
+    def _url_changed(self, u: QUrl):
+        s = u.toString()
+        self.url.setText(s[:120])
+        m = VIDEO_RE.search(s)
+        if m:
+            # TikTok's web player can't decode H.264 here: play it natively
+            self.view.page().runJavaScript("document.querySelectorAll('video,audio').forEach(m=>{m.muted=true;m.pause()})")
+            self.player.open(s, m.group(1).lower(), m.group(2))
+        lm = LIVE_RE.search(s)
+        self._show_notice(bool(lm), lm.group(1) if lm else "")
+
+    def _show_notice(self, on: bool, handle: str = ""):
+        if not on:
+            self.notice.hide()
+            return
+        t = theme.current()
+        self.notice.setText(f"Live video can't play in this embedded browser. "
+                            f"<a href='watch:{handle}' style='color:{t.accent}'>Watch @{handle} in the live viewer →</a>")
+        self.notice.setStyleSheet(f"background: {t.warning_soft}; color: {t.text}; padding: 8px 14px;")
+        try:
+            self.notice.linkActivated.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+        self.notice.linkActivated.connect(lambda link: self.win.watch(link.split(":", 1)[1]))
+        self.notice.show()
+
     def _url(self) -> str:
-        if not self.handle:
-            return HOME
-        return f"https://www.tiktok.com/@{self.handle}" + ("/live" if self.mode == "live" else "")
+        return f"https://www.tiktok.com/@{self.handle}" if self.handle else HOME
 
     def _open(self, handle: str | None):
         self.handle = handle
-        self.mode = "profile"
-        self.tabs.set("profile")
         self._strip()
         self._ensure_view()
         self.view.setUrl(QUrl(self._url()))
 
     def open_url(self, url: str):
         """Open any tiktok.com URL (post, profile, live) in the in-app browser."""
-        import re
         m = re.search(r"tiktok\.com/@([^/?#]+)", url)
         self.handle = m.group(1).lower() if m and self.db.account(handle=m.group(1)) else None
-        self.mode = "live" if url.rstrip("/").endswith("/live") else "profile"
-        self.tabs.set(self.mode)
         self._strip()
         self._ensure_view()
         self.view.setUrl(QUrl(url))
 
     def open_handle(self, handle: str, mode: str = "profile"):
-        self._open(handle)
         if mode == "live":
-            self._set_mode("live")
-
-    def _set_mode(self, mode: str):
-        self.mode = mode
-        self.tabs.set(mode)
-        if self.view is not None and self.handle:
-            self.view.setUrl(QUrl(self._url()))
+            self.win.watch(handle)
+            return
+        self._open(handle)
 
     def _strip(self):
         a = self.db.account(handle=self.handle) if self.handle else None
@@ -251,11 +426,13 @@ class BrowsePage(Page):
                 self.strip.hide()
 
     def hideEvent(self, e):
-        # stop video/audio when the user leaves the page
+        # stop sound when the user leaves the page
+        self.player.pause()
         if self.view is not None:
             self.view.page().runJavaScript("document.querySelectorAll('video,audio').forEach(m=>m.pause())")
         super().hideEvent(e)
 
     def shutdown(self):
+        self.player.close_player()
         if self.view is not None:
             self.view.setUrl(QUrl("about:blank"))

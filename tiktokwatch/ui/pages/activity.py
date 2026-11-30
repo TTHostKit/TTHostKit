@@ -53,6 +53,25 @@ class ActivityPage(Page):
         self.limit = self.PAGE
         self._sig = None
 
+    def _fit(self):
+        """Wrapped labels only know their height once they know their width."""
+        width = max(300, self.list.viewport().width())
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            w = self.list.itemWidget(it)
+            if w is not None:
+                h = w.layout().totalHeightForWidth(width) if w.layout().hasHeightForWidth() else w.sizeHint().height()
+                it.setSizeHint(QSize(width, max(52, h)))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self._fit)
+
     def _more(self):
         self.limit += self.PAGE
         self.refresh()
@@ -91,11 +110,11 @@ class ActivityPage(Page):
             it = QListWidgetItem()
             it.setData(Qt.UserRole, e["url"])
             w = EventRow(dict(e))
-            it.setSizeHint(QSize(100, w.sizeHint().height()))
             if e["url"]:
                 it.setToolTip("Double-click to open " + e["url"])
             self.list.addItem(it)
             self.list.setItemWidget(it, w)
+        self._fit()
         self.list.verticalScrollBar().setValue(sb)
         self.empty.setVisible(not evs)
         self.list.setVisible(bool(evs))

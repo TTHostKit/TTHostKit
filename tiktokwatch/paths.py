@@ -61,6 +61,20 @@ def venv_script(name: str) -> Path:
     return exe
 
 
+def folder_stats(folders) -> tuple[int, int]:
+    """(file count, total bytes) under the given folders."""
+    n = size = 0
+    for root in folders:
+        for f in Path(root).rglob("*"):
+            try:
+                if f.is_file():
+                    n += 1
+                    size += f.stat().st_size
+            except OSError:
+                pass
+    return n, size
+
+
 class DataPaths:
     """All data folders, derived from the configured root and overrides."""
 
@@ -71,10 +85,20 @@ class DataPaths:
         self.downloads = Path(downloads) if downloads else self.root / "Downloads"
         self.recordings = Path(recordings) if recordings else self.root / "Recordings"
         self.chatlogs = Path(chatlogs) if chatlogs else self.root / "ChatLogs"
+        self.clips = self.root / "Clips"
+        self.exports = self.root / "Exports"
         self.cache = self.root / "Cache"
         self.avatars = self.cache / "avatars"
         self.logs = self.root / "Logs"
         self.log_file = self.logs / "tiktokwatch.log"
+
+    def account_folders(self, handle: str) -> list[Path]:
+        """Folders that hold one account's library (those that exist)."""
+        name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in handle).strip("._")[:80]
+        if not name:
+            return []
+        roots = (self.downloads, self.recordings, self.chatlogs, self.clips, self.exports)
+        return [r / name for r in roots if (r / name).is_dir()]
 
     def ensure(self) -> "DataPaths":
         for p in (self.root, self.downloads, self.recordings, self.chatlogs,

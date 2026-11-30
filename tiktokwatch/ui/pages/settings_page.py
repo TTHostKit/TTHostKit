@@ -36,7 +36,7 @@ def make_editor(f: Field, value, on_change):
         w = QDoubleSpinBox()
         w.setRange(f.min if f.min is not None else -1e9, f.max if f.max is not None else 1e9)
         w.setSingleStep(f.step or 0.5)
-        w.setDecimals(1)
+        w.setDecimals(max(1, len(f"{f.step or 0.5:.6f}".rstrip("0").split(".")[1])))
         w.setSuffix(f.suffix)
         w.setValue(float(value))
         w.setFixedWidth(130)
