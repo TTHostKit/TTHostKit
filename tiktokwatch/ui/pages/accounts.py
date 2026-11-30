@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 import webbrowser
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem,
                                QMessageBox, QPlainTextEdit, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
@@ -137,10 +137,10 @@ class OverridesDialog(QDialog):
         self.event_rows: dict = {}
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 18)
-        root.setSpacing(16)
+        root.setSpacing(10)
 
         hdr = QHBoxLayout()
-        hdr.setSpacing(14)
+        hdr.setSpacing(10)
         av = Avatar(48)
         av.set(account.get("avatar_path"), account["handle"], bool(account.get("is_live")),
                account.get("nickname") or account["handle"])
@@ -160,7 +160,7 @@ class OverridesDialog(QDialog):
         root.addLayout(hdr)
 
         body = QHBoxLayout()
-        body.setSpacing(16)
+        body.setSpacing(10)
         self.nav = QListWidget()
         self.nav.setFixedWidth(220)
         self.nav.setIconSize(QSize(18, 18))
@@ -317,7 +317,7 @@ class AccountsPage(Page):
         self.detail = QWidget()
         self.dv = QVBoxLayout(self.detail)
         self.dv.setContentsMargins(0, 0, 4, 0)
-        self.dv.setSpacing(16)
+        self.dv.setSpacing(10)
         self.detail_scroll.setWidget(self.detail)
         split.addWidget(self.detail_scroll)
         split.setSizes([330, 800])
@@ -334,8 +334,8 @@ class AccountsPage(Page):
     def _build_detail(self):
         hero = Card(pad=22)
         top = QHBoxLayout()
-        top.setSpacing(16)
-        self.d_avatar = Avatar(76)
+        top.setSpacing(10)
+        self.d_avatar = Avatar(56)
         top.addWidget(self.d_avatar, 0, Qt.AlignTop)
         nv = QVBoxLayout()
         nv.setSpacing(3)
@@ -355,7 +355,7 @@ class AccountsPage(Page):
         top.addLayout(nv, 1)
         hero.add(top)
         stats = QHBoxLayout()
-        stats.setSpacing(36)
+        stats.setSpacing(26)
         self.st = {k: StatBlock(c) for k, c in (("followers", "Followers"), ("following", "Following"),
                                                  ("hearts", "Likes"), ("videos", "Posts"))}
         for w in self.st.values():
@@ -411,7 +411,7 @@ class AccountsPage(Page):
         self.range.changed.connect(lambda _k: self._fill_chart())
         cc.add(CardHeader("Follower history", "trending-up", "", [self.range]))
         self.chart = AreaChart()
-        self.chart.setMinimumHeight(220)
+        self.chart.setMinimumHeight(170)
         cc.add(self.chart)
         self.dv.addWidget(cc)
 
@@ -425,10 +425,9 @@ class AccountsPage(Page):
         pc.add(self.posts_box)
         self.dv.addWidget(pc)
         self.library = LibraryPanel(self.win)
-        self.library.setMinimumHeight(640)
+        self.library.setMinimumHeight(520)
         self.dv.addWidget(self.library, 10)
         self.relations = RelationsPanel(self.win)
-        self.relations.setMinimumHeight(640)
         self.dv.addWidget(self.relations, 10)
         self.dv.addStretch(1)
         self.detail_empty = EmptyState("user", "Select an account", "Pick an account on the left to see its details.")
@@ -454,6 +453,23 @@ class AccountsPage(Page):
             self.relations.show_section(key, self.selected)
         elif has and key != "overview":
             self.library.show_section(key, self.selected)
+        if has and key != "overview":
+            QTimer.singleShot(0, self._focus_section)
+
+    def _focus_section(self) -> None:
+        """Bring the tabs to the top of the pane and size the list to the room below them, so a
+        long list (followers, posts) and its own scroll bar are on screen together."""
+        try:
+            room = self.detail_scroll.viewport().height() - self.section_row.height() - self.dv.spacing() - 8
+            self.relations.set_room(room)
+            if self.section.value() != "overview":
+                self.detail_scroll.verticalScrollBar().setValue(max(0, self.section_row.y() - 4))
+        except RuntimeError:
+            pass
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        QTimer.singleShot(0, self._focus_section)
 
     def _acc(self):
         return self.db.account(self.selected) if self.selected else None

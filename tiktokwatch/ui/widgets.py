@@ -71,6 +71,9 @@ class Card(QFrame):
     def __init__(self, parent=None, pad: int = 18, spacing: int = 12, flat: bool = False, shadow: bool = False):
         super().__init__(parent)
         self.setProperty("card", "flat" if flat else "true")
+        # compact density: every card in the app is tighter by the same proportion
+        pad = max(8, round(pad * 0.7))
+        spacing = max(4, round(spacing * 0.75))
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(pad, pad, pad, pad)
         self.lay.setSpacing(spacing)
@@ -350,12 +353,12 @@ class StatCard(Card):
         col = {"accent": t.accent, "live": t.live, "success": t.success, "warning": t.warning, "info": t.info}[tone]
         top = QHBoxLayout()
         chip = QLabel()
-        chip.setFixedSize(32, 32)
+        chip.setFixedSize(26, 26)
         chip.setAlignment(Qt.AlignCenter)
         soft = QColor(col)
         soft.setAlpha(40)
         chip.setStyleSheet(f"background: rgba({soft.red()},{soft.green()},{soft.blue()},{soft.alpha()}); border-radius: 9px;")
-        chip.setPixmap(icons.pixmap(icon, col, 17))
+        chip.setPixmap(icons.pixmap(icon, col, 15))
         top.addWidget(chip)
         top.addStretch(1)
         self.trend = label("", "small")
@@ -365,7 +368,7 @@ class StatCard(Card):
         self.add(self.value)
         self.caption = label(title, "statlabel")
         self.add(self.caption)
-        self.setMinimumHeight(118)
+        self.setMinimumHeight(84)
 
     def set(self, value, trend: str = "") -> None:
         self.value.setText(str(value))
@@ -573,7 +576,8 @@ class Segmented(QFrame):
         for k, b in self.buttons.items():
             fm = b.fontMetrics()
             text = self._full[k] if (not compact or b.isChecked()) else ""
-            total += 34 + (fm.horizontalAdvance(text) + 12 if text else 8)
+            icon = 0 if b.icon().isNull() else 22
+            total += 22 + icon + (fm.horizontalAdvance(text) + 8 if text else 0)
         return total
 
     def sizeHint(self) -> QSize:

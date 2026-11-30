@@ -64,7 +64,7 @@ class FitTable(QTableWidget):
             self.fit_columns()  # start again from full-width columns: a wider card gives the room back
 
 
-def make_table(headers: list[str], stretch: int = 0, row_h: int = 36) -> QTableWidget:
+def make_table(headers: list[str], stretch: int = 0, row_h: int = 30) -> QTableWidget:
     t = FitTable(0, len(headers))
     t.stretch_col = stretch
     t.setTextElideMode(Qt.ElideRight)
@@ -227,7 +227,7 @@ class InsightsPage(Page):
         w = QWidget()
         h = QBoxLayout(QBoxLayout.LeftToRight, w)
         h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(16)
+        h.setSpacing(10)
         Reflow(w, h, 860)  # the broadcast list moves above the report when the window is narrow
         lc = Card(pad=12)
         lc.add(CardHeader("Broadcasts", "radio"))
@@ -242,7 +242,7 @@ class InsightsPage(Page):
         h.addWidget(lc, 0, Qt.AlignTop)
 
         right = QVBoxLayout()
-        right.setSpacing(16)
+        right.setSpacing(10)
         head = QHBoxLayout()
         tv = QVBoxLayout()
         tv.setSpacing(2)
@@ -272,7 +272,7 @@ class InsightsPage(Page):
         head.addWidget(self.export_btn, 0, Qt.AlignTop)
         right.addLayout(head)
 
-        g = TileLayout(min_width=165, spacing=12, max_cols=3)
+        g = TileLayout(min_width=165, spacing=10, max_cols=3)
         self.kpi: dict[str, StatCard] = {}
         for i, (key, icon, title, tone) in enumerate((
                 ("duration", "clock", "Time live", "accent"), ("viewers", "eye", "Peak viewers", "info"),
@@ -297,7 +297,7 @@ class InsightsPage(Page):
         hc.add(CardHeader("Highlights", "sparkles", "Moments worth clipping, found from chat, gifts and viewers"))
         self.rec_lbl = label("", "small", wrap=True)
         hc.add(self.rec_lbl)
-        self.hl = make_table(["Time", "Moment", "Detail", ""], stretch=2, row_h=46)
+        self.hl = make_table(["Time", "Moment", "Detail", ""], stretch=2, row_h=32)
         self.hl.horizontalHeader().setSectionResizeMode(3, QHeaderView.Fixed)
         self.hl.setColumnWidth(3, 96)
         self.hl.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -308,7 +308,7 @@ class InsightsPage(Page):
         hc.add(self.hl_empty)
         right.addWidget(hc)
 
-        two_host, two = reflow_row(need=560, spacing=16)
+        two_host, two = reflow_row(need=560, spacing=10)
         gc = Card()
         gc.add(CardHeader("Top gifters", "gift"))
         self.gifters = make_table(["Viewer", "Diamonds", "Gifts"])
@@ -334,7 +334,7 @@ class InsightsPage(Page):
         self.sup_head = CardHeader("Supporters", "heart", "Everyone who gifted or chatted, across every broadcast",
                                    [self.sup_search, ex])
         c.add(self.sup_head)
-        self.sup = make_table(["Viewer", "Diamonds", "Est. value", "Gifts", "Comments", "Lives", "Last seen"], row_h=38)
+        self.sup = make_table(["Viewer", "Diamonds", "Est. value", "Gifts", "Comments", "Lives", "Last seen"], row_h=32)
         self.sup.setMinimumHeight(360)
         self.sup.setToolTip("Double-click a viewer for their full history and your private note")
         self.sup.cellDoubleClicked.connect(lambda r, _c: self._open_shown_supporter(r))
@@ -344,7 +344,7 @@ class InsightsPage(Page):
         w = QWidget()
         self.sup_box = QVBoxLayout(w)
         self.sup_box.setContentsMargins(0, 0, 0, 0)
-        self.sup_box.setSpacing(16)
+        self.sup_box.setSpacing(10)
         self.quiet_holder = QVBoxLayout()
         self.sup_box.addLayout(self.quiet_holder)
         self.sup_box.addWidget(c, 1)
@@ -487,7 +487,7 @@ class InsightsPage(Page):
             cb.setEnabled(self._rec_for(h) is not None)
             cb.clicked.connect(lambda _=False, hh=h: self._clip(hh))
             self.hl.setCellWidget(r, 3, cb)
-        self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * 46 + 6)
+        self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * 38 + 6)
         self.hl.setVisible(bool(hl))
         self.hl_empty.setVisible(not hl)
         fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"][:10]],

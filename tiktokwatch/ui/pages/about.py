@@ -46,7 +46,7 @@ class AboutPage(Page):
         super().__init__(win, "About", "")
         hero = Card(pad=26)
         h = QHBoxLayout()
-        h.setSpacing(22)
+        h.setSpacing(10)
         logo = QLabel()
         pm = QPixmap(str(paths.APP_PNG)).scaled(192, 192, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         pm.setDevicePixelRatio(2)
@@ -104,7 +104,7 @@ class AboutPage(Page):
         self.body.addWidget(hero)
 
         row = QHBoxLayout()
-        row.setSpacing(16)
+        row.setSpacing(10)
         comp = Card()
         comp.add(CardHeader("Components", "sliders"))
         self.comp_grid = QGridLayout()

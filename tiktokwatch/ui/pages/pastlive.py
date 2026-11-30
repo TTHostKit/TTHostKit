@@ -30,7 +30,7 @@ def column() -> tuple[QWidget, QVBoxLayout]:
     w = QWidget()
     v = QVBoxLayout(w)
     v.setContentsMargins(0, 0, 6, 0)
-    v.setSpacing(14)
+    v.setSpacing(10)
     return w, v
 
 
@@ -88,7 +88,7 @@ class BroadcastView(QWidget):
         rate = float(self.page.settings.get("insights.diamond_value"))
         sym = str(self.page.settings.get("insights.currency") or "$")
         w, v = column()
-        tiles = TileLayout(min_width=165, spacing=12, max_cols=3)
+        tiles = TileLayout(min_width=165, spacing=10, max_cols=3)
         peak = a.get("peak_viewers") or b.get("peak_viewers") or 0
         for icon, cap, tone, val, trend in (
                 ("clock", "Time live", "accent", ins.clock(a["duration"]), ""),
@@ -108,7 +108,7 @@ class BroadcastView(QWidget):
         self.metric.changed.connect(lambda _k: self._draw())
         cc.add(CardHeader("Minute by minute", "activity", "", [self.metric]))
         self.chart = AreaChart()
-        self.chart.setMinimumHeight(220)
+        self.chart.setMinimumHeight(170)
         self.chart.floor = 0
         cc.add(self.chart)
         v.addWidget(cc)

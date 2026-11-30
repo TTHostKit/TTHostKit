@@ -59,7 +59,7 @@ class DashboardPage(Page):
         self.check_btn.clicked.connect(lambda: (self.engine.check_now(), self.win.toast("Checking all accounts…")))
         add.clicked.connect(lambda: (self.win.go("accounts"), self.win.page("accounts").add_dialog()))
 
-        grid = TileLayout(min_width=170, spacing=14, max_cols=4)  # 4 across, 2 x 2 when narrow
+        grid = TileLayout(min_width=170, spacing=10, max_cols=4)  # 4 across, 2 x 2 when narrow
         self.s_acc = StatCard("users", "Accounts watched", "accent")
         self.s_live = StatCard("radio", "Live right now", "live")
         self.s_posts = StatCard("film", "New posts · 7 days", "info")
@@ -68,9 +68,9 @@ class DashboardPage(Page):
             grid.addWidget(c)
         self.body.addLayout(grid)
 
-        cols_host, cols = reflow_row(need=820, spacing=16)  # side by side, stacked when narrow
+        cols_host, cols = reflow_row(need=820, spacing=10)  # side by side, stacked when narrow
         left = QVBoxLayout()
-        left.setSpacing(16)
+        left.setSpacing(10)
         self.live_card = Card()
         self.live_card.add(CardHeader("Live now", "radio"))
         self.live_box = QVBoxLayout()
@@ -88,7 +88,7 @@ class DashboardPage(Page):
         self.chart_delta = label("", "muted")
         self.chart_card.add(self.chart_delta)
         self.chart = AreaChart()
-        self.chart.setMinimumHeight(240)
+        self.chart.setMinimumHeight(180)
         self.chart_card.add(self.chart, 1)
         left.addWidget(self.chart_card, 1)
         cols.addLayout(left, 3)

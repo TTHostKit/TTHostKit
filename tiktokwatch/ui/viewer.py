@@ -108,7 +108,7 @@ class LiveViewer(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(14)
+        root.setSpacing(10)
         # header
         hdr = Card(pad=14)
         hh = QHBoxLayout()

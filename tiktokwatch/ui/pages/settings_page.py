@@ -174,7 +174,7 @@ class SettingsPage(Page):
         self._save_timer.timeout.connect(self._save)
 
         h = QHBoxLayout()
-        h.setSpacing(18)
+        h.setSpacing(12)
         self.nav = QListWidget()
         self.nav.setFixedWidth(210)
         self.nav.setIconSize(QSize(18, 18))
@@ -246,8 +246,8 @@ class SettingsPage(Page):
     def _row(self, f: Field, idx: int) -> QWidget:
         w = QWidget()
         h = QHBoxLayout(w)
-        h.setContentsMargins(14, 7, 14, 7)
-        h.setSpacing(16)
+        h.setContentsMargins(12, 4, 12, 4)
+        h.setSpacing(10)
         tv = QVBoxLayout()
         tv.setSpacing(1)
         tl = QHBoxLayout()
@@ -377,7 +377,7 @@ class SettingsPage(Page):
         c.add(CardHeader("Phone notifications", "smartphone",
                          "Free push via ntfy.sh - install the ntfy app, then scan this code."))
         h = QHBoxLayout()
-        h.setSpacing(22)
+        h.setSpacing(10)
         self.qr = QLabel()
         self.qr.setFixedSize(176, 176)
         self.qr.setStyleSheet("background: white; border-radius: 12px; padding: 8px;")

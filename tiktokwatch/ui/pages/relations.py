@@ -10,7 +10,7 @@ from ...logic import human_ago, human_count
 from ..widgets import Card, FlowLayout, SearchBox, Segmented, button, flatten, label
 
 SHOWN = 5000  # rows held at once; search reaches the whole cache
-ROW_H = 36
+ROW_H = 30
 VISIBLE = 14  # rows shown before the list scrolls inside its card
 
 
@@ -92,12 +92,14 @@ class RelationsPanel(QWidget):
         self.account_id: int | None = None
         self.kind = "followers"
         self._sig = None
+        self._room = 0
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(12)
         self.summary = label("", "small", wrap=True)
         v.addWidget(self.summary)
         bar = FlowLayout(spacing=10)
+        self._bar = bar
         self.view = Segmented([("current", "Current"), ("gone", "No longer listed")], "current")
         self.view.changed.connect(lambda _k: self.refresh(force=True))
         bar.addWidget(self.view)
@@ -186,9 +188,19 @@ class RelationsPanel(QWidget):
         if handle.startswith("@"):
             self.win.open_url("https://www.tiktok.com/" + handle)
 
+    def set_room(self, height: int) -> None:
+        """How much height the page can give this panel. The table is sized to fit inside it,
+        so the list and its scroll bar are always on screen together."""
+        if height != self._room:
+            self._room = height
+            self._fit_height(self.model.rowCount())
+
     def _fit_height(self, n: int) -> None:
-        """As tall as its rows up to VISIBLE of them; beyond that it scrolls inside the card."""
-        h = self.table.horizontalHeader().height() + min(n, VISIBLE) * ROW_H + 2 * self.table.frameWidth() + 2
+        """As tall as its rows, but never taller than the room on screen; then it scrolls inside."""
+        hdr = self.table.horizontalHeader().height() + 2 * self.table.frameWidth() + 2
+        chrome = self.summary.sizeHint().height() + self._bar.heightForWidth(max(200, self.width())) + 52
+        fit = max(5, (self._room - chrome - hdr) // ROW_H) if self._room else VISIBLE
+        h = hdr + min(n, fit) * ROW_H
         if self.table.height() != h:
             self.table.setFixedHeight(h)
 

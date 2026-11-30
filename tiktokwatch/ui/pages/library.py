@@ -232,7 +232,7 @@ class LibraryPanel(QWidget):
         self.rec.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.rec.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.rec.setShowGrid(False)
-        self.rec.verticalHeader().setDefaultSectionSize(34)
+        self.rec.verticalHeader().setDefaultSectionSize(28)
         self.rec.cellDoubleClicked.connect(lambda r, _c: self._replay_rec(self.rec.item(r, 0).data(Qt.UserRole)))
         self.rec.setContextMenuPolicy(Qt.CustomContextMenu)
         self.rec.customContextMenuRequested.connect(self._rec_menu)

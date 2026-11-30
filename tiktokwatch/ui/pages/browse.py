@@ -215,7 +215,7 @@ class BrowsePage(Page):
         self.handle: str | None = None
         self._load_failed = False
         h = QHBoxLayout()
-        h.setSpacing(16)
+        h.setSpacing(10)
 
         rail = Card(pad=10, spacing=8)
         rail.setFixedWidth(270)

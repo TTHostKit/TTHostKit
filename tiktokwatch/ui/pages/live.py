@@ -217,7 +217,7 @@ class LivePage(Page):
                          [self.search], scroll=False)
         self.search.textChanged.connect(lambda _t: self.refresh(force=True))
         h = QHBoxLayout()
-        h.setSpacing(16)
+        h.setSpacing(10)
         lc = Card(pad=10, spacing=6)
         self.people = QListWidget()
         self.people.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)

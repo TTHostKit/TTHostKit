@@ -552,7 +552,16 @@ class Engine(QObject):
                 log.info("@%s keeps their %s list private", acc["handle"], kind)
                 continue
             self.db.x("DELETE FROM meta WHERE key=?", (flag,))
-            removed = self.db.merge_relations(acc["id"], kind, users, complete)[1]
+            # TikTok often hands out only part of a big list, and a different part each time. Unless
+            # the read covers (nearly) everyone the profile counts, nobody can be called "gone".
+            claimed = acc.get(kind)
+            whole = complete and (not isinstance(claimed, int) or len(users) >= claimed * 0.97 - 5)
+            if complete and not whole:
+                log.info("@%s %s list: TikTok gave %d of %d, so nobody is marked as gone", acc["handle"], kind,
+                         len(users), claimed)
+                self.db.x("UPDATE relations SET gone_ts=NULL WHERE account_id=? AND kind=? AND gone_ts IS NOT NULL",
+                          (acc["id"], kind))  # undo marks made by earlier partial reads
+            removed = self.db.merge_relations(acc["id"], kind, users, whole)[1]
             added = got["new"]
             log.info("@%s %s list: %d read, %d new, %d gone%s", acc["handle"], kind, len(users), added, removed,
                      "" if complete else f" (stopped at the cap of {cap})")
