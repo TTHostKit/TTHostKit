@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
-from ... import APP_NAME, __version__, paths
+from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, __version__, paths
 from ..widgets import Card, CardHeader, button, hsep, label
 from .base import Page
 
@@ -55,7 +55,15 @@ class AboutPage(Page):
         v = QVBoxLayout()
         v.setSpacing(4)
         v.addWidget(label(APP_NAME, "title"))
-        v.addWidget(label(f"Version {__version__}", "muted"))
+        by = QHBoxLayout()
+        by.setSpacing(8)
+        by.addWidget(label(f"{BYLINE} · Version {__version__}", "muted"))
+        follow = button(f"@{AUTHOR_HANDLE}", "user", "ghost", f"{AUTHOR} on TikTok")
+        follow.clicked.connect(lambda: self.win.browse(AUTHOR_HANDLE) if self.db.account(handle=AUTHOR_HANDLE)
+                               else self.win.open_url(f"https://www.tiktok.com/@{AUTHOR_HANDLE}"))
+        by.addWidget(follow)
+        by.addStretch(1)
+        v.addLayout(by)
         v.addSpacing(6)
         v.addWidget(label("Watches public TikTok accounts from your tray. No login needed.", "", wrap=True))
         bh = QHBoxLayout()

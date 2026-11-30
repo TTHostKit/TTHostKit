@@ -110,7 +110,7 @@ class AccountRow(QWidget):
             sub += f" · {human_count(a['followers'])} followers"
         v.addWidget(label(sub, "small"))
         h.addLayout(v, 1)
-        if history:
+        if history and len({v for v in history if v is not None}) > 1:  # flat lines say nothing; give the name room
             sp = Sparkline()
             sp.set(history)
             h.addWidget(sp)

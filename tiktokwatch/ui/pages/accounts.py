@@ -4,12 +4,13 @@ import time
 import webbrowser
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem,
                                QMessageBox, QPlainTextEdit, QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from ...logic import human_ago, human_count, parse_handles
 from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
+from .. import theme
 from ..widgets import (AreaChart, Avatar, Card, CardHeader, EmptyState, Pill, SearchBox, Segmented, Toggle, button,
                        flatten, hsep, label)
 from ... import paths
@@ -35,7 +36,7 @@ class AddDialog(QDialog):
         v.addWidget(self.edit)
         bb = QDialogButtonBox()
         ok = button("Add", "plus", "primary")
-        cancel = button("Cancel", kind="ghost")
+        cancel = button("Cancel", "x", "ghost")
         bb.addButton(ok, QDialogButtonBox.AcceptRole)
         bb.addButton(cancel, QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.accept)
@@ -46,54 +47,224 @@ class AddDialog(QDialog):
         return parse_handles(self.edit.toPlainText())
 
 
+OV_GROUPS = [  # (id, title, icon, key prefixes)
+    ("monitor", "Monitoring", "activity", ("monitor.",)),
+    ("live", "Live & recording", "radio", ("live.",)),
+    ("people", "Guests & audience", "users", ("guests.", "audience.")),
+    ("posts", "Posts", "film", ("posts.",)),
+    ("notify", "Notifications", "bell", ("notify.",)),
+]
+OV_ICONS = {
+    "monitor.profile_interval": "user", "monitor.posts_interval": "film", "monitor.live_interval": "radio",
+    "monitor.follower_milestone": "trending-up", "live.auto_connect": "message", "live.auto_open": "play",
+    "live.auto_record": "record", "live.save_chat": "message", "guests.detect": "users", "posts.enabled": "film",
+    "posts.auto_download": "download", "posts.download_baseline": "library",
+    "monitor.stories_interval": "clock", "monitor.relations_interval": "users", "live.keywords": "search",
+    "relations.enabled": "users", "relations.followers": "user-plus",
+}
+
+
+def _fmt_value(f, v) -> str:
+    if f.type == "bool":
+        return "On" if v else "Off"
+    if f.type == "choice":
+        return dict(f.choices).get(v, str(v))
+    if f.type == "int" and f.suffix.strip() == "s":
+        v = int(v)
+        return f"{v // 3600} h {v % 3600 // 60} min".replace(" 0 min", "") if v >= 3600 else (
+            f"{v // 60} min" if v >= 60 and v % 60 == 0 else f"{v} s")
+    return f"{v}{f.suffix}"
+
+
+class OverrideRow(QFrame):
+    """One setting: icon, name, the global default, a Custom switch and the editor."""
+
+    def __init__(self, f, value, overridden: bool, global_value, on_change):
+        super().__init__()
+        from ..rows import IconChip
+        from .settings_page import make_editor
+        self.setProperty("card", "flat")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(12, 10, 12, 10)
+        h.setSpacing(12)
+        h.addWidget(IconChip(OV_ICONS.get(f.key, "sliders"), "accent", 32))
+        tv = QVBoxLayout()
+        tv.setSpacing(1)
+        tv.addWidget(label(f.label, "h3"))
+        self.default = label(f"Default: {_fmt_value(f, global_value)}", "small")
+        tv.addWidget(self.default)
+        h.addLayout(tv, 1)
+        self.editor, self.getter = make_editor(f, value, on_change)
+        h.addWidget(self.editor, 0, Qt.AlignVCenter)
+        sep = QFrame()
+        sep.setFixedSize(1, 28)
+        sep.setStyleSheet(f"background: {theme.current().border_strong};")
+        h.addWidget(sep)
+        cv = QVBoxLayout()
+        cv.setSpacing(2)
+        self.custom = Toggle(overridden)
+        self.custom.setToolTip("Give this account its own value")
+        cl = label("Custom", "small")
+        cl.setAlignment(Qt.AlignHCenter)
+        cv.addWidget(self.custom, 0, Qt.AlignHCenter)
+        cv.addWidget(cl)
+        h.addLayout(cv)
+        self.custom.toggled.connect(self._sync)
+        self.custom.toggled.connect(lambda _v: on_change())
+        self._sync(overridden)
+
+    def _sync(self, on: bool):
+        self.editor.setEnabled(on)
+        self.setStyleSheet("" if on else "QFrame[card=\"flat\"] { background: transparent; }")
+
+
 class OverridesDialog(QDialog):
     """Per-account overrides, generated from schema fields marked per_account."""
 
     def __init__(self, parent, settings, account: dict):
         super().__init__(parent)
-        from .settings_page import make_editor
+        from PySide6.QtWidgets import QStackedWidget
+        from ...logic import who
+        from ...settings_schema import EVENT_KINDS
+        from ..rows import EVENT_STYLE, IconChip
+        from .. import icons
         self.settings = settings
-        self.setWindowTitle(f"Overrides for @{account['handle']}")
-        self.resize(640, 640)
-        v = QVBoxLayout(self)
-        v.setContentsMargins(22, 20, 22, 18)
-        v.setSpacing(10)
-        v.addWidget(label(f"Overrides for @{account['handle']}", "h2"))
-        v.addWidget(label("Switch on a row to give this account its own value. Rows left off follow the global "
-                          "setting shown.", "muted", wrap=True))
-        sa = QScrollArea()
-        sa.setWidgetResizable(True)
-        inner = QWidget()
-        g = QGridLayout(inner)
-        g.setHorizontalSpacing(14)
-        g.setVerticalSpacing(8)
-        self.rows = {}
+        t = theme.current()
+        self.setWindowTitle(f"Overrides · {who(account.get('nickname'), account['handle'])}")
+        self.resize(900, 680)
         ov = account.get("overrides") or {}
-        r = 0
-        for key in PER_ACCOUNT_KEYS:
-            f = FIELDS[key]
-            on = Toggle(key in ov)
-            ed, getter = make_editor(f, ov.get(key, settings.get(key)), lambda *_: None)
-            ed.setEnabled(key in ov)
-            on.toggled.connect(ed.setEnabled)
-            g.addWidget(on, r, 0)
-            g.addWidget(label(f.label), r, 1)
-            g.addWidget(ed, r, 2, Qt.AlignRight)
-            self.rows[key] = (on, getter)
-            r += 1
-        g.setColumnStretch(1, 1)
-        sa.setWidget(inner)
-        v.addWidget(sa, 1)
-        bb = QDialogButtonBox()
-        ok = button("Save", "check", "primary")
-        bb.addButton(ok, QDialogButtonBox.AcceptRole)
-        bb.addButton(button("Cancel", kind="ghost"), QDialogButtonBox.RejectRole)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        v.addWidget(bb)
+        self.rows: dict = {}
+        self.event_rows: dict = {}
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 20, 24, 18)
+        root.setSpacing(16)
+
+        hdr = QHBoxLayout()
+        hdr.setSpacing(14)
+        av = Avatar(48)
+        av.set(account.get("avatar_path"), account["handle"], bool(account.get("is_live")),
+               account.get("nickname") or account["handle"])
+        hdr.addWidget(av)
+        hv = QVBoxLayout()
+        hv.setSpacing(2)
+        title = label(f"Overrides for {flatten(account.get('nickname') or account['handle'])}", "h2")
+        title.setTextFormat(Qt.PlainText)
+        hv.addWidget(title)
+        hv.addWidget(label(f"@{account['handle']} · settings switched to Custom apply to this account only", "small"))
+        hdr.addLayout(hv, 1)
+        self.count = Pill("", "accent")
+        hdr.addWidget(self.count, 0, Qt.AlignVCenter)
+        reset = button("Reset all", "rotate-ccw", "ghost", "Turn every override off")
+        reset.clicked.connect(self._reset)
+        hdr.addWidget(reset)
+        root.addLayout(hdr)
+
+        body = QHBoxLayout()
+        body.setSpacing(16)
+        self.nav = QListWidget()
+        self.nav.setFixedWidth(220)
+        self.nav.setIconSize(QSize(18, 18))
+        body.addWidget(self.nav)
+        self.stack = QStackedWidget()
+        body.addWidget(self.stack, 1)
+        root.addLayout(body, 1)
+
+        for gid, gtitle, gicon, prefixes in OV_GROUPS:
+            keys = [k for k in PER_ACCOUNT_KEYS if k.startswith(prefixes)]
+            if not keys:
+                continue
+            it = QListWidgetItem(icons.icon(gicon, t.text2, 18), "  " + gtitle)
+            it.setSizeHint(QSize(200, 42))
+            it.setData(Qt.UserRole, (gtitle, keys))
+            self.nav.addItem(it)
+            sa = QScrollArea()
+            sa.setWidgetResizable(True)
+            sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            inner = QWidget()
+            v = QVBoxLayout(inner)
+            v.setContentsMargins(0, 0, 6, 0)
+            v.setSpacing(8)
+            v.addWidget(label(gtitle, "h2"))
+            if gid == "notify":
+                v.addWidget(label("Switch an event to Custom to change how this account notifies you.", "small",
+                                  wrap=True))
+                grid = QGridLayout()
+                grid.setHorizontalSpacing(18)
+                grid.setVerticalSpacing(6)
+                for c, txt in enumerate(("", "Event", "Toast", "Phone", "Custom")):
+                    if txt:
+                        grid.addWidget(label(txt, "small"), 0, c, Qt.AlignLeft if c == 1 else Qt.AlignCenter)
+                for r, (kind, lab) in enumerate(EVENT_KINDS, start=1):
+                    kt, kn = f"notify.ev.{kind}.toast", f"notify.ev.{kind}.ntfy"
+                    if kt not in PER_ACCOUNT_KEYS:
+                        continue
+                    ic, tone, _c = EVENT_STYLE.get(kind, ("bell", "neutral", ""))
+                    grid.addWidget(IconChip(ic, tone, 30), r, 0)
+                    grid.addWidget(label(lab), r, 1)
+                    tg = Toggle(bool(ov.get(kt, settings.get(kt))))
+                    ng = Toggle(bool(ov.get(kn, settings.get(kn))))
+                    cu = Toggle(kt in ov or kn in ov)
+                    for w in (tg, ng):
+                        w.setEnabled(cu.isChecked())
+                        cu.toggled.connect(w.setEnabled)
+                        w.toggled.connect(lambda _v: self._update_counts())
+                    cu.toggled.connect(lambda _v: self._update_counts())
+                    grid.addWidget(tg, r, 2, Qt.AlignCenter)
+                    grid.addWidget(ng, r, 3, Qt.AlignCenter)
+                    grid.addWidget(cu, r, 4, Qt.AlignCenter)
+                    self.event_rows[kind] = (cu, tg, ng)
+                grid.setColumnStretch(1, 1)
+                card = Card(pad=14)
+                card.add(grid)
+                v.addWidget(card)
+            else:
+                for k in keys:
+                    f = FIELDS[k]
+                    row = OverrideRow(f, ov.get(k, settings.get(k)), k in ov, settings.get(k), self._update_counts)
+                    self.rows[k] = row
+                    v.addWidget(row)
+            v.addStretch(1)
+            sa.setWidget(inner)
+            self.stack.addWidget(sa)
+        self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.nav.setCurrentRow(0)
+
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        cancel = button("Cancel", "x", "ghost")
+        cancel.clicked.connect(self.reject)
+        ok = button("Save overrides", "check", "primary")
+        ok.clicked.connect(self.accept)
+        ok.setDefault(True)
+        bb.addWidget(cancel)
+        bb.addWidget(ok)
+        root.addLayout(bb)
+        self._update_counts()
 
     def overrides(self) -> dict:
-        return {k: getter() for k, (on, getter) in self.rows.items() if on.isChecked()}
+        out = {k: r.getter() for k, r in self.rows.items() if r.custom.isChecked()}
+        for kind, (cu, tg, ng) in self.event_rows.items():
+            if cu.isChecked():
+                out[f"notify.ev.{kind}.toast"] = tg.isChecked()
+                out[f"notify.ev.{kind}.ntfy"] = ng.isChecked()
+        return out
+
+    def _update_counts(self):
+        ov = self.overrides()
+        n = len({k.rsplit(".", 1)[0] if k.startswith("notify.ev.") else k for k in ov})
+        self.count.set(f"{n} custom" if n else "Using defaults", "accent" if n else "neutral")
+        for i in range(self.nav.count()):
+            it = self.nav.item(i)
+            gtitle, keys = it.data(Qt.UserRole)
+            c = len({k.rsplit(".", 1)[0] if k.startswith("notify.ev.") else k for k in ov if k in keys})
+            it.setText(f"  {gtitle}" + (f"   ·  {c}" if c else ""))
+
+    def _reset(self):
+        for r in self.rows.values():
+            r.custom.setChecked(False)
+        for cu, _t, _n in self.event_rows.values():
+            cu.setChecked(False)
+        self._update_counts()
 
 
 class StatBlock(QWidget):

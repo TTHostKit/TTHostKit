@@ -141,8 +141,12 @@ class LiveViewer(QWidget):
         self.vol.setValue(int(self.engine.settings.get("live.viewer_volume")))
         self.vol.valueChanged.connect(self._vol)
         hh.addWidget(self.vol)
-        self.rec_btn = button("Record", "record", "", "Start or stop recording with ffmpeg")
-        self.rec_btn.clicked.connect(lambda: self.engine.toggle_recording(handle))
+        self.rec_btn = button("Record", "record", "", "Start or stop recording with ffmpeg",
+                              icon_color=theme.current().live)
+        self.rec_btn.setMinimumWidth(118)
+        self.rec_btn.clicked.connect(self._rec_clicked)
+        self._rec_pending = False
+        self._rec_blink = False
         hh.addWidget(self.rec_btn)
         mk = button("Mark", "pin", "", "Mark this moment (Ctrl+M). It shows up under Insights → Highlights, ready to clip.")
         mk.setShortcut("Ctrl+M")
@@ -312,6 +316,28 @@ class LiveViewer(QWidget):
     def _tick(self):
         dur = human_duration(time.time() - self.started)
         self.tiles["duration"].value.setText(dur)
+        r = self.engine.recorders.get(self.handle)
+        if r is not None:
+            # live counter on the button and a blinking REC dot: the state can't be missed
+            self._rec_blink = not self._rec_blink
+            mb = r.size / 1024 ** 2
+            self.rec_btn.setText(f" Stop  {human_duration(time.time() - r.started)} · {mb:.0f} MB")
+            self.rec_pill.set("REC " + human_duration(time.time() - r.started), "live" if self._rec_blink else "danger")
+
+    def _rec_clicked(self):
+        recording = self.handle in self.engine.recorders
+        self._rec_pending = True
+        self.rec_btn.setEnabled(False)
+        self.rec_btn.setText(" Stopping…" if recording else " Starting…")
+        self.engine.toggle_recording(self.handle)
+        QTimer.singleShot(15000, self, self._rec_timeout)
+
+    def _rec_timeout(self):
+        if self._rec_pending:  # nothing came back: restore the real state
+            self._rec_pending = False
+            self._on_rec(self.handle, self.handle in self.engine.recorders)
+            if self.handle not in self.engine.recorders:
+                self.win.toast("Recording did not start - see Logs", "danger")
 
     # -- events ------------------------------------------------------------------------
     def _connected(self, p: dict):
@@ -328,9 +354,16 @@ class LiveViewer(QWidget):
     def _on_rec(self, handle: str, on: bool):
         if handle != self.handle:
             return
+        self._rec_pending = False
+        self.rec_btn.setEnabled(True)
+        t = theme.current()
         self.rec_pill.set("REC" if on else "", "live")
+        self.rec_btn.setProperty("kind", "live" if on else "")
         self.rec_btn.setText(" Stop" if on else " Record")
-        set_icon(self.rec_btn, "stop" if on else "record", theme.current().live if on else None)
+        self.rec_btn.setToolTip("Recording - click to stop and save" if on else "Start recording with ffmpeg")
+        set_icon(self.rec_btn, "stop" if on else "record", "white" if on else t.live)
+        self.rec_btn.style().unpolish(self.rec_btn)
+        self.rec_btn.style().polish(self.rec_btn)
 
     def _who(self, u: dict | None) -> str:
         if not u:

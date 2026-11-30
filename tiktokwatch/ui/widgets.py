@@ -385,6 +385,14 @@ class Toggle(QCheckBox):
         p.drawEllipse(QRectF(x + 0.5, 3.5, d, d))
 
 
+SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
+    "overview": "dashboard", "posts": "film", "recordings": "video", "chat": "message", "followers": "users",
+    "following": "user-plus", "all": "list", "live": "radio", "profile": "user", "people": "users",
+    "system": "settings", "broadcasts": "radio", "supporters": "heart", "times": "clock", "current": "check",
+    "gone": "x", "DEBUG": "list", "INFO": "info", "WARNING": "alert", "ERROR": "x",
+}
+
+
 class Segmented(QFrame):
     changed = Signal(str)
 
@@ -399,6 +407,12 @@ class Segmented(QFrame):
         self.buttons: dict[str, QPushButton] = {}
         for key, text in options:
             b = button(text.replace("&", "&&"), kind="seg", checkable=True)
+            ic = SEG_ICONS.get(key)
+            if ic:
+                t = T()
+                b.setIcon(icons.icon(ic, t.muted, 15, active_color=t.accent if not t.dark else "#B9B0FF"))
+                b.setIconSize(QSize(15, 15))
+                b.setText(" " + b.text())
             b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
             self.group.addButton(b)
             self.buttons[key] = b

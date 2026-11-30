@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-11-30
 
+- **By KIT ([@kit.surii](https://www.tiktok.com/@kit.surii)).** The byline shows in the window title, sidebar, tray tooltip, About page and README.
+- **New logo** from KIT's cat picture. Small sizes (tray, taskbar) use a face crop with a brand ring so it stays readable at 16 px.
+- **Sidebar pin / auto-hide.** Pin it open, or let it fold into an icon rail that slides out on hover (pin button, or Settings → General → Sidebar).
+- **Account overrides redesigned.** Category navigation with icons and counts, one card per setting showing its default and a Custom switch, an icon grid for per-event notifications, and Reset all.
+- **Chat log management.** Multi-select, delete selected (Del key), delete older than 7/30/90 days, or delete all for an account. Deleted logs go to the Recycle Bin; a log still being written is never deleted.
+- **Record button state.** It turns solid red while recording, with a running time and file size; the REC badge blinks with elapsed time; the button shows Starting…/Stopping… while ffmpeg responds.
+- **Videos play in Browse.** Qt's web engine has no H.264, so opening a TikTok video plays it in a native player panel (seek, mute, save to Library); lives open in the live viewer.
+- **Live avatar animation** no longer clipped: full pulse ring and LIVE tag at every size.
+- Icons on every tab bar and the Cancel buttons.
 - **Stories.** Each account's current story is checked and saved before it expires (public, no login), with a new-story alert, its own interval and a Stories filter in the Library.
 - **Insights page.** Every live becomes one broadcast report: time live, peak viewers, comments, diamonds with an earnings estimate, new followers, a minute-by-minute chart, top gifters and most active chatters.
 - **Highlights and clips.** Chat spikes, gift bursts, follow bursts and the viewer peak are found automatically. "Mark" (Ctrl+M) in the live viewer flags your own moments. One click cuts a highlight out of the recording with ffmpeg (instant copy, frame-accurate, or audio only).

@@ -4,6 +4,8 @@
 
 # TikTok Watch
 
+### by KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
+
 **Watch public TikTok accounts from your Windows tray: lives, new posts, guests, profile changes. No login needed.**
 
 [![Release](https://img.shields.io/github/v/release/tthostkit/tthostkit?label=release)](https://github.com/tthostkit/tthostkit/releases/latest)
@@ -52,7 +54,7 @@ That's it. The installer sets up Python and ffmpeg if they are missing, adds **D
 <table>
 <tr>
 <td><img src="docs/images/dark_accounts.png" alt="Accounts"></td>
-<td><img src="docs/images/light_library.png" alt="Library"></td>
+<td><img src="docs/images/light_accounts_posts.png" alt="Account library"></td>
 </tr>
 <tr>
 <td><img src="docs/images/dark_activity.png" alt="Activity"></td>

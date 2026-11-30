@@ -197,8 +197,29 @@ class LibraryPanel(QWidget):
         split = QSplitter(Qt.Horizontal)
         split.setHandleWidth(14)
         cl = Card(pad=8)
+        tools = QHBoxLayout()
+        tools.setSpacing(4)
+        self.log_sel = label("Saved chats", "h3")
+        tools.addWidget(self.log_sel, 1)
+        self.b_log_open = button("", "external-link", "ghost", "Open the selected log file")
+        self.b_log_open.clicked.connect(lambda: self._log_files() and self.win.open_path(self._log_files()[0]))
+        self.b_log_reveal = button("", "folder-open", "ghost", "Show in folder")
+        self.b_log_reveal.clicked.connect(lambda: self._log_files() and self.win.reveal(self._log_files()[0]))
+        self.b_log_del = button("", "trash", "danger", "Delete the selected chat logs (Del)")
+        self.b_log_del.clicked.connect(lambda: self._delete_logs(self._log_files(), "selected"))
+        self.b_log_more = button("", "sliders", "ghost", "More: delete old or all chat logs")
+        self.b_log_more.clicked.connect(self._log_more_menu)
+        for b in (self.b_log_open, self.b_log_reveal, self.b_log_del, self.b_log_more):
+            tools.addWidget(b)
+        cl.add(tools)
         self.logs = QListWidget()
+        self.logs.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.logs.currentItemChanged.connect(self._show_log)
+        self.logs.itemSelectionChanged.connect(self._log_selection_changed)
+        self.logs.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.logs.customContextMenuRequested.connect(lambda p: self._log_more_menu(self.logs.viewport().mapToGlobal(p)))
+        from PySide6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence.Delete, self.logs, activated=lambda: self._delete_logs(self._log_files(), "selected"))
         cl.add(self.logs, 1)
         self.logs_empty = EmptyState("message", "No chat logs", "Chat is saved while connected to a live room.", compact=True)
         cl.add(self.logs_empty)
@@ -316,8 +337,78 @@ class LibraryPanel(QWidget):
             self.logs.setVisible(bool(files))
             if not files:
                 self.chat_view.clear()
+            self._log_selection_changed()
             if files and not self.logs.currentItem():
                 self.logs.setCurrentRow(0)
+
+    # -- chat log management -------------------------------------------------------------
+    def _all_log_files(self) -> list[Path]:
+        return [Path(self.logs.item(i).data(Qt.UserRole)) for i in range(self.logs.count())]
+
+    def _log_files(self) -> list[Path]:
+        return [Path(it.data(Qt.UserRole)) for it in self.logs.selectedItems()]
+
+    def _log_selection_changed(self):
+        n = len(self.logs.selectedItems())
+        self.log_sel.setText(f"{n} selected" if n > 1 else "Saved chats")
+        for b in (self.b_log_open, self.b_log_reveal, self.b_log_del):
+            b.setEnabled(n > 0)
+        self.b_log_open.setEnabled(n == 1)
+        self.b_log_reveal.setEnabled(n == 1)
+
+    def _active_logs(self) -> set[str]:
+        return {str(s.chatlog) for s in self.engine.sessions.values() if getattr(s, "chatlog", None)}
+
+    def _log_more_menu(self, pos=None):
+        t = theme.current()
+        m = QMenu(self)
+        sel = self._log_files()
+        if sel:
+            m.addAction(icons.icon("trash", t.danger), f"Delete selected ({len(sel)})",
+                        lambda: self._delete_logs(sel, "selected"))
+            m.addSeparator()
+        allf = self._all_log_files()
+        for days in (7, 30, 90):
+            old = [f for f in allf if f.stat().st_mtime < time.time() - days * 86400]
+            a = m.addAction(icons.icon("clock", t.text2), f"Delete older than {days} days ({len(old)})",
+                            lambda o=old, d=days: self._delete_logs(o, f"older than {d} days"))
+            a.setEnabled(bool(old))
+        m.addSeparator()
+        a = m.addAction(icons.icon("trash", t.danger), f"Delete all chat logs for this account ({len(allf)})",
+                        lambda: self._delete_logs(allf, "all"))
+        a.setEnabled(bool(allf))
+        if pos is None:
+            pos = self.b_log_more.mapToGlobal(self.b_log_more.rect().bottomLeft())
+        m.exec(pos)
+
+    def _delete_logs(self, files: list[Path], what: str):
+        from PySide6.QtCore import QFile
+        from PySide6.QtWidgets import QMessageBox
+        busy = self._active_logs()
+        skip = [f for f in files if str(f) in busy]
+        files = [f for f in files if str(f) not in busy]
+        if not files:
+            if skip:
+                self.win.toast("That chat log is still being written by a live connection", "danger")
+            return
+        size = sum(f.stat().st_size for f in files if f.exists())
+        msg = (f"Move {len(files)} chat log{'s' if len(files) != 1 else ''} ({fmt_size(size)}, {what}) to the "
+               "Recycle Bin? You can restore them from there.")
+        if skip:
+            msg += f"\n\n{len(skip)} log still being written by a live connection will be kept."
+        if QMessageBox.question(self, "Delete chat logs", msg) != QMessageBox.Yes:
+            return
+        failed = [f for f in files if f.exists() and not QFile.moveToTrash(str(f))]
+        gone = {str(f) for f in files} - {str(f) for f in failed}
+        if gone:
+            ph = ",".join("?" * len(gone))
+            self.db.x(f"UPDATE live_sessions SET chatlog_path=NULL WHERE chatlog_path IN ({ph})", tuple(gone))
+        self.chat_view.clear()
+        self.refresh()
+        if failed:
+            self.win.toast(f"{len(failed)} log(s) could not be moved to the Recycle Bin", "danger")
+        else:
+            self.win.toast(f"Moved {len(gone)} chat log{'s' if len(gone) != 1 else ''} to the Recycle Bin", "success")
 
     def _show_log(self, cur, _prev):
         if cur is None:

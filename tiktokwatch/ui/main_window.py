@@ -13,7 +13,7 @@ from PySide6.QtGui import QCloseEvent, QDesktopServices, QIcon, QKeySequence, QS
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, paths
+from .. import APP_NAME, BYLINE, __version__, paths
 from . import icons, theme
 from .tray import STATE_TEXT, Tray
 from .widgets import Toast, label
@@ -111,7 +111,7 @@ class MainWindow(QMainWindow):
         self.engine = engine
         self._quitting = False
         self._hint_shown = False
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(f"{APP_NAME} — {BYLINE}")
         self.setWindowIcon(QIcon(str(paths.APP_ICON)))
         self.resize(1320, 860)
         self.setMinimumSize(1040, 680)
@@ -169,16 +169,23 @@ class MainWindow(QMainWindow):
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(0)
 
-        side = QFrame()
-        side.setObjectName("Sidebar")
-        side.setFixedWidth(232)
+        # The sidebar floats above the page; a spacer in the layout reserves its pinned/rail width.
+        self.sidebar_mode = self.settings.get("general.sidebar") or "pinned"
+        self.side_spacer = QWidget()
+        self.side_spacer.setFixedWidth(SIDE_OPEN if self.sidebar_mode == "pinned" else SIDE_RAIL)
+        h.addWidget(self.side_spacer)
+        side = Sidebar(self)
+        side.setParent(root)
+        self.side = side
+        self._side_open = True
+        self._side_anim = None
         sv = QVBoxLayout(side)
         sv.setContentsMargins(14, 18, 14, 14)
         sv.setSpacing(3)
         brand = QHBoxLayout()
         logo = QLabel()
         from PySide6.QtGui import QPixmap
-        pm = QPixmap(str(paths.APP_PNG)).scaled(68, 68, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        pm = QPixmap(str(paths.ASSETS_DIR / "app_face.png")).scaled(68, 68, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         pm.setDevicePixelRatio(2)
         logo.setPixmap(pm)
         brand.addWidget(logo)
@@ -186,24 +193,33 @@ class MainWindow(QMainWindow):
         bt.setSpacing(0)
         n = QLabel("TikTok Watch")
         n.setObjectName("Brand")
-        s = QLabel(f"v{__version__}")
+        s = QLabel(BYLINE)
+        s.setToolTip(f"Version {__version__}")
         s.setObjectName("BrandSub")
         bt.addWidget(n)
         bt.addWidget(s)
+        self.brand_text = [n, s]
         brand.addLayout(bt)
         brand.addStretch(1)
+        from .widgets import button
+        self.pin_btn = button("", "pin", "ghost", "")
+        self.pin_btn.clicked.connect(self.toggle_sidebar_pin)
+        brand.addWidget(self.pin_btn, 0, Qt.AlignTop)
         sv.addLayout(brand)
         sv.addSpacing(18)
         self.nav_group = QButtonGroup(self)
         self.nav: dict[str, NavButton] = {}
+        self.section_labels = []
         sec = QLabel("MONITOR")
         sec.setObjectName("SectionLabel")
+        self.section_labels.append(sec)
         sv.addWidget(sec)
         for item in NAV:
             if item is None:
                 sv.addSpacing(8)
                 sec = QLabel("APP")
                 sec.setObjectName("SectionLabel")
+                self.section_labels.append(sec)
                 sv.addWidget(sec)
                 continue
             key, text, ic = item
@@ -244,18 +260,87 @@ class MainWindow(QMainWindow):
         brow.addWidget(self.theme_btn)
         sc.addLayout(brow)
         sv.addWidget(self.status_card)
-        h.addWidget(side)
+        # collapsed rail: a status dot stands in for the status card
+        self.rail_dot = QLabel()
+        self.rail_dot.setFixedSize(10, 10)
+        self.rail_dot.hide()
+        sv.addWidget(self.rail_dot, 0, Qt.AlignHCenter)
 
         self.stack = QStackedWidget()
         h.addWidget(self.stack, 1)
         self.pages: dict = {}
         self.setCentralWidget(root)
         self._toast = Toast(self.stack)
+        self.root = root
+        side.raise_()
+        self._apply_sidebar_mode(animate=False)
 
         for i, key in enumerate(["dashboard", "live", "browse", "accounts", "activity", "insights", "settings", "logs", "about"]):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda k=key: self.go(k))
         QShortcut(QKeySequence("F5"), self, activated=lambda: (self.engine.check_now(), self.toast("Checking all accounts…")))
         QShortcut(QKeySequence("Ctrl+W"), self, activated=self.hide)
+
+    # -- sidebar: pinned open, or auto-hide to an icon rail ---------------------
+    def toggle_sidebar_pin(self):
+        self.settings.set("general.sidebar", "auto" if self.sidebar_mode == "pinned" else "pinned")
+
+    def _apply_sidebar_mode(self, animate: bool = True):
+        pinned = self.sidebar_mode == "pinned"
+        self.side_spacer.setFixedWidth(SIDE_OPEN if pinned else SIDE_RAIL)
+        from .widgets import set_icon
+        set_icon(self.pin_btn, "pin-off" if pinned else "pin")
+        self.pin_btn.setToolTip("Auto-hide the sidebar" if pinned else "Pin the sidebar open")
+        self.set_sidebar_open(pinned, animate=animate)
+
+    def set_sidebar_open(self, open_: bool, animate: bool = True):
+        if self.sidebar_mode == "pinned":
+            open_ = True
+        self._side_open = open_
+        h = self.root.height() if hasattr(self, "root") else self.height()
+        target = SIDE_OPEN if open_ else SIDE_RAIL
+        if open_:
+            self._set_rail(False)
+        from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect
+        end = QRect(0, 0, target, h)
+        if not animate:
+            self.side.setGeometry(end)
+            self._set_rail(not open_)
+            return
+        a = QPropertyAnimation(self.side, b"geometry", self)
+        a.setDuration(170)
+        a.setEasingCurve(QEasingCurve.OutCubic)
+        a.setStartValue(self.side.geometry())
+        a.setEndValue(end)
+        if not open_:
+            a.finished.connect(lambda: self._set_rail(not self._side_open))
+        a.start()
+        self._side_anim = a
+        # floating sidebar casts a shadow while it overlaps the page
+        from PySide6.QtWidgets import QGraphicsDropShadowEffect
+        from PySide6.QtGui import QColor
+        if open_ and self.sidebar_mode == "auto":
+            eff = QGraphicsDropShadowEffect(self.side)
+            eff.setBlurRadius(36)
+            eff.setOffset(6, 0)
+            eff.setColor(QColor(0, 0, 0, 110))
+            self.side.setGraphicsEffect(eff)
+        else:
+            self.side.setGraphicsEffect(None)
+
+    def _set_rail(self, rail: bool):
+        for w in self.brand_text + self.section_labels:
+            w.setVisible(not rail)
+        self.pin_btn.setVisible(not rail)
+        self.status_card.setVisible(not rail)
+        self.rail_dot.setVisible(rail)
+        for b in self.nav.values():
+            b.set_collapsed(rail)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if hasattr(self, "side"):
+            g = self.side.geometry()
+            self.side.setGeometry(0, 0, g.width() or SIDE_OPEN, self.root.height())
 
     def _wire(self):
         e = self.engine
@@ -370,6 +455,9 @@ class MainWindow(QMainWindow):
         self.settings.set("general.theme", "light" if cur == "dark" else "dark")
 
     def _settings_changed(self, keys: set[str]):
+        if "general.sidebar" in keys:
+            self.sidebar_mode = self.settings.get("general.sidebar")
+            self._apply_sidebar_mode()
         if "general.theme" in keys:
             self.apply_theme()
         if "general.start_with_windows" in keys:
@@ -437,6 +525,8 @@ class MainWindow(QMainWindow):
         col = {"ok": t.success, "live": t.live, "recording": t.live, "paused": t.warning, "offline": t.muted,
                "dnd": t.accent}.get(st, t.success)
         self.status_dot.setStyleSheet(f"background: {col}; border-radius: 4px;")
+        self.rail_dot.setStyleSheet(f"background: {col}; border-radius: 5px;")
+        self.rail_dot.setToolTip(STATE_TEXT.get(st, ""))
         self.status_text.setText(STATE_TEXT.get(st, ""))
         if st == "offline":
             sub = "TikTok is unreachable. Is NordVPN connected?"

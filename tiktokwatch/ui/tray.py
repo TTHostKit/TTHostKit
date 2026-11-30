@@ -7,7 +7,7 @@ from PySide6.QtCore import QRectF, Qt, Signal, QObject
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from .. import APP_NAME, paths
+from .. import APP_NAME, BYLINE, paths
 from . import icons, theme
 
 STATE_TEXT = {"ok": "Watching", "live": "Someone is live", "recording": "Recording", "paused": "Paused",
@@ -18,7 +18,7 @@ STATE_TEXT = {"ok": "Watching", "live": "Someone is live", "recording": "Recordi
 def tray_icon(state: str) -> QIcon:
     ic = QIcon()
     for size in (16, 20, 24, 32, 40, 48, 64):
-        base = QPixmap(str(paths.APP_PNG)).scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        base = QPixmap(str(paths.ASSETS_DIR / "app_face.png")).scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         pm = QPixmap(size, size)
         pm.fill(Qt.transparent)
         p = QPainter(pm)
@@ -72,7 +72,7 @@ class Tray(QObject):
 
     def set_state(self, state: str, live_count: int = 0) -> None:
         self.icon.setIcon(tray_icon(state))
-        tip = f"{APP_NAME} - {STATE_TEXT.get(state, '')}"
+        tip = f"{APP_NAME} {BYLINE}\n{STATE_TEXT.get(state, '')}"
         if live_count:
             tip += f"\n{live_count} live now"
         self.icon.setToolTip(tip)
