@@ -530,6 +530,7 @@ SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
     "gone": "x", "DEBUG": "list", "INFO": "info", "WARNING": "alert", "ERROR": "x",
     "gifts": "gift", "guests": "user-plus",
     "replay": "play", "stats": "trending-up", "watch": "radio", "past": "clock", "chat": "message",
+    "scorecard": "trending-up", "gifters": "crown",
 }
 
 

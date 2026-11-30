@@ -204,6 +204,17 @@ class BroadcastView(QWidget):
         items = replay.build_timeline(self.events, b["start"])
         w, v = column()
         v.addWidget(label("Right-click anyone to view their profile, copy their username or start watching them.", "small"))
+        from ... import analytics
+        from .scorecards import AudiencePanel
+        ac = Card()
+        ac.add(CardHeader("Everyone seen in this live", "users", "Who was there and what each person did"))
+        ap = AudiencePanel(self.page)
+        has_summary = any(e.get("t") == "people" for e in self.events)
+        ap.set_rows(analytics.audience(self.events),
+                    "" if has_summary else "This live was saved before the app kept people who only watched or liked, "
+                                           "so only those who chatted, gifted, followed or shared are listed.")
+        ac.add(ap)
+        v.addWidget(ac)
         c1 = Card()
         tc = a["top_chatters"]
         c1.add(CardHeader("Most active in chat", "message", f"{a['chatters']:,} people chatted"))

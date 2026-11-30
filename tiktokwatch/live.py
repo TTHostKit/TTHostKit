@@ -99,6 +99,31 @@ class LiveStats:
         self.gifters: Counter = Counter()
         self.gifter_info: dict[str, dict] = {}
         self.started = time.time()
+        # everyone seen in the room and what they did: key -> {user, comments, gifts, diamonds, likes,
+        # follows, shares, joins, first, last}
+        self.people: dict[str, dict] = {}
+
+    def person(self, u: dict | None, now: float | None = None) -> dict | None:
+        if not u:
+            return None
+        key = str(u.get("id") or "") or ("@" + str(u.get("handle") or ""))
+        if key in ("", "@"):
+            return None
+        now = now or time.time()
+        rec = self.people.get(key)
+        if rec is None:
+            rec = self.people[key] = {"user": u, "comments": 0, "gifts": 0, "diamonds": 0, "likes": 0, "follows": 0,
+                                      "shares": 0, "joins": 0, "first": now, "last": now}
+        else:
+            rec["last"] = now
+            if u.get("handle") and not rec["user"].get("handle"):
+                rec["user"] = u
+        return rec
+
+    def people_rows(self) -> list[dict]:
+        """Everyone seen, as plain rows for a table or the log."""
+        return [{"user": r["user"], **{k: r[k] for k in ("comments", "gifts", "diamonds", "likes", "follows", "shares",
+                                                         "joins", "first", "last")}} for r in list(self.people.values())]
 
     def as_dict(self) -> dict:
         top_g = [dict(self.gifter_info.get(k, {"handle": k}), diamonds=v) for k, v in self.gifters.most_common(100)]
@@ -143,6 +168,9 @@ class LiveSession:
         from .battle import BattleTracker
         self.battles = BattleTracker(host_handle=handle)  # the running score of a host-against-host battle
         self._battle_shown = 0.0
+        self._like_buf: dict[str, int] = {}
+        self._rank_sig: tuple | None = None
+        self._rank_logged = 0.0
         self._fh = None
         self._last_stats_emit = 0.0
         self._layout_seen = False
@@ -199,6 +227,10 @@ class LiveSession:
         finally:
             self.connected = False
             if self._fh:
+                rows = self.stats.people_rows()
+                if rows:  # the whole audience in one line: everyone seen and what they did, joiners included
+                    rows.sort(key=lambda r: (-r["diamonds"], -r["comments"], -r["likes"]))
+                    self._log({"t": "people", "ts": time.time(), "rows": rows[:20000]})
                 self._fh.close()
                 self._fh = None
             self.emit("closed", {"ended": self.ended, "stats": self.stats.as_dict()})
@@ -260,6 +292,10 @@ class LiveSession:
                 key = u["handle"] or u["id"]
                 self.stats.gifters[key] += total
                 self.stats.gifter_info[key] = u
+                rec = self.stats.person(u)
+                if rec is not None:
+                    rec["gifts"] += count
+                    rec["diamonds"] += total
             icon = (g(e, "gift", "image", "url_list") or [""])[0] if g(e, "gift", "image") else ""
             p = {"user": u, "gift": name, "count": count, "diamonds": total, "icon": icon, "ts": time.time()}
             self._log({"t": "gift", **p})
@@ -268,7 +304,13 @@ class LiveSession:
 
         @c.on(E.LikeEvent)
         async def _on_like(e):
-            self._seen(e.user, "like", "")
+            lu = self._seen(e.user, "like", "")
+            n_likes = int(getattr(e, "count", 1) or 1)
+            rec = self.stats.person(lu)
+            if rec is not None:  # likes are counted per person and saved in batches (they arrive in floods)
+                rec["likes"] += n_likes
+                key = str(lu.get("id") or "") or ("@" + str(lu.get("handle") or ""))
+                self._like_buf[key] = self._like_buf.get(key, 0) + n_likes
             total = getattr(e, "total", None)
             if total:
                 self.stats.likes = max(self.stats.likes, int(total))
@@ -295,6 +337,7 @@ class LiveSession:
         async def _on_share(e):
             u = self._seen(e.user, "share", "")
             self.stats.shares += 1
+            self._log({"t": "share", "user": u, "ts": time.time()})
             self.emit("social", {"user": u, "action": "shared the live"})
 
         @c.on(E.RoomUserSeqEvent)
@@ -303,12 +346,17 @@ class LiveSession:
             self.stats.peak = max(self.stats.peak, self.stats.viewers)
             self.stats.total_viewers = max(self.stats.total_viewers, int(getattr(e, "total_user", 0) or 0))
             top = []
-            for r in (getattr(e, "ranks", None) or [])[:20]:
+            for r in (getattr(e, "ranks", None) or []):  # everyone TikTok ranks, not a cut of them
                 u = self._seen(getattr(r, "user", None), "top_viewer", "")
                 if u:
                     top.append(dict(u, score=getattr(r, "score", None) or getattr(r, "coin_count", None)))
             if top:
                 self.stats.top_viewers = top
+                sig = tuple((x.get("id"), x.get("score")) for x in top)
+                now = time.time()
+                if sig != self._rank_sig and now - self._rank_logged >= 60:  # TikTok's own ranking, once a minute
+                    self._rank_sig, self._rank_logged = sig, now
+                    self._log({"t": "rank", "ts": now, "top": top})
             self._emit_stats(force=True)
 
         fan_ev = getattr(E, "LinkMicFanTicketMethodEvent", None)
@@ -381,6 +429,9 @@ class LiveSession:
             self.users_seen[info["id"]] = info
             if "user:" + info["id"] in self.guests:
                 self._resolve_guest(info)
+        rec = self.stats.person(info)
+        if rec is not None and kind in ("comment", "follow", "share", "join"):
+            rec[kind + "s"] += 1
         hit = (info["id"] and info["id"] in self.spot_ids) or (info["handle"] and info["handle"].lower() in self.spot_handles)
         if hit and info["handle"].lower() != self.handle.lower():
             self.emit("spotted", {"user": info, "kind": kind, "detail": detail})
@@ -446,6 +497,11 @@ class LiveSession:
             st = self.stats
             self._log({"t": "stats", "ts": now, "viewers": st.viewers, "likes": st.likes,
                        "total_viewers": st.total_viewers})
+            if self._like_buf:
+                buf, self._like_buf = self._like_buf, {}
+                self._log({"t": "likes", "ts": now, "by": [
+                    {"user": (self.stats.people.get(k) or {}).get("user") or {"id": k}, "count": n}
+                    for k, n in sorted(buf.items(), key=lambda x: -x[1])[:300]]})
         if force or now - self._last_stats_emit > 2:
             self._last_stats_emit = now
             self.emit("stats", self.stats.as_dict() | {"guests": [g_ for g_ in self.guests.values() if not g_.get("left")]})

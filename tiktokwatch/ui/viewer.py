@@ -301,7 +301,20 @@ class LiveViewer(QWidget):
         self.viewers = QTableWidget(0, 3)
         self.viewers.setHorizontalHeaderLabels(["#", "Viewer", "Score"])
         self._table(self.viewers)
-        self.tabs.addTab(self._wrap(self.viewers), icons.icon("crown", t.text2, 16), "Viewers")
+        self.tabs.addTab(self._wrap(self.viewers), icons.icon("crown", t.text2, 16), "TikTok ranking")
+        self.tabs.setTabToolTip(self.tabs.count() - 1, "TikTok's own leaderboard for this room, in TikTok's points. It can "
+                                "count giving from before this app connected, so it differs from Top gifters.")
+        from .pages.scorecards import AudiencePanel
+        self.people = AudiencePanel(self)  # everyone seen since the app connected, with what they did
+        self.people.max_rows = 18
+        self.tabs.addTab(self._wrap(self.people), icons.icon("users", t.text2, 16), "People")
+        self.tabs.setTabToolTip(self.tabs.count() - 1, "Everyone this app has seen in the room since it connected: "
+                                "gifters, chatters, likers and people who only watched.")
+        self._people_timer = QTimer(self)
+        self._people_timer.setInterval(3000)
+        self._people_timer.timeout.connect(self._refresh_people)
+        self._people_timer.start()
+        self.tabs.currentChanged.connect(lambda _i: self._refresh_people())
         self.guests = QListWidget()
         self.guests_empty = EmptyState("users", "No guests", "People who join the host on screen appear here.",
                                        compact=True)
@@ -385,6 +398,7 @@ class LiveViewer(QWidget):
             g.addWidget(tile, i // 3, i % 3)
         v.addLayout(g)
         v.addWidget(label("Top gifters", "h3"))
+        v.addWidget(label("The first 100 by diamonds since this app connected. Everyone is on the People tab.", "small"))
         self.gifters = QTableWidget(0, 3)
         self.gifters.setHorizontalHeaderLabels(["#", "Gifter", "Diamonds"])
         self._table(self.gifters)
@@ -538,6 +552,31 @@ class LiveViewer(QWidget):
             self._chat_people.pop(next(iter(self._chat_people)))
         return f"<a href='u:{html.escape(key, quote=True)}' style='color:inherit; text-decoration:none'>{name}</a>"
 
+    def _refresh_people(self) -> None:
+        if not self.people.isVisible():
+            return  # only while the People tab is showing
+        sess = self.engine.sessions.get(self.handle)
+        if sess is None:
+            return
+        from .. import analytics
+        rows = []
+        for r in sess.stats.people_rows():
+            u = r["user"]
+            row = {"id": str(u.get("id") or ""), "handle": u.get("handle") or "", "nickname": u.get("nickname") or "",
+                   **{k: r[k] for k in analytics.FIELDS}, "first": r["first"], "last": r["last"]}
+            row["role"] = analytics.role_of(row)
+            rows.append(row)
+        rows.sort(key=lambda r: (-r["diamonds"], -r["comments"], -r["likes"], -r["joins"]))
+        self.people.set_rows(rows, "Since this app connected.")
+
+    def open_supporter(self, user: dict) -> None:
+        self.win.go("live")
+        self.win.page("live").open_supporter(user)
+
+    def open_gifter(self, user: dict) -> None:
+        from .gifter import open_gifter
+        open_gifter(self.win, self.engine.db.account(handle=self.handle), user)
+
     def _chat_person(self, href: str) -> dict | None:
         return self._chat_people.get(href[2:]) if href.startswith("u:") else None
 
@@ -582,8 +621,8 @@ class LiveViewer(QWidget):
                                  f"{flatten(u.get('nickname') or u.get('handle') or 'someone')}  sent  {p['gift']} ×{p['count']}"
                                  f"   ·  {p['diamonds']} 💎")
             self.gifts.insertItem(0, tag(it, u))
-            if self.gifts.count() > 500:
-                self.gifts.takeItem(500)
+            if self.gifts.count() > 5000:  # the saved log keeps every gift; this is only the on-screen feed
+                self.gifts.takeItem(5000)
             self._say(f"<div style='margin:2px 0;color:{t.warning}'><b>{self._who(u)}</b> sent {html.escape(p['gift'])}"
                              f" ×{p['count']}</div>")
         elif kind == "social":
@@ -656,6 +695,7 @@ class LiveViewer(QWidget):
         self.tabs.setTabText(3, f"Guests ({len(gs)})" if gs else "Guests")
 
     def shutdown(self):
+        self._people_timer.stop()
         try:
             self.engine.live_event.disconnect(self._on_event)
             self.engine.recording_changed.disconnect(self._on_rec)

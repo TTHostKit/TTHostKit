@@ -222,7 +222,8 @@ class InsightsPage(Page):
     def __init__(self, win):
         self.acc = QComboBox()
         self.acc.setMinimumWidth(200)
-        self.tab = Segmented([("broadcasts", "Broadcasts"), ("supporters", "Supporters"), ("gifts", "Gifts"),
+        self.tab = Segmented([("broadcasts", "Broadcasts"), ("scorecard", "Scorecard"), ("supporters", "Supporters"),
+                              ("gifters", "Gifters"), ("gifts", "Gifts"),
                               ("followers", "Followers"), ("posts", "Posts"), ("guests", "Guests"),
                               ("times", "Best times")], "broadcasts")
         self.digest_btn = button("Weekly digest", "chart", "", "Make this week's one-page summary now and open it")
@@ -254,7 +255,9 @@ class InsightsPage(Page):
         self.stack.addWidget(self._build_times())
         from . import hosttools  # here, not at the top: hosttools uses this module's table helpers
         self.hosttools = hosttools
-        self.panels = {"gifts": hosttools.GiftPanel(), "followers": hosttools.FollowerPanel(),
+        from . import scorecards
+        self.panels = {"scorecard": scorecards.ScorecardPanel(), "gifters": scorecards.GifterBoardPanel(),
+                       "gifts": hosttools.GiftPanel(), "followers": hosttools.FollowerPanel(),
                        "posts": hosttools.PostPerfPanel(), "guests": hosttools.GuestPanel()}
         for w in self.panels.values():
             self.stack.addWidget(w)

@@ -1,0 +1,87 @@
+"""Host scorecard, gifter leaderboard and the audience of one live."""
+from tiktokwatch import analytics
+from tiktokwatch import insights as ins
+
+DAY = 86400.0
+T0 = 1_700_000_000.0
+U = {i: {"id": str(i), "handle": f"v{i}.demo", "nickname": f"V{i}"} for i in range(1, 9)}
+
+
+def live(i, events, minutes=60):
+    start = T0 + i * DAY
+    ev = [dict(e, ts=start + e["ts"]) for e in events]
+    b = {"start": start, "end": start + minutes * 60, "key": f"1:{i}", "title": "", "open": False, "events": ev}
+    b["a"] = ins.analyse(ev, b["start"], b["end"])
+    return b
+
+
+def gift(ts, u, d, n=1):
+    return {"t": "gift", "ts": ts, "user": U[u], "gift": "Rose", "count": n, "diamonds": d}
+
+
+def chat(ts, u):
+    return {"t": "comment", "ts": ts, "user": U[u], "text": "hi"}
+
+
+def lives():
+    return [
+        live(0, [chat(10, 1), chat(20, 2), gift(30, 1, 100), {"t": "follow", "ts": 40, "user": U[3]},
+                 {"t": "stats", "ts": 50, "viewers": 100, "likes": 500}]),
+        live(1, [chat(10, 1), gift(30, 1, 200), gift(40, 4, 50), {"t": "stats", "ts": 50, "viewers": 120, "likes": 900}]),
+        live(2, [chat(10, 1), chat(11, 5), gift(30, 1, 300), gift(40, 4, 60), {"t": "stats", "ts": 50, "viewers": 150, "likes": 10}]),
+        live(3, [chat(10, 5), chat(12, 6), gift(30, 1, 600), gift(35, 6, 20), {"t": "share", "ts": 60, "user": U[7]},
+                 {"t": "likes", "ts": 70, "by": [{"user": U[8], "count": 40}, {"user": U[5], "count": 5}]},
+                 {"t": "people", "ts": 3000, "rows": [{"user": U[8], "joins": 3, "likes": 40, "comments": 0, "first": T0, "last": T0},
+                                                       {"user": {"id": "99", "handle": "quiet.demo", "nickname": "Quiet"},
+                                                        "joins": 1, "likes": 0, "comments": 0}]},
+                 {"t": "stats", "ts": 50, "viewers": 200, "likes": 50}]),
+    ]
+
+
+def test_audience_includes_silent_viewers_and_roles():
+    rows = analytics.audience(lives()[3]["events"])
+    by = {r["handle"]: r for r in rows}
+    assert set(by) == {"v1.demo", "v5.demo", "v6.demo", "v7.demo", "v8.demo", "quiet.demo"}
+    assert rows[0]["handle"] == "v1.demo" and rows[0]["role"] == "Gifter" and rows[0]["diamonds"] == 600
+    assert by["v8.demo"]["likes"] == 40 and by["v8.demo"]["joins"] == 3 and by["v8.demo"]["role"] == "Liker"
+    assert by["quiet.demo"]["role"] == "Watcher" and by["v7.demo"]["role"] == "Supporter"
+    assert by["v6.demo"]["comments"] == 1 and by["v6.demo"]["diamonds"] == 20
+    s = analytics.audience_summary(rows)
+    assert s["people"] == 6 and s["diamonds"] == 620 and s["roles"]["Watcher"] == 1
+
+
+def test_host_scorecard_totals_trends_and_loyalty():
+    bl = lives()
+    sc = analytics.host_scorecard(bl, rate=0.01)
+    assert sc["totals"]["lives"] == 4 and sc["totals"]["diamonds"] == 100 + 250 + 360 + 620
+    assert sc["totals"]["diamonds"] == sum(x["diamonds"] for x in sc["lives"])
+    assert abs(sc["totals"]["value"] - 13.30) < 1e-9
+    first, last = sc["lives"][0], sc["lives"][3]
+    assert (first["people"], first["new_people"], first["returning"]) == (3, 3, 0)
+    assert last["people"] == 6 and last["new_people"] == 4 and last["returning"] == 2   # V1 and V5 were seen before
+    assert first["gift_conversion"] == 0.5 and round(first["diamonds_per_hour"]) == 100
+    assert first["likes"] == 500 and last["shares"] == 1
+    assert sc["changes"]["diamonds"] > 1.5                       # recent lives earn far more than the earlier ones
+    assert sc["best"]["diamonds"]["key"] == "1:3"
+    assert sum(b["people"] for b in sc["loyalty"]) == sc["totals"]["people"] == 9
+    assert abs(sum(b["share"] for b in sc["loyalty"]) - 1) < 1e-9
+    assert 0 < sc["returning_share"] < 1
+    text = " ".join(analytics.host_takeaways(sc))
+    assert "Diamonds per live are up" in text and "came to more than one live" in text
+    assert analytics.host_takeaways(analytics.host_scorecard([])) == ["No saved lives yet for this account."]
+
+
+def test_gifter_board_ranks_movers_and_retention():
+    bl = lives()
+    g = analytics.gifter_board(bl, recent=2)
+    assert g["gifters"] == 3 and g["diamonds"] == 1330 == sum(r["diamonds"] for r in g["rows"])
+    top = g["rows"][0]
+    assert (top["handle"], top["diamonds"], top["lives"], top["rank"]) == ("v1.demo", 1200, 4, 1)
+    assert top["recent"] == 900 and top["before"] == 300 and top["trend"] == "rising"
+    assert abs(sum(r["share"] for r in g["rows"]) - 1) < 1e-9
+    assert [r["handle"] for r in g["movers_up"]] == ["v1.demo", "v4.demo"]   # biggest rise first
+    assert g["repeat_rate"] == 2 / 3                              # V1 and V4 gave in more than one live
+    r0 = g["retention"][0]
+    assert (r0["new_gifters"], r0["came_back"], r0["rate"]) == (1, 1, 1.0)
+    assert {r["segment"] for r in g["rows"]} <= {k for k, _n, _d in __import__("tiktokwatch.gifters", fromlist=["x"]).SEGMENTS}
+    assert analytics.gifter_board([])["rows"] == []
