@@ -83,6 +83,16 @@ class AboutPage(Page):
         for b in (self.app_chk, self.app_inst, self.upd, data, sett):
             bh.addWidget(b)
         bh.addStretch(1)
+        bh2 = QHBoxLayout()
+        bh2.setSpacing(8)
+        self.test_btn = button("Test with TikTok", "check", "", "Check that everything works against real TikTok: every "
+                               "account, a live connection and a short recording. Needs your VPN on. Takes a few minutes.")
+        self.test_btn.clicked.connect(self._self_test)
+        self.test_msg = label("", "small", wrap=True)
+        bh2.addWidget(self.test_btn)
+        bh2.addWidget(self.test_msg, 1)
+        v.addLayout(bh)
+        bh = bh2
         v.addSpacing(8)
         v.addLayout(bh)
         self.app_msg = label(self.engine.app_update_status or "Updates come from github.com/tthostkit/tthostkit releases.",
@@ -181,6 +191,66 @@ class AboutPage(Page):
         self.loc_grid.setColumnStretch(1, 1)
         if self.engine.update_log:
             self.upd_msg.setText("Last update: " + self.engine.update_log[-1])
+
+    # -- self-test against real TikTok ---------------------------------------------------
+    def _self_test(self):
+        from ... import selftest
+        self.test_btn.setEnabled(False)
+        self.test_msg.setText("Testing against TikTok… this takes a few minutes. You can keep using the app.")
+        fut = self.engine.submit(selftest.run(self.engine))
+
+        def done(f):
+            try:
+                res = f.result()
+            except Exception as e:  # noqa: BLE001
+                res = {"tiktok_reachable": {"ok": False, "result": False}, "stopped": f"Test crashed: {e}"}
+            QTimer.singleShot(0, self.win, lambda: self._self_test_login(res))
+        fut.add_done_callback(done)
+
+    def _self_test_login(self, res: dict):
+        """Last step, on the UI thread: does TikTok's sign-in page open in the in-app browser engine?"""
+        if res.get("stopped"):
+            return self._self_test_done(res)
+        try:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtWebEngineCore import QWebEnginePage
+            from .browse import web_profile
+            page = QWebEnginePage(web_profile(str(self.engine.dp.cache / "web")), self.win)
+            self._test_page = page
+            page.load(QUrl("https://www.tiktok.com/login"))
+
+            def finish():
+                title = page.title() or ""
+                url = page.url().toString()
+                res["login_page"] = {"ok": "tiktok.com" in url and bool(title.strip()), "title": title, "url": url}
+                page.deleteLater()
+                self._self_test_done(res)
+            QTimer.singleShot(15000, self.win, finish)
+        except Exception as e:  # noqa: BLE001
+            res["login_page"] = {"ok": False, "error": str(e)[:200]}
+            self._self_test_done(res)
+
+    def _self_test_done(self, res: dict):
+        from ... import selftest
+        dest = selftest.save(self.engine, res)
+        rows = selftest.lines(res)
+        failed = [r for r in rows if r[1] is False]
+        text = "\n".join(("✓  " if ok else "–  " if ok is None else "✗  ") + name + (f"   ({detail})" if detail else "")
+                         for name, ok, detail in rows)
+        try:
+            self.test_btn.setEnabled(True)
+            self.test_msg.setText(("All checks passed. " if not failed else f"{len(failed)} check(s) failed. ")
+                                  + "Result saved to Logs.")
+        except RuntimeError:
+            pass
+        from PySide6.QtWidgets import QMessageBox
+        box = QMessageBox(self.win)
+        box.setWindowTitle("Test with TikTok")
+        box.setIcon(QMessageBox.Information if not failed else QMessageBox.Warning)
+        box.setText("Everything works." if not failed else f"{len(failed)} check(s) failed.")
+        box.setInformativeText(text[:1800] + f"\n\nSaved to {dest}")
+        self.win._test_box = box  # keep it alive: a window with no reference closes itself
+        box.show()
 
     def _check_app(self):
         self.app_chk.setEnabled(False)
