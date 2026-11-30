@@ -714,8 +714,12 @@ class LiveViewer(QWidget):
             self._stats(p)
         elif kind == "battle":
             self.scoreboard.set_state(p)
+            if p.get("status") == "running":
+                self.matchboard.hide()  # a battle has its own score bar; two boards would only confuse
         elif kind == "scores":
-            self.matchboard.set_state(p)
+            in_battle = self.scoreboard.isVisible() and (self.scoreboard.st or {}).get("status") == "running"
+            if not in_battle:
+                self.matchboard.set_state(p)
         elif kind == "guest_join":
             gi = p["guest"]
             if not gi.get("initial"):

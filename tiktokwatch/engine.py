@@ -22,7 +22,7 @@ from .live import LiveSession
 from .notifier import Notifier
 from .recorder import Recorder, safe_name
 from .settings import Settings
-from .tiktok import Blocked, Hidden, NotFound, Throttled, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
+from .tiktok import Blocked, Hidden, Limited, NotFound, Throttled, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
 
 log = logging.getLogger("tiktokwatch.engine")
 
@@ -101,6 +101,8 @@ class Engine(QObject):
         self._net_lock = threading.Lock()
         self._rel_gate = Gate(1)  # one follower / following list is read at a time, whatever the account
         self.rel_pause_until = 0.0  # TikTok limited list reads: nobody tries again before this time
+        self.limit_until = 0.0      # TikTok refused profile pages: profile checks rest until this time
+        self._limit_backoff = 0
         self._rel_backoff = 0
         self._notify_lock = threading.Lock()
         self._stopping = False
@@ -348,10 +350,14 @@ class Engine(QObject):
                         self._rel_backoff = 0
                         self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (f"relations_done:{acc['id']}", str(time.time())))
                     else:
+                        if kind == "profile" and time.time() < self.limit_until:
+                            raise Limited("resting")
                         async with self._sem:
                             if self.offline and kind != "live":
                                 raise Blocked("offline")
                             await fn(acc)
+                        if kind == "profile":
+                            self._limit_backoff = 0  # profile pages are being served again
                     w.fails[kind] = 0
                 except asyncio.CancelledError:
                     raise
@@ -359,6 +365,21 @@ class Engine(QObject):
                     ok = False
                     w.fails[kind] += 1
                     self.db.update_account(acc["id"], last_error=str(e), fail_count=w.fails[kind])
+                except Limited as e:
+                    # TikTok is refusing these pages for now. Every account's profile check rests, for longer
+                    # each time it happens again; one line in the log instead of an error per account.
+                    with self._net_lock:
+                        if time.time() >= self.limit_until:
+                            self._limit_backoff = min(self._limit_backoff + 1, 4)
+                            self.limit_until = time.time() + 900 * 2 ** (self._limit_backoff - 1)  # 15 min .. 2 h
+                            log.warning("TikTok is limiting %s checks; resting them until %s (%s)", kind,
+                                        time.strftime("%H:%M", time.localtime(self.limit_until)), e)
+                            self.state_changed.emit()
+                    self.db.update_account(acc["id"], last_error="TikTok is limiting checks for now; next try "
+                                           + time.strftime("%H:%M", time.localtime(self.limit_until)))
+                    self.account_updated.emit(acc["id"])
+                    await self._wait(w, kind, max(60.0, self.limit_until - time.time()) + 15 * (w.account_id % 9))
+                    continue
                 except Throttled as e:
                     # not this account's fault and not an error: every list read waits, then tries again
                     if str(e) != "waiting":

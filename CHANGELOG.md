@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 - 2026-12-01
+
+- **Host Scorecard.** A new Insights tab shows where a host stands: eight key numbers with recent-against-earlier change, a live-by-live chart for nine measures, every live in one table, audience loyalty and the battle record, with the takeaways in plain sentences.
+- **Gifters board.** A new Insights tab lists every gifter with segment and trend, filter and search, plus who is rising, who is slipping away, new gifters, and how many first-time gifters come back.
+- **Everyone seen in a live.** The live viewer has a People tab with every person seen since the app connected and what each did: gifts, comments, likes, joins, follows and shares. A past live's People tab lists the same.
+- **Multi-guest scoreboard.** In a multi-guest live the points of everyone on screen show as a ranked board above the video, are saved with the chat, appear in Replay at the moment being played, and are listed as "Games on screen" on a past live's Stats tab.
+- **Ranking keeps growing.** TikTok sends only its current top five; the Ranking tab now keeps everyone TikTok has ranked while the app was connected.
+- **Fuller records.** Each live now also saves shares, likes per person, TikTok's ranking, the whole audience including people who only watched, and a count of every kind of message the room sent.
+- **Politer when TikTok says no.** When TikTok serves a profile page without its data, every account's profile check rests (15 minutes, then longer) and the app says so once, instead of failing each account in turn.
+- **Fix: one Guests tab.** The guest counter could rename the wrong tab, so two tabs read "Guests".
+- **Fix: Show more** now works on lists that refresh in place.
+
 ## 1.4.0 - 2026-11-30
 
 - **Battle scoreboard.** When a host is in a battle, the live viewer shows the running score, the time left, each side's top supporters and the result. The score is saved with the chat, so Replay shows it at the moment being played and marks where each battle starts and ends; a past live's Stats tab lists its battles.

@@ -104,3 +104,45 @@ def test_toggle_stays_in_place_when_switched_on():
     assert tg.isChecked() and tg.geometry() == before
     assert abs(tg.knob - 1.0) < 0.01
     row.close()
+
+
+def test_profile_checks_rest_when_tiktok_limits_them(tmp_path, monkeypatch):
+    """A refused profile page rests every account's profile check instead of failing each one."""
+    monkeypatch.setenv("TIKTOKWATCH_SETTINGS_DIR", str(tmp_path / "settings"))
+    import asyncio as aio
+    from PySide6.QtWidgets import QApplication
+    from tiktokwatch.db import Database
+    from tiktokwatch.engine import Engine
+    from tiktokwatch.settings import Settings
+    from tiktokwatch.tiktok import Limited
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    s = Settings()
+    s.set("storage.data_root", str(tmp_path / "data"))
+    dp = s.data_paths().ensure()
+    db = Database(dp.db)
+    ids = [db.add_account(h) for h in ("demo_a", "demo_b")]
+    eng = Engine(s, db, dp)
+    calls = {"profile": 0}
+
+    async def refused(acc):
+        calls["profile"] += 1
+        raise Limited("no data")
+
+    async def fine(acc):
+        await aio.sleep(0.01)
+
+    monkeypatch.setattr(eng, "check_profile", refused)
+    for name in ("check_live", "check_posts", "check_stories", "check_relations"):
+        monkeypatch.setattr(eng, name, fine)
+    monkeypatch.setattr(eng, "_relations_due_in", lambda acc: 0.0)
+    s.set("monitor.stagger", 0)
+    eng.start()
+    end = time.time() + 8
+    while time.time() < end and not all((db.account(i).get("last_error") or "").startswith("TikTok is limiting") for i in ids):
+        time.sleep(0.1)
+    until, tried = eng.limit_until, calls["profile"]
+    fails = [w.fails["profile"] for w in eng.workers.values()]
+    eng.shutdown(5)
+    assert until > time.time() + 800                      # rested for about fifteen minutes
+    assert tried <= 2 and fails == [0, 0]                 # one refusal rests them all; no failure counted
+    assert all((db.account(i).get("last_error") or "").startswith("TikTok is limiting") for i in ids)

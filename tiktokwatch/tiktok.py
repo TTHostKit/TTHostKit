@@ -33,6 +33,11 @@ class Throttled(TikTokError):
     """TikTok answered with nothing: it is limiting how fast lists may be read from this connection."""
 
 
+class Limited(TikTokError):
+    """TikTok served a page without its data: it is checking for robots or limiting this connection.
+    The right response is to ask less often, not to try again at once."""
+
+
 class NotFound(TikTokError):
     pass
 
@@ -77,7 +82,7 @@ def avatar_key(url: str) -> str:
 def parse_profile_html(html: str, handle: str) -> Profile:
     m = UA_SCRIPT_RE.search(html)
     if not m:
-        raise TikTokError("profile page had no rehydration data (layout changed or bot check)")
+        raise Limited("TikTok sent the profile page without its data (it is limiting checks from this connection)")
     data = json.loads(m.group(1))
     detail = data.get("__DEFAULT_SCOPE__", {}).get("webapp.user-detail", {})
     status = detail.get("statusCode", 0)
