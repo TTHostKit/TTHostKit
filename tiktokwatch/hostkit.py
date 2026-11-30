@@ -336,7 +336,7 @@ def gift_analysis(broadcasts: list[dict], rate: float = 0.005, top_n: int = 50) 
                              "returning_gifters": sum(1 for p in people if len(p["lives"]) > 1),
                              "diamonds_from_new": d_new, "diamonds_from_returning": d_ret},
         "by_hour": by_hour, "by_weekday": by_weekday, "per_broadcast": per,
-        "biggest_gifts": sorted(singles, key=lambda s: (-s["diamonds"], s["ts"]))[:15],
+        "biggest_gifts": sorted(singles, key=lambda s: (-s["diamonds"], s["ts"]))[:500],
         "timing": {"median_minutes_into_live_of_first_gift":
                        round(statistics.median(first_gift_min), 1) if first_gift_min else None,
                    "share_in_first_10_min": _share(d_first10, total), "share_in_last_10_min": _share(d_last10, total)},

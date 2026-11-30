@@ -101,7 +101,7 @@ class LiveStats:
         self.started = time.time()
 
     def as_dict(self) -> dict:
-        top_g = [dict(self.gifter_info.get(k, {"handle": k}), diamonds=v) for k, v in self.gifters.most_common(20)]
+        top_g = [dict(self.gifter_info.get(k, {"handle": k}), diamonds=v) for k, v in self.gifters.most_common(100)]
         return {k: getattr(self, k) for k in ("viewers", "peak", "total_viewers", "likes", "comments", "gifts",
                                                 "diamonds", "follows", "shares", "joins", "started")} | {
             "top_viewers": self.top_viewers, "top_gifters": top_g}

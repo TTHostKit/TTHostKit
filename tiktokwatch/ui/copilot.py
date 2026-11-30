@@ -205,9 +205,9 @@ class CoPilotWindow(QWidget):
         # both lists arrive newest first
         self._fill("returning", [(f"{self._who(r.get('user'))}  ·  {human_count(int(r.get('diamonds_before') or 0))} 💎 "
                                   f"in {int(r.get('lives_before') or 0)} earlier live(s)", None)
-                                 for r in st.get("returning_gifters", [])][:20], GOLD)
+                                 for r in st.get("returning_gifters", [])][:100], GOLD)
         self._fill("first", [(self._who(r.get("user")) + (f"  ·  {r.get('text')}" if r.get("text") else ""), None)
-                             for r in st.get("first_timers", [])][:20], GREEN)
+                             for r in st.get("first_timers", [])][:100], GREEN)
 
     # -- window behaviour ----------------------------------------------------------------
     def mousePressEvent(self, e):

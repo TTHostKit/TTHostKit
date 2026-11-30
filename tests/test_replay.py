@@ -154,3 +154,31 @@ def test_dive_menus(tmp_path):
     subs = [a.text() for a in m4.actions() if a.menu()]
     assert subs == ["The person: Guest", "The account: @host.demo"]
     assert dive.event_build(win, None, None) is None and dive.account_build(win, None, None) is None
+
+
+def test_people_tables_show_100_then_more():
+    """Long people lists show 100 rows and a 'Show more' button that adds the next 100."""
+    from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+    from tiktokwatch.ui import people
+    from tiktokwatch.ui.pages.insights import PAGE, fill, make_table
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    host = QWidget()
+    lay = QVBoxLayout(host)
+    t = make_table(["Viewer", "Diamonds"])
+    lay.addWidget(t)
+    who = [{"handle": f"v{i}", "nickname": f"V {i}", "id": str(i)} for i in range(250)]
+    fill(t, [[u["nickname"], i] for i, u in enumerate(who)], people=who)
+    assert PAGE == 100 and t.rowCount() == 100
+    b = t._more_btn
+    assert not b.isHidden() and "150" in b.text() and lay.indexOf(b) == lay.indexOf(t) + 1
+    b.click()
+    assert t.rowCount() == 200 and "50" in b.text()
+    assert t.item(199, 0).data(people.ROLE)["handle"] == "v199"  # later rows still know who they are
+    b.click()
+    assert t.rowCount() == 250 and b.isHidden()
+    fill(t, [[u["nickname"], 1] for u in who[:30]], people=who[:30])  # a new, short list starts again
+    assert t.rowCount() == 30 and b.isHidden()
+    short = make_table(["Viewer", "Diamonds"])
+    lay.addWidget(short)
+    fill(short, [["a", 1]])
+    assert getattr(short, "_more_btn", None) is None  # short lists get no button at all

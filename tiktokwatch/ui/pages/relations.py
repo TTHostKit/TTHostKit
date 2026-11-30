@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QTabl
 from ...logic import human_ago, human_count
 from ..widgets import Card, FlowLayout, SearchBox, Segmented, button, flatten, label
 
-SHOWN = 5000  # rows held at once; search reaches the whole cache
+SHOWN = 100  # people shown at first; "Show more" adds the next 100, search reaches the whole cache
 ROW_H = 30
 VISIBLE = 14  # rows shown before the list scrolls inside its card
 
@@ -93,6 +93,8 @@ class RelationsPanel(QWidget):
         self.kind = "followers"
         self._sig = None
         self._room = 0
+        self._limit = SHOWN
+        self._paged_for = None
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(12)
@@ -140,6 +142,9 @@ class RelationsPanel(QWidget):
         enable_people(self.table, self.win, getter=self.model.person_at)
         self.table.setToolTip("Double-click to view the profile. Right-click for more.")
         card.add(self.table)
+        self.more = button("Show more", "chevron-right", "ghost", "Show the next 100 people")
+        self.more.clicked.connect(self._more)
+        card.add(self.more)
         self.empty = QWidget()
         ev = QVBoxLayout(self.empty)
         ev.setAlignment(Qt.AlignCenter)
@@ -177,6 +182,10 @@ class RelationsPanel(QWidget):
         dest.write_text(relations_csv([dict(r) for r in rows]), encoding="utf-8-sig")  # BOM so Excel reads names right
         self.win.toast(f"Exported {len(rows):,} {self.kind} to {dest.name}", "success")
         self.win.reveal(dest)
+
+    def _more(self):
+        self._limit += SHOWN
+        self.refresh(force=True)
 
     def _sync(self):
         if self.account_id:
@@ -235,12 +244,18 @@ class RelationsPanel(QWidget):
         self._sig = sig
         self.model.set_last_header("Gone since" if gone else "First seen")
         rows = []
-        for r in self.db.relations(self.account_id, self.kind, q, SHOWN, gone):
+        if sig[:4] != self._paged_for:  # a different list, view or search starts again at 100
+            self._paged_for, self._limit = sig[:4], SHOWN
+        have = c["gone"] if gone else c["current"]
+        for r in self.db.relations(self.account_id, self.kind, q, self._limit, gone):
             when = r["gone_ts"] if gone else r["first_seen"]
             rows.append((str(r["user_id"]), (flatten(r["nickname"] or ""), "@" + r["handle"] if r["handle"] else "",
                                              human_count(r["followers"]) if r["followers"] is not None else "",
                                              time.strftime("%d %b %Y", time.localtime(when or 0)))))
         self.model.set_rows(rows)
+        left = max(0, have - len(rows)) if not q else (SHOWN if len(rows) >= self._limit else 0)
+        self.more.setVisible(left > 0)
+        self.more.setText(f" Show {SHOWN} more" + (f"  ·  {left:,} not shown" if not q else ""))
         self._fit_height(len(rows))
         self.table.setVisible(bool(rows))
         self.empty.setVisible(not rows)

@@ -84,10 +84,53 @@ def make_table(headers: list[str], stretch: int = 0, row_h: int = 30) -> QTableW
     return t
 
 
+PAGE = 100  # people shown before "Show more"
+
+
+def _more_button(t: QTableWidget):
+    """The 'Show more' button under a table, made once and placed right after it in its layout."""
+    b = getattr(t, "_more_btn", None)
+    if b is not None:
+        return b
+    lay = t.parentWidget().layout() if t.parentWidget() is not None else None
+    if lay is None or lay.indexOf(t) < 0:
+        return None
+    b = button("Show more", "chevron-right", "ghost", "Show the next 100 people")
+    b.clicked.connect(lambda: _show_more(t))
+    lay.insertWidget(lay.indexOf(t) + 1, b, 0, Qt.AlignLeft)
+    t._more_btn = b
+    return b
+
+
+def _show_more(t: QTableWidget) -> None:
+    rows, kw = t._all
+    t._shown = min(len(rows), t._shown + PAGE)
+    bar = t.verticalScrollBar().value()
+    fill(t, rows, _keep=True, **kw)
+    t.verticalScrollBar().setValue(bar)
+
+
 def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12,
-         people: list | None = None, page=None, person_col: int = 0) -> None:
+         people: list | None = None, page=None, person_col: int = 0, _keep: bool = False) -> None:
     """Fill a table. `people` (one dict per row) says who each row is about, which gives the
-    table the right-click person menu; `page` is the Insights page, for 'Supporter history'."""
+    table the right-click person menu; `page` is the Insights page, for 'Supporter history'.
+
+    A long list shows its first 100 rows with a 'Show more' button under the table for the next
+    100; the table itself stays `max_rows` tall and scrolls inside."""
+    total = len(rows)
+    if not _keep:
+        t._shown = PAGE
+    t._all = (rows, {"fit": fit, "max_rows": max_rows, "people": people, "page": page, "person_col": person_col})
+    shown = min(total, getattr(t, "_shown", PAGE))
+    if total > shown or getattr(t, "_more_btn", None) is not None:
+        b = _more_button(t)
+        if b is not None:
+            left = total - shown
+            b.setVisible(left > 0)
+            b.setText(f" Show {min(PAGE, left)} more  ·  {left:,} not shown")
+    rows = rows[:shown]
+    if people is not None:
+        people = people[:shown]
     t.setRowCount(len(rows))
     if people is not None and page is not None and not getattr(t, "_people_on", False):
         from ..people import enable_people
@@ -490,10 +533,10 @@ class InsightsPage(Page):
         self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * 38 + 6)
         self.hl.setVisible(bool(hl))
         self.hl_empty.setVisible(not hl)
-        fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"][:10]],
-             people=a["top_gifters"][:10], page=self)
-        fill(self.chatters, [[person(r), r["comments"]] for r in a["top_chatters"][:10]],
-             people=a["top_chatters"][:10], page=self)
+        fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"]],
+             people=a["top_gifters"], page=self, max_rows=10)
+        fill(self.chatters, [[person(r), r["comments"]] for r in a["top_chatters"]],
+             people=a["top_chatters"], page=self, max_rows=10)
 
     def _draw_chart(self):
         a = self.cur_a
@@ -509,11 +552,11 @@ class InsightsPage(Page):
         rate, sym = self._rate()
         q = self.sup_search.text().strip().lower()
         rows = [r for r in self.sup_rows if not q or q in r["handle"].lower() or q in r["nickname"].lower()]
-        self.sup_shown = rows[:500]
+        self.sup_shown = rows
         fill(self.sup, [[person(r), f"{r['diamonds']:,}", ins.money(r["diamonds"], rate, sym) if r["diamonds"] else "",
                          r["gifts"] or "", r["comments"] or "", r["lives"],
-                         time.strftime("%d %b %Y", time.localtime(r["last"]))] for r in rows[:500]], fit=False,
-             people=rows[:500], page=self)
+                         time.strftime("%d %b %Y", time.localtime(r["last"]))] for r in rows], fit=False,
+             people=rows, page=self)
         self.sup_head.sub.setText(f"{len(self.sup_rows):,} people across {len(self.blist)} broadcast"
                                   f"{'s' if len(self.blist) != 1 else ''}")
 

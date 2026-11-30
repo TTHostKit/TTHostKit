@@ -167,7 +167,7 @@ class GiftPanel(Panel):
 
     def load(self, page, acc, hb):
         rate, sym = page._rate()
-        a = hostkit.gift_analysis(hb, rate)
+        a = hostkit.gift_analysis(hb, rate, 5000)  # everyone; the table pages them 100 at a time
         self.analysis = a
         t = a.get("totals", {})
         self.tiles["diamonds"].value.setText(f"{int(t.get('diamonds', 0)):,}")
@@ -195,7 +195,7 @@ class GiftPanel(Panel):
         fill(self.top, [[person(r), f"{int(r['diamonds']):,}", pct(r.get("share")), r.get("gifts", 0), r.get("lives", 0),
                          (f"{(r.get('biggest_gift') or {}).get('gift', '')} · {int((r.get('biggest_gift') or {}).get('diamonds') or 0):,}"
                           if r.get("biggest_gift") else "–"), human_ago(time.time() - r["last_ts"]) if r.get("last_ts") else "–"]
-                        for r in a.get("top_gifters", [])[:50]], people=a.get("top_gifters", [])[:50], page=page)
+                        for r in a.get("top_gifters", [])], people=a.get("top_gifters", []), page=page)
         fill(self.types, [[r["gift"], r["count"], f"{int(r['diamonds']):,}", pct(r.get("share")), r.get("senders", 0)]
                           for r in a.get("by_gift", [])[:40]])
         fill(self.big, [[day(r["ts"]), r.get("nickname") or "@" + (r.get("handle") or ""),
@@ -206,8 +206,8 @@ class GiftPanel(Panel):
                         for r in reversed(a.get("per_broadcast", []))][:40])
         fill(self.sizes, [[r["label"], r["gifts"], f"{int(r['diamonds']):,}", pct(r.get("share"))]
                           for r in a.get("size_buckets", [])])
-        fill(self.streaks, [[person(r), r["consecutive_lives"]] for r in a.get("streaks", [])[:20]],
-             people=a.get("streaks", [])[:20], page=page)
+        fill(self.streaks, [[person(r), r["consecutive_lives"]] for r in a.get("streaks", [])],
+             people=a.get("streaks", []), page=page)
         self.hours.set(a.get("by_hour", []))
         self.days.set(a.get("by_weekday", []))
         if getattr(self, "_export_wired", False):  # replace the handler from the previous account
@@ -417,10 +417,10 @@ class SupporterDialog(QDialog):
         tabs = QTabWidget()
         gifts = make_table(["When", "Gift", "Diamonds"])
         fill(gifts, [[day(x["ts"]), f"{x.get('gift')} ×{x.get('count', 1)}", f"{int(x.get('diamonds') or 0):,}"]
-                     for x in reversed(h.get("gifts", []))][:400], max_rows=9)
+                     for x in reversed(h.get("gifts", []))], max_rows=9)
         tabs.addTab(gifts, f"Gifts ({len(h.get('gifts', []))})")
         com = make_table(["When", "Comment"], stretch=1)
-        fill(com, [[day(x["ts"]), flatten(x.get("text") or "")] for x in reversed(h.get("comments", []))][:600], max_rows=9)
+        fill(com, [[day(x["ts"]), flatten(x.get("text") or "")] for x in reversed(h.get("comments", []))], max_rows=9)
         tabs.addTab(com, f"Comments ({len(h.get('comments', []))})")
         per = make_table(["Broadcast", "There", "Comments", "Diamonds"])
         fill(per, [[time.strftime("%a %d %b %Y %H:%M", time.localtime(x["start"])), "Yes" if x.get("present") else "–",

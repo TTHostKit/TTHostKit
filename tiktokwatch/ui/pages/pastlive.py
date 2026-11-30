@@ -136,7 +136,7 @@ class BroadcastView(QWidget):
         end = time.time() if b["open"] else b["end"]
         one = {"start": b["start"], "end": end, "title": b.get("title") or "", "key": b["key"], "open": b["open"],
                "events": self.events, "a": self.a, "recordings": b.get("recordings", []), "handle": b.get("handle") or ""}
-        g = hostkit.gift_analysis([one], float(self.page.settings.get("insights.diamond_value")), 50)
+        g = hostkit.gift_analysis([one], float(self.page.settings.get("insights.diamond_value")), 5000)
         w, v = column()
         tg = g.get("top_gifters") or []
         if not tg:
@@ -185,7 +185,7 @@ class BroadcastView(QWidget):
         w, v = column()
         v.addWidget(label("Right-click anyone to view their profile, copy their username or start watching them.", "small"))
         c1 = Card()
-        tc = a["top_chatters"][:30]
+        tc = a["top_chatters"]
         c1.add(CardHeader("Most active in chat", "message", f"{a['chatters']:,} people chatted"))
         t1 = make_table(["Viewer", "Comments"])
         fill(t1, [[person(r), r["comments"]] for r in tc], people=tc, page=self.page, max_rows=10)
@@ -194,7 +194,7 @@ class BroadcastView(QWidget):
         for kind, title, icon, empty in (("guest", "Guests on screen", "user-plus", "No guests joined on screen."),
                                          ("follow", "New followers during the live", "heart",
                                           "Nobody followed during this live.")):
-            rows = [it for it in items if it["kind"] == kind][:300]
+            rows = [it for it in items if it["kind"] == kind]
             c = Card()
             c.add(CardHeader(title, icon, f"{len(rows)} · double-click to watch the moment" if rows else ""))
             if rows:

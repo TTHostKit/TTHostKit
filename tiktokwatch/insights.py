@@ -187,7 +187,7 @@ def analyse(events: list[dict], start: float = 0, end: float = 0, bin_s: int = B
 
     def board(counter: Counter, extra: Counter | None = None, key: str = "value") -> list[dict]:
         rows = []
-        for uid, v in counter.most_common(50):
+        for uid, v in counter.most_common(2000):  # the screen pages these 100 at a time
             h, nick = _name(who.get(uid))
             row = {"id": uid, "handle": h, "nickname": nick, key: v}
             if extra is not None:
