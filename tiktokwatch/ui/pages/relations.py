@@ -3,14 +3,78 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QTableWidget, QTableWidgetItem,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QTableView, QVBoxLayout, QWidget
 
 from ...logic import human_ago, human_count
-from ..widgets import AutoTable, Card, SearchBox, Segmented, button, flatten, label
+from ..widgets import Card, FlowLayout, SearchBox, Segmented, button, flatten, label
 
-SHOWN = 2000  # rows drawn at once; search reaches the whole cache
+SHOWN = 5000  # rows held at once; search reaches the whole cache
+ROW_H = 36
+VISIBLE = 14  # rows shown before the list scrolls inside its card
+
+
+class RelationsModel(QAbstractTableModel):
+    """The list as a model: Qt draws only the rows on screen, so thousands of people cost nothing,
+    and rows that arrive while a list is being read slot in without rebuilding the table."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.rows: list[tuple[str, tuple[str, str, str, str]]] = []  # (user id, cells)
+        self.headers = ["Name", "Handle", "Followers", "First seen"]
+
+    def rowCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else 4
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        if role == Qt.DisplayRole:
+            return self.rows[index.row()][1][index.column()]
+        if role == Qt.TextAlignmentRole and index.column() == 2:
+            return int(Qt.AlignRight | Qt.AlignVCenter)
+        return None
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+            return self.headers[section]
+        return None
+
+    def set_last_header(self, text: str) -> None:
+        if self.headers[3] != text:
+            self.headers[3] = text
+            self.headerDataChanged.emit(Qt.Horizontal, 3, 3)
+
+    def handle_at(self, row: int) -> str:
+        return self.rows[row][1][1] if 0 <= row < len(self.rows) else ""
+
+    def set_rows(self, rows: list[tuple[str, tuple[str, str, str, str]]]) -> None:
+        old = self.rows
+        if rows == old:
+            return
+        old_keys = [k for k, _ in old]
+        new_keys = [k for k, _ in rows]
+        if old_keys == new_keys:  # same people, some details changed
+            self.rows = rows
+            self.dataChanged.emit(self.index(0, 0), self.index(len(rows) - 1, 3))
+            return
+        n = len(new_keys) - len(old_keys)
+        if old_keys and n > 0 and new_keys[n:] == old_keys:  # new people on top
+            self.beginInsertRows(QModelIndex(), 0, n - 1)
+            self.rows = rows
+            self.endInsertRows()
+            return
+        if old_keys and n > 0 and new_keys[:len(old_keys)] == old_keys:  # more people at the end
+            self.beginInsertRows(QModelIndex(), len(old_keys), len(new_keys) - 1)
+            self.rows = rows
+            self.endInsertRows()
+            return
+        self.beginResetModel()
+        self.rows = rows
+        self.endResetModel()
 
 
 class RelationsPanel(QWidget):
@@ -25,13 +89,9 @@ class RelationsPanel(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(12)
-        bar = QHBoxLayout()
-        bar.setSpacing(10)
-        bar.setContentsMargins(6, 0, 0, 0)
-        self.summary = label("", "small")
-        from PySide6.QtWidgets import QSizePolicy
-        self.summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # may shrink; full text in the tooltip
-        bar.addWidget(self.summary, 1)
+        self.summary = label("", "small", wrap=True)
+        v.addWidget(self.summary)
+        bar = FlowLayout(spacing=10)
         self.view = Segmented([("current", "Current"), ("gone", "No longer listed")], "current")
         self.view.changed.connect(lambda _k: self.refresh(force=True))
         bar.addWidget(self.view)
@@ -48,20 +108,26 @@ class RelationsPanel(QWidget):
         bar.addWidget(self.export_btn)
         v.addLayout(bar)
         card = Card(pad=8)
-        self.table = AutoTable(0, 4)
-        self.table.setHorizontalHeaderLabels(["Name", "Handle", "Followers", "First seen"])
+        self.model = RelationsModel(self)
+        self.table = QTableView()
+        self.table.setModel(self.model)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(36)
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        self.table.verticalHeader().setDefaultSectionSize(ROW_H)
         self.table.setShowGrid(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         hh = self.table.horizontalHeader()
         hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
         hh.setSectionResizeMode(1, QHeaderView.Stretch)
-        hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(3, QHeaderView.ResizeToContents)
-        self.table.cellDoubleClicked.connect(self._open)
+        hh.setSectionResizeMode(2, QHeaderView.Fixed)  # fixed widths: sizing to contents would read every row
+        hh.setSectionResizeMode(3, QHeaderView.Fixed)
+        hh.resizeSection(2, 110)
+        hh.resizeSection(3, 130)
+        self.table.doubleClicked.connect(lambda ix: self._open(ix.row(), ix.column()))
         card.add(self.table)
         self.empty = QWidget()
         ev = QVBoxLayout(self.empty)
@@ -80,7 +146,6 @@ class RelationsPanel(QWidget):
 
     def show_section(self, kind: str, account_id: int | None):
         self.kind, self.account_id = kind, account_id
-        self.table.horizontalHeaderItem(3).setText("First seen" if self.view.value() == "current" else "Gone since")
         self.refresh(force=True)
 
     def _export(self):
@@ -108,9 +173,15 @@ class RelationsPanel(QWidget):
             self.win.toast("Reading the list in the background…")
 
     def _open(self, row: int, _col: int):
-        it = self.table.item(row, 1)
-        if it and it.text().startswith("@"):
-            self.win.open_url("https://www.tiktok.com/" + it.text())
+        handle = self.model.handle_at(row)
+        if handle.startswith("@"):
+            self.win.open_url("https://www.tiktok.com/" + handle)
+
+    def _fit_height(self, n: int) -> None:
+        """As tall as its rows up to VISIBLE of them; beyond that it scrolls inside the card."""
+        h = self.table.horizontalHeader().height() + min(n, VISIBLE) * ROW_H + 2 * self.table.frameWidth() + 2
+        if self.table.height() != h:
+            self.table.setFixedHeight(h)
 
     def refresh(self, force: bool = False):
         if not self.account_id:
@@ -118,10 +189,6 @@ class RelationsPanel(QWidget):
         c = self.db.relation_counts(self.account_id, self.kind)
         gone = self.view.value() == "gone"
         q = self.search.text().strip().lstrip("@")
-        sig = (self.account_id, self.kind, gone, q, c["total"], c["current"], int((c["synced"] or 0)))
-        if sig == self._sig and not force:
-            return
-        self._sig = sig
         acc = self.db.account(self.account_id) or {}
         claimed = acc.get(self.kind)
         cap = int(self.engine.acc_get(acc, "relations.cap")) if acc else 0
@@ -134,21 +201,26 @@ class RelationsPanel(QWidget):
             text += f" · read {human_ago(time.time() - c['synced'])}"
         else:
             text = f"Not read yet · cap {cap:,}"
-        self.summary.setText(text)
-        self.summary.setToolTip(f"{text} · keeps at most {cap:,} per list (Settings → Followers & following)")
-        self.table.horizontalHeaderItem(3).setText("Gone since" if gone else "First seen")
-        rows = self.db.relations(self.account_id, self.kind, q, SHOWN, gone)
-        self.table.setRowCount(len(rows))
-        for i, r in enumerate(rows):
+        until = getattr(self.engine, "rel_pause_until", 0.0)
+        if until > time.time():
+            text += f" · TikTok is limiting list reads, next try {time.strftime('%H:%M', time.localtime(until))}"
+        if self.summary.text() != text:
+            self.summary.setText(text)
+            self.summary.setToolTip(f"{text} · keeps at most {cap:,} per list (Settings → Followers & following)")
+        # the rows only change when people were added or removed, not every time the list is re-read
+        sig = (self.account_id, self.kind, gone, q, c["total"], c["current"])
+        if sig == self._sig and not force:
+            return
+        self._sig = sig
+        self.model.set_last_header("Gone since" if gone else "First seen")
+        rows = []
+        for r in self.db.relations(self.account_id, self.kind, q, SHOWN, gone):
             when = r["gone_ts"] if gone else r["first_seen"]
-            vals = (flatten(r["nickname"] or ""), "@" + r["handle"] if r["handle"] else "",
-                    human_count(r["followers"]) if r["followers"] is not None else "",
-                    time.strftime("%d %b %Y", time.localtime(when or 0)))
-            for col, val in enumerate(vals):
-                it = QTableWidgetItem(val)
-                if col == 2:
-                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                self.table.setItem(i, col, it)
+            rows.append((str(r["user_id"]), (flatten(r["nickname"] or ""), "@" + r["handle"] if r["handle"] else "",
+                                             human_count(r["followers"]) if r["followers"] is not None else "",
+                                             time.strftime("%d %b %Y", time.localtime(when or 0)))))
+        self.model.set_rows(rows)
+        self._fit_height(len(rows))
         self.table.setVisible(bool(rows))
         self.empty.setVisible(not rows)
         if not rows:

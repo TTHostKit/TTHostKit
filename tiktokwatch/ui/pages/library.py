@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, Q
 
 from ...logic import human_count
 from .. import icons, theme
-from ..widgets import AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
+from ..widgets import FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
 from ...recorder import safe_name
 
 TW, TH = 168, 300
@@ -186,12 +186,10 @@ class LibraryPanel(QWidget):
         self.search = SearchBox("Search this library")
         self.search.setFixedWidth(240)
         self.folder_btn = button("Open folder", "folder-open", "", "Open this account's files in File Explorer")
-        bar = QHBoxLayout()
-        bar.setSpacing(10)
-        bar.setContentsMargins(6, 0, 0, 0)
+        bar = FlowLayout(spacing=10)
         self.summary = label("", "small")
+        self.summary.setMinimumHeight(34)
         bar.addWidget(self.summary)
-        bar.addStretch(1)
         bar.addWidget(self.search)
         self.show_all = QComboBox()
         self.show_all.addItem("Saved only", True)

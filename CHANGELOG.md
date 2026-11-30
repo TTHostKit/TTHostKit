@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 - 2026-11-30
+
+- **No more freeze on the Followers tab.** The list used to rebuild up to 2,000 rows on every refresh while it was being read. It now draws only the rows on screen and adds new people in place.
+- **One thread per account.** Each account's checks, live connection and recording run on their own thread, so a busy or slow account cannot hold up the others.
+- **Follower lists are paced.** Lists are read one account at a time, a restart no longer re-reads them all, and when TikTok limits list reads the app waits and shows when it will try again instead of reporting every account as failing.
+- **Nothing runs off the window.** Headers, button rows, tab bars, stat tiles and tables wrap, stack or shorten when the window is small. Long file paths shorten with … and show in full in the tooltip.
+- **Natural scrolling.** The mouse wheel glides, a list that has reached its end hands the wheel to the page behind it, and the wheel no longer changes a drop-down or number box as you scroll past.
+- **Busy lives stay smooth.** Chat lines in the live viewer are drawn in batches, and viewers seen in a room are saved in one write.
+- **Quieter when offline.** Download tools that fail in their own words while the connection is down no longer count against an account.
+
 ## 1.2.0 - 2026-11-30
 
 - **Supporter view.** Double-click anyone in Insights → Supporters for their full history: every gift and comment, lives attended, whether they follow, guest appearances, and a private note. A "Gone quiet" list flags top supporters who missed your last lives.

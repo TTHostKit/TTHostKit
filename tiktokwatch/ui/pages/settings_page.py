@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayo
 
 from ...settings_schema import EVENT_KINDS, SCHEMA, Field
 from .. import icons, theme
-from ..widgets import frozen, Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, label
+from ..widgets import ElideLabel, FlowLayout, frozen, Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, label
 from .base import Page
 
 
@@ -112,7 +112,8 @@ def make_editor(f: Field, value, on_change):
     h.setContentsMargins(0, 0, 0, 0)
     h.setSpacing(6)
     e = QLineEdit(str(value or ""))
-    e.setFixedWidth(300)
+    e.setMinimumWidth(150)
+    e.setMaximumWidth(300)
     if f.type == "secret":
         e.setEchoMode(QLineEdit.Password)
     if f.type == "list":
@@ -228,7 +229,8 @@ class SettingsPage(Page):
         tv.setSpacing(1)
         tl = QHBoxLayout()
         tl.setSpacing(8)
-        name = label(f.label)
+        name = label(f.label, wrap=True)
+        name.setMinimumWidth(120)  # may wrap onto two lines instead of pushing the control off the card
         name.setStyleSheet("font-weight: 600;")
         tl.addWidget(name, 0, Qt.AlignVCenter)
         if f.restart:
@@ -279,17 +281,20 @@ class SettingsPage(Page):
             ch.addWidget(IconChip(ic, tone, 28))
             cv = QVBoxLayout()
             cv.setSpacing(0)
-            nm = label(lab)
+            nm = label(lab, wrap=True)
+            nm.setMinimumWidth(130)
             nm.setStyleSheet("font-weight: 600;")
             cv.addWidget(nm)
-            cv.addWidget(label(EVENT_HELP.get(kind, ""), "small"))
+            eh = label(EVENT_HELP.get(kind, ""), "small", wrap=True)
+            eh.setMinimumWidth(150)
+            cv.addWidget(eh)
             ch.addLayout(cv, 1)
             g.addWidget(cell, r, 0)
             for c, suffix in enumerate(("toast", "ntfy", "priority"), start=1):
                 f = by[f"notify.ev.{kind}.{suffix}"]
                 ed, getter = make_editor(f, self.settings.get(f.key), self._changed)
                 if suffix == "priority":
-                    ed.setFixedWidth(70)
+                    ed.setFixedWidth(62)
                 g.addWidget(ed, r, c, Qt.AlignCenter)
                 self.getters[f.key] = getter
                 self.section_of[f.key] = idx
@@ -360,12 +365,11 @@ class SettingsPage(Page):
         v.addWidget(label("1.  Install ntfy from the Play Store or App Store.", "", wrap=True))
         v.addWidget(label("2.  Scan the code (or open the link) and tap Subscribe.", "", wrap=True))
         v.addWidget(label("3.  Switch on “ntfy push to phone” below and send a test.", "", wrap=True))
-        self.ntfy_link = label("", "mono", sel=True)
+        self.ntfy_link = ElideLabel("", "mono")
         v.addSpacing(4)
         v.addWidget(self.ntfy_link)
         v.addWidget(label("Anyone with this topic name can read your alerts. Regenerate it if it leaks.", "small", wrap=True))
-        bh = QHBoxLayout()
-        bh.setSpacing(8)
+        bh = FlowLayout(spacing=8)
         test_n = button("Send test to phone", "send", "primary", "Send a test alert to your phone to check the ntfy app is set up")
         test_t = button("Test Windows toast", "bell", "", "Show a test pop-up on this PC")
         copy = button("", "copy", "", "Copy link")
@@ -377,7 +381,6 @@ class SettingsPage(Page):
         regen.clicked.connect(self._regen)
         for b in (test_n, test_t, copy, regen):
             bh.addWidget(b)
-        bh.addStretch(1)
         v.addLayout(bh)
         v.addStretch(1)
         h.addLayout(v, 1)

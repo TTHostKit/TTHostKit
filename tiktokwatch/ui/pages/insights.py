@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QListWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QListWidget,
                                QListWidgetItem, QMenu, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
@@ -18,7 +18,7 @@ from ...logic import human_count, human_duration
 from ...recorder import safe_name
 from ...tiktok import run_proc
 from .. import theme
-from ..widgets import AutoList, AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
+from ..widgets import FitStack, Reflow, TileLayout, reflow_row, AutoList, AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
 from .base import Page
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -33,8 +33,41 @@ def person(r: dict) -> str:
     return f"{nick}  @{h}" if nick and h else (nick or (f"@{h}" if h else "viewer"))
 
 
+class FitTable(QTableWidget):
+    """A table whose columns always fit its width: when the content-sized columns add up to more
+    than the card, the widest ones give way (their text shortens with …) so no column is hidden."""
+
+    stretch_col = 0
+
+    def fit_columns(self) -> None:
+        hh = self.horizontalHeader()
+        for i in range(self.columnCount()):
+            hh.setSectionResizeMode(i, QHeaderView.Stretch if i == self.stretch_col else QHeaderView.ResizeToContents)
+        self._squeeze()
+
+    def _squeeze(self) -> None:
+        hh = self.horizontalHeader()
+        for _ in range(self.columnCount()):
+            over = hh.length() - self.viewport().width()
+            if over <= 0 or self.viewport().width() < 50:
+                return
+            cols = [i for i in range(self.columnCount()) if i != self.stretch_col and hh.sectionSize(i) > 48]
+            if not cols:
+                return
+            i = max(cols, key=hh.sectionSize)
+            hh.setSectionResizeMode(i, QHeaderView.Interactive)
+            hh.resizeSection(i, max(48, hh.sectionSize(i) - over))
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._squeeze()
+
+
 def make_table(headers: list[str], stretch: int = 0, row_h: int = 36) -> QTableWidget:
-    t = QTableWidget(0, len(headers))
+    t = FitTable(0, len(headers))
+    t.stretch_col = stretch
+    t.setTextElideMode(Qt.ElideRight)
+    t.horizontalHeader().setMinimumSectionSize(40)
     t.setHorizontalHeaderLabels(headers)
     t.verticalHeader().hide()
     t.verticalHeader().setDefaultSectionSize(row_h)
@@ -58,6 +91,8 @@ def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12
             if isinstance(v, (int, float)) or (isinstance(v, str) and v[:1].isdigit() and c > 0):
                 it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             t.setItem(r, c, it)
+    if isinstance(t, FitTable):
+        t.fit_columns()
     if fit:
         n = min(max(1, len(rows)), max_rows)
         t.setFixedHeight(t.horizontalHeader().sizeHint().height() + n * t.verticalHeader().defaultSectionSize() + 6)
@@ -157,7 +192,7 @@ class InsightsPage(Page):
         self.job_done.connect(self._job_done)
         self.reel_done.connect(self._reel_done)
 
-        self.stack = QStackedWidget()
+        self.stack = FitStack()
         self.stack.addWidget(self._build_broadcasts())
         self.stack.addWidget(self._build_supporters())
         self.stack.addWidget(self._build_times())
@@ -177,9 +212,10 @@ class InsightsPage(Page):
     # -- building ----------------------------------------------------------------
     def _build_broadcasts(self) -> QWidget:
         w = QWidget()
-        h = QHBoxLayout(w)
+        h = QBoxLayout(QBoxLayout.LeftToRight, w)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(16)
+        Reflow(w, h, 860)  # the broadcast list moves above the report when the window is narrow
         lc = Card(pad=12)
         lc.add(CardHeader("Broadcasts", "radio"))
         self.list = AutoList()
@@ -216,8 +252,7 @@ class InsightsPage(Page):
         head.addWidget(self.export_btn, 0, Qt.AlignTop)
         right.addLayout(head)
 
-        g = QGridLayout()
-        g.setSpacing(12)
+        g = TileLayout(min_width=165, spacing=12, max_cols=3)
         self.kpi: dict[str, StatCard] = {}
         for i, (key, icon, title, tone) in enumerate((
                 ("duration", "clock", "Time live", "accent"), ("viewers", "eye", "Peak viewers", "info"),
@@ -225,7 +260,7 @@ class InsightsPage(Page):
                 ("money", "trending-up", "Estimated earnings", "success"), ("follows", "user-plus", "New followers", "live"))):
             c = StatCard(icon, title, tone)
             self.kpi[key] = c
-            g.addWidget(c, i // 3, i % 3)
+            g.addWidget(c)
         right.addLayout(g)
 
         cc = Card()
@@ -253,8 +288,7 @@ class InsightsPage(Page):
         hc.add(self.hl_empty)
         right.addWidget(hc)
 
-        two = QHBoxLayout()
-        two.setSpacing(16)
+        two_host, two = reflow_row(need=560, spacing=16)
         gc = Card()
         gc.add(CardHeader("Top gifters", "gift"))
         self.gifters = make_table(["Viewer", "Diamonds", "Gifts"])
@@ -265,7 +299,7 @@ class InsightsPage(Page):
         self.chatters = make_table(["Viewer", "Comments"])
         tc.add(self.chatters)
         two.addWidget(tc, 1, Qt.AlignTop)
-        right.addLayout(two)
+        right.addWidget(two_host)
         right.addStretch(1)
         h.addLayout(right, 1)
         return w

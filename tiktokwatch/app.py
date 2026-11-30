@@ -94,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName(APP_ID)
     app.setWindowIcon(QIcon(str(paths.APP_ICON)))
     app.setQuitOnLastWindowClosed(False)
+    from .ui.widgets import SmoothScroll
+    app._smooth_scroll = SmoothScroll(app)  # one natural wheel feel everywhere
 
     # -- single instance --------------------------------------------------------
     server = None

@@ -29,6 +29,10 @@ class Hidden(TikTokError):
     """The account owner has made this list private."""
 
 
+class Throttled(TikTokError):
+    """TikTok answered with nothing: it is limiting how fast lists may be read from this connection."""
+
+
 class NotFound(TikTokError):
     pass
 
@@ -187,7 +191,7 @@ class TikTokClient:
                     try:
                         data = json.loads(r.text or "")
                     except ValueError:
-                        raise TikTokError(f"{kind} list: TikTok returned no data (it may ask for sign-in or a bot check)")
+                        raise Throttled(f"{kind} list: TikTok returned no data (it is limiting list reads for now)")
                     page, more, cursors = parse_relations_page(data)
                     if not page and not users and (data.get("statusCode") or data.get("status_code")) == 10222:
                         raise Hidden(f"@{handle} keeps their {kind} list private")

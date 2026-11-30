@@ -22,14 +22,41 @@ from .live import LiveSession
 from .notifier import Notifier
 from .recorder import Recorder, safe_name
 from .settings import Settings
-from .tiktok import Blocked, Hidden, NotFound, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
+from .tiktok import Blocked, Hidden, NotFound, Throttled, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
 
 log = logging.getLogger("tiktokwatch.engine")
 
 
+class Gate:
+    """Limits how many TikTok requests run at once across every account thread.
+    (An asyncio.Semaphore belongs to one loop; this one is shared by all of them.)"""
+
+    def __init__(self, n: int):
+        self._sem = threading.BoundedSemaphore(max(1, n))
+
+    async def acquire(self) -> None:
+        while not self._sem.acquire(blocking=False):
+            await asyncio.sleep(0.05)
+
+    def release(self) -> None:
+        self._sem.release()
+
+    async def __aenter__(self) -> "Gate":
+        await self.acquire()
+        return self
+
+    async def __aexit__(self, *_exc) -> None:
+        self.release()
+
+
 class AccountWorker:
+    """One watched account: its own thread and its own asyncio loop. Its checks, its live room
+    connection and its recording all run here, so a slow or busy account cannot hold up another."""
+
     def __init__(self, account_id: int):
         self.account_id = account_id
+        self.loop = asyncio.new_event_loop()
+        self.thread: threading.Thread | None = None
         self.tasks: list[asyncio.Task] = []
         kinds = ("profile", "posts", "live", "stories", "relations")
         self.wake = {k: asyncio.Event() for k in kinds}
@@ -68,8 +95,15 @@ class Engine(QObject):
         self.recorders: dict[str, Recorder] = {}
         self.chat_buffers: dict[str, collections.deque] = {}
         self.spot_cooldown: dict[tuple, float] = {}
-        self._sem: asyncio.Semaphore | None = None
-        self._resume = None
+        self._sem = Gate(int(settings.get("monitor.max_concurrent")))
+        self._resume = threading.Event()  # set = running, clear = paused
+        self._resume.set()
+        self._net_lock = threading.Lock()
+        self._rel_gate = Gate(1)  # one follower / following list is read at a time, whatever the account
+        self.rel_pause_until = 0.0  # TikTok limited list reads: nobody tries again before this time
+        self._rel_backoff = 0
+        self._notify_lock = threading.Lock()
+        self._stopping = False
         self._started = False
         self.update_log: list[str] = []
         self.app_update = None  # updater.Release when a newer version exists
@@ -78,9 +112,6 @@ class Engine(QObject):
     # -- thread / loop -----------------------------------------------------------
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self.loop)
-        self._sem = asyncio.Semaphore(int(self.settings.get("monitor.max_concurrent")))
-        self._resume = asyncio.Event()
-        self._resume.set()
         self.loop.create_task(self._supervisor())
         self.loop.create_task(self._housekeeping())
         self.loop.create_task(self._updater())
@@ -98,24 +129,87 @@ class Engine(QObject):
     def call(self, fn: Callable, *a) -> None:
         self.loop.call_soon_threadsafe(fn, *a)
 
+    def loop_of(self, handle: str) -> asyncio.AbstractEventLoop:
+        """The loop that owns this account's live connection and recording."""
+        for owner in (self.sessions.get(handle), self.recorders.get(handle)):
+            lp = getattr(owner, "loop", None)
+            if lp is not None and lp.is_running():
+                return lp
+        acc = self.db.account(handle=handle)
+        w = self.workers.get(acc["id"]) if acc else None
+        return w.loop if w and w.loop.is_running() else self.loop
+
+    def submit_for(self, handle: str, coro: Coroutine) -> concurrent.futures.Future:
+        return asyncio.run_coroutine_threadsafe(coro, self.loop_of(handle))
+
+    @staticmethod
+    def _spawn(coro: Coroutine) -> asyncio.Task:
+        """Start a side job on whichever loop is running the caller."""
+        return asyncio.get_running_loop().create_task(coro)
+
+    async def _close_handle(self, handle: str) -> None:
+        await self._stop_recording(handle)
+        s = self.sessions.pop(handle, None)
+        if s:
+            await s.stop()
+
+    def _start_worker(self, w: AccountWorker, loops: list[tuple[str, Any, float]]) -> None:
+        def run() -> None:
+            asyncio.set_event_loop(w.loop)
+            for kind, fn, delay in loops:
+                w.tasks.append(w.loop.create_task(self._loop_for(w, kind, fn, delay)))
+            try:
+                w.loop.run_forever()
+            finally:
+                try:
+                    for t in asyncio.all_tasks(w.loop):
+                        t.cancel()
+                    w.loop.run_until_complete(asyncio.sleep(0.05))
+                    w.loop.close()
+                except Exception:  # noqa: BLE001 - the thread is ending anyway
+                    pass
+        w.thread = threading.Thread(target=run, name=f"account-{w.account_id}", daemon=True)
+        w.thread.start()
+
+    def _stop_worker(self, w: AccountWorker) -> concurrent.futures.Future | None:
+        """Close the account's live connection and recording, then end its thread."""
+        async def end() -> None:
+            mine = [h for h, o in [*self.sessions.items(), *self.recorders.items()] if getattr(o, "loop", None) is w.loop]
+            for h in dict.fromkeys(mine):
+                try:
+                    await self._close_handle(h)
+                except Exception:
+                    log.exception("closing @%s", h)
+            for t in w.tasks:
+                t.cancel()
+            w.loop.call_soon(w.loop.stop)
+        if not w.loop.is_running():
+            return None
+        return asyncio.run_coroutine_threadsafe(end(), w.loop)
+
     def shutdown(self, timeout: float = 20) -> None:
         if not self._started:
             return
+        self._stopping = True
+        futs = [f for f in (self._stop_worker(w) for w in list(self.workers.values())) if f]
         try:
-            self.submit(self._shutdown()).result(timeout)
+            futs.append(self.submit(self._shutdown()))
+            concurrent.futures.wait(futs, timeout)
         except Exception as e:
             log.warning("shutdown: %s", e)
+        for w in list(self.workers.values()):
+            if w.thread:
+                w.thread.join(2)
+        self.workers.clear()
         self.loop.call_soon_threadsafe(self.loop.stop)
         self.thread.join(5)
 
     async def _shutdown(self) -> None:
-        for h in list(self.recorders):
-            await self._stop_recording(h)
-        for s in list(self.sessions.values()):
-            await s.stop()
-        for w in self.workers.values():
-            for t in w.tasks:
-                t.cancel()
+        # whatever runs on the main loop (a live opened for an account that is not being watched)
+        for h in list({**self.sessions, **self.recorders}):
+            owner = self.sessions.get(h) or self.recorders.get(h)
+            if getattr(owner, "loop", None) in (None, self.loop):
+                await self._close_handle(h)
 
     # -- helpers -----------------------------------------------------------------
     def client(self) -> TikTokClient:
@@ -137,22 +231,20 @@ class Engine(QObject):
 
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
-        def _apply():
-            if paused:
-                self._resume.clear()
-            else:
-                self._resume.set()
-        self.call(_apply)
+        if paused:
+            self._resume.clear()
+        else:
+            self._resume.set()
         self.state_changed.emit()
 
     def check_now(self, account_id: int | None = None, what: tuple[str, ...] = ("profile", "posts", "live", "stories")) -> None:  # lists sync on their own timer
-        def _wake():
-            for aid, w in self.workers.items():
-                if account_id is None or aid == account_id:
+        for aid, w in list(self.workers.items()):
+            if (account_id is None or aid == account_id) and w.loop.is_running():
+                def _wake(w=w):
                     for k in what:
                         w.fails[k] = 0
                         w.wake[k].set()
-        self.call(_wake)
+                w.loop.call_soon_threadsafe(_wake)
 
     def emit_event(self, kind: str, title: str, body: str = "", acc: dict | None = None, url: str = "",
               data: dict | None = None, image: str = "", image_url: str = "",
@@ -160,8 +252,9 @@ class Engine(QObject):
         eid = self.db.add_event(kind, title, body, acc["id"] if acc else None, acc["handle"] if acc else None, url, data)
         sent = ""
         if notify:
-            sent = self.notifier.notify(kind, title, body, url=url, image=image, image_url=image_url,
-                                        overrides=acc.get("overrides") if acc else None, buttons=buttons)
+            with self._notify_lock:  # events arrive from every account thread
+                sent = self.notifier.notify(kind, title, body, url=url, image=image, image_url=image_url,
+                                            overrides=acc.get("overrides") if acc else None, buttons=buttons)
             if sent:
                 self.db.set_event_notified(eid, sent)
         self.event_added.emit({"id": eid, "kind": kind, "title": title, "body": body, "ts": time.time(),
@@ -176,28 +269,65 @@ class Engine(QObject):
         while True:
             try:
                 accs = {a["id"]: a for a in self.db.accounts(enabled_only=True)}
+                if self._stopping:
+                    return
                 for aid in list(self.workers):
                     if aid not in accs:
-                        for t in self.workers[aid].tasks:
-                            t.cancel()
-                        del self.workers[aid]
+                        self._stop_worker(self.workers.pop(aid))
                 stagger = float(self.settings.get("monitor.stagger"))
                 for i, aid in enumerate(a for a in accs if a not in self.workers):
                     w = AccountWorker(aid)
                     self.workers[aid] = w
                     delay = i * stagger
+                    loops = []
                     for kind, fn in (("live", self.check_live), ("profile", self.check_profile), ("posts", self.check_posts),
                                      ("stories", self.check_stories), ("relations", self.check_relations)):
-                        w.tasks.append(asyncio.ensure_future(self._loop_for(w, kind, fn, delay)))
+                        loops.append((kind, fn, delay))
                         delay += 1.5
+                    self._start_worker(w, loops)
             except Exception:
                 log.exception("supervisor")
             await asyncio.sleep(3)
 
+    async def _wait(self, w: AccountWorker, kind: str, delay: float) -> None:
+        w.next_at[kind] = time.time() + delay
+        try:
+            await asyncio.wait_for(w.wake[kind].wait(), delay)
+        except asyncio.TimeoutError:
+            pass
+        w.wake[kind].clear()
+
+    def _relations_due_in(self, acc: dict) -> float:
+        """Seconds until this account's lists are due again. Lists are big, so a restart must not
+        re-read them all at once: the time of the last full read is remembered."""
+        row = self.db.one("SELECT value FROM meta WHERE key=?", (f"relations_done:{acc['id']}",))
+        try:
+            last = float(row["value"]) if row else 0.0
+        except (TypeError, ValueError):
+            last = 0.0
+        return max(0.0, last + float(self.acc_get(acc, "monitor.relations_interval")) - time.time())
+
+    def _relations_throttled(self, why: str) -> None:
+        with self._net_lock:
+            if time.time() < self.rel_pause_until:
+                return
+            self._rel_backoff = min(self._rel_backoff + 1, 4)
+            pause = 900 * 2 ** (self._rel_backoff - 1)  # 15 min, 30 min, 1 h, 2 h
+            self.rel_pause_until = time.time() + pause
+        log.warning("TikTok is limiting follower / following list reads; trying again at %s (%s)",
+                    time.strftime("%H:%M", time.localtime(self.rel_pause_until)), why)
+        self.state_changed.emit()
+
     async def _loop_for(self, w: AccountWorker, kind: str, fn, first_delay: float) -> None:
         await asyncio.sleep(first_delay)
+        if kind == "relations":
+            acc = self.db.account(w.account_id)
+            due = self._relations_due_in(acc) if acc else 0.0
+            if due > 0:
+                await self._wait(w, kind, due)  # the Sync button wakes it early
         while True:
-            await self._resume.wait()
+            while not self._resume.is_set():  # paused
+                await asyncio.sleep(0.5)
             acc = self.db.account(w.account_id)
             if not acc or not acc["enabled"]:
                 return
@@ -209,7 +339,14 @@ class Engine(QObject):
                     if kind == "relations":  # long job: takes a request slot per page, not for its whole run
                         if self.offline:
                             raise Blocked("offline")
-                        await fn(acc)
+                        async with self._rel_gate:
+                            wait = self.rel_pause_until - time.time()
+                            if wait > 0:
+                                raise Throttled("waiting")
+                            await fn(acc)
+                            await asyncio.sleep(float(self.settings.get("relations.page_delay")) * 2)
+                        self._rel_backoff = 0
+                        self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (f"relations_done:{acc['id']}", str(time.time())))
                     else:
                         async with self._sem:
                             if self.offline and kind != "live":
@@ -222,12 +359,19 @@ class Engine(QObject):
                     ok = False
                     w.fails[kind] += 1
                     self.db.update_account(acc["id"], last_error=str(e), fail_count=w.fails[kind])
+                except Throttled as e:
+                    # not this account's fault and not an error: every list read waits, then tries again
+                    if str(e) != "waiting":
+                        self._relations_throttled(str(e))
+                    self.account_updated.emit(acc["id"])
+                    await self._wait(w, kind, max(30.0, self.rel_pause_until - time.time()) + 20 * (w.account_id % 9))
+                    continue
                 except Blocked as e:
                     ok = False
                     await self._note_offline(str(e))
                 except Exception as e:
                     ok = False
-                    if logic.is_network_error(e):
+                    if logic.is_network_error(e) or self.offline:  # tools like yt-dlp fail in their own words when offline
                         # no route to TikTok (VPN down, Wi-Fi off): that is "offline", not a broken
                         # account, so no failure count, no backoff and no error alert per account
                         log.debug("@%s %s check: network unavailable (%s)", acc["handle"], kind, type(e).__name__)
@@ -271,16 +415,14 @@ class Engine(QObject):
         if self.offline:
             return  # already known; _offline_probe watches for the connection coming back
         ok = await self.client().connectivity_ok()
-        if ok == (not self.offline):
-            return
-        self.offline = not ok
-        self.last_error = "" if ok else why
-        log.warning("network %s (%s)", "back online" if ok else "offline / TikTok unreachable", why)
+        with self._net_lock:  # several account threads can notice at the same moment
+            if ok or self.offline:
+                return
+            self.offline = True
+            self.last_error = why
+        log.warning("network offline / TikTok unreachable (%s)", why)
         self.state_changed.emit()
-        if ok:
-            self.check_now()
-        else:
-            self.loop.create_task(self._offline_probe())
+        self.submit(self._offline_probe())
 
     async def _offline_probe(self) -> None:
         while self.offline:
@@ -360,7 +502,7 @@ class Engine(QObject):
                                                (acc["id"],))}
         for p in listed:
             if p.get("thumb_url") and p["id"] in no_thumb:
-                self.loop.create_task(self._fetch_thumb(acc["id"], p))
+                self._spawn(self._fetch_thumb(acc["id"], p))
         now = time.time()
         self.db.update_account(acc["id"], last_posts_ts=now, posts_baselined=1)
         self._sample_posts(acc, listed, now)
@@ -370,7 +512,7 @@ class Engine(QObject):
             self.event_added.emit({"kind": "baseline"})
             if self.acc_get(acc, "posts.download_baseline"):
                 for p in fresh:
-                    self.loop.create_task(self._download(acc, p, notify=False))
+                    self._spawn(self._download(acc, p, notify=False))
             return
         for p in sorted(fresh, key=lambda x: x.get("created_ts") or 0):
             word = "photo post" if p["kind"] == "photo" else "video"
@@ -378,7 +520,7 @@ class Engine(QObject):
                        p["url"], {"post_id": p["id"]}, image=acc.get("avatar_path") or "", image_url=p.get("thumb_url", ""),
                        buttons=[("Open", f"open:{p['url']}"), ("Mute", "mute")])
             if self.acc_get(acc, "posts.auto_download"):
-                self.loop.create_task(self._download(acc, p))
+                self._spawn(self._download(acc, p))
 
     async def check_relations(self, acc: dict) -> None:
         """Cache the follower and following lists locally, up to the configured cap."""
@@ -401,6 +543,7 @@ class Engine(QObject):
             def keep(page: list[dict], aid=acc["id"], kind=kind, got=got) -> None:
                 # saved page by page, so a long read that is interrupted keeps what it reached
                 got["new"] += self.db.merge_relations(aid, kind, page, complete=False)[0]
+                self.account_updated.emit(aid)  # the list on screen grows page by page
             try:
                 users, complete = await self.client().list_relations(acc["handle"], acc["sec_uid"], kind, cap, delay,
                                                                      self._sem, keep)
@@ -431,7 +574,7 @@ class Engine(QObject):
         for s in fresh:
             self.db.add_post(acc["id"], s, baseline=first)
             if s.get("thumb_url"):
-                self.loop.create_task(self._fetch_thumb(acc["id"], s))
+                self._spawn(self._fetch_thumb(acc["id"], s))
         self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (flag, str(time.time())))
         auto = self.acc_get(acc, "stories.auto_download")
         for s in fresh:
@@ -440,7 +583,7 @@ class Engine(QObject):
                                 acc, s["url"], {"post_id": s["id"]}, image=acc.get("avatar_path") or "",
                                 image_url=s.get("thumb_url", ""), buttons=[("Open", f"open:{s['url']}"), ("Mute", "mute")])
             if auto:
-                self.loop.create_task(self._download(acc, s, notify=False))
+                self._spawn(self._download(acc, s, notify=False))
         if fresh:
             self.event_added.emit({"kind": "stories"})
 
@@ -551,14 +694,14 @@ class Engine(QObject):
             acc = self.db.account(handle=handle)
             if acc and handle not in self.sessions:
                 await self._connect(acc)
-        return self.submit(_go())
+        return self.submit_for(handle, _go())
 
     def disconnect_live(self, handle: str) -> None:
         async def _go():
             s = self.sessions.pop(handle, None)
             if s:
                 await s.stop()
-        self.submit(_go())
+        self.submit_for(handle, _go())
 
     def spot_sets(self) -> tuple[set[str], set[str]]:
         ids, handles = set(), set()
@@ -595,6 +738,7 @@ class Engine(QObject):
                            spot_handles=handles, reconnects=int(self.settings.get("live.reconnect_attempts")),
                            resolver=self._resolve_user)
         sess.flushed_users = set()  # type: ignore[attr-defined]
+        sess.loop = asyncio.get_running_loop()  # type: ignore[attr-defined]  # the thread that owns this room
         self.sessions[handle] = sess
         sess.start()
         self.state_changed.emit()
@@ -608,10 +752,11 @@ class Engine(QObject):
     def _flush_users(self, sess: LiveSession) -> None:
         """Remember everyone seen in rooms, so guests can be named in later lives."""
         done = sess.flushed_users  # type: ignore[attr-defined]
-        for uid, u in list(sess.users_seen.items()):
-            if uid not in done:
-                self.db.cache_user(uid, u.get("handle", ""), u.get("nickname", ""), u.get("avatar", ""))
-                done.add(uid)
+        fresh = [(uid, u.get("handle", ""), u.get("nickname", ""), u.get("avatar", ""))
+                 for uid, u in list(sess.users_seen.items()) if uid and uid not in done]
+        if fresh:
+            self.db.cache_users(fresh)  # one write for the whole batch; a busy room adds hundreds at a time
+            done.update(r[0] for r in fresh)
 
     def emote_file(self, eid: str) -> Path:
         return self.dp.cache / "emotes" / f"{safe_name(eid)}.img"
@@ -646,7 +791,7 @@ class Engine(QObject):
                     w.last_live_true = now
                 self.live_changed.emit(acc["id"], True)
             if self.acc_get(acc, "live.auto_record") and handle not in self.recorders and p.get("stream_url"):
-                self.loop.create_task(self._start_recording(handle, p["stream_url"]))
+                self._spawn(self._start_recording(handle, p["stream_url"]))
             self.account_updated.emit(acc["id"])
         elif kind in ("comment", "gift", "social", "join"):
             buf.append((kind, p))
@@ -699,7 +844,7 @@ class Engine(QObject):
                            str(p.get("detail", ""))[:200], acc, f"https://www.tiktok.com/@{handle}/live",
                            {"user": u, "kind": p["kind"]}, buttons=[("Watch", f"watch:{handle}"), ("Mute", "mute")])
         elif kind == "ended":
-            self.loop.create_task(self._mark_ended(acc))
+            self._spawn(self._mark_ended(acc))
         elif kind == "closed":
             self._flush_users(sess)
             if sess.session_id:
@@ -710,7 +855,7 @@ class Engine(QObject):
             if self.sessions.get(handle) is sess:
                 self.sessions.pop(handle, None)
                 if p.get("ended"):
-                    self.loop.create_task(self._mark_ended(acc))
+                    self._spawn(self._mark_ended(acc))
                 else:
                     self.check_now(acc["id"], ("live",))
             self.state_changed.emit()
@@ -764,7 +909,7 @@ class Engine(QObject):
                 await self._start_recording(handle, s.stream_url)
             else:
                 log.warning("no stream URL for %s; cannot record", handle)
-        self.submit(_go())
+        self.submit_for(handle, _go())
 
     async def _start_recording(self, handle: str, url: str) -> None:
         if handle in self.recorders:
@@ -778,6 +923,7 @@ class Engine(QObject):
             acc = self.db.account(handle=handle)
             self.emit_event("error", f"Could not record {self.who(acc, handle)}", str(e), acc)
             return
+        r.loop = asyncio.get_running_loop()  # type: ignore[attr-defined]
         self.recorders[handle] = r
         self.recording_changed.emit(handle, True)
         self.db.add_event("recording_start", f"Recording @{handle}", str(r.ts_path), None, handle)
@@ -787,7 +933,7 @@ class Engine(QObject):
             await r.wait()
             if self.recorders.get(handle) is r:
                 await self._stop_recording(handle)
-        self.loop.create_task(_wait())
+        self._spawn(_wait())
 
     async def _stop_recording(self, handle: str) -> None:
         r = self.recorders.pop(handle, None)

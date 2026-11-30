@@ -6,12 +6,13 @@ from functools import lru_cache
 import time
 from pathlib import Path
 
-from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer,
+from PySide6.QtCore import (QEasingCurve, QEvent, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer,
                             Property, Signal)
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
                            QPixmap)
-from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QLineEdit, QListWidget, QPushButton, QSizePolicy, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QAbstractSlider, QAbstractSpinBox, QApplication,
+                               QBoxLayout, QComboBox, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
+                               QLayout, QLineEdit, QListWidget, QPushButton, QSizePolicy, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
 
 from . import icons, theme
 from ..logic import human_count
@@ -91,26 +92,48 @@ class Card(QFrame):
 
 
 class CardHeader(QWidget):
+    """Card title with its controls on the right; the controls drop under the title when the
+    card is too narrow to hold both on one line."""
+
     def __init__(self, title: str, icon: str = "", subtitle: str = "", actions: list[QWidget] | None = None):
         super().__init__()
-        h = QHBoxLayout(self)
+        h = QBoxLayout(QBoxLayout.LeftToRight, self)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(10)
+        head = QHBoxLayout()
+        head.setSpacing(10)
         if icon:
             ic = QLabel()
             ic.setPixmap(icons.pixmap(icon, T().accent, 18))
-            h.addWidget(ic)
+            head.addWidget(ic)
         v = QVBoxLayout()
         v.setSpacing(1)
         self.title = label(title, "h2")
         v.addWidget(self.title)
         if subtitle:
-            self.sub = label(subtitle, "small")
+            self.sub = label(subtitle, "small", wrap=True)
+            self.sub.setMinimumWidth(120)
             v.addWidget(self.sub)
-        h.addLayout(v)
-        h.addStretch(1)
+        head.addLayout(v, 1)
+        h.addLayout(head, 1)
+        self._lay = h
+        self._flow = FlowLayout(spacing=10, right=True)
         for a in actions or []:
-            h.addWidget(a)
+            self._flow.addWidget(a)
+        h.addLayout(self._flow)
+        self._acts = list(actions or [])
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        if not self._acts:
+            return
+        widest = max(a.sizeHint().width() for a in self._acts)
+        need = self.title.sizeHint().width() + 40 + widest
+        want = QBoxLayout.LeftToRight if self.width() >= need else QBoxLayout.TopToBottom
+        if self._lay.direction() != want:
+            self._lay.setDirection(want)
+            self._flow._right = want == QBoxLayout.LeftToRight
+            self._flow.invalidate()
 
 
 class PageHeader(QWidget):
@@ -122,13 +145,11 @@ class PageHeader(QWidget):
         v = QVBoxLayout()
         v.setSpacing(2)
         self.title = label(title, "title")
-        self.subtitle = label(subtitle, "subtitle")
+        self.subtitle = ElideLabel(subtitle, "subtitle", Qt.ElideRight)  # shortens rather than pushing buttons away
         v.addWidget(self.title)
         v.addWidget(self.subtitle)
-        h.addLayout(v)
-        h.addStretch(1)
-        self.actions = QHBoxLayout()
-        self.actions.setSpacing(8)
+        h.addLayout(v, 1)
+        self.actions = FlowLayout(spacing=8, right=True)  # wraps onto more lines when the window is narrow
         for a in actions or []:
             self.actions.addWidget(a)
         h.addLayout(self.actions)
@@ -518,6 +539,9 @@ class Segmented(QFrame):
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         self.buttons: dict[str, QPushButton] = {}
+        self._full: dict[str, str] = {}
+        self._tips: dict[str, str] = {}
+        self._compact = False
         for key, text in options:
             b = button(text.replace("&", "&&"), kind="seg", checkable=True)
             ic = SEG_ICONS.get(key)
@@ -529,8 +553,49 @@ class Segmented(QFrame):
             b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
             self.group.addButton(b)
             self.buttons[key] = b
+            self._full[key] = b.text()
+            self._tips[key] = text
             h.addWidget(b)
+        self.group.buttonToggled.connect(lambda *_: self._relabel())
         self.set(current or options[0][0])
+
+    # When there is not room for every label, the tabs that are not selected shrink to their icon
+    # (the name moves to the tooltip), so a tab bar never runs off the edge of the window.
+    def _can_compact(self) -> bool:
+        return all(not b.icon().isNull() for b in self.buttons.values())
+
+    def _width_for(self, compact: bool) -> int:
+        m = self.layout().contentsMargins()
+        total = m.left() + m.right() + self.layout().spacing() * max(0, len(self.buttons) - 1)
+        for k, b in self.buttons.items():
+            fm = b.fontMetrics()
+            text = self._full[k] if (not compact or b.isChecked()) else ""
+            total += 34 + (fm.horizontalAdvance(text) + 12 if text else 8)
+        return total
+
+    def sizeHint(self) -> QSize:
+        return QSize(max(super().sizeHint().width(), self._width_for(False)), super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        if not self._can_compact():
+            return super().minimumSizeHint()
+        return QSize(self._width_for(True), super().minimumSizeHint().height())
+
+    def _relabel(self) -> None:
+        compact = self._compact
+        for k, b in self.buttons.items():
+            short = compact and not b.isChecked()
+            want = "" if short else self._full[k]
+            if b.text() != want:
+                b.setText(want)
+            b.setToolTip(self._tips[k] if short else "")
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        compact = self._can_compact() and self.width() < self._width_for(False)
+        if compact != self._compact:
+            self._compact = compact
+            self._relabel()
 
     def set(self, key: str) -> None:
         if key in self.buttons:
@@ -762,6 +827,300 @@ def elide(text: str, width: int, font: QFont | None = None) -> str:
 
 def flatten(text: str) -> str:
     return " ".join((text or "").split())
+
+
+class FlowLayout(QLayout):
+    """Lays widgets out left to right and wraps to a new line when the row is full, so a row of
+    buttons never pushes its card wider than the window. right=True packs each line to the right."""
+
+    def __init__(self, parent=None, spacing: int = 8, right: bool = False):
+        super().__init__(parent)
+        self._items: list = []
+        self._gap = spacing
+        self._right = right
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item) -> None:
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, i: int):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i: int):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def expandingDirections(self):
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._place(QRect(0, 0, width, 0), dry=True)
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        self._place(rect, dry=False)
+
+    def _live(self) -> list:
+        return [i for i in self._items if not i.isEmpty()]
+
+    def sizeHint(self) -> QSize:
+        live = self._live()
+        w = sum(i.sizeHint().width() for i in live) + self._gap * max(0, len(live) - 1)
+        return QSize(w, max((i.sizeHint().height() for i in live), default=0))
+
+    def minimumSize(self) -> QSize:
+        live = self._live()
+        return QSize(max((i.minimumSize().width() for i in live), default=0),
+                     max((i.minimumSize().height() for i in live), default=0))
+
+    def _place(self, rect: QRect, dry: bool) -> int:
+        lines: list[list] = [[]]
+        used = 0
+        for it in self._live():
+            wd = min(it.sizeHint().width(), max(rect.width(), it.minimumSize().width()))
+            if lines[-1] and used + wd > rect.width():
+                lines.append([])
+                used = 0
+            lines[-1].append((it, wd))
+            used += wd + self._gap
+        y = rect.y()
+        for line in lines:
+            if not line:
+                continue
+            line_h = max(it.sizeHint().height() for it, _ in line)
+            total = sum(wd for _, wd in line) + self._gap * (len(line) - 1)
+            x = rect.x() + (max(0, rect.width() - total) if self._right else 0)
+            for it, wd in line:
+                if not dry:
+                    h = it.sizeHint().height()
+                    it.setGeometry(QRect(x, y + (line_h - h) // 2, wd, h))
+                x += wd + self._gap
+            y += line_h + self._gap
+        return max(0, y - self._gap - rect.y())
+
+
+class TileLayout(QLayout):
+    """Equal-width tiles in as many columns as fit (never narrower than min_width each),
+    so a row of stat cards becomes two rows instead of running off the window."""
+
+    def __init__(self, parent=None, min_width: int = 170, spacing: int = 14, max_cols: int = 0):
+        super().__init__(parent)
+        self._items: list = []
+        self._min = min_width
+        self._gap = spacing
+        self._max = max_cols
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item) -> None:
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, i: int):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i: int):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def _live(self) -> list:
+        return [i for i in self._items if not i.isEmpty()]
+
+    def _cols(self, width: int, n: int) -> int:
+        c = max(1, (width + self._gap) // (self._min + self._gap))
+        if self._max:
+            c = min(c, self._max)
+        return max(1, min(c, n))
+
+    def _row_h(self) -> int:
+        return max((i.sizeHint().height() for i in self._live()), default=0)
+
+    def heightForWidth(self, width: int) -> int:
+        n = len(self._live())
+        if not n:
+            return 0
+        rows = -(-n // self._cols(width, n))
+        return rows * self._row_h() + (rows - 1) * self._gap
+
+    def sizeHint(self) -> QSize:
+        n = len(self._live())
+        c = min(n, self._max) if self._max else n
+        return QSize(c * self._min + max(0, c - 1) * self._gap, self._row_h())
+
+    def minimumSize(self) -> QSize:
+        return QSize(self._min, self._row_h())
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        live = self._live()
+        if not live:
+            return
+        cols = self._cols(rect.width(), len(live))
+        wd = (rect.width() - (cols - 1) * self._gap) // cols
+        h = self._row_h()
+        for k, it in enumerate(live):
+            r, c = divmod(k, cols)
+            it.setGeometry(QRect(rect.x() + c * (wd + self._gap), rect.y() + r * (h + self._gap), wd, h))
+
+
+class Reflow(QObject):
+    """Turns a side-by-side row into a stack when its widget is too narrow for the row,
+    and back again when there is room."""
+
+    def __init__(self, host: QWidget, layout: QBoxLayout, need: int):
+        super().__init__(host)
+        self.host, self.lay, self.need = host, layout, need
+        host.installEventFilter(self)
+
+    def eventFilter(self, obj, e) -> bool:
+        if obj is self.host and e.type() == QEvent.Resize:
+            want = QBoxLayout.LeftToRight if self.host.width() >= self.need else QBoxLayout.TopToBottom
+            if self.lay.direction() != want:
+                self.lay.setDirection(want)
+        return False
+
+
+def reflow_row(need: int, spacing: int = 16) -> tuple[QWidget, QBoxLayout]:
+    """A row that stacks its children vertically below `need` pixels of width."""
+    host = QWidget()
+    lay = QBoxLayout(QBoxLayout.LeftToRight, host)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(spacing)
+    Reflow(host, lay, need)
+    return host, lay
+
+
+class FitStack(QStackedWidget):
+    """A stack that is only as big as the page it is showing. (A plain one is as wide and tall as
+    its biggest page, so one wide tab would push every other tab off the window.)"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.currentChanged.connect(lambda _i: self.updateGeometry())
+
+    def sizeHint(self) -> QSize:
+        w = self.currentWidget()
+        return w.sizeHint() if w else super().sizeHint()
+
+    def minimumSizeHint(self) -> QSize:
+        w = self.currentWidget()
+        return w.minimumSizeHint() if w else super().minimumSizeHint()
+
+
+class ElideLabel(QLabel):
+    """A one-line label that shortens long text (file paths) with … in the middle instead of
+    forcing its card wider; the full text is in the tooltip."""
+
+    def __init__(self, text: str = "", kind: str = "", mode=Qt.ElideMiddle):
+        super().__init__()
+        if kind:
+            self.setProperty("role", kind)
+        self._full = ""
+        self._mode = mode
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(40)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:
+        self._full = text or ""
+        self.setToolTip(self._full)
+        self._apply()
+
+    def text(self) -> str:
+        return self._full
+
+    def _apply(self) -> None:
+        super().setText(self.fontMetrics().elidedText(self._full, self._mode, max(10, self.width() - 2)))
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._apply()
+
+
+class SmoothScroll(QObject):
+    """One natural scrolling feel for the whole app.
+
+    The mouse wheel glides instead of jumping, a list that has reached its end hands the wheel
+    on to the page behind it, and the wheel never changes a drop-down or number box by accident
+    while you are scrolling past it."""
+
+    STEP = 96  # pixels per wheel notch
+
+    def __init__(self, app: QApplication):
+        super().__init__(app)
+        self._anim: dict[int, QPropertyAnimation] = {}
+        self._target: dict[int, int] = {}
+        app.installEventFilter(self)
+
+    @staticmethod
+    def _bar_for(obj: QObject, direction: int):
+        """The nearest scroll bar above obj that can still move in this direction."""
+        w = obj
+        while isinstance(w, QWidget):
+            name = w.metaObject().className()
+            if "WebEngine" in name or "QQuick" in name or name == "QComboBoxPrivateContainer":
+                return None
+            if isinstance(w, QAbstractScrollArea):
+                bar = w.verticalScrollBar()
+                if bar.maximum() > bar.minimum() and (bar.value() > bar.minimum() if direction < 0 else bar.value() < bar.maximum()):
+                    return bar
+            if w.isWindow():
+                break
+            w = w.parentWidget()
+        return None
+
+    def eventFilter(self, obj, e) -> bool:
+        if e.type() != QEvent.Wheel or not isinstance(obj, QWidget):
+            return False
+        if e.modifiers() & (Qt.ControlModifier | Qt.ShiftModifier):
+            return False
+        dy = e.angleDelta().y()
+        if dy == 0:
+            return False
+        w = obj
+        while isinstance(w, QWidget):  # leave web pages and open drop-down lists to themselves
+            name = w.metaObject().className()
+            if "WebEngine" in name or "QQuick" in name or name == "QComboBoxPrivateContainer":
+                return False
+            if w.isWindow():
+                break
+            w = w.parentWidget()
+        if isinstance(obj, (QComboBox, QAbstractSpinBox, QAbstractSlider)) and obj.hasFocus() \
+                and not isinstance(obj.parentWidget(), QAbstractScrollArea):
+            return False  # the user clicked into it: the wheel may change it
+        direction = -1 if dy > 0 else 1
+        bar = self._bar_for(obj, direction)
+        if bar is None:
+            return isinstance(obj, (QComboBox, QAbstractSpinBox))  # nothing to scroll: do not change values either
+        px = e.pixelDelta().y()
+        if px and e.phase() != Qt.NoScrollPhase:  # touchpad: already smooth, follow the fingers
+            bar.setValue(bar.value() - px)
+            return True
+        key = id(bar)
+        anim = self._anim.get(key)
+        running = anim is not None and anim.state() == QPropertyAnimation.Running
+        base = self._target.get(key, bar.value()) if running else bar.value()
+        goal = max(bar.minimum(), min(bar.maximum(), base - round(dy / 120 * self.STEP)))
+        self._target[key] = goal
+        if anim is None:
+            anim = QPropertyAnimation(bar, b"value", bar)
+            anim.setEasingCurve(QEasingCurve.OutCubic)
+            self._anim[key] = anim
+            bar.destroyed.connect(lambda *_: (self._anim.pop(key, None), self._target.pop(key, None)))
+        anim.stop()
+        anim.setDuration(180)
+        anim.setStartValue(bar.value())
+        anim.setEndValue(goal)
+        anim.start()
+        return True
 
 
 def top_aligned(w: QWidget) -> QWidget:

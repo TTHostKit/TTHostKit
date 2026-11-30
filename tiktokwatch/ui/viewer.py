@@ -172,6 +172,12 @@ class LiveViewer(QWidget):
         split.addWidget(self.video)
         # tabs
         self.tabs = QTabWidget()
+        self._pending: list[str] = []
+        self._watched: set[str] = set()
+        self._watched_at = 0.0
+        self._say_timer = QTimer(self)
+        self._say_timer.setSingleShot(True)
+        self._say_timer.timeout.connect(self._flush_chat)
         self.chat = QTextBrowser()
         self.chat.document().setMaximumBlockCount(int(self.engine.settings.get("live.chat_buffer")))
         self.chat.setOpenLinks(False)
@@ -353,7 +359,7 @@ class LiveViewer(QWidget):
         self.title.setText(f"@{self.handle}" + (f"  ·  {flatten(p.get('title'))}" if p.get("title") else ""))
         self.viewers_lbl.setText(f"{p.get('viewers', 0):,} watching")
         self._play(p.get("stream_url", ""))
-        self.chat.append(f"<div style='color:{t.muted}'>Connected to room {p.get('room_id')}</div>")
+        self._say(f"<div style='color:{t.muted}'>Connected to room {p.get('room_id')}</div>")
 
     def _on_rec(self, handle: str, on: bool):
         if handle != self.handle:
@@ -369,6 +375,36 @@ class LiveViewer(QWidget):
         self.rec_btn.style().unpolish(self.rec_btn)
         self.rec_btn.style().polish(self.rec_btn)
 
+    def _say(self, html_line: str) -> None:
+        """Queue a chat line. Lines are drawn together a few times a second, so a busy room
+        (hundreds of messages a minute) never holds up the window."""
+        self._pending.append(html_line)
+        if len(self._pending) > 400:  # far more than anyone can read: keep the newest
+            del self._pending[:-400]
+        if not self._say_timer.isActive():
+            self._say_timer.start(150)
+
+    def _flush_chat(self) -> None:
+        if not self._pending:
+            return
+        lines, self._pending = self._pending, []
+        bar = self.chat.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum() - 4
+        self.chat.setUpdatesEnabled(False)
+        try:
+            self.chat.append("".join(lines))
+        finally:
+            self.chat.setUpdatesEnabled(True)
+        if at_end:
+            bar.setValue(bar.maximum())
+
+    def _watched_handles(self) -> set[str]:
+        now = time.time()
+        if now - self._watched_at > 30:
+            self._watched = {a["handle"] for a in self.engine.db.accounts()}
+            self._watched_at = now
+        return self._watched
+
     def _who(self, u: dict | None) -> str:
         if not u:
             return "someone"
@@ -382,7 +418,7 @@ class LiveViewer(QWidget):
             self._connected(p)
         elif kind == "comment":
             u = p.get("user") or {}
-            spot = u.get("handle", "").lower() in {a["handle"] for a in self.engine.db.accounts()}
+            spot = u.get("handle", "").lower() in self._watched_handles()
             name_col = t.warning if spot else t.accent2
             body = html.escape(p.get("text", ""))
             for em in p.get("emotes") or []:
@@ -394,7 +430,7 @@ class LiveViewer(QWidget):
                     body += f" <span style='color:{t.muted}'>[sticker]</span>"
             if not body:
                 body = f"<span style='color:{t.muted}'>[sticker]</span>"
-            self.chat.append(f"<div style='margin:2px 0'><b style='color:{name_col}' title='@{html.escape(u.get('handle',''))}'>"
+            self._say(f"<div style='margin:2px 0'><b style='color:{name_col}' title='@{html.escape(u.get('handle',''))}'>"
                              f"{self._who(u)}</b>&nbsp; {body}</div>")
         elif kind == "gift":
             u = p.get("user") or {}
@@ -404,27 +440,27 @@ class LiveViewer(QWidget):
             self.gifts.insertItem(0, it)
             if self.gifts.count() > 500:
                 self.gifts.takeItem(500)
-            self.chat.append(f"<div style='margin:2px 0;color:{t.warning}'><b>{self._who(u)}</b> sent {html.escape(p['gift'])}"
+            self._say(f"<div style='margin:2px 0;color:{t.warning}'><b>{self._who(u)}</b> sent {html.escape(p['gift'])}"
                              f" ×{p['count']}</div>")
         elif kind == "social":
-            self.chat.append(f"<div style='margin:2px 0;color:{t.muted}'>{self._who(p.get('user'))} "
+            self._say(f"<div style='margin:2px 0;color:{t.muted}'>{self._who(p.get('user'))} "
                              f"{html.escape(p.get('action', ''))}</div>")
         elif kind == "join":
-            self.chat.append(f"<div style='margin:1px 0;color:{t.muted};font-size:11px'>{self._who(p.get('user'))} joined</div>")
+            self._say(f"<div style='margin:1px 0;color:{t.muted};font-size:11px'>{self._who(p.get('user'))} joined</div>")
         elif kind == "stats":
             self._stats(p)
         elif kind == "guest_join":
             gi = p["guest"]
             if not gi.get("initial"):
                 nm = gi.get("nickname") or (f"Guest #{str(gi.get('id', ''))[-6:]}")
-                self.chat.append(f"<div style='margin:2px 0;color:{t.info}'><b>{html.escape(nm)}</b> joined on screen</div>")
+                self._say(f"<div style='margin:2px 0;color:{t.info}'><b>{html.escape(nm)}</b> joined on screen</div>")
         elif kind == "guest_named":
             gi = p["guest"]
-            self.chat.append(f"<div style='margin:2px 0;color:{t.info}'>Guest #{str(gi.get('id', ''))[-6:]} is "
+            self._say(f"<div style='margin:2px 0;color:{t.info}'>Guest #{str(gi.get('id', ''))[-6:]} is "
                              f"<b>{html.escape(gi.get('nickname') or '')}</b> (@{html.escape(gi.get('handle') or '')})</div>")
         elif kind == "spotted":
             u = p["user"]
-            self.chat.append(f"<div style='margin:2px 0;color:{t.warning}'>★ Spotted @{html.escape(u.get('handle',''))} "
+            self._say(f"<div style='margin:2px 0;color:{t.warning}'>★ Spotted @{html.escape(u.get('handle',''))} "
                              f"({html.escape(p['kind'])})</div>")
         elif kind == "status":
             None if self.stream_url else self.video.set_message(p.get("text", ""))
@@ -437,7 +473,7 @@ class LiveViewer(QWidget):
             else:
                 self.live_pill.set("DISCONNECTED", "neutral")
         elif kind == "error":
-            self.chat.append(f"<div style='color:{t.danger}'>{html.escape(p.get('message', ''))[:300]}</div>")
+            self._say(f"<div style='color:{t.danger}'>{html.escape(p.get('message', ''))[:300]}</div>")
 
     def _stats(self, s: dict):
         for k, tile in self.tiles.items():

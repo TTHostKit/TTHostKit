@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QVBoxLayout, 
 
 from ...logic import human_ago, human_count, human_duration
 from ..rows import EventRow
-from ..widgets import (AreaChart, Avatar, Card, CardHeader, EmptyState, Segmented, StatCard, button, flatten, hsep,
+from ..widgets import (TileLayout, reflow_row, AreaChart, Avatar, Card, CardHeader, EmptyState, Segmented, StatCard, button, flatten, hsep,
                        label)
 from .base import Page
 
@@ -58,18 +58,16 @@ class DashboardPage(Page):
         self.check_btn.clicked.connect(lambda: (self.engine.check_now(), self.win.toast("Checking all accounts…")))
         add.clicked.connect(lambda: (self.win.go("accounts"), self.win.page("accounts").add_dialog()))
 
-        grid = QGridLayout()
-        grid.setSpacing(14)
+        grid = TileLayout(min_width=170, spacing=14, max_cols=4)  # 4 across, 2 x 2 when narrow
         self.s_acc = StatCard("users", "Accounts watched", "accent")
         self.s_live = StatCard("radio", "Live right now", "live")
         self.s_posts = StatCard("film", "New posts · 7 days", "info")
         self.s_events = StatCard("activity", "Events · 24 hours", "success")
         for i, c in enumerate((self.s_acc, self.s_live, self.s_posts, self.s_events)):
-            grid.addWidget(c, 0, i)
+            grid.addWidget(c)
         self.body.addLayout(grid)
 
-        cols = QHBoxLayout()
-        cols.setSpacing(16)
+        cols_host, cols = reflow_row(need=820, spacing=16)  # side by side, stacked when narrow
         left = QVBoxLayout()
         left.setSpacing(16)
         self.live_card = Card()
@@ -103,7 +101,7 @@ class DashboardPage(Page):
         self.act_card.add(self.act_box)
         self.act_card.lay.addStretch(1)
         cols.addWidget(self.act_card, 2)
-        self.body.addLayout(cols, 1)
+        self.body.addWidget(cols_host, 1)
         self._acc_ids: list[int] = []
 
     def _clear(self, lay):

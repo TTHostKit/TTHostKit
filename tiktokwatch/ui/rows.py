@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWi
 
 from ..logic import human_ago, human_count
 from . import icons, theme
-from .widgets import Avatar, Pill, Sparkline, button, flatten, label
+from .widgets import ElideLabel, Avatar, Pill, Sparkline, button, flatten, label
 
 # kind -> (icon, tone, category)
 EVENT_STYLE = {
@@ -103,15 +103,14 @@ class AccountRow(QWidget):
         h.addWidget(av)
         v = QVBoxLayout()
         v.setSpacing(1)
-        nm = label(flatten(a.get("nickname") or a["handle"])[:40], "h3")
-        nm.setTextFormat(Qt.PlainText)
+        nm = ElideLabel(flatten(a.get("nickname") or a["handle"])[:40], "h3", Qt.ElideRight)  # shortens, never clips
         v.addWidget(nm)
         sub = f"@{a['handle']}"
         if a.get("followers") is not None:
             sub += f" · {human_count(a['followers'])} followers"
-        v.addWidget(label(sub, "small"))
+        v.addWidget(ElideLabel(sub, "small", Qt.ElideRight))
         h.addLayout(v, 1)
-        if history and len({v for v in history if v is not None}) > 1:  # flat lines say nothing; give the name room
+        if history and not a["is_live"] and len({v for v in history if v is not None}) > 1:  # flat lines say nothing; a live row needs the room for its name
             sp = Sparkline()
             sp.set(history)
             h.addWidget(sp)

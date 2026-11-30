@@ -11,7 +11,7 @@ from ...logic import human_ago, human_count, parse_handles
 from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
 from .. import theme
-from ..widgets import (AutoList, AreaChart, Avatar, Card, CardHeader, EmptyState, Pill, SearchBox, Segmented, Toggle, button,
+from ..widgets import (AutoList, AreaChart, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented, Toggle, button,
                        flatten, hsep, label)
 from ... import paths
 from .base import Page
@@ -290,6 +290,7 @@ class AccountsPage(Page):
         split = QSplitter(Qt.Horizontal)
         split.setHandleWidth(16)
         split.setChildrenCollapsible(False)
+        split.setStyleSheet("QSplitter::handle { background: transparent; }")
         lc = Card(pad=10, spacing=6)
         self.list = AutoList()
         self.list.setSpacing(1)
@@ -309,7 +310,7 @@ class AccountsPage(Page):
 
         self.detail_scroll = QScrollArea()
         self.detail_scroll.setWidgetResizable(True)
-        self.detail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.detail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.detail = QWidget()
         self.dv = QVBoxLayout(self.detail)
         self.dv.setContentsMargins(0, 0, 4, 0)
@@ -359,8 +360,7 @@ class AccountsPage(Page):
         stats.addStretch(1)
         hero.add(stats)
         hero.add(hsep())
-        acts = QHBoxLayout()
-        acts.setSpacing(8)
+        acts = FlowLayout(spacing=8)  # wraps to a second line when the pane is narrow
         self.b_check = button("Check now", "refresh-cw", "", "Check this account right away instead of waiting for the next scheduled check")
         self.b_open = button("Browse", "compass", "", "Open their TikTok in the in-app browser")
         self.b_watch = button("Watch live", "play", "live", "Open their live with chat, gifts and guests")
@@ -368,11 +368,15 @@ class AccountsPage(Page):
         self.b_remove = button("", "trash", "danger", "Stop watching and remove")
         for b in (self.b_check, self.b_watch, self.b_open, self.b_over):
             acts.addWidget(b)
-        acts.addStretch(1)
-        acts.addWidget(label("Monitoring", "muted"))
+        mon = QWidget()
+        mh = QHBoxLayout(mon)
+        mh.setContentsMargins(8, 0, 0, 0)
+        mh.setSpacing(8)
+        mh.addWidget(label("Monitoring", "muted"))
         self.d_enabled = Toggle()
-        acts.addWidget(self.d_enabled)
-        acts.addWidget(self.b_remove)
+        mh.addWidget(self.d_enabled)
+        mh.addWidget(self.b_remove)
+        acts.addWidget(mon)
         hero.add(acts)
         self.d_status = label("", "small", wrap=True)
         hero.add(self.d_status)
@@ -646,8 +650,7 @@ class AccountsPage(Page):
         h.addWidget(th)
         v = QVBoxLayout()
         v.setSpacing(2)
-        t = label(flatten(p.get("title") or "(no caption)")[:90], "h3")
-        t.setTextFormat(Qt.PlainText)
+        t = ElideLabel(flatten(p.get("title") or "(no caption)")[:90], "h3", Qt.ElideRight)
         v.addWidget(t)
         when = time.strftime("%d %b %Y", time.localtime(p.get("created_ts") or p.get("seen_ts") or 0))
         meta = [when, p.get("kind") or "video"]

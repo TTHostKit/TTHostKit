@@ -9,7 +9,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
 from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, __version__, paths
-from ..widgets import Card, CardHeader, button, hsep, label
+from ..widgets import ElideLabel, FlowLayout, Card, CardHeader, button, hsep, label
 from .base import Page
 
 LIMITS = [
@@ -66,8 +66,7 @@ class AboutPage(Page):
         v.addLayout(by)
         v.addSpacing(6)
         v.addWidget(label("Watches public TikTok accounts from your tray. No login needed.", "", wrap=True))
-        bh = QHBoxLayout()
-        bh.setSpacing(8)
+        bh = FlowLayout(spacing=8)
         self.app_chk = button("Check for updates", "refresh-cw", "primary", "Look on GitHub for a newer version of TikTok Watch")
         self.app_chk.clicked.connect(self._check_app)
         self.app_inst = button("Install update", "download", "live", "Download the new version, install it and restart. Your data is kept.")
@@ -82,7 +81,6 @@ class AboutPage(Page):
         sett.clicked.connect(lambda: self.win.go("settings"))
         for b in (self.app_chk, self.app_inst, self.upd, data, sett):
             bh.addWidget(b)
-        bh.addStretch(1)
         bh2 = QHBoxLayout()
         bh2.setSpacing(8)
         self.test_btn = button("Test with TikTok", "check", "", "Check that everything works against real TikTok: every "
@@ -160,7 +158,7 @@ class AboutPage(Page):
         values = []
         for r, (k, _pkg) in enumerate(names):
             self.comp_grid.addWidget(label(k, "muted"), r, 0)
-            val = label("…", "mono", sel=True)
+            val = ElideLabel("…", "mono")
             self.comp_grid.addWidget(val, r, 1)
             values.append(val)
         # version lookups scan installed packages and start ffmpeg: keep them off the UI thread
@@ -186,7 +184,7 @@ class AboutPage(Page):
                 ("Chat logs", dp.chatlogs), ("Logs", dp.logs), ("Settings", paths.settings_file())]
         for r, (k, v) in enumerate(locs):
             self.loc_grid.addWidget(label(k, "muted"), r, 0)
-            l = label(str(v), "mono", sel=True)
+            l = ElideLabel(str(v), "mono")
             self.loc_grid.addWidget(l, r, 1)
         self.loc_grid.setColumnStretch(1, 1)
         if self.engine.update_log:

@@ -28,7 +28,7 @@ class Page(QWidget):
             sa = QScrollArea()
             sa.setWidgetResizable(True)
             sa.setFrameShape(QScrollArea.NoFrame)
-            sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)  # last resort: nothing is ever out of reach
             sa.setWidget(body)
             outer.addWidget(sa)
             self.scroll_area = sa

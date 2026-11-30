@@ -237,6 +237,18 @@ class Database:
                "avatar=COALESCE(NULLIF(excluded.avatar,''), users_cache.avatar), last_seen=excluded.last_seen",
                (user_id, handle, nickname, avatar, time.time()))
 
+    def cache_users(self, rows: list[tuple[str, str, str, str]]) -> None:
+        """Many (user_id, handle, nickname, avatar) rows in one transaction."""
+        now = time.time()
+        with self._wlock:
+            c = self.conn()
+            c.executemany(
+                "INSERT INTO users_cache(user_id, handle, nickname, avatar, last_seen) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET handle=excluded.handle, nickname=excluded.nickname, "
+                "avatar=COALESCE(NULLIF(excluded.avatar,''), users_cache.avatar), last_seen=excluded.last_seen",
+                [(*r, now) for r in rows])
+            c.commit()
+
     def cached_user(self, user_id: str) -> sqlite3.Row | None:
         return self.one("SELECT * FROM users_cache WHERE user_id=?", (user_id,))
 
