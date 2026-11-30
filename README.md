@@ -108,7 +108,7 @@ git clone https://github.com/tthostkit/tthostkit.git; cd TikTokWatch
 
 ## License
 
-[MIT](LICENSE) © 2026 KIT
+[MIT](LICENSE) © 2026 KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
 
 ## Disclaimer
 
