@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 - 2026-12-01
+
+- **Live and Replay share one layout.** Both have the same tabs in the same order: Chat, Gifts, Top gifters, Ranking, People, Guests and Stats, with the same tables and the same ten numbers.
+- **Battle bar in Replay.** The score bar sits above the video as in a live, with both scores, each side's top supporters, the time left and the result, as they stood at the moment being played.
+- **Ranking in Replay.** TikTok's ranking grows as the recording plays. Lives saved before 1.5.0 have no saved ranking, and the tab says so.
+- **Top gifters in the live viewer.** A tab of its own lists everyone who has gifted since the app connected, with diamonds, gifts and share, 100 at a time.
+- **Fits narrow windows.** The live viewer stacks its tabs under the video in a narrow pane instead of running off the edge.
+
 ## 1.6.0 - 2026-12-01
 
 - **Replay looks like the live viewer.** The right side now has the same tabs: Chat, Gifts, Top gifters, People, Guests and Stats. Each shows the live as it stood at the moment being played.
