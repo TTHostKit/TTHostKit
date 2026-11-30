@@ -192,6 +192,75 @@ class Scoreboard(QWidget):
                    fm.elidedText(tops(b), Qt.ElideRight, half + 40))
 
 
+class MatchBoard(QWidget):
+    """The standings of a multi-guest game: everyone on screen with their points, best first,
+    each with a bar against the leader."""
+
+    ROW = 20
+
+    def __init__(self):
+        super().__init__()
+        self.st: dict | None = None
+        self._fade = QTimer(self)
+        self._fade.setSingleShot(True)
+        self._fade.timeout.connect(self.hide)  # scores stopped arriving: the game is over
+        self.setToolTip("Points of everyone on screen, as TikTok sends them. The host is marked.")
+
+    def set_state(self, st: dict | None) -> None:
+        if not st or len(st.get("rows") or []) < 2 or not st.get("active", True):
+            return
+        self.st = st
+        self.setFixedHeight(12 + min(9, len(st["rows"])) * self.ROW + 18)
+        self.show()
+        self._fade.start(180_000)
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        st = self.st
+        if not st:
+            return
+        t = theme.current()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w = self.width()
+        card = QPainterPath()
+        card.addRoundedRect(QRectF(0, 0, w, self.height()), 12, 12)
+        p.fillPath(card, QColor(t.surface))
+        rows = st["rows"][:9]
+        top = max(1, rows[0]["score"])
+        f = p.font()
+        f.setPointSizeF(9.0)
+        name_w = min(170, max(90, w // 3))
+        for i, r in enumerate(rows):
+            y = 8 + i * self.ROW
+            f.setBold(i == 0)
+            p.setFont(f)
+            fm = p.fontMetrics()
+            name = flatten(r.get("nickname") or (("@" + r["handle"]) if r.get("handle") else f"Guest {r['id'][-4:]}"))
+            if r.get("host"):
+                name += "  (host)"
+            p.setPen(QColor(t.text))
+            p.drawText(QRectF(10, y, 18, self.ROW - 2), Qt.AlignLeft | Qt.AlignVCenter, str(r.get("place", i + 1)))
+            p.drawText(QRectF(28, y, name_w, self.ROW - 2), Qt.AlignLeft | Qt.AlignVCenter,
+                       fm.elidedText(name, Qt.ElideRight, name_w))
+            bar_x = 36 + name_w
+            bar_w = max(20, w - bar_x - 86)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(t.border))
+            p.drawRoundedRect(QRectF(bar_x, y + 6, bar_w, 7), 3.5, 3.5)
+            p.setBrush(QColor(t.live if i == 0 else t.accent))
+            p.drawRoundedRect(QRectF(bar_x, y + 6, max(3.0, bar_w * r["score"] / top), 7), 3.5, 3.5)
+            p.setPen(QColor(t.text))
+            p.drawText(QRectF(w - 82, y, 72, self.ROW - 2), Qt.AlignRight | Qt.AlignVCenter, f"{r['score']:,}")
+        f.setBold(False)
+        f.setPointSizeF(8.0)
+        p.setFont(f)
+        p.setPen(QColor(t.muted))
+        more = len(st["rows"]) - len(rows)
+        p.drawText(QRectF(10, self.height() - 18, w - 20, 14), Qt.AlignLeft | Qt.AlignVCenter,
+                   f"Points on screen · total {st.get('total', 0):,}" + (f" · {more} more not shown" if more > 0 else ""))
+
+
 class LiveViewer(QWidget):
     def __init__(self, win, handle: str):
         super().__init__()
@@ -276,6 +345,9 @@ class LiveViewer(QWidget):
         self.scoreboard = Scoreboard()
         self.scoreboard.hide()  # appears when the host is in a battle
         vl.addWidget(self.scoreboard)
+        self.matchboard = MatchBoard()
+        self.matchboard.hide()  # appears in a multi-guest game, when the people on screen have points
+        vl.addWidget(self.matchboard)
         vl.addWidget(self.video, 1)
         split.addWidget(vbox)
         # tabs
@@ -307,7 +379,7 @@ class LiveViewer(QWidget):
         rl.addWidget(label("TikTok's own leaderboard for this room. TikTok sends only its current top few; everyone it has "
                            "ranked while this app was connected is kept here, best score first.", "small", wrap=True))
         rl.addWidget(self.viewers, 1)
-        self.tabs.addTab(rk, icons.icon("crown", t.text2, 16), "TikTok ranking")
+        self.tabs.addTab(rk, icons.icon("crown", t.text2, 16), "Ranking")
         self.tabs.setTabToolTip(self.tabs.count() - 1, "TikTok's own leaderboard for this room, in TikTok's points. It can "
                                 "count giving from before this app connected, so it differs from Top gifters.")
         from .pages.scorecards import AudiencePanel
@@ -354,6 +426,8 @@ class LiveViewer(QWidget):
             st = sess.battles.state(time.time())
             if st and st["status"] == "running":
                 self.scoreboard.set_state(st)
+        if sess is not None and getattr(sess, "scores", None) is not None and sess.scores.cur:
+            self.matchboard.set_state(sess.scores.cur)
         self.engine.recording_changed.connect(self._on_rec)
         self._on_rec(handle, handle in self.engine.recorders)
         self.clock = QTimer(self)
@@ -640,6 +714,8 @@ class LiveViewer(QWidget):
             self._stats(p)
         elif kind == "battle":
             self.scoreboard.set_state(p)
+        elif kind == "scores":
+            self.matchboard.set_state(p)
         elif kind == "guest_join":
             gi = p["guest"]
             if not gi.get("initial"):
@@ -681,7 +757,7 @@ class LiveViewer(QWidget):
                                  f"{int(u.get('score') or 0):,}" if u.get("score") else ""] for i, u in enumerate(tv)],
                  fit=False, people=tv, page=self, person_col=1, _keep=True)
             self.viewers.verticalScrollBar().setValue(bar)
-            self.tabs.setTabText(self.tabs.indexOf(self.viewers.parentWidget()), f"TikTok ranking ({len(tv)})" if tv else "TikTok ranking")
+            self.tabs.setTabText(self.tabs.indexOf(self.viewers.parentWidget()), f"Ranking ({len(tv)})" if tv else "Ranking")
         tg = s.get("top_gifters") or []
         self.gifters.setRowCount(len(tg))
         for i, u in enumerate(tg):

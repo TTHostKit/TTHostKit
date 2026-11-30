@@ -132,6 +132,26 @@ class BroadcastView(QWidget):
             bt.cellDoubleClicked.connect(lambda r, _c: self.jump(bts[r]["start"] - b["start"] + 5))
             bc.add(bt)
             v.addWidget(bc)
+        from ...battle import final_scores
+        games = final_scores(self.events)
+        if games:
+            gc = Card()
+            gc.add(CardHeader("Games on screen", "sparkles", f"{len(games)} in this live · final points of everyone on screen · "
+                              "double-click one to watch it"))
+            gt = make_table(["Started", "Winner", "Points", "Everyone, best first"], stretch=3)
+
+            def nm(r: dict) -> str:
+                return (r.get("nickname") or ("@" + r["handle"] if r.get("handle") else "Guest")) + (" (host)" if r.get("host") else "")
+
+            def standing(x: dict) -> list:
+                rows = sorted(x.get("rows") or [], key=lambda r: -(r.get("score") or 0))
+                return [ins.clock(x["start"] - a["start"]), nm(rows[0]) if rows else "–",
+                        f"{rows[0].get('score', 0):,}" if rows else "", ",  ".join(f"{nm(r)} {r.get('score', 0):,}" for r in rows)]
+
+            fill(gt, [standing(x) for x in games], max_rows=8)
+            gt.cellDoubleClicked.connect(lambda r, _c: self.jump(games[r]["start"] - b["start"] + 5))
+            gc.add(gt)
+            v.addWidget(gc)
         hl = a.get("highlights") or []
         if hl:
             hc = Card()

@@ -17,7 +17,7 @@ from . import icons, theme
 from .people import person_menu
 from .viewer import VideoSurface
 from .pages.accounts import StatBlock
-from .widgets import Card, FlowLayout, SearchBox, Segmented, button, label, set_icon
+from .widgets import Card, FlowLayout, SearchBox, Segmented, button, flatten, label, set_icon
 
 FILTERS = [("all", "Everything"), ("chat", "Chat"), ("gifts", "Gifts"), ("people", "Follows, guests & battles")]
 KINDS = {"all": None, "chat": {"comment"}, "gifts": {"gift"}, "people": {"follow", "guest", "battle"}}
@@ -156,6 +156,8 @@ class ReplayPanel(QWidget):
         self.items = replay.build_timeline(events, b["start"])
         from ..battle import battles_from_events
         self.battles = battles_from_events(events)
+        self._events = events
+        self._has_scores = any(e.get("t") == "scores" for e in events)
         self.totals = replay.Totals(self.items)
         end = time.time() if b.get("open") else (b.get("end") or b["start"])
         self.total = max(end - b["start"], self.items[-1]["pos"] if self.items else 0, 1.0)
@@ -354,6 +356,15 @@ class ReplayPanel(QWidget):
             s.value.setText(human_count(now[k]))
         from ..battle import state_at
         bs = state_at(self.battles, self.b["start"] + self.pos) if self.battles else None
+        from ..battle import scores_at
+        sc = scores_at(self._events, self.b["start"] + self.pos) if self._has_scores else None
+        if bs is None and sc is not None:  # a multi-guest game: the standings at this moment
+            lead = sorted(sc.get("rows") or [], key=lambda r: -(r.get("score") or 0))[:4]
+            self.battle_lbl.setVisible(True)
+            self.battle_lbl.setText("On screen:  " + "   ".join(
+                f"{i}. {flatten(r.get('nickname') or ('@' + r['handle'] if r.get('handle') else 'Guest'))[:16]} {r.get('score', 0):,}"
+                for i, r in enumerate(lead, 1)))
+            return
         self.battle_lbl.setVisible(bs is not None)
         if bs is not None:
             tail = ({"won": "won", "lost": "lost", "draw": "draw"}.get(bs["result"], "ended") if bs["over"]

@@ -226,3 +226,114 @@ def state_at(battles: list[dict], ts: float) -> dict | None:
                     "left": max(0.0, b["start"] + b["duration"] - ts) if b["duration"] else 0.0,
                     "over": ts >= b["end"], "result": b["result"] if ts >= b["end"] else ""}
     return None
+
+
+# -- multi-guest games: a score for everyone on screen -------------------------------------------
+def parse_tickets(d: dict) -> dict | None:
+    """The 'points of everyone on screen' message as {match_id, play_id, total, scores: [{id, score, rank, target}]}.
+
+    TikTok carries several numbers per person (points in this room, a match total, a game score).
+    The one shown is the game score when a game is on, else the match total, else the room points."""
+    n = d.get("fanTicketRoomNotice") or d.get("fan_ticket_room_notice") or d
+    lst = n.get("userFanTicket") or n.get("user_fan_ticket") or []
+    if not isinstance(lst, list) or not lst:
+        return None
+    match_id = str(n.get("matchId") or n.get("match_id") or "")
+    play_id = str(n.get("playId") or n.get("play_id") or "")
+    scores = []
+    for x in lst:
+        if not isinstance(x, dict):
+            continue
+        uid = str(x.get("userId") or x.get("user_id") or "")
+        if not uid or uid == "0":
+            continue
+        play = x.get("playInfo") or x.get("play_info") or {}
+        ticket = _int(x.get("fanTicket") if "fanTicket" in x else x.get("fan_ticket"))
+        match = _int(x.get("matchTotalScore") if "matchTotalScore" in x else x.get("match_total_score"))
+        game = _int(play.get("score"))
+        score = game if game else match if match else ticket
+        rank = _int(play.get("rank")) or _int(x.get("matchRank") or x.get("match_rank")) or _int(x.get("topGuestRank") or x.get("top_guest_rank"))
+        scores.append({"id": uid, "score": score, "rank": rank, "target": _int(play.get("targetScore") or play.get("target_score")),
+                       "points": ticket, "match_total": match, "game": game})
+    if not scores:
+        return None
+    return {"match_id": match_id if match_id != "0" else "", "play_id": play_id if play_id != "0" else "",
+            "total": _int(n.get("totalLinkmicFanTicket") or n.get("total_linkmic_fan_ticket")), "scores": scores}
+
+
+class GuestScores:
+    """The running score of everyone on screen in a multi-guest live."""
+
+    def __init__(self, host_id: str = "", log_every: float = 5.0):
+        self.host_id = str(host_id or "")
+        self.log_every = log_every
+        self.cur: dict | None = None
+        self._last_log = 0.0
+        self._last_logged: tuple | None = None
+
+    def update(self, d: dict, now: float, namer=None) -> dict | None:
+        """Take one message; returns the standings, best first. `namer(user id)` gives {handle, nickname}."""
+        p = parse_tickets(d)
+        if p is None:
+            return None
+        rows = []
+        for s in p["scores"]:
+            who = (namer(s["id"]) if namer else None) or {}
+            rows.append({"id": s["id"], "handle": who.get("handle") or "", "nickname": who.get("nickname") or "",
+                         "score": s["score"], "rank": s["rank"], "target": s["target"],
+                         "host": bool(self.host_id and s["id"] == self.host_id)})
+        rows.sort(key=lambda r: (-r["score"], r["rank"] or 99))
+        for i, r in enumerate(rows, 1):
+            r["place"] = i
+        self.cur = {"match_id": p["match_id"], "play_id": p["play_id"], "total": p["total"] or sum(r["score"] for r in rows),
+                    "rows": rows, "ts": now, "active": any(r["score"] > 0 for r in rows)}
+        return self.cur
+
+    def record(self, now: float) -> dict | None:
+        """A line for the chat log: at most one every few seconds, and only when a score moved."""
+        st = self.cur
+        if st is None or not st["active"]:
+            return None
+        key = (st["match_id"], st["play_id"], tuple((r["id"], r["score"]) for r in st["rows"]))
+        if key == self._last_logged or now - self._last_log < self.log_every:
+            return None
+        self._last_log, self._last_logged = now, key
+        return {"t": "scores", "ts": now, "match_id": st["match_id"], "play_id": st["play_id"], "total": st["total"],
+                "rows": [{k: r[k] for k in ("id", "handle", "nickname", "score", "rank", "host")} for r in st["rows"]]}
+
+
+def scores_at(events: list[dict], ts: float) -> dict | None:
+    """The on-screen standings as they stood at `ts` (for replays); None before the first one or
+    more than two minutes after the last."""
+    last = None
+    for e in events:
+        if e.get("t") != "scores":
+            continue
+        if e["ts"] > ts:
+            break
+        last = e
+    if last is None or ts - last["ts"] > 120:
+        return None
+    return last
+
+
+def final_scores(events: list[dict]) -> list[dict]:
+    """The last standings of each game in a live, oldest first: [{ts, match_id, play_id, total, rows}].
+    A new game starts when the match or game id changes, or when the scores drop back."""
+    out: list[dict] = []
+    prev = None
+    for e in events:
+        if e.get("t") != "scores":
+            continue
+        total = sum(r.get("score") or 0 for r in e.get("rows") or [])
+        same = prev is not None and (e.get("match_id"), e.get("play_id")) == (prev.get("match_id"), prev.get("play_id")) \
+            and total >= prev["_total"] * 0.5
+        rec = dict(e, _total=total, start=(out[-1]["start"] if same and out else e["ts"]))
+        if same and out:
+            out[-1] = rec
+        else:
+            out.append(rec)
+        prev = rec
+    for r in out:
+        r.pop("_total", None)
+    return out

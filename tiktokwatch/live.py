@@ -169,6 +169,10 @@ class LiveSession:
         from .battle import BattleTracker
         self.battles = BattleTracker(host_handle=handle)  # the running score of a host-against-host battle
         self._battle_shown = 0.0
+        from .battle import GuestScores
+        self.scores = GuestScores()  # the points of everyone on screen in a multi-guest game
+        self._scores_shown = 0.0
+        self.seen_types: dict[str, int] = {}  # every kind of message this room sent, for diagnosis
         self._like_buf: dict[str, int] = {}
         self._rank_sig: tuple | None = None
         self._rank_logged = 0.0
@@ -228,6 +232,8 @@ class LiveSession:
         finally:
             self.connected = False
             if self._fh:
+                if self.seen_types:
+                    self._log({"t": "seen", "ts": time.time(), "types": dict(self.seen_types)})
                 rows = self.stats.people_rows()
                 if rows:  # the whole audience in one line: everyone seen and what they did, joiners included
                     rows.sort(key=lambda r: (-r["diamonds"], -r["comments"], -r["likes"]))
@@ -373,6 +379,7 @@ class LiveSession:
         if fan_ev is not None:
             @c.on(fan_ev)
             async def _on_fan(e):
+                self._guest_scores(e)  # the points of everyone on screen: the score of a multi-guest game
                 if not self.detect_guests:
                     return
                 lst = g(e, "fan_ticket_room_notice", "user_fan_ticket") or []
@@ -414,6 +421,18 @@ class LiveSession:
         async def _on_disc(_e):
             self.connected = False
             self.emit("status", {"text": "Disconnected"})
+
+        async def _count(e):  # which kinds of message this room sends: saved with the log, to diagnose new features
+            n = type(e).__name__
+            self.seen_types[n] = self.seen_types.get(n, 0) + 1
+
+        for n in dir(E):
+            ev = getattr(E, n, None)
+            if isinstance(ev, type) and n.endswith("Event") and n not in ("WebsocketResponseEvent", "ConnectEvent"):
+                try:
+                    c.add_listener(ev, _count)
+                except Exception:  # noqa: BLE001 - counting is a bonus
+                    pass
 
         task = await c.start(fetch_room_info=True)
         stopper = asyncio.ensure_future(self._stop.wait())
@@ -515,6 +534,43 @@ class LiveSession:
         if force or now - self._last_stats_emit > 2:
             self._last_stats_emit = now
             self.emit("stats", self.stats.as_dict() | {"guests": [g_ for g_ in self.guests.values() if not g_.get("left")]})
+
+    def _name_of(self, uid: str) -> dict | None:
+        """Who a user id on screen is: the host, a named guest, or anyone seen in the room."""
+        if uid and uid == self.host_id:
+            return {"handle": self.handle, "nickname": ""}
+        gst = self.guests.get("user:" + uid)
+        if gst and (gst.get("handle") or gst.get("nickname")):
+            return gst
+        return self._lookup(uid)
+
+    def _guest_scores(self, e) -> None:
+        """Everyone on screen has points (the bar under each box in a multi-guest game): keep the
+        standings for the scoreboard and save them with the chat."""
+        try:
+            d = e.to_dict()
+        except Exception:  # noqa: BLE001 - fall back to reading the fields one by one
+            lst = g(e, "fan_ticket_room_notice", "user_fan_ticket") or []
+            d = {"fanTicketRoomNotice": {
+                "matchId": g(e, "fan_ticket_room_notice", "match_id") or 0,
+                "playId": g(e, "fan_ticket_room_notice", "play_id") or 0,
+                "totalLinkmicFanTicket": g(e, "fan_ticket_room_notice", "total_linkmic_fan_ticket") or 0,
+                "userFanTicket": [{"userId": getattr(x, "user_id", 0), "fanTicket": getattr(x, "fan_ticket", 0),
+                                   "matchTotalScore": getattr(x, "match_total_score", 0), "matchRank": getattr(x, "match_rank", 0),
+                                   "topGuestRank": getattr(x, "top_guest_rank", 0),
+                                   "playInfo": {"score": g(x, "play_info", "score") or 0, "rank": g(x, "play_info", "rank") or 0,
+                                                "targetScore": g(x, "play_info", "target_score") or 0}} for x in lst]}}
+        now = time.time()
+        self.scores.host_id = self.host_id or self.scores.host_id
+        st = self.scores.update(d, now, self._name_of)
+        if st is None or len(st["rows"]) < 2:
+            return
+        if now - self._scores_shown >= 1.0:
+            self._scores_shown = now
+            self.emit("scores", st)
+        rec = self.scores.record(now)
+        if rec:
+            self._log(rec)
 
     def _battle(self, e, announce: bool) -> None:
         """A battle started, ended or its score moved: update the scoreboard and save the score."""

@@ -76,3 +76,49 @@ def test_battles_from_log_and_state_at():
     assert battle.state_at(bs, t0 + 305)["result"] == "won"
     assert battle.state_at(bs, t0 + 2000) is None
     assert battle.result_of([{"score": 1, "mine": False}]) == ""  # we cannot tell which side is ours
+
+
+def tickets(scores, match_id="55", play=False):
+    rows = []
+    for uid, pts in scores:
+        x = {"userId": uid, "fanTicket": str(pts), "matchTotalScore": "0", "matchRank": 0}
+        if play:
+            x["playInfo"] = {"score": pts * 2, "rank": 0, "targetScore": 1000}
+        rows.append(x)
+    return {"fanTicketRoomNotice": {"userFanTicket": rows, "matchId": match_id, "totalLinkmicFanTicket": str(sum(p for _u, p in scores))}}
+
+
+def test_guest_scores_standings_and_log():
+    t0 = 1_000_000.0
+    names = {"1": {"handle": "host.demo", "nickname": "Host"}, "2": {"handle": "ana.demo", "nickname": "Ana"}}
+    gs = battle.GuestScores(host_id="1", log_every=5)
+    st = gs.update(tickets([("1", 50), ("2", 300), ("3", 120)]), t0, names.get)
+    assert [(r["place"], r["id"], r["score"]) for r in st["rows"]] == [(1, "2", 300), (2, "3", 120), (3, "1", 50)]
+    assert st["rows"][0]["nickname"] == "Ana" and st["rows"][2]["host"] and st["rows"][1]["nickname"] == ""
+    assert st["total"] == 470 and st["active"]
+    rec = gs.record(t0 + 6)
+    assert rec["t"] == "scores" and rec["rows"][0] == {"id": "2", "handle": "ana.demo", "nickname": "Ana", "score": 300,
+                                                         "rank": 0, "host": False}
+    assert gs.record(t0 + 7) is None                       # nothing moved: nothing saved
+    gs.update(tickets([("1", 60), ("2", 300), ("3", 120)]), t0 + 8, names.get)
+    assert gs.record(t0 + 9) is None and gs.record(t0 + 12) is not None    # at most one line every few seconds
+    game = battle.parse_tickets(tickets([("1", 10)], play=True))
+    assert game["scores"][0]["score"] == 20 and game["scores"][0]["target"] == 1000   # a game score wins over room points
+    assert battle.parse_tickets({}) is None and battle.GuestScores().update({}, t0) is None
+    quiet = battle.GuestScores()
+    quiet.update(tickets([("1", 0), ("2", 0)]), t0)
+    assert quiet.record(t0 + 60) is None                   # everyone on zero: not a game worth saving
+
+
+def test_scores_in_replay_and_final_standings():
+    t0 = 2_000_000.0
+    ev = [{"t": "scores", "ts": t0 + 10, "match_id": "a", "play_id": "", "rows": [{"id": "1", "score": 5}, {"id": "2", "score": 9}]},
+          {"t": "comment", "ts": t0 + 15},
+          {"t": "scores", "ts": t0 + 60, "match_id": "a", "play_id": "", "rows": [{"id": "1", "score": 50}, {"id": "2", "score": 30}]},
+          {"t": "scores", "ts": t0 + 400, "match_id": "b", "play_id": "", "rows": [{"id": "1", "score": 3}, {"id": "2", "score": 1}]}]
+    assert battle.scores_at(ev, t0 + 5) is None
+    assert battle.scores_at(ev, t0 + 20)["rows"][1]["score"] == 9
+    assert battle.scores_at(ev, t0 + 100)["rows"][0]["score"] == 50
+    assert battle.scores_at(ev, t0 + 300) is None           # long after the last update of that game
+    fin = battle.final_scores(ev)
+    assert [(f["match_id"], f["rows"][0]["score"], f["start"] - t0) for f in fin] == [("a", 50, 10.0), ("b", 3, 400.0)]
