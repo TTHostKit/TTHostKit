@@ -912,6 +912,33 @@ class FlowLayout(QLayout):
         return max(0, y - self._gap - rect.y())
 
 
+class FlowBox(QWidget):
+    """A wrapping row that always reserves the height its lines need. Use it where the parent
+    cannot work that out itself (inside a splitter or a tab), so a second line never overlaps
+    what is below it."""
+
+    def __init__(self, spacing: int = 8, right: bool = False):
+        super().__init__()
+        self.flow = FlowLayout(self, spacing=spacing, right=right)
+
+    def add(self, w: QWidget) -> None:
+        self.flow.addWidget(w)
+        self._fit()
+
+    def _fit(self) -> None:
+        h = self.flow.heightForWidth(max(1, self.width()))
+        if h != self.height() or self.minimumHeight() != h:
+            self.setFixedHeight(max(1, h))
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._fit()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._fit()
+
+
 class TileLayout(QLayout):
     """Equal-width tiles in as many columns as fit (never narrower than min_width each),
     so a row of stat cards becomes two rows instead of running off the window."""

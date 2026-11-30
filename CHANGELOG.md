@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 - 2026-12-01
+
+- **Replay looks like the live viewer.** The right side now has the same tabs: Chat, Gifts, Top gifters, People, Guests and Stats. Each shows the live as it stood at the moment being played.
+- **Top gifters in Replay.** The ranking fills as the recording plays and follows you when you jump; right-click anyone for their Gifter profile.
+- **Gifts feed, guests on screen and the numbers so far** each have their own tab, and a multi-guest game shows the same board above the video as in a live.
+- **Replay stays smooth on very busy lives.** A live with over 100,000 saved moments froze Replay. Measured on such a live: opening went from 34 seconds to under one, a jump from 14 seconds to under a tenth of a second, and playback no longer pauses.
+- **Fits narrow windows.** The tabs move under the video when the pane is narrow, and rows of buttons that wrap no longer overlap what is below them.
+
 ## 1.5.0 - 2026-12-01
 
 - **Host Scorecard.** A new Insights tab shows where a host stands: eight key numbers with recent-against-earlier change, a live-by-live chart for nine measures, every live in one table, audience loyalty and the battle record, with the takeaways in plain sentences.
