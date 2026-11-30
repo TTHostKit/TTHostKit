@@ -385,6 +385,14 @@ class Engine(QObject):
                                 pass
                             w.wake[kind].clear()
                             continue
+                    if "account is private" in str(e).lower():
+                        # the owner made the account private: say so once, plainly, and keep checking quietly
+                        if "private" not in (acc.get("last_error") or ""):
+                            log.info("@%s is private now; %s cannot be read", acc["handle"], kind)
+                        self.db.update_account(acc["id"], last_error=f"@{acc['handle']} is private now")
+                        self.account_updated.emit(acc["id"])
+                        await self._wait(w, kind, float(self.acc_get(acc, f"monitor.{kind}_interval")))
+                        continue
                     w.fails[kind] += 1
                     msg = f"{kind} check: {type(e).__name__}: {e}"
                     log.warning("@%s %s", acc["handle"], msg)

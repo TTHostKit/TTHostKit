@@ -84,6 +84,8 @@ def parse_profile_html(html: str, handle: str) -> Profile:
     ui = detail.get("userInfo") or {}
     u = ui.get("user") or {}
     if status in (10202, 10221, 10222) or not u:
+        if status == 10222:
+            raise NotFound(f"@{handle} is private now, so TikTok shows nothing about it")
         raise NotFound(f"@{handle} not found (status {status})")
     st = ui.get("statsV2") or ui.get("stats") or {}
 

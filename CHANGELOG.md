@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 - 2026-11-30
+
+- **Replay.** Watch a recording with its chat, gifts, follows and guest arrivals moving in step. A timeline marks the recorded stretches, the biggest gifts and guests; click a mark or any line to jump there. Filters, search, speeds up to 4×, and several recordings of one live joined on one timeline. Without a recording it steps through the chat and gifts on their own.
+- **New Live page.** Every account is listed, live ones first, then offline ones with when they were last live. Pick anyone to see their past lives; each opens with Replay, Stats, Gifts and People tabs.
+- **Right-click anything.** One menu each for an account, a past live, an activity event and a person, the same on every list: watch, replay the exact moment, gifts, people, posts, followers, insights, profile, copy the username, start watching.
+- **Names in the live chat are clickable** and open that person's menu.
+- **Ctrl+K: jump to anything.** Type a few letters to reach any account, viewer, follower, page or action.
+- **Compact layout.** Every page shows more in the same space: tighter cards, tables, buttons and stat tiles.
+- **Lists stay on screen.** The followers list sizes itself to the window so its scroll bar is always in view.
+- **Follower lists are more honest.** Nobody is marked "no longer listed" unless TikTok returned nearly the whole list; marks left by earlier partial reads are cleared on the next read.
+- **A private account says so.** An account that goes private is reported once, plainly, instead of as failing checks.
+- **Fix: switches stayed put.** A switch could slide to the left edge of its row when turned on.
+- **Clean restart.** `launch.pyw --restart` asks the running app to finish its recordings and start again.
+
 ## 1.2.1 - 2026-11-30
 
 - **No more freeze on the Followers tab.** The list used to rebuild up to 2,000 rows on every refresh while it was being read. It now draws only the rows on screen and adds new people in place.
