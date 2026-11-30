@@ -79,7 +79,10 @@ class AboutPage(Page):
         data.clicked.connect(lambda: self.win.open_path(self.engine.dp.root))
         sett = button("Settings", "settings", "", "Change how TikTok Watch works - every option is explained")
         sett.clicked.connect(lambda: self.win.go("settings"))
-        for b in (self.app_chk, self.app_inst, self.upd, data, sett):
+        manage = button("Manage data", "trash", "", "See what is stored and remove old recordings, chats, posts and more - "
+                        "by hand or automatically")
+        manage.clicked.connect(self.win.open_data_manager)
+        for b in (self.app_chk, self.app_inst, self.upd, data, manage, sett):
             bh.addWidget(b)
         bh2 = QHBoxLayout()
         bh2.setSpacing(8)

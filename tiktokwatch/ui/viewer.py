@@ -94,6 +94,104 @@ class StatTile(QFrame):
         v.addWidget(self.value)
 
 
+class Scoreboard(QWidget):
+    """The battle score, like the bar TikTok draws over the video: both hosts, their points, the
+    split between them, the time left and each side's top supporters."""
+
+    def __init__(self):
+        super().__init__()
+        self.st: dict | None = None
+        self.setFixedHeight(76)
+        self._tick = QTimer(self)
+        self._tick.setInterval(1000)
+        self._tick.timeout.connect(self._count)
+        self._got = 0.0
+        self.setToolTip("Battle score from TikTok. Under each side: its top supporters in this battle.")
+
+    def set_state(self, st: dict | None) -> None:
+        if not st or len(st.get("sides") or []) < 2:
+            return
+        self.st = dict(st)
+        self._got = time.time()
+        self.show()
+        if st["status"] == "running":
+            self._tick.start()
+        else:
+            self._tick.stop()
+            QTimer.singleShot(90_000, self._hide_if_over)  # keep the result on screen for a while
+        self.update()
+
+    def _hide_if_over(self) -> None:
+        if self.st and self.st["status"] != "running":
+            self.hide()
+
+    def _count(self) -> None:
+        if self.st and self.st["status"] == "running" and self.st.get("ends") and time.time() > self.st["ends"] + 3:
+            self.st["status"] = "ended"
+            self._tick.stop()
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        st = self.st
+        if not st:
+            return
+        t = theme.current()
+        a, b = st["sides"][0], st["sides"][1]
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w = self.width()
+        card = QPainterPath()
+        card.addRoundedRect(QRectF(0, 0, w, self.height()), 12, 12)
+        p.fillPath(card, QColor(t.surface))
+        total = a["score"] + b["score"]
+        share = a["score"] / total if total else 0.5
+        bar = QRectF(12, 30, w - 24, 14)
+        p.setPen(Qt.NoPen)
+        clip = QPainterPath()
+        clip.addRoundedRect(bar, 7, 7)
+        p.setClipPath(clip)
+        p.fillRect(bar, QColor(t.info))
+        p.fillRect(QRectF(bar.x(), bar.y(), bar.width() * max(0.03, min(0.97, share)), bar.height()), QColor(t.live))
+        p.setClipping(False)
+        f = p.font()
+        f.setBold(True)
+        f.setPointSizeF(10.5)
+        p.setFont(f)
+        p.setPen(QColor(t.text))
+        fm = p.fontMetrics()
+
+        def name(s: dict) -> str:
+            return flatten(s.get("nickname") or (("@" + s["handle"]) if s.get("handle") else "Host"))
+
+        half = (w - 24) // 2 - 60
+        p.drawText(QRectF(12, 6, half, 20), Qt.AlignLeft | Qt.AlignVCenter,
+                   fm.elidedText(f"{a['score']:,}  {name(a)}", Qt.ElideRight, half))
+        p.drawText(QRectF(w - 12 - half, 6, half, 20), Qt.AlignRight | Qt.AlignVCenter,
+                   fm.elidedText(f"{name(b)}  {b['score']:,}", Qt.ElideLeft, half))
+        running = st["status"] == "running"
+        if running:
+            left = max(0, int((st.get("ends") or 0) - time.time())) if st.get("ends") else 0
+            mid = f"{left // 60}:{left % 60:02d}" if st.get("ends") else "BATTLE"
+        else:
+            lead = a["score"] - b["score"]
+            mid = ("WON" if lead > 0 else "LOST" if lead < 0 else "DRAW") if a.get("mine") else "ENDED"
+        p.setPen(QColor(t.warning if running else t.text))
+        p.drawText(QRectF(w / 2 - 60, 6, 120, 20), Qt.AlignCenter, mid)
+        f.setBold(False)
+        f.setPointSizeF(8.5)
+        p.setFont(f)
+        p.setPen(QColor(t.muted))
+        fm = p.fontMetrics()
+
+        def tops(s: dict) -> str:
+            return "   ".join(f"{flatten(x.get('nickname') or 'viewer')[:14]} {x['score']:,}" for x in (s.get("top") or [])[:3])
+
+        p.drawText(QRectF(12, 50, half + 40, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                   fm.elidedText(tops(a), Qt.ElideRight, half + 40))
+        p.drawText(QRectF(w - 52 - half, 50, half + 40, 18), Qt.AlignRight | Qt.AlignVCenter,
+                   fm.elidedText(tops(b), Qt.ElideRight, half + 40))
+
+
 class LiveViewer(QWidget):
     def __init__(self, win, handle: str):
         super().__init__()
@@ -171,7 +269,15 @@ class LiveViewer(QWidget):
         split.setChildrenCollapsible(False)
         # video
         self.video = VideoSurface()
-        split.addWidget(self.video)
+        vbox = QWidget()
+        vl = QVBoxLayout(vbox)
+        vl.setContentsMargins(0, 0, 0, 0)
+        vl.setSpacing(8)
+        self.scoreboard = Scoreboard()
+        self.scoreboard.hide()  # appears when the host is in a battle
+        vl.addWidget(self.scoreboard)
+        vl.addWidget(self.video, 1)
+        split.addWidget(vbox)
         # tabs
         self.tabs = QTabWidget()
         self._pending: list[str] = []
@@ -224,6 +330,11 @@ class LiveViewer(QWidget):
         self.engine.live_event.connect(self._on_event)
         for lst in (self.viewers, self.gifters, self.gifts, self.guests):
             enable_people(lst, self.win, double_click=True)
+        sess = self.engine.sessions.get(handle)  # opened in the middle of a battle: show the score at once
+        if sess is not None and getattr(sess, "battles", None) is not None:
+            st = sess.battles.state(time.time())
+            if st and st["status"] == "running":
+                self.scoreboard.set_state(st)
         self.engine.recording_changed.connect(self._on_rec)
         self._on_rec(handle, handle in self.engine.recorders)
         self.clock = QTimer(self)
@@ -482,6 +593,8 @@ class LiveViewer(QWidget):
             self._say(f"<div style='margin:1px 0;color:{t.muted};font-size:11px'>{self._who(p.get('user'))} joined</div>")
         elif kind == "stats":
             self._stats(p)
+        elif kind == "battle":
+            self.scoreboard.set_state(p)
         elif kind == "guest_join":
             gi = p["guest"]
             if not gi.get("initial"):

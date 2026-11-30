@@ -12,7 +12,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Sidebar | Pinned open | Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it. |
 | Start with Windows | On | Opens TikTok Watch automatically when you sign in to Windows, so you never miss a live. |
 | Start minimised to tray | On | When it starts with Windows, it waits quietly in the tray instead of opening a window. |
-| Close button hides to tray | On | Clicking X hides the window but keeps watching. Use Quit in the tray menu to really close it. |
+| Close button hides to tray | Off | On: X hides the window to the tray icon and keeps watching. Off: X closes the app completely. |
 | Ask before quitting | Off | Asks 'Are you sure?' before quitting, so you don't stop watching by accident. |
 | Log level | Info | How much detail goes into the Logs page. Leave on Info unless you are reporting a problem. |
 
@@ -201,6 +201,17 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Keep logs for | 14 days | Old log files are deleted after this many days. |
 | Keep cache for | 30 days | Temporary files (pictures, previews) are cleared after this many days. |
 | Keep activity for | 365 days | Entries in Activity older than this are removed. |
+| Clean up automatically | Off | Applies the rules below by itself a few times a day. Off: nothing below is removed until you clean up by hand. |
+| Keep recordings for | 0 days | Recordings older than this go to the Recycle Bin. 0 keeps them for ever. |
+| Most space for recordings | 0 GB | When recordings take more space than this, the oldest go first. 0 means no limit. |
+| Keep saved posts for | 0 days | Saved posts and stories older than this go to the Recycle Bin. 0 keeps them for ever. |
+| Keep chat and gifts of lives for | 0 days | Older lives lose their chat and gifts, so they leave Replay, Search and Insights. 0 keeps them for ever. |
+| Keep clips for | 0 days | Clips and highlight reels older than this go to the Recycle Bin. 0 keeps them for ever. |
+| Keep exports for | 0 days | Exported files older than this go to the Recycle Bin. 0 keeps them for ever. |
+| Keep follower history for | 0 days | Follower chart points older than this are removed. 0 keeps the whole history. |
+| Keep post view samples for | 0 days | Post view readings older than this are removed. 0 keeps them all. |
+| Keep "no longer listed" followers for | 0 days | People who left a follower list are forgotten after this long. 0 keeps them for ever. |
+| Keep remembered viewers for | 0 days | Viewers not seen in a live for this long are forgotten. 0 keeps them for ever. |
 
 ## Updates
 

@@ -31,16 +31,18 @@ def profile_url(handle: str) -> str:
 
 
 def person_menu(win, parent, user: dict | None, global_pos: QPoint, history: Callable[[dict], None] | None = None,
-                extra: list[tuple[str, str, Callable[[], None]]] | None = None) -> None:
+                extra: list[tuple[str, str, Callable[[], None]]] | None = None,
+                gifter: Callable[[dict], None] | None = None) -> None:
     """Show the menu for one person. `history` opens their supporter history where the list has one;
     `extra` adds list-specific items as (text, icon, action) above the standard ones."""
-    m = build_menu(win, parent, user, history, extra)
+    m = build_menu(win, parent, user, history, extra, gifter)
     if m is not None:
         m.exec(global_pos)
 
 
 def build_menu(win, parent, user: dict | None, history: Callable[[dict], None] | None = None,
-               extra: list[tuple[str, str, Callable[[], None]]] | None = None) -> QMenu | None:
+               extra: list[tuple[str, str, Callable[[], None]]] | None = None,
+               gifter: Callable[[dict], None] | None = None) -> QMenu | None:
     u = as_person(user)
     if u is None and not extra:
         return None
@@ -59,8 +61,14 @@ def build_menu(win, parent, user: dict | None, history: Callable[[dict], None] |
                         lambda: webbrowser.open(profile_url(handle)))
         c = m.addAction(icons.icon("copy", t.text2, 16), "Copy @username",
                         lambda: (QGuiApplication.clipboard().setText("@" + handle), win.toast("Username copied")))
+        if gifter is not None:
+            m.addAction(icons.icon("gift", t.text2, 16), "Gifter profile", lambda: gifter(u))
         if history is not None:
             m.addAction(icons.icon("heart", t.text2, 16), "Supporter history", lambda: history(u))
+        if hasattr(win, "search_for"):
+            who_text = "@" + handle if handle else u["nickname"]
+            m.addAction(icons.icon("search", t.text2, 16), "Find their comments and gifts",
+                        lambda: win.search_for(who_text))
         watched = bool(handle) and win.db.account(handle=handle.lower()) is not None
         if watched:
             w = m.addAction(icons.icon("users", t.text2, 16), "Already watched - open in Accounts",
@@ -93,7 +101,8 @@ def _open_account(win, handle: str) -> None:
 
 
 def enable_people(view, win, getter: Callable[[int], dict | None] | None = None,
-                  history: Callable[[dict], None] | None = None, double_click: bool = False) -> None:
+                  history: Callable[[dict], None] | None = None, double_click: bool = False,
+                  gifter: Callable[[dict], None] | None = None) -> None:
     """Give a table or list the right-click person menu.
 
     The person comes from `getter(row)` when given, otherwise from the ROLE data stored on the
@@ -114,7 +123,7 @@ def enable_people(view, win, getter: Callable[[int], dict | None] | None = None,
     def menu(pos: QPoint) -> None:
         u = person_at(pos)
         if as_person(u) is not None:
-            person_menu(win, view, u, view.viewport().mapToGlobal(pos), history)
+            person_menu(win, view, u, view.viewport().mapToGlobal(pos), history, gifter=gifter)
 
     view.setContextMenuPolicy(Qt.CustomContextMenu)
     view.customContextMenuRequested.connect(menu)

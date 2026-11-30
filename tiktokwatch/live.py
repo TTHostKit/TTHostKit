@@ -140,6 +140,9 @@ class LiveSession:
         self._client = None
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
+        from .battle import BattleTracker
+        self.battles = BattleTracker(host_handle=handle)  # the running score of a host-against-host battle
+        self._battle_shown = 0.0
         self._fh = None
         self._last_stats_emit = 0.0
         self._layout_seen = False
@@ -327,6 +330,17 @@ class LiveSession:
                     if "user:" + u["id"] in self.guests:
                         self._resolve_guest(u)
 
+        async def _on_battle(e):
+            self._battle(e, announce=True)
+
+        async def _on_armies(e):
+            self._battle(e, announce=False)
+
+        for name, fn in (("LinkMicBattleEvent", _on_battle), ("LinkMicArmiesEvent", _on_armies)):
+            ev = getattr(E, name, None)
+            if ev is not None:
+                c.add_listener(ev, fn)
+
         for name in ("LinkEvent", "LinkLayerEvent", "LinkMicMethodEvent", "LinkMicBattleEvent", "LinkMicArmiesEvent"):
             ev = getattr(E, name, None)
             if ev is not None:
@@ -435,6 +449,31 @@ class LiveSession:
         if force or now - self._last_stats_emit > 2:
             self._last_stats_emit = now
             self.emit("stats", self.stats.as_dict() | {"guests": [g_ for g_ in self.guests.values() if not g_.get("left")]})
+
+    def _battle(self, e, announce: bool) -> None:
+        """A battle started, ended or its score moved: update the scoreboard and save the score."""
+        try:
+            d = e.to_dict()
+        except Exception:  # noqa: BLE001 - a message we cannot read is skipped, the room stays connected
+            return
+        now = time.time()
+        self.battles.host_id = self.host_id or self.battles.host_id
+        st = self.battles.on_battle(d, now) if announce else self.battles.on_armies(d, now)
+        if st is None:
+            return
+        for side in st["sides"]:  # a rival host is a person too: remember them for menus and names
+            if side.get("handle"):
+                self.users_seen.setdefault(side["id"], {"id": side["id"], "handle": side["handle"],
+                                                        "nickname": side.get("nickname") or ""})
+            elif side["id"] in self.users_seen:
+                self.battles.name_host(self.users_seen[side["id"]])
+        ended = st["status"] == "ended"
+        if announce or ended or now - self._battle_shown >= 1.0:  # the score can move many times a second
+            self._battle_shown = now
+            self.emit("battle", self.battles.state(now) or st)
+        rec = self.battles.record(now, force=announce)
+        if rec:
+            self._log(rec)
 
     def _log(self, rec: dict) -> None:
         if self._fh:

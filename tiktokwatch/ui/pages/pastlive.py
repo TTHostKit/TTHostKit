@@ -112,6 +112,26 @@ class BroadcastView(QWidget):
         self.chart.floor = 0
         cc.add(self.chart)
         v.addWidget(cc)
+        from ...battle import battles_from_events
+        bts = battles_from_events(self.events)
+        if bts:
+            bc = Card()
+            won = sum(1 for x in bts if x["result"] == "won")
+            lost = sum(1 for x in bts if x["result"] == "lost")
+            bc.add(CardHeader("Battles", "sparkles", f"{len(bts)} in this live · {won} won · {lost} lost · "
+                              "double-click one to watch it"))
+            bt = make_table(["Time", "Against", "Score", "Result", "Top supporter"], stretch=1)
+
+            def top(x: dict) -> str:
+                mine = [s for s in x["sides"] if s.get("mine")]
+                tp = (mine[0].get("top") or []) if mine else []
+                return f"{tp[0].get('nickname') or 'viewer'} · {tp[0]['score']:,}" if tp else "–"
+
+            fill(bt, [[ins.clock(x["start"] - a["start"]), x["opponent"] or "another host", f"{x['mine']:,} to {x['theirs']:,}",
+                       x["result"] or "–", top(x)] for x in bts], max_rows=8)
+            bt.cellDoubleClicked.connect(lambda r, _c: self.jump(bts[r]["start"] - b["start"] + 5))
+            bc.add(bt)
+            v.addWidget(bc)
         hl = a.get("highlights") or []
         if hl:
             hc = Card()

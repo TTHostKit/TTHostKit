@@ -159,10 +159,16 @@ class GiftPanel(Panel):
         row4.addWidget(c7, 1, Qt.AlignTop)
         c8 = Card()
         c8.add(CardHeader("Gifting streaks", "trending-up", "Gifted in each of your latest lives"))
+        self.segs = make_table(["Segment", "People", "Diamonds", "Share", "What it means"], stretch=4)
         self.streaks = make_table(["Viewer", "Lives in a row"])
         c8.add(self.streaks)
         row4.addWidget(c8, 1, Qt.AlignTop)
         self.v.addLayout(row4)
+        c9 = Card()
+        c9.add(CardHeader("Gifter segments", "users", "Everyone who has gifted, sorted by how they give. "
+                          "Right-click a gifter above and choose Gifter profile for one person in depth."))
+        c9.add(self.segs)
+        self.v.addWidget(c9)
         self.v.addStretch(1)
 
     def load(self, page, acc, hb):
@@ -206,6 +212,10 @@ class GiftPanel(Panel):
                         for r in reversed(a.get("per_broadcast", []))][:40])
         fill(self.sizes, [[r["label"], r["gifts"], f"{int(r['diamonds']):,}", pct(r.get("share"))]
                           for r in a.get("size_buckets", [])])
+        from ... import gifters as gf
+        seg = gf.segments(hb)
+        fill(self.segs, [[r["name"], r["people"], f"{int(r['diamonds']):,}", pct(r["share"]), r["about"]]
+                         for r in seg["rows"] if r["people"]])
         fill(self.streaks, [[person(r), r["consecutive_lives"]] for r in a.get("streaks", [])],
              people=a.get("streaks", []), page=page)
         self.hours.set(a.get("by_hour", []))

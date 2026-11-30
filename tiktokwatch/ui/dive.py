@@ -238,6 +238,7 @@ def on_right_click(widget: QWidget, show: Callable[[QPoint], None]) -> None:
 # -- Ctrl+K: jump to anything ------------------------------------------------------------------
 PAGES = [("dashboard", "Dashboard", "dashboard"), ("live", "Live and past lives", "radio"), ("browse", "Browse TikTok", "compass"),
          ("accounts", "Accounts", "users"), ("activity", "Activity", "activity"), ("insights", "Insights", "trending-up"),
+         ("search", "Search comments, gifts and people", "search"),
          ("settings", "Settings", "settings"), ("logs", "Logs", "list"), ("about", "About and updates", "info")]
 
 
@@ -291,7 +292,8 @@ class Palette(QDialog):
                    ("Add an account", "user-plus", lambda: (win.go("accounts"), win.page("accounts").add_dialog())),
                    ("Resume monitoring" if win.engine.paused else "Pause monitoring", "pause",
                     lambda: win.engine.set_paused(not win.engine.paused)),
-                   ("Open the data folder", "folder-open", lambda: win.open_path(win.engine.dp.root))]
+                   ("Open the data folder", "folder-open", lambda: win.open_path(win.engine.dp.root)),
+                   ("Manage data: clean up old recordings, chats and more", "trash", lambda: win.open_data_manager())]
         for text, icon, fn in actions:
             if not q or q in text.lower():
                 out.append({"icon": icon, "kind": "action", "text": text, "hint": "action", "run": fn, "rank": 4})

@@ -267,6 +267,14 @@ class LivePage(Page):
             ip.acc.setCurrentIndex(i)
             ip.open_supporter(user)
 
+    def open_gifter(self, user: dict) -> None:
+        """Gifter profile from a table here; opens on the live being looked at, if any."""
+        if self.pane is None:
+            return
+        from ..gifter import open_gifter
+        key = self.pane.view.b["key"] if self.pane.view is not None else None
+        open_gifter(self.win, self.pane.acc, user, key)
+
     def open_handle(self, handle: str) -> None:
         """Show this account, on its stream when it is live (used by Watch buttons and alerts)."""
         acc = self.db.account(handle=handle)

@@ -134,7 +134,7 @@ def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12
     t.setRowCount(len(rows))
     if people is not None and page is not None and not getattr(t, "_people_on", False):
         from ..people import enable_people
-        enable_people(t, page.win, history=page.open_supporter)
+        enable_people(t, page.win, history=page.open_supporter, gifter=getattr(page, "open_gifter", None))
         t._people_on = True
     for r, row in enumerate(rows):
         for c, v in enumerate(row):
@@ -637,6 +637,13 @@ class InsightsPage(Page):
         if 0 <= r < len(self.blist):
             from ..dive import broadcast_menu
             broadcast_menu(self.win, self.list, self.blist[r], self.list.viewport().mapToGlobal(pos))
+
+    def open_gifter(self, user: dict):
+        """Gifter profile for someone in a table here: over all of this account's lives."""
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        from ..gifter import open_gifter
+        open_gifter(self.win, acc, user)
 
     def _replay(self):
         if self.cur:

@@ -22,7 +22,7 @@ log = logging.getLogger("tiktokwatch.ui")
 
 NAV = [("dashboard", "Dashboard", "dashboard"), ("live", "Live", "radio"), ("browse", "Browse", "compass"),
        ("accounts", "Accounts", "users"),
-       ("activity", "Activity", "activity"), ("insights", "Insights", "chart"),
+       ("activity", "Activity", "activity"), ("insights", "Insights", "chart"), ("search", "Search", "search"),
        None,
        ("settings", "Settings", "settings"), ("logs", "Logs", "logs"), ("about", "About", "info")]
 
@@ -65,6 +65,7 @@ NAV_TIPS = {
     "accounts": "The people you watch: profile, posts, recordings, chat logs and followers",
     "activity": "Everything the app noticed, newest first - searchable",
     "insights": "Reports for each live: viewers, gifts, highlights, clips and exports",
+    "search": "Find any comment, gift, follow, guest or battle in any saved live",
     "settings": "Change how TikTok Watch works - every option is explained",
     "logs": "What the app is doing behind the scenes - useful for problems",
     "about": "Version, updates, file locations and limitations",
@@ -136,7 +137,7 @@ class MainWindow(QMainWindow):
         self.go("dashboard")
 
     # -- layout ----------------------------------------------------------------
-    PAGE_KEYS = ["dashboard", "live", "browse", "accounts", "activity", "insights", "settings", "logs", "about"]
+    PAGE_KEYS = ["dashboard", "live", "browse", "accounts", "activity", "insights", "search", "settings", "logs", "about"]
 
     def _page_class(self, key: str):
         from .pages.about import AboutPage
@@ -147,8 +148,9 @@ class MainWindow(QMainWindow):
         from .pages.insights import InsightsPage
         from .pages.live import LivePage
         from .pages.logs import LogsPage
+        from .pages.search import SearchPage
         from .pages.settings_page import SettingsPage
-        return {"dashboard": DashboardPage, "live": LivePage, "browse": BrowsePage, "accounts": AccountsPage,
+        return {"search": SearchPage, "dashboard": DashboardPage, "live": LivePage, "browse": BrowsePage, "accounts": AccountsPage,
                 "activity": ActivityPage, "insights": InsightsPage, "settings": SettingsPage, "logs": LogsPage,
                 "about": AboutPage}[key]
 
@@ -160,6 +162,19 @@ class MainWindow(QMainWindow):
             self.pages[key] = p
             self.stack.addWidget(p)
         return p
+
+    def search_for(self, person: str = "", text: str = ""):
+        """Open Search on one person's comments and gifts (used by right-click menus)."""
+        self.show_window()
+        self.go("search")
+        page = self.page("search")
+        page.q.setText(text)
+        page.set_person(person)
+
+    def open_data_manager(self):
+        """What is stored and the rules for removing old data, by hand or on a timer."""
+        from .datamgr import open_data_manager
+        open_data_manager(self)
 
     def open_palette(self):
         """Ctrl+K: jump to any account, viewer, page or action."""

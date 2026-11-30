@@ -975,6 +975,8 @@ class Engine(QObject):
         while True:
             try:
                 self.db.prune(int(self.settings.get("storage.activity_keep_days")))
+                if self.settings.get("storage.auto_clean"):
+                    self.auto_clean()
                 cut_log = time.time() - int(self.settings.get("storage.log_keep_days")) * 86400
                 for f in self.dp.logs.glob("*.log*"):
                     if f.stat().st_mtime < cut_log and f.name != self.dp.log_file.name:
@@ -991,6 +993,29 @@ class Engine(QObject):
             except Exception:
                 log.exception("housekeeping")
             await asyncio.sleep(6 * 3600)
+
+    def busy_files(self) -> set[str]:
+        """Files being written right now: clean-up never touches them."""
+        busy = {str(r.ts_path) for r in self.recorders.values()}
+        busy |= {str(s.chatlog) for s in self.sessions.values() if getattr(s, "chatlog", None)}
+        return busy
+
+    def auto_clean(self) -> dict:
+        """Apply the automatic clean-up rules from Settings. Returns what was removed."""
+        from PySide6.QtCore import QFile
+
+        from . import cleanup
+        days, max_gb = cleanup.rules_from_settings(self.settings)
+        pl = cleanup.plan(self.dp, self.db, days, max_recordings_gb=max_gb, busy=self.busy_files())
+        done = cleanup.apply(pl, self.db, QFile.moveToTrash)
+        if done["files"] or done["rows"]:
+            log.info("clean-up: %d file(s), %s, %d database row(s) removed", done["files"],
+                     cleanup.fmt_size(done["bytes"]), done["rows"])
+            self.db.add_event("cleanup", "Automatic clean-up",
+                              f"{done['files']} files ({cleanup.fmt_size(done['bytes'])}) to the Recycle Bin, "
+                              f"{done['rows']} old entries removed")
+            self.event_added.emit({"kind": "cleanup"})
+        return done
 
     async def _digest_loop(self) -> None:
         """Weekly digest on the chosen day and time; one missed while the PC was off is made at start-up."""

@@ -92,6 +92,16 @@ def build_timeline(events: list[dict], origin: float) -> list[dict]:
         if row:
             row.update(pos=e["ts"] - origin, ts=e["ts"], viewers=viewers)
             out.append(row)
+    from .battle import battles_from_events
+    nobody = {"id": "", "handle": "", "nickname": ""}
+    for b in battles_from_events(events):  # a line where each battle starts and where it ends
+        vs = b["opponent"] or "another host"
+        out.append({"pos": b["start"] - origin, "ts": b["start"], "kind": "battle", "user": dict(nobody),
+                    "text": f"Battle against {vs} started", "diamonds": 0, "viewers": 0})
+        res = {"won": " · won", "lost": " · lost", "draw": " · draw"}.get(b["result"], "")
+        out.append({"pos": b["end"] - origin, "ts": b["end"], "kind": "battle", "user": dict(nobody),
+                    "text": f"Battle against {vs} ended {b['mine']:,} to {b['theirs']:,}{res}", "diamonds": 0, "viewers": 0})
+    out.sort(key=lambda it: it["pos"])
     return out
 
 
@@ -115,6 +125,8 @@ def line(item: dict) -> str:
         body = f"{who} sent {item['text']} · {d:,} diamond{'' if d == 1 else 's'}"
     elif k == "follow":
         body = f"{who} followed"
+    elif k == "battle":
+        body = item["text"]
     else:
         body = f"{who} joined on screen"
     return f"{clock(item['pos'])}  {body}"
@@ -168,6 +180,7 @@ def markers(items: list[dict], top_gifts: int = 12) -> list[dict]:
             "label": f"{name_of(it['user'])} sent {it['text']} ({it['diamonds']:,} diamonds)"} for it in gifts]
     out += [{"pos": it["pos"], "kind": "guest", "label": f"{name_of(it['user'])} joined on screen"}
             for it in items if it["kind"] == "guest"]
+    out += [{"pos": it["pos"], "kind": "battle", "label": it["text"]} for it in items if it["kind"] == "battle"]
     out.sort(key=lambda m: m["pos"])
     return out
 

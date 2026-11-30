@@ -19,8 +19,8 @@ from .viewer import VideoSurface
 from .pages.accounts import StatBlock
 from .widgets import Card, FlowLayout, SearchBox, Segmented, button, label, set_icon
 
-FILTERS = [("all", "Everything"), ("chat", "Chat"), ("gifts", "Gifts"), ("people", "Follows & guests")]
-KINDS = {"all": None, "chat": {"comment"}, "gifts": {"gift"}, "people": {"follow", "guest"}}
+FILTERS = [("all", "Everything"), ("chat", "Chat"), ("gifts", "Gifts"), ("people", "Follows, guests & battles")]
+KINDS = {"all": None, "chat": {"comment"}, "gifts": {"gift"}, "people": {"follow", "guest", "battle"}}
 SPEEDS = [("0.5", "0.5×"), ("1", "1×"), ("1.5", "1.5×"), ("2", "2×"), ("4", "4×")]
 
 
@@ -45,7 +45,7 @@ class ReplayModel(QAbstractListModel):
         if role == Qt.ForegroundRole:
             if index.row() > self.current:
                 return QColor(t.muted)  # not happened yet at this point of the video
-            return QColor({"gift": t.warning, "follow": t.success, "guest": t.info}.get(it["kind"], t.text))
+            return QColor({"gift": t.warning, "follow": t.success, "guest": t.info, "battle": t.live}.get(it["kind"], t.text))
         if role == Qt.FontRole and index.row() == self.current:
             f = QFont()
             f.setBold(True)  # the moment that is playing
@@ -120,7 +120,7 @@ class Timeline(QWidget):
             x1 = self._x(part["offset"] + (part.get("duration") or 0))
             p.drawRoundedRect(QRectF(x0, y, max(2.0, x1 - x0), h), 3, 3)
         for m in self.marks:
-            p.setBrush(QColor(t.warning if m["kind"] == "gift" else t.info))
+            p.setBrush(QColor({"gift": t.warning, "battle": t.live}.get(m["kind"], t.info)))
             p.drawRoundedRect(QRectF(self._x(m["pos"]) - 1.5, 4, 3, 22), 1.5, 1.5)
         p.setBrush(QColor(t.text))
         p.drawEllipse(QRectF(self._x(self.pos) - 6, y + h / 2 - 6, 12, 12))
@@ -154,6 +154,8 @@ class ReplayPanel(QWidget):
 
         _a, events = hostdata.load_broadcast(b)
         self.items = replay.build_timeline(events, b["start"])
+        from ..battle import battles_from_events
+        self.battles = battles_from_events(events)
         self.totals = replay.Totals(self.items)
         end = time.time() if b.get("open") else (b.get("end") or b["start"])
         self.total = max(end - b["start"], self.items[-1]["pos"] if self.items else 0, 1.0)
@@ -240,8 +242,12 @@ class ReplayPanel(QWidget):
         lv.addWidget(self.video, 1)
         self.timeline = Timeline()
         self.timeline.seek.connect(self.seek)
-        self.timeline.setToolTip("The whole live. Purple: recorded. Yellow ticks: biggest gifts. Blue ticks: guests. Click to jump.")
+        self.timeline.setToolTip("The whole live. Purple: recorded. Yellow ticks: biggest gifts. Blue: guests. "
+                                 "Red: a battle starts or ends. Click to jump.")
         lv.addWidget(self.timeline)
+        self.battle_lbl = label("", "h3")  # the battle score at the moment being played
+        self.battle_lbl.hide()
+        lv.addWidget(self.battle_lbl)
         ctl = FlowLayout(spacing=6)
         self.play_btn = button("", "play", "primary", "Play / pause (Space)")
         self.play_btn.clicked.connect(self.toggle)
@@ -346,6 +352,14 @@ class ReplayPanel(QWidget):
         now = self.totals.at(self.pos)
         for k, s in self.stats.items():
             s.value.setText(human_count(now[k]))
+        from ..battle import state_at
+        bs = state_at(self.battles, self.b["start"] + self.pos) if self.battles else None
+        self.battle_lbl.setVisible(bs is not None)
+        if bs is not None:
+            tail = ({"won": "won", "lost": "lost", "draw": "draw"}.get(bs["result"], "ended") if bs["over"]
+                    else f"{replay.clock(bs['left'])} left")
+            self.battle_lbl.setText(f"Battle against {bs['opponent'] or 'another host'}  ·  "
+                                    f"{bs['mine']:,} to {bs['theirs']:,}  ·  {tail}")
         self._sync_list()
 
     def seek(self, pos: float) -> None:
