@@ -182,3 +182,23 @@ def test_people_tables_show_100_then_more():
     lay.addWidget(short)
     fill(short, [["a", 1]])
     assert getattr(short, "_more_btn", None) is None  # short lists get no button at all
+
+
+def test_replay_list_stays_fast_with_a_huge_live():
+    """A busy live has over 100,000 moments: finding the current line and moving it must not walk them all."""
+    import time as _t
+    from PySide6.QtWidgets import QApplication
+    from tiktokwatch.ui.replay import ReplayModel
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    items = [{"pos": i * 0.05, "ts": 1_000_000 + i * 0.05, "kind": "comment", "text": "hi", "diamonds": 0, "viewers": 0,
+              "user": {"id": str(i % 900), "handle": "v", "nickname": "V"}} for i in range(150_000)]
+    m = ReplayModel()
+    m.set_items(items)
+    assert m.row_at(-1) == -1 and m.row_at(0) == 0 and m.row_at(items[-1]["pos"] + 5) == 149_999
+    changed = []
+    m.dataChanged.connect(lambda a, b: changed.append(b.row() - a.row()))
+    t = _t.perf_counter()
+    for k in range(2000):
+        m.set_current(m.row_at(k * 3.7))
+    assert _t.perf_counter() - t < 1.0            # 2,000 moves in well under a second
+    assert max(changed) <= 800                    # a long jump repaints only the lines near the play head

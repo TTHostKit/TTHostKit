@@ -2,6 +2,7 @@
 right, moving together. Click a line or a tick on the timeline to jump the video there."""
 from __future__ import annotations
 
+import bisect
 import time
 from pathlib import Path
 
@@ -30,6 +31,7 @@ class ReplayModel(QAbstractListModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.items: list[dict] = []
+        self.pos: list[float] = []
         self.current = -1
 
     def rowCount(self, parent=QModelIndex()) -> int:
@@ -52,6 +54,9 @@ class ReplayModel(QAbstractListModel):
             return f
         if role == Qt.ToolTipRole:
             u = it["user"]
+            full = replay.line(it)
+            if len(full) > 70:
+                return full + "  ·  " + time.strftime("%H:%M:%S", time.localtime(it["ts"])) + " · click to jump here"
             return (f"{time.strftime('%H:%M:%S', time.localtime(it['ts']))} · @{u['handle']}" if u.get("handle")
                     else time.strftime("%H:%M:%S", time.localtime(it["ts"]))) + " · click to jump here, right-click for the person"
         return None
@@ -59,8 +64,13 @@ class ReplayModel(QAbstractListModel):
     def set_items(self, items: list[dict]) -> None:
         self.beginResetModel()
         self.items = items
+        self.pos = [it["pos"] for it in items]  # kept ready: finding "where are we" must cost nothing
         self.current = -1
         self.endResetModel()
+
+    def row_at(self, pos: float) -> int:
+        """The last line at or before this second; -1 before the first."""
+        return bisect.bisect_right(self.pos, pos) - 1
 
     def set_current(self, row: int) -> None:
         if row == self.current:
@@ -68,7 +78,10 @@ class ReplayModel(QAbstractListModel):
         lo, hi = sorted((self.current, row))
         self.current = row
         if self.items:
-            self.dataChanged.emit(self.index(max(0, lo), 0), self.index(min(len(self.items) - 1, max(0, hi)), 0))
+            # only lines near the play head can be on screen; repainting the whole jump is wasted work
+            lo, hi = max(0, lo, row - 400), min(len(self.items) - 1, max(0, hi), row + 400)
+            if lo <= hi:
+                self.dataChanged.emit(self.index(lo, 0), self.index(hi, 0))
 
 
 class Timeline(QWidget):
@@ -156,8 +169,8 @@ class ReplayPanel(QWidget):
         self.items = replay.build_timeline(events, b["start"])
         from ..battle import battles_from_events
         self.battles = battles_from_events(events)
-        self._events = events
-        self._has_scores = any(e.get("t") == "scores" for e in events)
+        self._score_ev = [e for e in events if e.get("t") == "scores"]
+        self._score_ts = [e["ts"] for e in self._score_ev]
         self.totals = replay.Totals(self.items)
         end = time.time() if b.get("open") else (b.get("end") or b["start"])
         self.total = max(end - b["start"], self.items[-1]["pos"] if self.items else 0, 1.0)
@@ -174,6 +187,7 @@ class ReplayPanel(QWidget):
         self.playing = False
         self._pending: float | None = None  # seconds into the file to jump to once it has loaded
         self._last_tick = time.time()
+        self._shown_at = 0.0
 
         self._build(name, when)
         self.player = QMediaPlayer(self)
@@ -300,8 +314,13 @@ class ReplayPanel(QWidget):
         self.model = ReplayModel(self)
         self.list = QListView()
         self.list.setModel(self.model)
-        self.list.setUniformItemSizes(False)
-        self.list.setWordWrap(True)
+        # One line per moment, all the same height: a busy live has over 100,000 of them, and a list
+        # that must measure each one freezes on every jump. Long messages show in full in the tooltip.
+        self.list.setUniformItemSizes(True)
+        self.list.setWordWrap(False)
+        self.list.setTextElideMode(Qt.ElideRight)
+        self.list.setLayoutMode(QListView.Batched)
+        self.list.setBatchSize(500)
         self.list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setSelectionMode(QAbstractItemView.NoSelection)
@@ -328,7 +347,7 @@ class ReplayPanel(QWidget):
         self._sync_list(force=True)
 
     def _sync_list(self, force: bool = False) -> None:
-        row = replay.index_at(self.model.items, self.pos)
+        row = self.model.row_at(self.pos)
         if row == self.model.current and not force:
             return
         self.model.set_current(row)
@@ -348,7 +367,12 @@ class ReplayPanel(QWidget):
         person_menu(self.win, self.list, u, self.list.viewport().mapToGlobal(pos), extra=extra)
 
     # -- the clock -------------------------------------------------------------------
-    def _show(self) -> None:
+    def _show(self, now: bool = True) -> None:
+        if not now:  # called on every tick of the player: redraw at most about eight times a second
+            t = time.time()
+            if t - self._shown_at < 0.12:
+                return
+        self._shown_at = time.time()
         self.timeline.set_pos(self.pos)
         self.time_lbl.setText(f"{replay.clock(self.pos)} / {replay.clock(self.total)}")
         now = self.totals.at(self.pos)
@@ -356,8 +380,11 @@ class ReplayPanel(QWidget):
             s.value.setText(human_count(now[k]))
         from ..battle import state_at
         bs = state_at(self.battles, self.b["start"] + self.pos) if self.battles else None
-        from ..battle import scores_at
-        sc = scores_at(self._events, self.b["start"] + self.pos) if self._has_scores else None
+        sc = None
+        if self._score_ts:  # the standings saved at or before this moment, found without walking the log
+            i = bisect.bisect_right(self._score_ts, self.b["start"] + self.pos) - 1
+            if i >= 0 and self.b["start"] + self.pos - self._score_ts[i] <= 120:
+                sc = self._score_ev[i]
         if bs is None and sc is not None:  # a multi-guest game: the standings at this moment
             lead = sorted(sc.get("rows") or [], key=lambda r: -(r.get("score") or 0))[:4]
             self.battle_lbl.setVisible(True)
@@ -434,7 +461,7 @@ class ReplayPanel(QWidget):
         if not (0 <= self.part < len(self.parts)) or self._pending is not None:
             return
         self.pos = self.parts[self.part]["offset"] + ms / 1000
-        self._show()
+        self._show(now=False)
 
     def _video_duration(self, ms: int) -> None:
         if ms > 0 and 0 <= self.part < len(self.parts):

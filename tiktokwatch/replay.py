@@ -154,6 +154,7 @@ def index_at(items: list[dict], pos: float) -> int:
 
 class Totals:
     """Running totals, so the header can show 'so far' numbers for any moment instantly."""
+    # (positions and sums are built once; looking a moment up is a binary search)
 
     def __init__(self, items: list[dict]):
         self.pos = [it["pos"] for it in items]
