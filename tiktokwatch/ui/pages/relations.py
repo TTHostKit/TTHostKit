@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QTab
                                QVBoxLayout, QWidget)
 
 from ...logic import human_ago, human_count
-from ..widgets import Card, SearchBox, Segmented, button, flatten, label
+from ..widgets import AutoTable, Card, SearchBox, Segmented, button, flatten, label
 
 SHOWN = 2000  # rows drawn at once; search reaches the whole cache
 
@@ -44,7 +44,7 @@ class RelationsPanel(QWidget):
         bar.addWidget(self.sync)
         v.addLayout(bar)
         card = Card(pad=8)
-        self.table = QTableWidget(0, 4)
+        self.table = AutoTable(0, 4)
         self.table.setHorizontalHeaderLabels(["Name", "Handle", "Followers", "First seen"])
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(36)
@@ -58,7 +58,7 @@ class RelationsPanel(QWidget):
         hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.table.cellDoubleClicked.connect(self._open)
-        card.add(self.table, 1)
+        card.add(self.table)
         self.empty = QWidget()
         ev = QVBoxLayout(self.empty)
         ev.setAlignment(Qt.AlignCenter)
@@ -70,8 +70,9 @@ class RelationsPanel(QWidget):
         self.empty_text.setMaximumWidth(460)
         ev.addWidget(self.empty_title)
         ev.addWidget(self.empty_text, 0, Qt.AlignHCenter)
-        card.add(self.empty, 1)
-        v.addWidget(card, 1)
+        card.add(self.empty)
+        v.addWidget(card)
+        v.addStretch(1)
 
     def show_section(self, kind: str, account_id: int | None):
         self.kind, self.account_id = kind, account_id

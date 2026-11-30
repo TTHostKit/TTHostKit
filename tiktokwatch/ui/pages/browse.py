@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWi
 from ...logic import human_count, who
 from .. import theme
 from ..viewer import VideoSurface
-from ..widgets import Avatar, Card, Pill, SearchBox, button, flatten, label, set_icon
+from ..widgets import AutoList, Avatar, Card, Pill, SearchBox, button, flatten, label, set_icon
 from .base import Page
 
 HOME = "https://www.tiktok.com/"
@@ -192,9 +192,9 @@ class RailItem(QWidget):
     def __init__(self, a: dict):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 6, 6, 6)
+        h.setContentsMargins(6, 1, 6, 1)
         h.setSpacing(10)
-        av = Avatar(34)
+        av = Avatar(30)
         av.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()
@@ -221,14 +221,18 @@ class BrowsePage(Page):
         self.search = SearchBox("Find account")
         self.search.textChanged.connect(self._fill_rail)
         rail.add(self.search)
-        home = button("  TikTok home", "globe", "ghost")
+        home = button("  TikTok home", "globe", "ghost", "Open the TikTok home page")
         home.setStyleSheet("text-align: left; padding-left: 10px;")
         home.clicked.connect(lambda: self._open(None))
         rail.add(home)
-        self.rail = QListWidget()
+        self.rail = AutoList()
         self.rail.itemClicked.connect(lambda it: self._open(it.data(Qt.UserRole)))
-        rail.add(self.rail, 1)
-        h.addWidget(rail)
+        rail.add(self.rail)
+        rw = QVBoxLayout()
+        rw.setSpacing(0)
+        rw.addWidget(rail)
+        rw.addStretch(1)
+        h.addLayout(rw)
 
         right = QVBoxLayout()
         right.setSpacing(12)
@@ -406,9 +410,10 @@ class BrowsePage(Page):
                 continue
             it = QListWidgetItem()
             it.setData(Qt.UserRole, a["handle"])
-            it.setSizeHint(QSize(100, 50))
+            row = RailItem(a)
+            it.setSizeHint(QSize(100, row.sizeHint().height()))
             self.rail.addItem(it)
-            self.rail.setItemWidget(it, RailItem(a))
+            self.rail.setItemWidget(it, row)
             if a["handle"] == self.handle:
                 it.setSelected(True)
 

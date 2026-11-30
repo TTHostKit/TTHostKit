@@ -205,6 +205,145 @@ SCHEMA: list[Section] = [
     ]),
 ]
 
+# Plain-English help for every setting, written for people who are not technical.
+HELP: dict[str, str] = {
+    # General
+    "general.theme": "Dark or light colours. 'Follow Windows' matches your Windows setting.",
+    "general.sidebar": "Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it.",
+    "general.start_with_windows": "Opens TikTok Watch automatically when you sign in to Windows, so you never miss a live.",
+    "general.start_minimized": "When it starts with Windows, it waits quietly in the tray instead of opening a window.",
+    "general.close_to_tray": "Clicking X hides the window but keeps watching. Use Quit in the tray menu to really close it.",
+    "general.confirm_quit": "Asks 'Are you sure?' before quitting, so you don't stop watching by accident.",
+    "general.log_level": "How much detail goes into the Logs page. Leave on Info unless you are reporting a problem.",
+    # Monitoring
+    "monitor.profile_interval": "How often to check each person's profile for new followers, name, bio and picture changes.",
+    "monitor.posts_interval": "How often to look for new videos and photo posts.",
+    "monitor.stories_interval": "How often to look for new stories. Stories vanish after 24 hours, so every 30 minutes is plenty.",
+    "monitor.relations_interval": "How often to re-read follower and following lists. These are big, so once a day is sensible.",
+    "monitor.live_interval": "How often to check whether someone has gone live. Shorter means faster alerts but more traffic.",
+    "monitor.jitter_pct": "Adds a little randomness to each check time so the app behaves less like a robot.",
+    "monitor.stagger": "Spreads out the first checks when the app starts, instead of checking everyone at once.",
+    "monitor.max_concurrent": "How many checks may run at the same time. Lower is gentler on your connection.",
+    "monitor.request_timeout": "How long to wait for TikTok to answer before giving up on that check.",
+    "monitor.backoff_base": "After a failed check, wait this long before trying again. The wait doubles each time it fails.",
+    "monitor.backoff_max": "The longest the app will wait between retries when something keeps failing.",
+    "monitor.error_alert_after": "Tells you when an account has failed this many checks in a row.",
+    "monitor.follower_milestone": "Alerts when followers pass a round number, e.g. every 1,000. Set 0 to turn it off.",
+    "monitor.history_min_gap": "How often a point is saved to the follower chart when nothing changed. Changes are always saved.",
+    # Live
+    "live.auto_connect": "When someone goes live, quietly join the chat (no login) to log comments, gifts and guests.",
+    "live.auto_open": "Opens the live viewer window automatically the moment someone goes live.",
+    "live.auto_record": "Records every live to a video file on your PC automatically.",
+    "live.viewer_muted": "The live viewer opens with the sound off. Click the speaker to unmute.",
+    "live.viewer_volume": "Starting volume for the live viewer.",
+    "live.quality": "Video quality for watching and recording. Lower uses less internet and disk space.",
+    "live.save_chat": "Keeps a copy of each live's chat, gifts and guests so you can read it later.",
+    "live.log_joins": "Also logs everyone who enters the live. Useful for spotting people, but makes logs much bigger.",
+    "live.chat_buffer": "How many chat messages the viewer keeps on screen. Older ones scroll away.",
+    "live.reconnect_attempts": "If the live connection drops while they are still live, try to reconnect this many times.",
+    "live.end_grace": "After the connection drops, wait this long before deciding the live has really ended.",
+    "live.keywords": "Words or names to listen for in live chats, separated by commas. You get an alert when one is said.",
+    "live.keyword_cooldown": "After a keyword alert, stay quiet about the same word in the same live for this long.",
+    "live.ffmpeg_path": "The free tool that records lives. Leave empty and the app finds it for you.",
+    "live.record_container": "File type for recordings. MP4 plays everywhere. TS is the raw file and safest if the PC crashes.",
+    "live.record_max_hours": "Stops a recording after this long, so a forgotten live does not fill your disk.",
+    "live.min_free_gb": "Stops recording if your disk gets this close to full.",
+    # Guests & audience
+    "guests.detect": "Shows who joins the host on screen in multi-guest lives.",
+    "guests.alert_every_guest": "Alert for every guest. Off: alert only when someone you watch joins as a guest.",
+    "guests.resolve_names": "Puts names to guests by matching them with people seen in chat or in earlier lives.",
+    "audience.spot": "Watches live chats for the people you care about and tells you when they show up.",
+    "audience.spot_watched": "Also spots the accounts on your Accounts list when they appear in someone else's live.",
+    "audience.extra_handles": "Other @usernames to look out for in lives, separated by commas. You don't need to watch them.",
+    "audience.cooldown": "After spotting someone, wait this long before alerting about them in the same live again.",
+    # Followers & following
+    "relations.enabled": "Keeps a copy of who follows each account and who they follow, so you can search and see changes.",
+    "relations.followers": "Include the list of people who follow them.",
+    "relations.following": "Include the list of people they follow.",
+    "relations.cap": "Stops reading a list after this many people. Huge lists take a long time and many requests.",
+    "relations.page_delay": "Short pause between each page of a list, so TikTok is not hit too fast.",
+    # Insights
+    "insights.diamond_value": "Roughly what one gift diamond earns, used for the earnings estimate. Real payouts vary.",
+    "insights.currency": "The money symbol shown next to earnings estimates.",
+    "insights.clip_before": "How much video to keep before a highlight when you make a clip.",
+    "insights.clip_after": "How much video to keep after a highlight when you make a clip.",
+    "insights.clip_mode": "Instant is fast and keeps full quality but may start a second early. Frame-accurate is exact but slower.",
+    "insights.subtitle_hold": "How long each chat message stays on screen in exported chat subtitles.",
+    # Posts & stories
+    "posts.enabled": "Watch for new videos and photo posts.",
+    "posts.auto_download": "Saves every new post to your PC as soon as it appears.",
+    "posts.download_baseline": "Also saves the posts that were already there when you added the account.",
+    "stories.enabled": "Watch for new stories.",
+    "stories.auto_download": "Saves stories to your PC before they disappear after 24 hours.",
+    "posts.list_limit": "How many of the newest posts to look at on each check. 30 is plenty unless someone posts a lot.",
+    "posts.format": "Advanced: which video quality the downloader picks. Leave as it is unless you know you need to change it.",
+    "posts.gallery_fallback": "Uses a second download tool for photo slideshows when the first one can't.",
+    "posts.download_timeout": "Gives up on a single download if it takes longer than this.",
+    "posts.folder_pattern": "How downloads are sorted into folders, e.g. one folder per account.",
+    # Notifications
+    "notify.toast_enabled": "Shows pop-up notifications on this PC.",
+    "notify.toast_sound": "Plays a sound with each pop-up.",
+    "notify.ntfy_enabled": "Sends alerts to your phone with the free ntfy app. Scan the QR code above to set it up.",
+    "notify.ntfy_server": "The ntfy service to use. Leave as ntfy.sh unless you run your own.",
+    "notify.ntfy_topic": "Your private channel name for phone alerts. Anyone who knows it can read them, so keep it secret.",
+    "notify.ntfy_token": "Only needed if you run your own password-protected ntfy server.",
+    "notify.ntfy_attach_images": "Adds the profile picture or video cover to phone alerts.",
+    "notify.dnd": "Silences every alert. Everything is still recorded in Activity.",
+    "notify.quiet_enabled": "Turns on quiet hours, for example overnight.",
+    "notify.quiet_start": "When quiet hours begin.",
+    "notify.quiet_end": "When quiet hours end.",
+    "notify.quiet_mode": "What happens during quiet hours: alerts arrive silently, are held back, or only lives get through.",
+    "notify.mute_minutes": "How long the Mute button on a pop-up silences alerts.",
+    # Network
+    "network.proxy": "Leave empty if your VPN covers the whole PC. Only fill this in if you use a proxy app.",
+    "network.impersonate": "Which browser the app pretends to be when it talks to TikTok. Chrome works best.",
+    "network.connectivity_check": "If TikTok can't be reached (for example the VPN is off), pause checks instead of piling up errors.",
+    "network.offline_retry": "While offline, how often to test whether TikTok is reachable again.",
+    # Storage
+    "storage.data_root": "Main folder for the app's data. Leave empty for the standard Windows location.",
+    "storage.downloads": "Where saved posts and stories go. Leave empty to keep them in the data folder.",
+    "storage.recordings": "Where recorded lives go. Choose a big drive if you record a lot.",
+    "storage.chatlogs": "Where saved live chats go.",
+    "storage.log_keep_days": "Old log files are deleted after this many days.",
+    "storage.cache_keep_days": "Temporary files (pictures, previews) are cleared after this many days.",
+    "storage.activity_keep_days": "Entries in Activity older than this are removed.",
+    # Updates
+    "updates.app_check": "Checks for a newer version of TikTok Watch once a day.",
+    "updates.app_auto_install": "Installs new versions by itself. Off: you are asked first. It never updates mid-recording.",
+    "updates.app_prerelease": "Also offers test versions before they are finished. Leave off for stability.",
+    "updates.enabled": "Keeps the download tools current. TikTok changes often, so this keeps things working.",
+    "updates.interval_hours": "How often to check for updates.",
+    "updates.yt_dlp": "Keep the video downloader up to date.",
+    "updates.gallery_dl": "Keep the photo downloader up to date.",
+    "updates.tiktoklive": "Keep the live-chat tool up to date. 'Within 7.x' avoids big changes that could break features.",
+}
+
+EVENT_HELP: dict[str, str] = {
+    "live_start": "Someone you watch starts a live.",
+    "live_end": "Their live finishes.",
+    "new_post": "They post a new video or photo.",
+    "new_story": "They add a new story.",
+    "guest_join": "Someone joins a watched person's live on screen.",
+    "guest_watched": "Someone you watch appears as a guest in another person's live.",
+    "audience_spotted": "Someone you look out for is seen in a live's chat or top viewers.",
+    "chat_keyword": "One of your keywords is said in a live chat.",
+    "profile_nickname": "They change their display name.",
+    "profile_bio": "They change their bio.",
+    "profile_avatar": "They change their profile picture.",
+    "followers_milestone": "Their followers pass a round number.",
+    "recording_done": "A recording has been saved.",
+    "download_done": "A post has been saved to your PC.",
+    "error": "An account keeps failing to load, for example the VPN dropped or the account was removed.",
+    "app_update": "A new version of TikTok Watch is ready.",
+}
+
+for _s in SCHEMA:
+    for _fld in _s.fields:
+        if _fld.key in HELP:
+            _fld.help = HELP[_fld.key]
+        elif _fld.key.startswith("notify.ev."):
+            _fld.help = EVENT_HELP.get(_fld.key.split(".")[2], "")
+
 FIELDS: dict[str, Field] = {f.key: f for s in SCHEMA for f in s.fields}
 PER_ACCOUNT_KEYS = [f.key for f in FIELDS.values() if f.per_account]
 

@@ -242,3 +242,8 @@ def test_database_flow(tmp_path):
     db.remove_account(aid)
     assert db.account(aid) is None
     assert db.one("PRAGMA journal_mode")[0] == "wal"
+
+
+def test_every_setting_has_plain_help():
+    for k, f in FIELDS.items():
+        assert f.help and len(f.help) <= 140, k

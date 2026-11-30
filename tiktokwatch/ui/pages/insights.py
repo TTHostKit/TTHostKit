@@ -18,7 +18,7 @@ from ...logic import human_count, human_duration
 from ...recorder import safe_name
 from ...tiktok import run_proc
 from .. import theme
-from ..widgets import AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
+from ..widgets import AutoList, AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
 from .base import Page
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -164,11 +164,10 @@ class InsightsPage(Page):
         h.setSpacing(16)
         lc = Card(pad=12)
         lc.add(CardHeader("Broadcasts", "radio"))
-        self.list = QListWidget()
+        self.list = AutoList()
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.list.setMinimumHeight(520)
         self.list.currentRowChanged.connect(self._pick)
-        lc.add(self.list, 1)
+        lc.add(self.list)
         lc.setFixedWidth(290)
         h.addWidget(lc, 0, Qt.AlignTop)
 

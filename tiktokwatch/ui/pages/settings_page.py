@@ -16,19 +16,65 @@ from ..widgets import Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, l
 from .base import Page
 
 
+DURATION_UNITS = [("sec", 1), ("min", 60), ("hours", 3600), ("days", 86400)]
+
+
+def make_duration(f: Field, value, on_change):
+    """Seconds shown in the most readable unit (e.g. 900 s -> 15 min), editable in any unit."""
+    box = QWidget()
+    h = QHBoxLayout(box)
+    h.setContentsMargins(0, 0, 0, 0)
+    h.setSpacing(6)
+    num = QSpinBox()
+    num.setAlignment(Qt.AlignRight)
+    num.setFixedWidth(78)
+    unit = QComboBox()
+    unit.setFixedWidth(86)
+    units = [(n, m) for n, m in DURATION_UNITS if m <= (f.max or 86400)]
+    for n, m in units:
+        unit.addItem(n, m)
+    v = int(value)
+    best = max((m for _n, m in units if v >= m and v % m == 0), default=1)
+    unit.setCurrentIndex([m for _n, m in units].index(best))
+    lo, hi = int(f.min or 0), int(f.max or 10 ** 9)
+
+    def set_range():
+        m = unit.currentData()
+        num.blockSignals(True)
+        num.setRange(max(0, -(-lo // m)), max(1, hi // m))
+        num.blockSignals(False)
+    set_range()
+    num.setValue(v // best)
+
+    def unit_changed(_i):
+        secs = num.value() * getattr(unit, "_last", best)
+        set_range()
+        num.setValue(max(num.minimum(), min(num.maximum(), round(secs / unit.currentData()))))
+        unit._last = unit.currentData()
+        on_change()
+    unit._last = best
+    unit.currentIndexChanged.connect(unit_changed)
+    num.valueChanged.connect(lambda _v: on_change())
+    h.addWidget(num)
+    h.addWidget(unit)
+    return box, lambda: num.value() * unit.currentData()
+
+
 def make_editor(f: Field, value, on_change):
     """Return (widget, getter) for a schema field."""
     if f.type == "bool":
         w = Toggle(bool(value))
         w.toggled.connect(lambda _v: on_change())
         return w, w.isChecked
+    if f.type == "int" and f.suffix.strip() == "s" and (f.max or 0) >= 600:
+        return make_duration(f, value, on_change)
     if f.type == "int":
         w = QSpinBox()
         w.setRange(int(f.min if f.min is not None else -10 ** 9), int(f.max if f.max is not None else 10 ** 9))
         w.setSingleStep(int(f.step or 1))
         w.setSuffix(f.suffix)
         w.setValue(int(value))
-        w.setFixedWidth(130)
+        w.setFixedWidth(120)
         w.setAlignment(Qt.AlignRight)
         w.valueChanged.connect(lambda _v: on_change())
         return w, w.value
@@ -39,7 +85,7 @@ def make_editor(f: Field, value, on_change):
         w.setDecimals(max(1, len(f"{f.step or 0.5:.6f}".rstrip("0").split(".")[1])))
         w.setSuffix(f.suffix)
         w.setValue(float(value))
-        w.setFixedWidth(130)
+        w.setFixedWidth(120)
         w.setAlignment(Qt.AlignRight)
         w.valueChanged.connect(lambda _v: on_change())
         return w, w.value
@@ -49,7 +95,7 @@ def make_editor(f: Field, value, on_change):
             w.addItem(t, k)
         idx = [c[0] for c in f.choices].index(value) if value in [c[0] for c in f.choices] else 0
         w.setCurrentIndex(idx)
-        w.setMinimumWidth(200)
+        w.setFixedWidth(180)
         w.currentIndexChanged.connect(lambda _i: on_change())
         return w, w.currentData
     if f.type == "time":
@@ -66,7 +112,7 @@ def make_editor(f: Field, value, on_change):
     h.setContentsMargins(0, 0, 0, 0)
     h.setSpacing(6)
     e = QLineEdit(str(value or ""))
-    e.setMinimumWidth(320)
+    e.setFixedWidth(300)
     if f.type == "secret":
         e.setEchoMode(QLineEdit.Password)
     if f.type == "list":
@@ -92,7 +138,7 @@ def make_editor(f: Field, value, on_change):
 class SettingsPage(Page):
     def __init__(self, win):
         self.search = SearchBox("Search settings")
-        reset = button("Reset section", "rotate-ccw", "ghost")
+        reset = button("Reset section", "rotate-ccw", "ghost", "Put every setting on this page back to its default")
         super().__init__(win, "Settings", "Changes save automatically", [self.search, reset], scroll=False)
         reset.clicked.connect(self._reset_section)
         self.getters: dict[str, callable] = {}
@@ -130,18 +176,18 @@ class SettingsPage(Page):
         inner = QWidget()
         v = QVBoxLayout(inner)
         v.setContentsMargins(0, 0, 8, 0)
-        v.setSpacing(16)
+        v.setSpacing(12)
         if s.id == "notify":
             v.addWidget(self._ntfy_card())
         groups: "OrderedDict[str, list[Field]]" = OrderedDict()
         for f in s.fields:
             groups.setdefault(f.group or s.title, []).append(f)
         for gname, fields in groups.items():
-            card = Card(pad=6, spacing=0)
+            card = Card(pad=4, spacing=0)
             hdr = QWidget()
             hl = QHBoxLayout(hdr)
-            hl.setContentsMargins(14, 12, 14, 6)
-            hl.addWidget(label(gname, "h2"))
+            hl.setContentsMargins(14, 10, 14, 2)
+            hl.addWidget(label(gname, "h3"))
             card.add(hdr)
             if gname == "Events":
                 card.add(self._events_matrix(fields, idx))
@@ -158,25 +204,36 @@ class SettingsPage(Page):
     def _row(self, f: Field, idx: int) -> QWidget:
         w = QWidget()
         h = QHBoxLayout(w)
-        h.setContentsMargins(14, 10, 14, 10)
+        h.setContentsMargins(14, 7, 14, 7)
         h.setSpacing(16)
         tv = QVBoxLayout()
-        tv.setSpacing(2)
+        tv.setSpacing(1)
         tl = QHBoxLayout()
         tl.setSpacing(8)
-        tl.addWidget(label(f.label, "h3"))
+        name = label(f.label)
+        name.setStyleSheet("font-weight: 600;")
+        tl.addWidget(name, 0, Qt.AlignVCenter)
         if f.restart:
-            tl.addWidget(Pill("restart", "warning"))
+            p = Pill("restart", "warning")
+            p.setToolTip("Takes effect the next time TikTok Watch starts")
+            tl.addWidget(p, 0, Qt.AlignVCenter)
         if f.per_account:
-            p = Pill("per-account", "accent")
-            p.setToolTip("Can be overridden per account (Accounts → Overrides)")
-            tl.addWidget(p)
+            p = Pill("per account", "accent")
+            p.setToolTip("You can give individual accounts their own value under Accounts → Overrides")
+            tl.addWidget(p, 0, Qt.AlignVCenter)
         tl.addStretch(1)
         tv.addLayout(tl)
         if f.help:
             tv.addWidget(label(f.help, "small", wrap=True))
         h.addLayout(tv, 1)
         ed, getter = make_editor(f, self.settings.get(f.key), self._changed)
+        from .accounts import _fmt_value
+        default = _fmt_value(f, f.default) if f.default not in ("", None) else "automatic"
+        tip = f"<b>{f.label}</b><br>{f.help}<br><br>Default: {default}"
+        ed.setToolTip(tip)
+        for child in ed.findChildren(QWidget):
+            child.setToolTip(tip)
+        w.setToolTip(tip)
         h.addWidget(ed, 0, Qt.AlignRight | Qt.AlignVCenter)
         self.getters[f.key] = getter
         self.rows[f.key] = w
@@ -187,14 +244,29 @@ class SettingsPage(Page):
     def _events_matrix(self, fields: list[Field], idx: int) -> QWidget:
         w = QWidget()
         g = QGridLayout(w)
-        g.setContentsMargins(14, 4, 14, 12)
+        g.setContentsMargins(14, 4, 14, 10)
         g.setHorizontalSpacing(24)
-        g.setVerticalSpacing(8)
+        g.setVerticalSpacing(4)
         for c, t in enumerate(("Event", "Windows toast", "Phone (ntfy)", "ntfy priority")):
             g.addWidget(label(t, "small"), 0, c, Qt.AlignLeft if c == 0 else Qt.AlignCenter)
         by = {f.key: f for f in fields}
+        from ...settings_schema import EVENT_HELP
+        from ..rows import EVENT_STYLE, IconChip
         for r, (kind, lab) in enumerate(EVENT_KINDS, start=1):
-            g.addWidget(label(lab), r, 0)
+            cell = QWidget()
+            ch = QHBoxLayout(cell)
+            ch.setContentsMargins(0, 2, 0, 2)
+            ch.setSpacing(10)
+            ic, tone, _c = EVENT_STYLE.get(kind, ("bell", "neutral", ""))
+            ch.addWidget(IconChip(ic, tone, 28))
+            cv = QVBoxLayout()
+            cv.setSpacing(0)
+            nm = label(lab)
+            nm.setStyleSheet("font-weight: 600;")
+            cv.addWidget(nm)
+            cv.addWidget(label(EVENT_HELP.get(kind, ""), "small"))
+            ch.addLayout(cv, 1)
+            g.addWidget(cell, r, 0)
             for c, suffix in enumerate(("toast", "ntfy", "priority"), start=1):
                 f = by[f"notify.ev.{kind}.{suffix}"]
                 ed, getter = make_editor(f, self.settings.get(f.key), self._changed)
@@ -231,10 +303,10 @@ class SettingsPage(Page):
         v.addWidget(label("Anyone with this topic name can read your alerts. Regenerate it if it leaks.", "small", wrap=True))
         bh = QHBoxLayout()
         bh.setSpacing(8)
-        test_n = button("Send test to phone", "send", "primary")
-        test_t = button("Test Windows toast", "bell")
+        test_n = button("Send test to phone", "send", "primary", "Send a test alert to your phone to check the ntfy app is set up")
+        test_t = button("Test Windows toast", "bell", "", "Show a test pop-up on this PC")
         copy = button("", "copy", "", "Copy link")
-        regen = button("New topic", "refresh-cw", "ghost")
+        regen = button("New topic", "refresh-cw", "ghost", "Make a new private channel name - use it if someone else may know the old one")
         test_n.clicked.connect(self._test_ntfy)
         test_t.clicked.connect(self._test_toast)
         copy.clicked.connect(lambda: (QGuiApplication.clipboard().setText(self.settings.ntfy_url()),

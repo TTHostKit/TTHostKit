@@ -8,120 +8,120 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
-| Theme | Dark |  |
-| Sidebar | Pinned open | Auto-hide shows an icon rail that opens when you hover it. |
-| Start with Windows | On | Adds TikTok Watch to your sign-in programs (HKCU Run key). |
-| Start minimised to tray | On |  |
-| Close button hides to tray | On | Quit from the tray menu. |
-| Ask before quitting | Off |  |
-| Log level | Info |  |
+| Theme | Dark | Dark or light colours. 'Follow Windows' matches your Windows setting. |
+| Sidebar | Pinned open | Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it. |
+| Start with Windows | On | Opens TikTok Watch automatically when you sign in to Windows, so you never miss a live. |
+| Start minimised to tray | On | When it starts with Windows, it waits quietly in the tray instead of opening a window. |
+| Close button hides to tray | On | Clicking X hides the window but keeps watching. Use Quit in the tray menu to really close it. |
+| Ask before quitting | Off | Asks 'Are you sure?' before quitting, so you don't stop watching by accident. |
+| Log level | Info | How much detail goes into the Logs page. Leave on Info unless you are reporting a problem. |
 
 ## Monitoring
 
 | Setting | Default | Notes |
 |---|---|---|
-| Profile check interval | 900 s | Followers, nickname, bio, avatar. _(per-account)_ |
-| Posts check interval | 1200 s | _(per-account)_ |
-| Stories check interval | 1800 s | Stories last 24 hours, so anything under a few hours catches them all. _(per-account)_ |
-| Follower / following list interval | 86400 s | How often the cached lists are refreshed. _(per-account)_ |
-| Live check interval | 120 s | How often each account is checked for a live stream. _(per-account)_ |
-| Jitter | 20 % | Random spread added to every interval so checks do not line up. |
-| Stagger between accounts | 8 s | Delay between first checks of each account at start-up. |
-| Concurrent requests | 3 |  |
-| Request timeout | 30 s |  |
-| Backoff base | 60 s | First retry delay after a failure; doubles each failure. |
-| Backoff ceiling | 3600 s |  |
-| Alert after consecutive failures | 5 |  |
-| Follower milestone step | 1000 | Alert each time followers cross a multiple of this. 0 = off. _(per-account)_ |
-| Minimum gap between history points | 600 s | Follower history keeps one point per gap unless the count changed. |
+| Profile check interval | 900 s | How often to check each person's profile for new followers, name, bio and picture changes. _(per-account)_ |
+| Posts check interval | 1200 s | How often to look for new videos and photo posts. _(per-account)_ |
+| Stories check interval | 1800 s | How often to look for new stories. Stories vanish after 24 hours, so every 30 minutes is plenty. _(per-account)_ |
+| Follower / following list interval | 86400 s | How often to re-read follower and following lists. These are big, so once a day is sensible. _(per-account)_ |
+| Live check interval | 120 s | How often to check whether someone has gone live. Shorter means faster alerts but more traffic. _(per-account)_ |
+| Jitter | 20 % | Adds a little randomness to each check time so the app behaves less like a robot. |
+| Stagger between accounts | 8 s | Spreads out the first checks when the app starts, instead of checking everyone at once. |
+| Concurrent requests | 3 | How many checks may run at the same time. Lower is gentler on your connection. |
+| Request timeout | 30 s | How long to wait for TikTok to answer before giving up on that check. |
+| Backoff base | 60 s | After a failed check, wait this long before trying again. The wait doubles each time it fails. |
+| Backoff ceiling | 3600 s | The longest the app will wait between retries when something keeps failing. |
+| Alert after consecutive failures | 5 | Tells you when an account has failed this many checks in a row. |
+| Follower milestone step | 1000 | Alerts when followers pass a round number, e.g. every 1,000. Set 0 to turn it off. _(per-account)_ |
+| Minimum gap between history points | 600 s | How often a point is saved to the follower chart when nothing changed. Changes are always saved. |
 
 ## Live
 
 | Setting | Default | Notes |
 |---|---|---|
-| Auto-connect to live chat | On | Joins the room's event stream (no login) to log chat, gifts and guests. _(per-account)_ |
-| Auto-open live viewer | Off | Opens the in-app viewer when an account goes live. _(per-account)_ |
-| Auto-record lives | Off | Records the stream with ffmpeg. _(per-account)_ |
-| Viewer starts muted | On |  |
-| Viewer volume | 60 % |  |
-| Stream quality | Best available |  |
-| Save chat logs | On | Writes comments, gifts and joins to ChatLogs as JSON lines. _(per-account)_ |
-| Log viewer joins | Off | Join events are noisy; enable for full audience logs. |
-| Chat lines kept in viewer | 2000 |  |
-| Reconnect attempts | 5 | If the event stream drops while still live. |
-| End-of-live grace | 90 s | Wait this long after a drop before declaring the live ended. |
-| Chat keywords to alert on | auto | Comma-separated words or phrases. You get an alert when one is said in a connected live chat. _(per-account)_ |
-| Keyword alert cooldown | 120 s | Per keyword and room. |
-| ffmpeg | auto | Empty = find automatically (PATH, winget, Chocolatey). |
-| Recording format | MP4 (remux after) | Recorded as .ts (crash-safe), then remuxed if mp4/mkv. |
-| Maximum recording length | 6.0 h |  |
-| Stop recording below free space | 5.0 GB |  |
+| Auto-connect to live chat | On | When someone goes live, quietly join the chat (no login) to log comments, gifts and guests. _(per-account)_ |
+| Auto-open live viewer | Off | Opens the live viewer window automatically the moment someone goes live. _(per-account)_ |
+| Auto-record lives | Off | Records every live to a video file on your PC automatically. _(per-account)_ |
+| Viewer starts muted | On | The live viewer opens with the sound off. Click the speaker to unmute. |
+| Viewer volume | 60 % | Starting volume for the live viewer. |
+| Stream quality | Best available | Video quality for watching and recording. Lower uses less internet and disk space. |
+| Save chat logs | On | Keeps a copy of each live's chat, gifts and guests so you can read it later. _(per-account)_ |
+| Log viewer joins | Off | Also logs everyone who enters the live. Useful for spotting people, but makes logs much bigger. |
+| Chat lines kept in viewer | 2000 | How many chat messages the viewer keeps on screen. Older ones scroll away. |
+| Reconnect attempts | 5 | If the live connection drops while they are still live, try to reconnect this many times. |
+| End-of-live grace | 90 s | After the connection drops, wait this long before deciding the live has really ended. |
+| Chat keywords to alert on | auto | Words or names to listen for in live chats, separated by commas. You get an alert when one is said. _(per-account)_ |
+| Keyword alert cooldown | 120 s | After a keyword alert, stay quiet about the same word in the same live for this long. |
+| ffmpeg | auto | The free tool that records lives. Leave empty and the app finds it for you. |
+| Recording format | MP4 (remux after) | File type for recordings. MP4 plays everywhere. TS is the raw file and safest if the PC crashes. |
+| Maximum recording length | 6.0 h | Stops a recording after this long, so a forgotten live does not fill your disk. |
+| Stop recording below free space | 5.0 GB | Stops recording if your disk gets this close to full. |
 
 ## Guests & audience
 
 | Setting | Default | Notes |
 |---|---|---|
-| Detect guests in watched rooms | On | Reads the multi-guest layout of connected rooms. _(per-account)_ |
-| Alert on every guest | Off | Off: only alert when a watched account joins as a guest. |
-| Resolve guest names | On | Looks up guest IDs against users seen in the room and known accounts. |
-| Audience spotting | On | Watches chat, gifts, likes and top viewers of connected rooms for the people listed below and your watched accounts. |
-| Spot watched accounts in audiences | On |  |
-| Extra people to spot | auto | Comma-separated @handles that you do not monitor but want to spot in audiences. |
-| Spot alert cooldown per person/room | 1800 s |  |
+| Detect guests in watched rooms | On | Shows who joins the host on screen in multi-guest lives. _(per-account)_ |
+| Alert on every guest | Off | Alert for every guest. Off: alert only when someone you watch joins as a guest. |
+| Resolve guest names | On | Puts names to guests by matching them with people seen in chat or in earlier lives. |
+| Audience spotting | On | Watches live chats for the people you care about and tells you when they show up. |
+| Spot watched accounts in audiences | On | Also spots the accounts on your Accounts list when they appear in someone else's live. |
+| Extra people to spot | auto | Other @usernames to look out for in lives, separated by commas. You don't need to watch them. |
+| Spot alert cooldown per person/room | 1800 s | After spotting someone, wait this long before alerting about them in the same live again. |
 
 ## Followers & following
 
 | Setting | Default | Notes |
 |---|---|---|
-| Cache follower and following lists | On | Read in the background and kept on this PC, so you can search them and see who joined or left. _(per-account)_ |
-| Cache followers | On | _(per-account)_ |
-| Cache following | On | _(per-account)_ |
-| Most people kept per list | 20000 | Reading stops here. Big lists take many requests; a lower cap is gentler on TikTok's limits. _(per-account)_ |
-| Pause between pages | 1.5 s |  |
+| Cache follower and following lists | On | Keeps a copy of who follows each account and who they follow, so you can search and see changes. _(per-account)_ |
+| Cache followers | On | Include the list of people who follow them. _(per-account)_ |
+| Cache following | On | Include the list of people they follow. _(per-account)_ |
+| Most people kept per list | 20000 | Stops reading a list after this many people. Huge lists take a long time and many requests. _(per-account)_ |
+| Pause between pages | 1.5 s | Short pause between each page of a list, so TikTok is not hit too fast. |
 
 ## Insights & clips
 
 | Setting | Default | Notes |
 |---|---|---|
-| Value of one diamond | 0.005 | Used for the earnings estimate. TikTok's real payout varies by region and programme. |
-| Currency symbol | $ |  |
-| Clip lead-in | 15 s | Seconds kept before a highlight. |
-| Clip lead-out | 20 s | Seconds kept after a highlight. |
-| Clip export | Instant, lossless | Instant copy cuts on the nearest keyframe (can start a second or two early). |
-| Chat subtitle display time | 4.0 s |  |
+| Value of one diamond | 0.005 | Roughly what one gift diamond earns, used for the earnings estimate. Real payouts vary. |
+| Currency symbol | $ | The money symbol shown next to earnings estimates. |
+| Clip lead-in | 15 s | How much video to keep before a highlight when you make a clip. |
+| Clip lead-out | 20 s | How much video to keep after a highlight when you make a clip. |
+| Clip export | Instant, lossless | Instant is fast and keeps full quality but may start a second early. Frame-accurate is exact but slower. |
+| Chat subtitle display time | 4.0 s | How long each chat message stays on screen in exported chat subtitles. |
 
 ## Posts
 
 | Setting | Default | Notes |
 |---|---|---|
-| Track posts | On | _(per-account)_ |
-| Auto-download new posts | On | _(per-account)_ |
-| Download existing posts at first check | Off | First check is a silent baseline; enable to also archive what is already there. _(per-account)_ |
-| Track stories | On | Checks each account's current story (public, no login). _(per-account)_ |
-| Auto-download stories | On | Saved to a Stories sub-folder before they expire. _(per-account)_ |
-| Posts examined per check | 30 |  |
-| yt-dlp format | bv*+ba/b | Passed to yt-dlp -f. |
-| gallery-dl fallback for photo posts | On |  |
-| Download timeout | 600 s |  |
-| Download sub-folder | {handle} | Placeholders: {handle} {year} {month}. |
+| Track posts | On | Watch for new videos and photo posts. _(per-account)_ |
+| Auto-download new posts | On | Saves every new post to your PC as soon as it appears. _(per-account)_ |
+| Download existing posts at first check | Off | Also saves the posts that were already there when you added the account. _(per-account)_ |
+| Track stories | On | Watch for new stories. _(per-account)_ |
+| Auto-download stories | On | Saves stories to your PC before they disappear after 24 hours. _(per-account)_ |
+| Posts examined per check | 30 | How many of the newest posts to look at on each check. 30 is plenty unless someone posts a lot. |
+| yt-dlp format | bv*+ba/b | Advanced: which video quality the downloader picks. Leave as it is unless you know you need to change it. |
+| gallery-dl fallback for photo posts | On | Uses a second download tool for photo slideshows when the first one can't. |
+| Download timeout | 600 s | Gives up on a single download if it takes longer than this. |
+| Download sub-folder | {handle} | How downloads are sorted into folders, e.g. one folder per account. |
 
 ## Notifications
 
 | Setting | Default | Notes |
 |---|---|---|
-| Windows toasts | On |  |
-| Toast sound | On |  |
-| ntfy push to phone | Off | Subscribe with the QR code on this page. |
-| ntfy server | https://ntfy.sh |  |
-| ntfy topic | auto | Random, generated on first run. Anyone who knows it can read your alerts. |
-| ntfy access token | auto | Only for a protected self-hosted server. |
-| Attach cover/avatar images | On |  |
-| Do not disturb | Off | Suppresses every notification; events still go to Activity. |
-| Quiet hours | Off |  |
-| Quiet from | 23:00 |  |
-| Quiet until | 07:30 |  |
-| During quiet hours | Deliver silently |  |
-| Toast 'Mute' button duration | 60 min |  |
+| Windows toasts | On | Shows pop-up notifications on this PC. |
+| Toast sound | On | Plays a sound with each pop-up. |
+| ntfy push to phone | Off | Sends alerts to your phone with the free ntfy app. Scan the QR code above to set it up. |
+| ntfy server | https://ntfy.sh | The ntfy service to use. Leave as ntfy.sh unless you run your own. |
+| ntfy topic | auto | Your private channel name for phone alerts. Anyone who knows it can read them, so keep it secret. |
+| ntfy access token | auto | Only needed if you run your own password-protected ntfy server. |
+| Attach cover/avatar images | On | Adds the profile picture or video cover to phone alerts. |
+| Do not disturb | Off | Silences every alert. Everything is still recorded in Activity. |
+| Quiet hours | Off | Turns on quiet hours, for example overnight. |
+| Quiet from | 23:00 | When quiet hours begin. |
+| Quiet until | 07:30 | When quiet hours end. |
+| During quiet hours | Deliver silently | What happens during quiet hours: alerts arrive silently, are held back, or only lives get through. |
+| Toast 'Mute' button duration | 60 min | How long the Mute button on a pop-up silences alerts. |
 
 ### Per-event notifications
 
@@ -148,32 +148,32 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
-| Proxy | auto | Empty = system route (NordVPN). e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080 _(restart)_ |
-| Browser impersonation | Chrome |  |
-| Pause checks while offline | On | Probes tiktok.com; if blocked (VPN off), checks wait instead of failing. |
-| Offline retry | 60 s |  |
+| Proxy | auto | Leave empty if your VPN covers the whole PC. Only fill this in if you use a proxy app. _(restart)_ |
+| Browser impersonation | Chrome | Which browser the app pretends to be when it talks to TikTok. Chrome works best. |
+| Pause checks while offline | On | If TikTok can't be reached (for example the VPN is off), pause checks instead of piling up errors. |
+| Offline retry | 60 s | While offline, how often to test whether TikTok is reachable again. |
 
 ## Storage
 
 | Setting | Default | Notes |
 |---|---|---|
-| Data folder | auto | Database, cache and logs. Empty = %LOCALAPPDATA%/TikTokWatch/Data. _(restart)_ |
-| Downloads folder | auto | Empty = <data>/Downloads _(restart)_ |
-| Recordings folder | auto | Empty = <data>/Recordings _(restart)_ |
-| Chat logs folder | auto | Empty = <data>/ChatLogs _(restart)_ |
-| Keep logs for | 14 days |  |
-| Keep cache for | 30 days |  |
-| Keep activity for | 365 days |  |
+| Data folder | auto | Main folder for the app's data. Leave empty for the standard Windows location. _(restart)_ |
+| Downloads folder | auto | Where saved posts and stories go. Leave empty to keep them in the data folder. _(restart)_ |
+| Recordings folder | auto | Where recorded lives go. Choose a big drive if you record a lot. _(restart)_ |
+| Chat logs folder | auto | Where saved live chats go. _(restart)_ |
+| Keep logs for | 14 days | Old log files are deleted after this many days. |
+| Keep cache for | 30 days | Temporary files (pictures, previews) are cleared after this many days. |
+| Keep activity for | 365 days | Entries in Activity older than this are removed. |
 
 ## Updates
 
 | Setting | Default | Notes |
 |---|---|---|
-| Check GitHub for app updates | On | Looks at the latest release of tthostkit/tthostkit. |
-| Install app updates automatically | Off | Off: you get a notification with an Install button. Never installs during a recording. |
-| Include pre-releases | Off |  |
-| Auto-update tools | On |  |
-| Check every | 24 h | Applies to app and tool checks. |
-| Update yt-dlp | On |  |
-| Update gallery-dl | On |  |
-| Update TikTokLive | Within 7.x only | Major versions change the event API this app reads. |
+| Check GitHub for app updates | On | Checks for a newer version of TikTok Watch once a day. |
+| Install app updates automatically | Off | Installs new versions by itself. Off: you are asked first. It never updates mid-recording. |
+| Include pre-releases | Off | Also offers test versions before they are finished. Leave off for stability. |
+| Auto-update tools | On | Keeps the download tools current. TikTok changes often, so this keeps things working. |
+| Check every | 24 h | How often to check for updates. |
+| Update yt-dlp | On | Keep the video downloader up to date. |
+| Update gallery-dl | On | Keep the photo downloader up to date. |
+| Update TikTokLive | Within 7.x only | Keep the live-chat tool up to date. 'Within 7.x' avoids big changes that could break features. |

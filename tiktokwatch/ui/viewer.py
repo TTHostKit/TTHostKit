@@ -235,7 +235,7 @@ class LiveViewer(QWidget):
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
         t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        t.verticalHeader().setDefaultSectionSize(38)
+        t.verticalHeader().setDefaultSectionSize(32)
 
     def _stats_tab(self):
         w = QWidget()

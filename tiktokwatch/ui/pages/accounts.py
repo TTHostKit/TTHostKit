@@ -11,7 +11,7 @@ from ...logic import human_ago, human_count, parse_handles
 from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
 from .. import theme
-from ..widgets import (AreaChart, Avatar, Card, CardHeader, EmptyState, Pill, SearchBox, Segmented, Toggle, button,
+from ..widgets import (AutoList, AreaChart, Avatar, Card, CardHeader, EmptyState, Pill, SearchBox, Segmented, Toggle, button,
                        flatten, hsep, label)
 from ... import paths
 from .base import Page
@@ -35,8 +35,8 @@ class AddDialog(QDialog):
         self.edit.setFixedHeight(120)
         v.addWidget(self.edit)
         bb = QDialogButtonBox()
-        ok = button("Add", "plus", "primary")
-        cancel = button("Cancel", "x", "ghost")
+        ok = button("Add", "plus", "primary", "Start watching these accounts")
+        cancel = button("Cancel", "x", "ghost", "Close without changes")
         bb.addButton(ok, QDialogButtonBox.AcceptRole)
         bb.addButton(cancel, QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.accept)
@@ -231,9 +231,9 @@ class OverridesDialog(QDialog):
 
         bb = QHBoxLayout()
         bb.addStretch(1)
-        cancel = button("Cancel", "x", "ghost")
+        cancel = button("Cancel", "x", "ghost", "Close without changes")
         cancel.clicked.connect(self.reject)
-        ok = button("Save overrides", "check", "primary")
+        ok = button("Save overrides", "check", "primary", "Save these settings for this account only")
         ok.clicked.connect(self.accept)
         ok.setDefault(True)
         bb.addWidget(cancel)
@@ -281,7 +281,7 @@ class StatBlock(QWidget):
 class AccountsPage(Page):
     def __init__(self, win):
         self.search = SearchBox("Search accounts")
-        add = button("Add account", "user-plus", "primary")
+        add = button("Add account", "user-plus", "primary", "Watch a new public TikTok account - paste an @username or profile link")
         super().__init__(win, "Accounts", "People you watch", [self.search, add], scroll=False)
         add.clicked.connect(self.add_dialog)
         self.search.textChanged.connect(self.refresh)
@@ -291,14 +291,21 @@ class AccountsPage(Page):
         split.setHandleWidth(16)
         split.setChildrenCollapsible(False)
         lc = Card(pad=10, spacing=6)
-        self.list = QListWidget()
+        self.list = AutoList()
         self.list.setSpacing(1)
         self.list.currentItemChanged.connect(self._sel)
-        lc.add(self.list, 1)
+        lc.add(self.list)
         self.list_empty = EmptyState("users", "No accounts yet", "Add a public @handle to start watching.",
                                      self._add_btn())
         lc.add(self.list_empty)
-        split.addWidget(lc)
+        lcw = QWidget()  # card sized to its rows, empty space stays outside the box
+        lcv = QVBoxLayout(lcw)
+        lcv.setContentsMargins(0, 0, 0, 0)
+        lcv.addWidget(lc)
+        lcv.addStretch(1)
+        lcw.setMinimumWidth(300)
+        lcw.setMaximumWidth(420)
+        split.addWidget(lcw)
 
         self.detail_scroll = QScrollArea()
         self.detail_scroll.setWidgetResizable(True)
@@ -316,7 +323,7 @@ class AccountsPage(Page):
         self._build_detail()
 
     def _add_btn(self):
-        b = button("Add account", "user-plus", "primary")
+        b = button("Add account", "user-plus", "primary", "Watch a new public TikTok account")
         b.clicked.connect(self.add_dialog)
         return b
 
@@ -354,10 +361,10 @@ class AccountsPage(Page):
         hero.add(hsep())
         acts = QHBoxLayout()
         acts.setSpacing(8)
-        self.b_check = button("Check now", "refresh-cw")
+        self.b_check = button("Check now", "refresh-cw", "", "Check this account right away instead of waiting for the next scheduled check")
         self.b_open = button("Browse", "compass", "", "Open their TikTok in the in-app browser")
-        self.b_watch = button("Watch live", "play", "live")
-        self.b_over = button("Overrides", "sliders")
+        self.b_watch = button("Watch live", "play", "live", "Open their live with chat, gifts and guests")
+        self.b_over = button("Overrides", "sliders", "", "Give this account its own check times, recording and alert settings")
         self.b_remove = button("", "trash", "danger", "Stop watching and remove")
         for b in (self.b_check, self.b_watch, self.b_open, self.b_over):
             acts.addWidget(b)
@@ -403,7 +410,7 @@ class AccountsPage(Page):
 
         pc = Card()
         self.posts_card = pc
-        lib = button("All posts", "chevron-right", "ghost")
+        lib = button("All posts", "chevron-right", "ghost", "See every saved post and story for this account")
         lib.clicked.connect(lambda: self.open_library("posts"))
         pc.add(CardHeader("Latest posts", "film", "Newest first", [lib]))
         self.posts_box = QVBoxLayout()
@@ -541,7 +548,7 @@ class AccountsPage(Page):
             it = QListWidgetItem()
             it.setData(Qt.UserRole, a["id"])
             w = AccountRow(a, hist)
-            it.setSizeHint(QSize(100, 62))
+            it.setSizeHint(QSize(100, w.sizeHint().height()))
             self.list.addItem(it)
             self.list.setItemWidget(it, w)
             if a["id"] == self.selected:
@@ -607,6 +614,7 @@ class AccountsPage(Page):
         while self.posts_box.count():
             it = self.posts_box.takeAt(0)
             if it.widget():
+                it.widget().hide()
                 it.widget().deleteLater()
         posts = self.db.posts(a["id"], limit=6)
         if not posts:

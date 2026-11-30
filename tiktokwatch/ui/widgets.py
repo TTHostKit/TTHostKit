@@ -10,7 +10,7 @@ from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, Q
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget, QButtonGroup)
+                               QLineEdit, QListWidget, QPushButton, QSizePolicy, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
 
 from . import icons, theme
 from ..logic import human_count
@@ -138,6 +138,10 @@ class Pill(QLabel):
         super().__init__()
         self.setObjectName("Pill")
         self.dot = dot
+        # a true pill: fixed height, fully rounded ends, never stretched by its row
+        self.setFixedHeight(20)
+        self.setAlignment(Qt.AlignCenter)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.set(text, tone)
 
     def set(self, text: str, tone: str = "neutral") -> None:
@@ -148,7 +152,10 @@ class Pill(QLabel):
             "neutral": (t.text2, t.hover), "danger": (t.danger, t.live_soft),
         }.get(tone, (t.text2, t.hover))
         self.setText(("● " if self.dot else "") + text)
-        self.setStyleSheet(f"#Pill {{ color: {fg}; background: {bg}; }}")
+        self.setStyleSheet(f"#Pill {{ color: {fg}; background: {bg}; border-radius: 10px; padding: 0px 9px; "
+                           f"font-size: 11px; font-weight: 600; }}")
+        self.adjustSize()
+        self.setFixedWidth(self.sizeHint().width())
         self.setVisible(bool(text))
 
 
@@ -198,7 +205,7 @@ class Avatar(QWidget):
         self._pm = QPixmap()
         self._live = False
         self._pulse = 0.0
-        self._pad = 9  # room for the ring, the pulse and the LIVE tag
+        self._pad = max(7, round(size * 0.2))  # room for the ring, the pulse and the LIVE tag
         self.setFixedSize(size + 2 * self._pad, size + 2 * self._pad)
         self._anim = QTimer(self)
         self._anim.timeout.connect(self._tick)
@@ -383,6 +390,62 @@ class Toggle(QCheckBox):
         x = 3 + (r.width() - d - 6) * self._pos
         p.setBrush(QColor("white"))
         p.drawEllipse(QRectF(x + 0.5, 3.5, d, d))
+
+
+class AutoList(QListWidget):
+    """A list that is exactly as tall as its rows and only scrolls when space runs out,
+    so cards never show an empty box below short lists."""
+
+    def __init__(self, parent=None, max_height: int | None = None):
+        super().__init__(parent)
+        self._max_h = max_height
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        self.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        m = self.model()
+        for sig in (m.rowsInserted, m.rowsRemoved, m.modelReset, m.layoutChanged):
+            sig.connect(self.updateGeometry)
+
+    def content_height(self) -> int:
+        n = self.count()
+        if n == 0:
+            return 0
+        rows = sum(max(self.sizeHintForRow(i), self.item(i).sizeHint().height())
+                   for i in range(n) if not self.item(i).isHidden())
+        return rows + self.spacing() * 2 * n + 2 * self.frameWidth() + 2
+
+    def sizeHint(self) -> QSize:
+        h = self.content_height()
+        if self._max_h:
+            h = min(h, self._max_h)
+        return QSize(super().sizeHint().width(), h)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, min(self.content_height(), 120))
+
+
+class AutoTable(QTableWidget):
+    """A table as tall as its rows (plus header); scrolls only when space runs out."""
+
+    def __init__(self, rows: int = 0, cols: int = 0, parent=None):
+        super().__init__(rows, cols, parent)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        m = self.model()
+        for sig in (m.rowsInserted, m.rowsRemoved, m.modelReset):
+            sig.connect(self.updateGeometry)
+
+    def sizeHint(self) -> QSize:
+        n = self.rowCount()
+        hdr = 0 if self.horizontalHeader().isHidden() else self.horizontalHeader().height()
+        rows = sum(self.rowHeight(i) for i in range(n))
+        return QSize(super().sizeHint().width(), hdr + rows + 2 * self.frameWidth() + 4)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, min(self.sizeHint().height(), 160))
+
+
+def fit_column(layout) -> None:
+    """Push a column's cards to the top so they size to their content."""
+    layout.addStretch(1)
 
 
 SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
@@ -648,3 +711,34 @@ def elide(text: str, width: int, font: QFont | None = None) -> str:
 
 def flatten(text: str) -> str:
     return " ".join((text or "").split())
+
+
+def top_aligned(w: QWidget) -> QWidget:
+    """Wrap a card so it keeps its natural height and any spare space stays outside it."""
+    box = QWidget()
+    v = QVBoxLayout(box)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(0)
+    v.addWidget(w)
+    v.addStretch(1)
+    return box
+
+
+class frozen:
+    """Suspend painting while a widget is rebuilt, then repaint once - no flicker or flashes."""
+
+    def __init__(self, w: QWidget):
+        self.w = w
+        self.was = True
+
+    def __enter__(self):
+        self.was = self.w.updatesEnabled()
+        if self.was:
+            self.w.setUpdatesEnabled(False)
+        return self.w
+
+    def __exit__(self, *exc):
+        if self.was:
+            self.w.setUpdatesEnabled(True)
+            self.w.update()
+        return False

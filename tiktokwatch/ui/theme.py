@@ -181,11 +181,11 @@ QCheckBox::indicator:checked {{ background: {t.accent}; border-color: {t.accent}
 /* ---------- lists & tables ---------- */
 QListWidget, QListView, QTreeView, QTableView, QTableWidget {{ background: transparent; border: none; }}
 QTableView, QTableWidget {{ gridline-color: transparent; }}
-QTableView::item, QTableWidget::item {{ padding: 6px 8px; border-bottom: 1px solid {t.border}; }}
+QTableView::item, QTableWidget::item {{ padding: 3px 8px; border-bottom: 1px solid {t.border}; }}
 QTableView::item:hover, QTableWidget::item:hover {{ background: {t.hover}; }}
 QTableView::item:selected, QTableWidget::item:selected {{ background: {t.accent_soft}; color: {t.text}; }}
 QHeaderView::section {{ background: transparent; color: {t.muted}; border: none; border-bottom: 1px solid {t.border}; padding: 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; }}
-QListWidget::item {{ border-radius: 8px; padding: 2px; }}
+QListWidget::item {{ border-radius: 8px; padding: 1px; }}
 QListWidget::item:hover {{ background: {t.hover}; }}
 QListWidget::item:selected {{ background: {t.accent_soft}; color: {t.text}; }}
 

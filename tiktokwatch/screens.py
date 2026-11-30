@@ -74,7 +74,8 @@ class ScreenshotRunner:
         # settings sub-sections worth seeing
         sp = self.win.page("settings")
         self.win.go("settings")
-        sp.nav.setCurrentRow(5)  # notifications
+        from .settings_schema import SCHEMA
+        sp.nav.setCurrentRow([s.id for s in SCHEMA].index("notify"))
         QTimer.singleShot(600, lambda: self._grab(f"{th}_settings_notifications"))
         ap = self.win.page("accounts")
         for n, key in enumerate(("posts", "followers", "chat")):

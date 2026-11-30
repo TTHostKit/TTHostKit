@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QListWidget, QListWidgetItem, QStack
 
 from ...logic import human_ago, human_count, human_duration
 from ..viewer import LiveViewer
-from ..widgets import Avatar, Card, CardHeader, EmptyState, Pill, button, flatten, hsep, label
+from ..widgets import AutoList, Avatar, Card, CardHeader, EmptyState, Pill, button, flatten, hsep, label
 from .base import Page
 
 
@@ -15,9 +15,9 @@ class LiveRow(QWidget):
     def __init__(self, a: dict, connected: bool, recording: bool, viewers: int | None):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 6, 8, 6)
+        h.setContentsMargins(6, 2, 8, 2)
         h.setSpacing(10)
-        av = Avatar(34)
+        av = Avatar(32)
         av.set(a.get("avatar_path"), a["handle"], True, a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()
@@ -45,33 +45,40 @@ class LivePage(Page):
         left.setSpacing(16)
         lc = Card(pad=12)
         lc.add(CardHeader("Live now", "radio"))
-        self.live_list = QListWidget()
+        self.live_list = AutoList()
         self.live_list.itemClicked.connect(lambda it: self.open_handle(it.data(Qt.UserRole)))
-        lc.add(self.live_list, 1)
+        lc.add(self.live_list)
         self.live_empty = EmptyState("radio", "Nobody is live", "Watched accounts appear here when they go live.",
                                      compact=True)
-        lc.add(self.live_empty, 1)
-        left.addWidget(lc, 1)
+        lc.add(self.live_empty)
+        left.addWidget(lc)
         hc = Card(pad=12)
         hc.add(CardHeader("Recent lives", "clock"))
-        self.hist = QListWidget()
+        self.hist = AutoList()
         self.hist.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.hist.setTextElideMode(Qt.ElideRight)
         self.hist.itemDoubleClicked.connect(lambda _it: self.win.go("insights"))
-        hc.add(self.hist, 1)
+        hc.add(self.hist)
         self.hist_empty = label("Past live sessions you connected to are listed here.", "small", wrap=True)
         hc.add(self.hist_empty)
-        left.addWidget(hc, 1)
+        left.addWidget(hc)
+        left.addStretch(1)
         lw = QWidget()
         lw.setLayout(left)
         lw.setFixedWidth(320)
         h.addWidget(lw)
 
         self.stack = QStackedWidget()
-        self.placeholder = Card()
-        self.placeholder.add(EmptyState("video", "Pick a live stream",
-                                        "Choose someone who is live on the left. The viewer joins the room without "
-                                        "logging in and shows chat, gifts, top viewers, guests and stats."), 1)
+        card = Card()
+        card.add(EmptyState("video", "Pick a live stream",
+                            "Choose someone who is live on the left to watch with chat, gifts, viewers and guests.",
+                            compact=True))
+        card.setMinimumHeight(230)
+        self.placeholder = QWidget()  # card sized to its content; no tall empty box
+        pv = QVBoxLayout(self.placeholder)
+        pv.setContentsMargins(0, 0, 0, 0)
+        pv.addWidget(card)
+        pv.addStretch(1)
         self.stack.addWidget(self.placeholder)
         h.addWidget(self.stack, 1)
         self.body.addLayout(h, 1)
@@ -113,7 +120,7 @@ class LivePage(Page):
             it.setData(Qt.UserRole, a["handle"])
             w = LiveRow(a, bool(s and s.connected), a["handle"] in self.engine.recorders,
                         s.stats.viewers if s and s.connected else None)
-            it.setSizeHint(QSize(100, 56))
+            it.setSizeHint(QSize(100, w.sizeHint().height()))
             self.live_list.addItem(it)
             self.live_list.setItemWidget(it, w)
             if self.viewer and self.viewer.handle == a["handle"]:

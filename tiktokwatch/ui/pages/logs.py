@@ -16,7 +16,7 @@ LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
 class LogsPage(Page):
     def __init__(self, win):
         self.search = SearchBox("Filter log lines")
-        openb = button("Open log folder", "folder-open")
+        openb = button("Open log folder", "folder-open", "", "Open the log files - useful when reporting a problem")
         super().__init__(win, "Logs", "What the app is doing, live", [self.search, openb], scroll=False)
         openb.clicked.connect(lambda: self.win.open_path(self.engine.dp.logs))
         bar = QHBoxLayout()

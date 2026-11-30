@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, Q
 
 from ...logic import human_count
 from .. import icons, theme
-from ..widgets import Card, EmptyState, SearchBox, Segmented, button, flatten, label
+from ..widgets import AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
 from ...recorder import safe_name
 
 TW, TH = 168, 300
@@ -137,7 +137,7 @@ class LibraryPanel(QWidget):
         self.body.setSpacing(12)
         self.search = SearchBox("Search this library")
         self.search.setFixedWidth(240)
-        self.folder_btn = button("Open folder", "folder-open")
+        self.folder_btn = button("Open folder", "folder-open", "", "Open this account's files in File Explorer")
         bar = QHBoxLayout()
         bar.setSpacing(10)
         bar.setContentsMargins(6, 0, 0, 0)
@@ -179,20 +179,20 @@ class LibraryPanel(QWidget):
         self.stack.addWidget(pc)
         # recordings
         rc = Card(pad=8)
-        self.rec = QTableWidget(0, 4)
+        self.rec = AutoTable(0, 4)
         self.rec.setHorizontalHeaderLabels(["Recording", "Account", "Size", "Date"])
         self.rec.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.rec.verticalHeader().hide()
         self.rec.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.rec.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.rec.setShowGrid(False)
-        self.rec.verticalHeader().setDefaultSectionSize(44)
+        self.rec.verticalHeader().setDefaultSectionSize(34)
         self.rec.cellDoubleClicked.connect(lambda r, _c: self.win.open_path(self.rec.item(r, 0).data(Qt.UserRole)))
-        rc.add(self.rec, 1)
+        rc.add(self.rec)
         self.rec_empty = EmptyState("video", "No recordings", "Turn on auto-record in Settings → Live, or press "
                                     "Record in the live viewer.")
         rc.add(self.rec_empty)
-        self.stack.addWidget(rc)
+        self.stack.addWidget(top_aligned(rc))
         # chat logs
         split = QSplitter(Qt.Horizontal)
         split.setHandleWidth(14)
@@ -212,7 +212,7 @@ class LibraryPanel(QWidget):
         for b in (self.b_log_open, self.b_log_reveal, self.b_log_del, self.b_log_more):
             tools.addWidget(b)
         cl.add(tools)
-        self.logs = QListWidget()
+        self.logs = AutoList()
         self.logs.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.logs.currentItemChanged.connect(self._show_log)
         self.logs.itemSelectionChanged.connect(self._log_selection_changed)
@@ -220,14 +220,15 @@ class LibraryPanel(QWidget):
         self.logs.customContextMenuRequested.connect(lambda p: self._log_more_menu(self.logs.viewport().mapToGlobal(p)))
         from PySide6.QtGui import QKeySequence, QShortcut
         QShortcut(QKeySequence.Delete, self.logs, activated=lambda: self._delete_logs(self._log_files(), "selected"))
-        cl.add(self.logs, 1)
+        cl.add(self.logs)
         self.logs_empty = EmptyState("message", "No chat logs", "Chat is saved while connected to a live room.", compact=True)
         cl.add(self.logs_empty)
-        split.addWidget(cl)
+        split.addWidget(top_aligned(cl))
         cv = Card(pad=12)
         self.chat_view = QTextBrowser()
         self.chat_view.setOpenExternalLinks(False)
         cv.add(self.chat_view, 1)
+        self.chat_card = cv
         split.addWidget(cv)
         split.setSizes([320, 700])
         self.stack.addWidget(split)
@@ -334,6 +335,7 @@ class LibraryPanel(QWidget):
             self.logs.blockSignals(False)
             self.summary.setText(f"{len(files)} chat log{'s' if len(files) != 1 else ''}")
             self.logs_empty.setVisible(not files)
+            self.chat_card.setVisible(bool(files))
             self.logs.setVisible(bool(files))
             if not files:
                 self.chat_view.clear()

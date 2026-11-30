@@ -45,7 +45,7 @@ class LiveTile(QWidget):
         h.addLayout(v, 1)
         if a["handle"] in page.engine.recorders:
             h.addWidget(label("● REC", "small"))
-        b = button("Watch", "play", "live")
+        b = button("Watch", "play", "live", "Open this live with chat, gifts and guests")
         b.clicked.connect(lambda: page.win.watch(a["handle"]))
         h.addWidget(b)
 
@@ -53,7 +53,7 @@ class LiveTile(QWidget):
 class DashboardPage(Page):
     def __init__(self, win):
         self.check_btn = button("Check all", "refresh-cw", "primary", "Check every account now (F5)")
-        add = button("Add account", "user-plus")
+        add = button("Add account", "user-plus", "", "Watch a new public TikTok account")
         super().__init__(win, greeting(), "", [add, self.check_btn])
         self.check_btn.clicked.connect(lambda: (self.engine.check_now(), self.win.toast("Checking all accounts…")))
         add.clicked.connect(lambda: (self.win.go("accounts"), self.win.page("accounts").add_dialog()))
@@ -95,7 +95,7 @@ class DashboardPage(Page):
         cols.addLayout(left, 3)
 
         self.act_card = Card()
-        allb = button("View all", "chevron-right", "ghost")
+        allb = button("View all", "chevron-right", "ghost", "Open the full Activity timeline")
         allb.clicked.connect(lambda: self.win.go("activity"))
         self.act_card.add(CardHeader("Recent activity", "activity", "", [allb]))
         self.act_box = QVBoxLayout()
@@ -110,6 +110,7 @@ class DashboardPage(Page):
         while lay.count():
             it = lay.takeAt(0)
             if it.widget():
+                it.widget().hide()
                 it.widget().deleteLater()
 
     def refresh(self):
@@ -164,7 +165,7 @@ class DashboardPage(Page):
         evs = self.db.events(limit=9)
         if not evs:
             if not accs:
-                b = button("Add your first account", "user-plus", "primary")
+                b = button("Add your first account", "user-plus", "primary", "Paste an @username or profile link to start")
                 b.clicked.connect(lambda: (self.win.go("accounts"), self.win.page("accounts").add_dialog()))
                 self.act_box.addWidget(EmptyState("users", "Start watching", "Add a public TikTok account to begin. "
                                                   "No login needed.", b))

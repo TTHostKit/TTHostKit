@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 from .. import APP_NAME, BYLINE, __version__, paths
 from . import icons, theme
 from .tray import STATE_TEXT, Tray
-from .widgets import Toast, label
+from .widgets import Toast, frozen, label
 
 log = logging.getLogger("tiktokwatch.ui")
 
@@ -58,6 +58,19 @@ class Sidebar(QFrame):
             self._close_timer.start(300)
 
 
+NAV_TIPS = {
+    "dashboard": "Overview: who is live, follower trend and the latest activity",
+    "live": "Watch lives with chat, gifts, viewers and guests, and record them",
+    "browse": "TikTok inside the app - profiles and videos of the people you watch",
+    "accounts": "The people you watch: profile, posts, recordings, chat logs and followers",
+    "activity": "Everything the app noticed, newest first - searchable",
+    "insights": "Reports for each live: viewers, gifts, highlights, clips and exports",
+    "settings": "Change how TikTok Watch works - every option is explained",
+    "logs": "What the app is doing behind the scenes - useful for problems",
+    "about": "Version, updates, file locations and limitations",
+}
+
+
 class NavButton(QPushButton):
     def __init__(self, key: str, text: str, icon: str):
         super().__init__("  " + text)
@@ -73,6 +86,7 @@ class NavButton(QPushButton):
         self.badge.setObjectName("NavBadge")
         self.badge.hide()
         self.retint()
+        self.setToolTip(f"<b>{text}</b><br>{NAV_TIPS.get(key, '')}")
 
     def retint(self):
         t = theme.current()
@@ -81,7 +95,7 @@ class NavButton(QPushButton):
     def set_collapsed(self, c: bool):
         self.collapsed = c
         self.setText("" if c else "  " + self.full_text)
-        self.setToolTip(self.full_text if c else "")
+        self.setToolTip(f"<b>{self.full_text}</b><br>{NAV_TIPS.get(self.key, '')}")
         self._place_badge()
 
     def set_badge(self, n: int):
@@ -375,7 +389,8 @@ class MainWindow(QMainWindow):
             return
         w = self.stack.currentWidget()
         if hasattr(w, "refresh"):
-            w.refresh()
+            with frozen(w):
+                w.refresh()
         self.refresh_state()
 
     # -- navigation ----------------------------------------------------------------
@@ -384,9 +399,10 @@ class MainWindow(QMainWindow):
             return
         self.nav[key].setChecked(True)
         page = self.page(key)
-        self.stack.setCurrentWidget(page)
-        if hasattr(page, "refresh"):
-            page.refresh()
+        with frozen(self.stack):  # fill the page before it is shown: no half-drawn frame
+            if hasattr(page, "refresh"):
+                page.refresh()
+            self.stack.setCurrentWidget(page)
 
     def show_page_named(self, key: str):
         def _f():
@@ -468,6 +484,10 @@ class MainWindow(QMainWindow):
         self.refresh_state()
 
     def apply_theme(self):
+        with frozen(self):
+            self._apply_theme()
+
+    def _apply_theme(self):
         theme.apply(self.app, self.settings.get("general.theme"))
         icons.pixmap.cache_clear()
         from .tray import tray_icon

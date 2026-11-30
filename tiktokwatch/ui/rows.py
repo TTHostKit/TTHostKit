@@ -58,7 +58,7 @@ class EventRow(QWidget):
         self.ev = ev
         ic, tone, _cat = EVENT_STYLE.get(ev["kind"], ("bell", "neutral", "system"))
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 7 if compact else 9, 6, 7 if compact else 9)
+        h.setContentsMargins(6, 5 if compact else 7, 6, 5 if compact else 7)
         h.setSpacing(12)
         h.addWidget(IconChip(ic, tone, 30 if compact else 36), 0, Qt.AlignTop)
         v = QVBoxLayout()
@@ -95,9 +95,9 @@ class AccountRow(QWidget):
         super().__init__()
         self.account_id = a["id"]
         h = QHBoxLayout(self)
-        h.setContentsMargins(8, 8, 10, 8)
+        h.setContentsMargins(8, 3, 10, 3)
         h.setSpacing(12)
-        av = Avatar(38)
+        av = Avatar(32)
         av.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()

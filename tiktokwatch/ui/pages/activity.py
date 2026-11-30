@@ -7,7 +7,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QListWidget, QListWidgetItem
 
 from ..rows import CATEGORIES, EventRow, kinds_for
-from ..widgets import Card, EmptyState, SearchBox, Segmented, button, label
+from ..widgets import AutoList, Card, EmptyState, SearchBox, Segmented, button, label
 from .base import Page
 
 
@@ -37,19 +37,20 @@ class ActivityPage(Page):
         self.search.textChanged.connect(lambda _t: self.refresh(reset=True))
 
         card = Card(pad=8)
-        self.list = QListWidget()
+        self.list = AutoList()
         self.list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.list.itemDoubleClicked.connect(self._open)
-        card.add(self.list, 1)
+        card.add(self.list)
         self.empty = EmptyState("activity", "Nothing here yet",
                                 "Posts, lives, guests, profile changes and alerts will show up in this timeline.")
         card.add(self.empty)
-        self.more = button("Load more", "chevron-right", "ghost")
+        self.more = button("Load more", "chevron-right", "ghost", "Show older events")
         self.more.clicked.connect(self._more)
         card.add(self.more)
         self.count = label("", "small")
         card.add(self.count)
-        self.body.addWidget(card, 1)
+        self.body.addWidget(card)
+        self.body.addStretch(1)
         self.limit = self.PAGE
         self._sig = None
 
