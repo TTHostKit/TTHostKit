@@ -107,23 +107,42 @@ def parse_profile_html(html: str, handle: str) -> Profile:
 
 
 class TikTokClient:
-    def __init__(self, proxy: str = "", impersonate: str = "chrome", timeout: int = 30):
+    def __init__(self, proxy: str = "", impersonate: str = "chrome", timeout: int = 30,
+                 cookies_file: str = ""):
         self.proxy = proxy
         self.impersonate = impersonate
         self.timeout = timeout
+        # set only when the user signed in AND switched on "Use my sign-in for checks"
+        self.cookies_file = cookies_file if cookies_file and Path(cookies_file).exists() else ""
 
-    def _kw(self) -> dict:
+    def _kw(self, signed: bool = False) -> dict:
+        """Request options. `signed=True` adds the sign-in cookies and is used ONLY for
+        requests to www.tiktok.com, never for image servers or other hosts."""
         kw: dict[str, Any] = {"impersonate": self.impersonate, "timeout": self.timeout}
         if self.proxy:
             kw["proxy"] = self.proxy
+        if signed and self.cookies_file:
+            from .session import read_cookie_file
+            ck = read_cookie_file(Path(self.cookies_file))
+            if ck:
+                kw["cookies"] = ck
         return kw
+
+    def _tool_args(self) -> list[str]:
+        """Options shared by yt-dlp and gallery-dl: proxy and, if opted in, the sign-in cookies."""
+        out: list[str] = []
+        if self.proxy:
+            out += ["--proxy", self.proxy]
+        if self.cookies_file:
+            out += ["--cookies", self.cookies_file]
+        return out
 
     async def fetch_profile(self, handle: str) -> Profile:
         from curl_cffi.requests import AsyncSession
         from curl_cffi.requests.exceptions import RequestException
         try:
             async with AsyncSession() as s:
-                r = await s.get(f"https://www.tiktok.com/@{handle}", **self._kw())
+                r = await s.get(f"https://www.tiktok.com/@{handle}", **self._kw(signed=True))
         except RequestException as e:
             raise Blocked(f"network error: {e}") from e
         if r.status_code == 404:
@@ -153,7 +172,7 @@ class TikTokClient:
         seen: set[str] = set()
         try:
             async with AsyncSession() as s:
-                await s.get(f"https://www.tiktok.com/@{handle}", **self._kw())  # cookies the API expects
+                await s.get(f"https://www.tiktok.com/@{handle}", **self._kw(signed=True))  # cookies the API expects
                 while True:
                     if gate is not None:
                         await gate.acquire()
@@ -231,8 +250,7 @@ class TikTokClient:
     async def list_posts(self, handle: str, limit: int) -> list[dict]:
         args = [str(paths.venv_script("yt-dlp")), "--flat-playlist", "-J", "--no-warnings",
                 "--playlist-end", str(limit), f"https://www.tiktok.com/@{handle}"]
-        if self.proxy:
-            args[1:1] = ["--proxy", self.proxy]
+        args[1:1] = self._tool_args()
         code, out, err = await run_proc(args, timeout=self.timeout * 4)
         if code != 0:
             raise TikTokError(f"yt-dlp list failed: {last_line(err)}")
@@ -242,8 +260,7 @@ class TikTokClient:
     async def list_stories(self, handle: str) -> list[dict]:
         """Current stories (they expire after 24 hours). Public, no login; listed with gallery-dl."""
         args = [str(paths.venv_script("gallery-dl")), "-j", "--no-download", f"https://www.tiktok.com/@{handle}/stories"]
-        if self.proxy:
-            args[1:1] = ["--proxy", self.proxy]
+        args[1:1] = self._tool_args()
         code, out, err = await run_proc(args, timeout=self.timeout * 4)
         try:
             data = json.loads(out or "[]")
@@ -260,16 +277,14 @@ class TikTokClient:
                 "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg",
                 "--ffmpeg-location", str(Path(paths.find_ffmpeg()).parent),
                 "-o", tmpl, "--print", "after_move:filepath", url]
-        if self.proxy:
-            args[1:1] = ["--proxy", self.proxy]
+        args[1:1] = self._tool_args()
         code, out, err = await run_proc(args, timeout=timeout)
         if code == 0 and out.strip():
             fp = Path(out.strip().splitlines()[-1])
             return {"file": str(fp), "thumb": _sibling(fp, ".jpg"), "info": _sibling(fp, ".info.json")}
         if gallery_fallback:
             gargs = [str(paths.venv_script("gallery-dl")), "-D", str(folder), "--write-metadata", url]
-            if self.proxy:
-                gargs[1:1] = ["--proxy", self.proxy]
+            gargs[1:1] = self._tool_args()
             gcode, gout, gerr = await run_proc(gargs, timeout=timeout)
             files = [l.strip().lstrip("# ").strip() for l in gout.splitlines() if l.strip()]
             files = [f for f in files if Path(f).exists() and not f.endswith(".json")]

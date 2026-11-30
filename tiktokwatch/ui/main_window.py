@@ -170,6 +170,13 @@ class MainWindow(QMainWindow):
         elif url.startswith("http"):
             webbrowser.open(url)
 
+    def sign_in(self):
+        """Open TikTok's own sign-in page in the in-app browser."""
+        self.show_window()
+        self.go("browse")
+        self.page("browse").open_url("https://www.tiktok.com/login")
+        self.toast("Sign in on TikTok's page. Your password goes to TikTok only.")
+
     def browse(self, handle: str, mode: str = "profile"):
         self.show_window()
         self.go("browse")
@@ -488,17 +495,23 @@ class MainWindow(QMainWindow):
             self._apply_theme()
 
     def _apply_theme(self):
+        cur = self.stack.currentWidget()
+        key = next((k for k, v in self.pages.items() if v is cur), "dashboard")
+        # Drop the old pages BEFORE restyling: restyling re-polishes every live widget, so
+        # doing it with thousands of soon-to-be-deleted widgets made a theme switch take seconds.
+        for p in list(self.pages.values()):
+            if hasattr(p, "shutdown"):
+                p.shutdown()
+            self.stack.removeWidget(p)
+            p.setParent(None)
+            p.deleteLater()
+        self.pages = {}
+        from PySide6.QtCore import QCoreApplication, QEvent
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         theme.apply(self.app, self.settings.get("general.theme"))
         icons.pixmap.cache_clear()
         from .tray import tray_icon
         tray_icon.cache_clear()
-        cur = self.stack.currentWidget()
-        key = next((k for k, v in self.pages.items() if v is cur), "dashboard")
-        for p in list(self.pages.values()):
-            self.stack.removeWidget(p)
-            p.deleteLater()
-        # rebuild every page so palette-dependent painting updates
-        self.pages = {}
         for b in self.nav.values():
             b.retint()
         from .widgets import set_icon

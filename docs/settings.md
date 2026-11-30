@@ -144,6 +144,12 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Repeated errors / account unreachable | On | Off | 3 |
 | TikTok Watch update available | On | Off | 2 |
 
+## TikTok account
+
+| Setting | Default | Notes |
+|---|---|---|
+| Use my sign-in for checks | Off | Lets checks and downloads see what your account can see. Off is safest: TikTok may limit accounts used by tools. |
+
 ## Network
 
 | Setting | Default | Notes |

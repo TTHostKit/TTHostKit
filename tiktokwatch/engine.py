@@ -118,8 +118,12 @@ class Engine(QObject):
 
     # -- helpers -----------------------------------------------------------------
     def client(self) -> TikTokClient:
+        cookies = ""
+        if self.settings.get("account.use_login"):
+            from .session import cookie_file
+            cookies = str(cookie_file(self.dp.cache))
         return TikTokClient(self.settings.get("network.proxy"), self.settings.get("network.impersonate"),
-                            int(self.settings.get("monitor.request_timeout")))
+                            int(self.settings.get("monitor.request_timeout")), cookies)
 
     @staticmethod
     def who(acc: dict | None, handle: str = "") -> str:
@@ -222,6 +226,20 @@ class Engine(QObject):
                     await self._note_offline(str(e))
                 except Exception as e:
                     ok = False
+                    if logic.is_network_error(e):
+                        # no route to TikTok (VPN down, Wi-Fi off): that is "offline", not a broken
+                        # account, so no failure count, no backoff and no error alert per account
+                        log.debug("@%s %s check: network unavailable (%s)", acc["handle"], kind, type(e).__name__)
+                        await self._note_offline(f"{type(e).__name__}")
+                        if self.offline:
+                            self.account_updated.emit(acc["id"])
+                            w.next_at[kind] = time.time() + float(self.settings.get("network.offline_retry"))
+                            try:
+                                await asyncio.wait_for(w.wake[kind].wait(), float(self.settings.get("network.offline_retry")))
+                            except asyncio.TimeoutError:
+                                pass
+                            w.wake[kind].clear()
+                            continue
                     w.fails[kind] += 1
                     msg = f"{kind} check: {type(e).__name__}: {e}"
                     log.warning("@%s %s", acc["handle"], msg)
@@ -249,6 +267,8 @@ class Engine(QObject):
     async def _note_offline(self, why: str) -> None:
         if not self.settings.get("network.connectivity_check"):
             return
+        if self.offline:
+            return  # already known; _offline_probe watches for the connection coming back
         ok = await self.client().connectivity_ok()
         if ok == (not self.offline):
             return

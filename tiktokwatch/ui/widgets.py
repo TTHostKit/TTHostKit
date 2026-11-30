@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 import time
 from pathlib import Path
 
@@ -133,16 +134,28 @@ class PageHeader(QWidget):
         h.addLayout(self.actions)
 
 
-class Pill(QLabel):
+class Pill(QWidget):
+    """Small rounded status label, painted directly.
+
+    It never calls show() while it has no parent: on Windows a parentless widget that is
+    shown becomes its own tiny window for a moment, which looked like flashes."""
+
+    HEIGHT = 20
+
     def __init__(self, text: str = "", tone: str = "neutral", dot: bool = False):
         super().__init__()
-        self.setObjectName("Pill")
         self.dot = dot
-        # a true pill: fixed height, fully rounded ends, never stretched by its row
-        self.setFixedHeight(20)
-        self.setAlignment(Qt.AlignCenter)
+        self._text = ""
+        self._fg = QColor("#888")
+        self._bg = QColor("#333")
+        self._font = QFont(self.font())
+        self._font.setPixelSize(11)
+        self._font.setWeight(QFont.DemiBold)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.set(text, tone)
+
+    def text(self) -> str:
+        return self._text
 
     def set(self, text: str, tone: str = "neutral") -> None:
         t = T()
@@ -151,12 +164,38 @@ class Pill(QLabel):
             "warning": (t.warning, t.warning_soft), "accent": (t.accent if not t.dark else "#B9B0FF", t.accent_soft),
             "neutral": (t.text2, t.hover), "danger": (t.danger, t.live_soft),
         }.get(tone, (t.text2, t.hover))
-        self.setText(("● " if self.dot else "") + text)
-        self.setStyleSheet(f"#Pill {{ color: {fg}; background: {bg}; border-radius: 10px; padding: 0px 9px; "
-                           f"font-size: 11px; font-weight: 600; }}")
-        self.adjustSize()
-        self.setFixedWidth(self.sizeHint().width())
-        self.setVisible(bool(text))
+        self._text = ("● " if self.dot and text else "") + text
+        self._fg, self._bg = QColor(fg), QColor(bg)
+        w = QFontMetrics(self._font).horizontalAdvance(self._text) + 18 if text else 0
+        self.setFixedSize(w, self.HEIGHT)
+        self._apply_visibility()
+        self.update()
+
+    def _apply_visibility(self) -> None:
+        want = bool(self._text)
+        if self.parent() is None:
+            if not want:
+                self.hide()  # hiding is safe; showing a parentless widget is not
+            return
+        self.setVisible(want)
+
+    def event(self, e):
+        if e.type() == e.Type.ParentChange:
+            self._apply_visibility()
+        return super().event(e)
+
+    def paintEvent(self, _e):
+        if not self._text:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(self._bg)
+        r = QRectF(self.rect())
+        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+        p.setPen(self._fg)
+        p.setFont(self._font)
+        p.drawText(self.rect(), Qt.AlignCenter, self._text)
 
 
 def initials_color(seed: str) -> tuple[QColor, QColor]:
@@ -167,6 +206,16 @@ def initials_color(seed: str) -> tuple[QColor, QColor]:
 
 
 def round_pixmap(path: str | None, size: int, seed: str = "", text: str = "") -> QPixmap:
+    """Circular avatar. Cached: lists rebuild often and re-scaling every picture each time is wasteful."""
+    try:
+        stamp = Path(path).stat().st_mtime_ns if path else 0
+    except OSError:
+        stamp = 0
+    return _round_pixmap(path if stamp else None, size, seed, text, stamp, T().name)
+
+
+@lru_cache(maxsize=600)
+def _round_pixmap(path: str | None, size: int, seed: str, text: str, _stamp: int, _theme: str) -> QPixmap:
     dpr = 2
     pm = QPixmap(size * dpr, size * dpr)
     pm.fill(Qt.transparent)

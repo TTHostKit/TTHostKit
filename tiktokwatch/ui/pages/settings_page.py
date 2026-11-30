@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayo
 
 from ...settings_schema import EVENT_KINDS, SCHEMA, Field
 from .. import icons, theme
-from ..widgets import Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, label
+from ..widgets import frozen, Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, label
 from .base import Page
 
 
@@ -162,14 +162,30 @@ class SettingsPage(Page):
         h.addWidget(self.nav)
         self.stack = QStackedWidget()
         for i, s in enumerate(SCHEMA):
-            self.stack.addWidget(self._section(i, s))
+            self.stack.addWidget(QWidget())  # built the first time it is opened
+        self._built: set[int] = set()
         h.addWidget(self.stack, 1)
-        self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.nav.currentRowChanged.connect(self._show_section)
         self.nav.setCurrentRow(0)
         self.body.addLayout(h, 1)
         self.search.textChanged.connect(self._filter)
 
     # -- building --------------------------------------------------------------
+    def _ensure_section(self, idx: int) -> None:
+        """Sections are built on first use: opening Settings is instant, not ~1 s."""
+        if idx < 0 or idx in self._built:
+            return
+        self._built.add(idx)
+        old = self.stack.widget(idx)
+        self.stack.insertWidget(idx, self._section(idx, SCHEMA[idx]))
+        self.stack.removeWidget(old)
+        old.deleteLater()
+
+    def _show_section(self, idx: int) -> None:
+        with frozen(self.stack):
+            self._ensure_section(idx)
+            self.stack.setCurrentIndex(idx)
+
     def _section(self, idx: int, s) -> QWidget:
         sa = QScrollArea()
         sa.setWidgetResizable(True)
@@ -179,6 +195,8 @@ class SettingsPage(Page):
         v.setSpacing(12)
         if s.id == "notify":
             v.addWidget(self._ntfy_card())
+        if s.id == "account":
+            v.addWidget(self._account_card())
         groups: "OrderedDict[str, list[Field]]" = OrderedDict()
         for f in s.fields:
             groups.setdefault(f.group or s.title, []).append(f)
@@ -280,6 +298,51 @@ class SettingsPage(Page):
         self.rows["__events__"] = w
         self.section_of["__events__"] = idx
         return w
+
+    def _account_card(self) -> QWidget:
+        """Optional TikTok sign-in. The password is typed on TikTok's own page, never into this app."""
+        from ..tiktok_session import get_session
+        self.session = get_session(self.settings, self.engine.dp)
+        c = Card(pad=18, spacing=10)
+        top = QHBoxLayout()
+        top.setSpacing(10)
+        top.addWidget(label("Sign in to TikTok", "h2"))
+        self.acc_pill = Pill("", "neutral", dot=True)
+        top.addWidget(self.acc_pill, 0, Qt.AlignVCenter)
+        top.addStretch(1)
+        c.add(top)
+        c.add(label("Optional. Everything works without signing in. Signing in lets the Browse tab show what your "
+                    "account can see, such as friends-only posts and your For You page.", "", wrap=True))
+        c.add(label("You sign in on TikTok's own page inside Browse. TikTok Watch never sees or stores your password; "
+                    "only TikTok's sign-in cookie is kept, in the browser data on this PC.", "small", wrap=True))
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.acc_in = button("Sign in to TikTok", "user", "primary", "Open TikTok's sign-in page in the Browse tab")
+        self.acc_in.clicked.connect(self.win.sign_in)
+        self.acc_out = button("Sign out", "x", "", "Forget the sign-in on this PC. Nothing changes on TikTok's side.")
+        self.acc_out.clicked.connect(self._sign_out)
+        row.addWidget(self.acc_in)
+        row.addWidget(self.acc_out)
+        row.addStretch(1)
+        c.add(row)
+        self.session.changed.connect(self._account_state)
+        self._account_state(self.session.signed_in)
+        return c
+
+    def _account_state(self, signed: bool):
+        try:
+            self.acc_pill.set("Signed in" if signed else "Not signed in", "success" if signed else "neutral")
+            self.acc_in.setVisible(not signed)
+            self.acc_out.setVisible(signed)
+        except RuntimeError:
+            pass  # page was rebuilt
+
+    def _sign_out(self):
+        from PySide6.QtWidgets import QMessageBox
+        if QMessageBox.question(self, "Sign out of TikTok",
+                                "Forget your TikTok sign-in on this PC? You can sign in again at any time.")                 == QMessageBox.Yes:
+            self.session.sign_out()
+            self.win.toast("Signed out of TikTok")
 
     def _ntfy_card(self) -> QWidget:
         t = theme.current()
@@ -384,6 +447,9 @@ class SettingsPage(Page):
 
     def _filter(self, text: str):
         q = text.strip().lower()
+        if q:  # searching looks in every section, so build the rest now
+            for i in range(len(SCHEMA)):
+                self._ensure_section(i)
         hits = set()
         for key, w in self.rows.items():
             ok = not q or q in (w.property("search_text") or "")

@@ -144,12 +144,32 @@ class AboutPage(Page):
         if self._filled:
             return
         self._filled = True
-        comps = [("yt-dlp", ver("yt-dlp")), ("TikTokLive", ver("TikTokLive")), ("gallery-dl", ver("gallery_dl")),
-                 ("curl_cffi", ver("curl_cffi")), ("PySide6 / Qt", ver("PySide6")), ("Windows-Toasts", ver("Windows-Toasts")),
-                 ("ffmpeg", self._ffmpeg_version())]
-        for r, (k, v) in enumerate(comps):
+        names = [("yt-dlp", "yt-dlp"), ("TikTokLive", "TikTokLive"), ("gallery-dl", "gallery_dl"),
+                 ("curl_cffi", "curl_cffi"), ("PySide6 / Qt", "PySide6"), ("Windows-Toasts", "Windows-Toasts"),
+                 ("ffmpeg", None)]
+        values = []
+        for r, (k, _pkg) in enumerate(names):
             self.comp_grid.addWidget(label(k, "muted"), r, 0)
-            self.comp_grid.addWidget(label(v, "mono", sel=True), r, 1)
+            val = label("…", "mono", sel=True)
+            self.comp_grid.addWidget(val, r, 1)
+            values.append(val)
+        # version lookups scan installed packages and start ffmpeg: keep them off the UI thread
+        import threading
+
+        def probe():
+            found = [ver(pkg) if pkg else self._ffmpeg_version() for _k, pkg in names]
+
+            def show():
+                try:
+                    for lab, v in zip(values, found):
+                        lab.setText(v)
+                except RuntimeError:
+                    pass  # page was rebuilt meanwhile
+            try:
+                QTimer.singleShot(0, self, show)
+            except RuntimeError:
+                pass
+        QTimer.singleShot(350, self, lambda: threading.Thread(target=probe, daemon=True).start())
         self.comp_grid.setColumnStretch(1, 1)
         dp = self.engine.dp
         locs = [("Data", dp.root), ("Database", dp.db), ("Downloads", dp.downloads), ("Recordings", dp.recordings),

@@ -12,7 +12,7 @@ from .base import Page
 
 
 class ActivityPage(Page):
-    PAGE = 200
+    PAGE = 80
 
     def __init__(self, win):
         self.search = SearchBox("Search activity")
@@ -56,7 +56,10 @@ class ActivityPage(Page):
 
     def _fit(self):
         """Wrapped labels only know their height once they know their width."""
-        width = max(300, self.list.viewport().width())
+        try:
+            width = max(300, self.list.viewport().width())
+        except RuntimeError:
+            return  # the page was rebuilt (theme switch) before this delayed pass ran
         for i in range(self.list.count()):
             it = self.list.item(i)
             w = self.list.itemWidget(it)
@@ -82,6 +85,17 @@ class ActivityPage(Page):
         if url:
             self.win.open_url(url)
 
+    def _add_row(self, e, at: int | None = None):
+        it = QListWidgetItem()
+        it.setData(Qt.UserRole, e["url"])
+        if e["url"]:
+            it.setToolTip("Double-click to open " + e["url"])
+        if at is None:
+            self.list.addItem(it)
+        else:
+            self.list.insertItem(at, it)
+        self.list.setItemWidget(it, EventRow(dict(e)))
+
     def refresh(self, reset: bool = False):
         if reset:
             self.limit = self.PAGE
@@ -106,15 +120,22 @@ class ActivityPage(Page):
             return
         self._sig = sig
         sb = self.list.verticalScrollBar().value()
-        self.list.clear()
-        for e in evs[: self.limit]:
-            it = QListWidgetItem()
-            it.setData(Qt.UserRole, e["url"])
-            w = EventRow(dict(e))
-            if e["url"]:
-                it.setToolTip("Double-click to open " + e["url"])
-            self.list.addItem(it)
-            self.list.setItemWidget(it, w)
+        shown = evs[: self.limit]
+        ids = [e["id"] for e in shown]
+        fkey = (self.cat.value(), self.acc.currentData(), self.search.text().strip(), d, self.limit)
+        old = getattr(self, "_ids", [])
+        k = ids.index(old[0]) if old and fkey == getattr(self, "_fkey", None) and old[0] in ids else -1
+        if 0 < k <= 30 and ids[k:] == old[: len(ids) - k]:
+            # only new events arrived: add them at the top instead of rebuilding every row
+            for i, e in enumerate(shown[:k]):
+                self._add_row(e, i)
+            while self.list.count() > len(ids):
+                self.list.takeItem(self.list.count() - 1)
+        elif ids != old or fkey != getattr(self, "_fkey", None):
+            self.list.clear()
+            for e in shown:
+                self._add_row(e)
+        self._ids, self._fkey = ids, fkey
         self._fit()
         self.list.verticalScrollBar().setValue(sb)
         self.empty.setVisible(not evs)

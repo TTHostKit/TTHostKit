@@ -247,3 +247,17 @@ def test_database_flow(tmp_path):
 def test_every_setting_has_plain_help():
     for k, f in FIELDS.items():
         assert f.help and len(f.help) <= 140, k
+
+
+def test_network_errors_are_recognised():
+    class ConnectTimeout(Exception):
+        pass
+
+    assert logic.is_network_error(ConnectTimeout())
+    assert logic.is_network_error(TimeoutError())
+    assert logic.is_network_error(RuntimeError("curl: (28) Failed to connect to www.tiktok.com"))
+    wrapped = RuntimeError("live check")
+    wrapped.__cause__ = ConnectTimeout()
+    assert logic.is_network_error(wrapped)
+    assert not logic.is_network_error(ValueError("profile page had no data"))
+    assert not logic.is_network_error(KeyError("user"))

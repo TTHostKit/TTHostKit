@@ -97,3 +97,22 @@ def human_duration(seconds: float) -> str:
     h, r = divmod(s, 3600)
     m, s = divmod(r, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+NETWORK_ERROR_NAMES = ("ConnectTimeout", "ConnectError", "ConnectionError", "ReadTimeout", "TimeoutError",
+                       "ProxyError", "NetworkError", "ConnectionResetError", "gaierror", "DNSError")
+
+
+def is_network_error(e: BaseException) -> bool:
+    """True for 'cannot reach the server' errors (as opposed to TikTok answering with a problem)."""
+    seen = set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if type(e).__name__ in NETWORK_ERROR_NAMES or isinstance(e, (TimeoutError, ConnectionError)):
+            return True
+        text = str(e).lower()
+        if any(k in text for k in ("failed to connect", "could not connect", "timed out", "name or service not known",
+                                   "getaddrinfo failed", "connection refused")):
+            return True
+        e = e.__cause__ or e.__context__
+    return False

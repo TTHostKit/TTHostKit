@@ -213,6 +213,7 @@ class BrowsePage(Page):
         super().__init__(win, "Browse", "TikTok, inside the app", scroll=False)
         self.view = None
         self.handle: str | None = None
+        self._load_failed = False
         h = QHBoxLayout()
         h.setSpacing(16)
 
@@ -228,6 +229,11 @@ class BrowsePage(Page):
         self.rail = AutoList()
         self.rail.itemClicked.connect(lambda it: self._open(it.data(Qt.UserRole)))
         rail.add(self.rail)
+        self.sign_btn = button("  Sign in to TikTok", "user", "ghost",
+                               "Optional: sign in on TikTok's own page. Your password is never seen by this app.")
+        self.sign_btn.setStyleSheet("text-align: left; padding-left: 10px;")
+        self.sign_btn.clicked.connect(self._sign_clicked)
+        rail.add(self.sign_btn)
         rw = QVBoxLayout()
         rw.setSpacing(0)
         rw.addWidget(rail)
@@ -313,6 +319,36 @@ class BrowsePage(Page):
         QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.player.close_player)
         QShortcut(QKeySequence(Qt.Key_Space), self.player, activated=self.player.toggle)
 
+    # -- optional sign-in ---------------------------------------------------------
+    def _session(self):
+        from ..tiktok_session import get_session
+        sess = get_session(self.settings, self.engine.dp)
+        if not getattr(self, "_sess_wired", False):
+            self._sess_wired = True
+            sess.changed.connect(self._sign_state)
+            self._sign_state(sess.signed_in)
+        return sess
+
+    def _sign_state(self, signed: bool):
+        try:
+            self.sign_btn.setText("  Signed in · Sign out" if signed else "  Sign in to TikTok")
+            set_icon(self.sign_btn, "check" if signed else "user")
+            if signed and self.view is not None and "/login" in self.view.url().toString():
+                self.view.setUrl(QUrl(self._url()))  # leave the login page once it worked
+        except RuntimeError:
+            pass
+
+    def _sign_clicked(self):
+        sess = self._session()
+        if sess.signed_in:
+            from PySide6.QtWidgets import QMessageBox
+            if QMessageBox.question(self, "Sign out of TikTok", "Forget your TikTok sign-in on this PC?")                     == QMessageBox.Yes:
+                sess.sign_out()
+                if self.view is not None:
+                    self.view.reload()
+        else:
+            self.win.sign_in()
+
     # -- browser ---------------------------------------------------------------
     def _ensure_view(self):
         if self.view is not None:
@@ -326,12 +362,13 @@ class BrowsePage(Page):
         page.fullScreenRequested.connect(lambda req: req.accept())
         self.view.urlChanged.connect(self._url_changed)
         self.view.loadProgress.connect(self.progress.setValue)
-        self.view.loadFinished.connect(lambda _ok: self.progress.setValue(0))
+        self.view.loadFinished.connect(self._load_finished)
         self.b_back.clicked.connect(self.view.back)
         self.b_fwd.clicked.connect(self.view.forward)
         self.b_reload.clicked.connect(self.view.reload)
         self.placeholder.hide()
         self.host.addWidget(self.view, 1)
+        self._session()
 
     def _url_changed(self, u: QUrl):
         s = u.toString()
@@ -344,7 +381,29 @@ class BrowsePage(Page):
         lm = LIVE_RE.search(s)
         self._show_notice(bool(lm), lm.group(1) if lm else "")
 
+    def _load_finished(self, ok: bool):
+        self.progress.setValue(0)
+        if ok:
+            if self._load_failed:
+                self._load_failed = False
+                self.notice.hide()
+            return
+        # a blank white page explains nothing: say what is wrong and how to fix it
+        self._load_failed = True
+        t = theme.current()
+        self.notice.setText("TikTok can't be reached. Check that your VPN is connected, then "
+                            f"<a href='retry:' style='color:{t.accent}'>try again</a>.")
+        self.notice.setStyleSheet(f"background: {t.warning_soft}; color: {t.text}; padding: 8px 14px;")
+        try:
+            self.notice.linkActivated.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+        self.notice.linkActivated.connect(lambda _l: self.view.reload())
+        self.notice.show()
+
     def _show_notice(self, on: bool, handle: str = ""):
+        if getattr(self, "_load_failed", False) and not on:
+            return
         if not on:
             self.notice.hide()
             return

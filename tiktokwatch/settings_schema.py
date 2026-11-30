@@ -178,6 +178,9 @@ SCHEMA: list[Section] = [
             _f(f"notify.ev.{kind}.priority", "int", _EVENT_DEFAULTS[kind][2], f"{label}: ntfy priority", "", 1, 5, 1, group="Events"),
         )
     ]),
+    Section("account", "TikTok account", "user", [
+        _f("account.use_login", "bool", False, "Use my sign-in for checks"),
+    ]),
     Section("network", "Network", "globe", [
         _f("network.proxy", "str", "", "Proxy", "Empty = system route (NordVPN). e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080", restart=True),
         _f("network.impersonate", "choice", "chrome", "Browser impersonation", choices=[("chrome", "Chrome"), ("edge", "Edge"), ("safari", "Safari"), ("firefox", "Firefox")]),
@@ -294,6 +297,8 @@ HELP: dict[str, str] = {
     "notify.quiet_end": "When quiet hours end.",
     "notify.quiet_mode": "What happens during quiet hours: alerts arrive silently, are held back, or only lives get through.",
     "notify.mute_minutes": "How long the Mute button on a pop-up silences alerts.",
+    # TikTok account
+    "account.use_login": "Lets checks and downloads see what your account can see. Off is safest: TikTok may limit accounts used by tools.",
     # Network
     "network.proxy": "Leave empty if your VPN covers the whole PC. Only fill this in if you use a proxy app.",
     "network.impersonate": "Which browser the app pretends to be when it talks to TikTok. Chrome works best.",
