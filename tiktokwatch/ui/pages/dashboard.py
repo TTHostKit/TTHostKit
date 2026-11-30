@@ -9,6 +9,7 @@ from ...logic import human_ago, human_count, human_duration
 from ..rows import EventRow
 from ..widgets import (TileLayout, reflow_row, AreaChart, Avatar, Card, CardHeader, EmptyState, Segmented, StatCard, button, flatten, hsep,
                        label)
+from ..dive import account_menu, event_menu, on_right_click
 from .base import Page
 
 
@@ -139,7 +140,10 @@ class DashboardPage(Page):
             for i, a in enumerate(live):
                 if i:
                     self.live_box.addWidget(hsep())
-                self.live_box.addWidget(LiveTile(self, a))
+                tile = LiveTile(self, a)
+                on_right_click(tile, lambda gp, a=a, tile=tile: account_menu(self.win, tile, a, gp))
+                tile.setToolTip("Right-click for every way in")
+                self.live_box.addWidget(tile)
         else:
             self.live_box.addWidget(EmptyState("radio", "Nobody is live right now",
                                                "You'll get an alert the moment a watched account starts streaming.",
@@ -173,7 +177,9 @@ class DashboardPage(Page):
         for i, e in enumerate(evs):
             if i:
                 self.act_box.addWidget(hsep())
-            self.act_box.addWidget(EventRow(dict(e), compact=True))
+            row = EventRow(dict(e), compact=True)
+            on_right_click(row, lambda gp, row=row: event_menu(self.win, row, row.ev, gp))
+            self.act_box.addWidget(row)
 
     def _chart(self):
         aid = self.acc_combo.currentData()

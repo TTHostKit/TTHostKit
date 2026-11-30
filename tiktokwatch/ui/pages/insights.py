@@ -60,7 +60,8 @@ class FitTable(QTableWidget):
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
-        self._squeeze()
+        if e.size().width() != e.oldSize().width():
+            self.fit_columns()  # start again from full-width columns: a wider card gives the room back
 
 
 def make_table(headers: list[str], stretch: int = 0, row_h: int = 36) -> QTableWidget:
@@ -233,6 +234,9 @@ class InsightsPage(Page):
         self.list = AutoList()
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.currentRowChanged.connect(self._pick)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._blist_menu)
+        self.list.setToolTip("Right-click a broadcast to replay it or open its gifts and people")
         lc.add(self.list)
         lc.setFixedWidth(290)
         h.addWidget(lc, 0, Qt.AlignTop)
@@ -584,6 +588,12 @@ class InsightsPage(Page):
                 it.widget().deleteLater()
         card, _n = self.hosttools.quiet_card(self, self._hb(aid))
         self.quiet_holder.addWidget(card)
+
+    def _blist_menu(self, pos) -> None:
+        r = self.list.row(self.list.itemAt(pos)) if self.list.itemAt(pos) else -1
+        if 0 <= r < len(self.blist):
+            from ..dive import broadcast_menu
+            broadcast_menu(self.win, self.list, self.blist[r], self.list.viewport().mapToGlobal(pos))
 
     def _replay(self):
         if self.cur:

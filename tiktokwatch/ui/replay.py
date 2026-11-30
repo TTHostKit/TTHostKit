@@ -138,20 +138,19 @@ class Timeline(QWidget):
                           f"{replay.clock(m['pos'])} · {m['label']}" if m else replay.clock(self._pos_at(e.position().x())), self)
 
 
-class ReplayWindow(QWidget):
-    def __init__(self, win, b: dict, start_file: str | None = None):
-        super().__init__(None, Qt.Window)
+class ReplayPanel(QWidget):
+    """The replay itself: usable as a window's content or embedded in a page (header=False)."""
+
+    def __init__(self, win, b: dict, start_file: str | None = None, header: bool = True):
+        super().__init__()
         self.win, self.engine, self.db = win, win.engine, win.db
         self.b = b
-        self.setAttribute(Qt.WA_DeleteOnClose, True)
-        self.setObjectName("Root")
+        self._header = header
         acc = self.db.account(b["account_id"]) if b.get("account_id") else None
         self.handle = b.get("handle") or (acc["handle"] if acc else "")
         name = who(acc.get("nickname") if acc else b.get("nickname"), self.handle)
         when = time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"]))
-        self.setWindowTitle(f"Replay · {name} · {when} - {APP_NAME}")
-        self.resize(1180, 760)
-        self.setMinimumSize(760, 520)
+        self.title_text = f"Replay · {name} · {when} - {APP_NAME}"
 
         _a, events = hostdata.load_broadcast(b)
         self.items = replay.build_timeline(events, b["start"])
@@ -187,8 +186,9 @@ class ReplayWindow(QWidget):
         self.clock.timeout.connect(self._tick)
         self.timeline.set_data(self.total, self.parts, replay.markers(self.items))
         for key, fn in (("Space", self.toggle), ("Left", lambda: self.seek(self.pos - 10)),
-                        ("Right", lambda: self.seek(self.pos + 10)), ("Esc", self.close)):
-            QShortcut(QKeySequence(key), self, activated=fn)
+                        ("Right", lambda: self.seek(self.pos + 10))):
+            sc = QShortcut(QKeySequence(key), self, activated=fn)
+            sc.setContext(Qt.WidgetWithChildrenShortcut)  # only while this replay has the keyboard
         self._apply_filter()
         first = 0.0
         if start_file:
@@ -204,12 +204,13 @@ class ReplayWindow(QWidget):
     def _build(self, name: str, when: str) -> None:
         t = theme.current()
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 16, 18, 16)
+        root.setContentsMargins(*((18, 16, 18, 16) if self._header else (0, 0, 0, 0)))
         root.setSpacing(12)
         head = QHBoxLayout()
         tv = QVBoxLayout()
         tv.setSpacing(2)
-        tv.addWidget(label(name, "h2"))
+        if self._header:
+            tv.addWidget(label(name, "h2"))
         dur = replay.clock(self.total)
         n_rec = len(self.parts)
         self._sub_tail = (f"{n_rec} recording{'s' if n_rec != 1 else ''}" if n_rec else "no recording, chat and gifts only")
@@ -306,7 +307,7 @@ class ReplayWindow(QWidget):
         split.addWidget(right)
         split.setSizes([640, 500])
         root.addWidget(split, 1)
-        self.setStyleSheet(f"QWidget#Root {{ background: {t.bg}; }}")
+        self._bg = t.bg
 
     # -- the list ------------------------------------------------------------------
     def _apply_filter(self) -> None:
@@ -434,10 +435,45 @@ class ReplayWindow(QWidget):
         self.audio.setMuted(not self.audio.isMuted())
         set_icon(self.mute_btn, "volume-x" if self.audio.isMuted() else "volume")
 
-    def closeEvent(self, e) -> None:
+    def pause(self) -> None:
+        if self.playing:
+            self.toggle()
+
+    def hideEvent(self, e) -> None:  # another tab or page: do not keep playing unseen
+        self.pause()
+        super().hideEvent(e)
+
+    def shutdown(self) -> None:
         self.clock.stop()
         self.player.stop()
         self.player.setSource(QUrl())
+
+
+class ReplayWindow(QWidget):
+    """A replay in its own window."""
+
+    def __init__(self, win, b: dict, start_file: str | None = None):
+        super().__init__(None, Qt.Window)
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        self.setObjectName("Root")
+        self.panel = ReplayPanel(win, b, start_file)
+        self.b = b
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.addWidget(self.panel)
+        self.setWindowTitle(self.panel.title_text)
+        self.resize(1180, 760)
+        self.setMinimumSize(760, 520)
+        self.setStyleSheet(f"QWidget#Root {{ background: {self.panel._bg}; }}")
+        QShortcut(QKeySequence("Esc"), self, activated=self.close)
+
+    def __getattr__(self, name):  # the window stands in for its panel (items, seek, toggle, ...)
+        if name == "panel":
+            raise AttributeError(name)
+        return getattr(self.panel, name)
+
+    def closeEvent(self, e) -> None:
+        self.panel.shutdown()
         super().closeEvent(e)
 
 

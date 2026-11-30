@@ -110,3 +110,47 @@ def test_person_menu_items(tmp_path):
     t = QTableWidget(1, 2)
     t.setItem(0, 0, people.tag(QTableWidgetItem("x"), {"handle": "row.demo", "nickname": "Row"}))
     assert t.item(0, 0).data(people.ROLE) == {"handle": "row.demo", "nickname": "Row", "id": ""}
+
+
+def test_dive_menus(tmp_path):
+    """The shared right-click menus offer the right ways in for an account, a past live and an event."""
+    import types
+    from PySide6.QtWidgets import QApplication
+    from tiktokwatch.db import Database
+    from tiktokwatch.ui import dive
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    db = Database(tmp_path / "d.sqlite3")
+    aid = db.add_account("host.demo")
+    db.update_account(aid, nickname="Host", is_live=1)
+    calls = []
+    eng = types.SimpleNamespace(recorders={}, dp=types.SimpleNamespace(recordings=tmp_path / "rec"),
+                                check_now=lambda a: calls.append(("check", a)),
+                                toggle_recording=lambda h: calls.append(("rec", h)),
+                                accounts_changed=types.SimpleNamespace(emit=lambda: calls.append("changed")))
+    win = types.SimpleNamespace(db=db, engine=eng, watch=lambda h: calls.append(("watch", h)),
+                                browse=lambda h, *a: calls.append(("browse", h)), toast=lambda *a, **k: None,
+                                reveal=lambda p: None, open_url=lambda u: calls.append(("url", u)),
+                                open_path=lambda p: None, open_post=lambda r: None)
+    names = lambda m: [a.text() for a in m.actions() if not a.isSeparator()]  # noqa: E731
+    m = dive.account_build(win, None, db.account(aid))
+    assert names(m)[:4] == ["Host (@host.demo)  · LIVE", "Watch live", "Record this live", "Past lives and replays"]
+    by = {a.text(): a for a in m.actions()}
+    by["Watch live"].trigger(); by["Record this live"].trigger(); by["Check now"].trigger(); by["Pause monitoring"].trigger()
+    assert ("watch", "host.demo") in calls and ("rec", "host.demo") in calls and ("check", aid) in calls
+    assert db.account(aid)["enabled"] == 0 and "changed" in calls
+    db.update_account(aid, is_live=0)
+    m2 = dive.account_build(win, None, db.account(aid))
+    assert "Watch live" not in names(m2) and "Resume monitoring" in names(m2)
+    b = {"account_id": aid, "key": f"{aid}:1", "start": 1_700_000_000.0, "end": 1_700_003_600.0, "open": False,
+         "handle": "host.demo", "recordings": []}
+    m3 = dive.broadcast_build(win, None, b)
+    assert names(m3)[1:5] == ["Replay with chat and gifts", "Numbers and minute-by-minute", "Gifts and gifters",
+                              "People: chatters, guests, followers"]
+    assert not {a.text(): a for a in m3.actions()}["Show the recording in its folder"].isEnabled()
+    ev = {"kind": "guest_join", "title": "@guest.demo joined", "body": "", "ts": 1.0, "account_id": aid, "handle": "host.demo",
+          "url": "https://www.tiktok.com/@host.demo/live", "data": '{"handle": "guest.demo", "nickname": "Guest", "id": "9"}'}
+    assert dive.event_person(ev) == {"handle": "guest.demo", "nickname": "Guest", "id": "9"}
+    m4 = dive.event_build(win, None, ev)
+    subs = [a.text() for a in m4.actions() if a.menu()]
+    assert subs == ["The person: Guest", "The account: @host.demo"]
+    assert dive.event_build(win, None, None) is None and dive.account_build(win, None, None) is None

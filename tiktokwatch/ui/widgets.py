@@ -408,7 +408,9 @@ class Toggle(QCheckBox):
         self.setChecked(checked)
         self.setCursor(Qt.PointingHandCursor)
         self._pos = 1.0 if checked else 0.0
-        self._a = QPropertyAnimation(self, b"pos", self)
+        # The animated property must NOT be called "pos": that is QWidget's own position, and
+        # animating it slid the whole switch to the left edge of its row when it was turned on.
+        self._a = QPropertyAnimation(self, b"knob", self)
         self._a.setDuration(140)
         self._a.setEasingCurve(QEasingCurve.OutCubic)
         self.toggled.connect(self._animate)
@@ -426,7 +428,7 @@ class Toggle(QCheckBox):
         self._pos = v
         self.update()
 
-    pos = Property(float, _get, _set)
+    knob = Property(float, _get, _set)
 
     def setChecked(self, on: bool) -> None:  # keep the knob in sync when signals are blocked
         super().setChecked(on)
@@ -524,6 +526,7 @@ SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
     "system": "settings", "broadcasts": "radio", "supporters": "heart", "times": "clock", "current": "check",
     "gone": "x", "DEBUG": "list", "INFO": "info", "WARNING": "alert", "ERROR": "x",
     "gifts": "gift", "guests": "user-plus",
+    "replay": "play", "stats": "trending-up", "watch": "radio", "past": "clock", "chat": "message",
 }
 
 

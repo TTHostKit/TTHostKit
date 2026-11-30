@@ -161,6 +161,11 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(p)
         return p
 
+    def open_palette(self):
+        """Ctrl+K: jump to any account, viewer, page or action."""
+        from .dive import open_palette
+        open_palette(self)
+
     def open_url(self, url: str):
         """TikTok links open in the in-app browser; anything else in the system browser."""
         if "tiktok.com" in url:
@@ -260,7 +265,11 @@ class MainWindow(QMainWindow):
         self.pin_btn.clicked.connect(self.toggle_sidebar_pin)
         brand.addWidget(self.pin_btn, 0, Qt.AlignTop)
         sv.addLayout(brand)
-        sv.addSpacing(18)
+        sv.addSpacing(12)
+        self.jump_btn = button("  Jump to…   Ctrl+K", "search", "", "Find any account, viewer, page or action (Ctrl+K)")
+        self.jump_btn.clicked.connect(self.open_palette)
+        sv.addWidget(self.jump_btn)
+        sv.addSpacing(10)
         self.nav_group = QButtonGroup(self)
         self.nav: dict[str, NavButton] = {}
         self.section_labels = []
@@ -333,6 +342,7 @@ class MainWindow(QMainWindow):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda k=key: self.go(k))
         QShortcut(QKeySequence("F5"), self, activated=lambda: (self.engine.check_now(), self.toast("Checking all accounts…")))
         QShortcut(QKeySequence("Ctrl+W"), self, activated=self.hide)
+        QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
 
     # -- sidebar: pinned open, or auto-hide to an icon rail ---------------------
     def toggle_sidebar_pin(self):
@@ -389,6 +399,7 @@ class MainWindow(QMainWindow):
         self.rail_dot.setVisible(rail)
         for b in self.nav.values():
             b.set_collapsed(rail)
+        self.jump_btn.setText("" if rail else "  Jump to…   Ctrl+K")
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

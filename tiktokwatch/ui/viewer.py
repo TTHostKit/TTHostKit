@@ -7,7 +7,7 @@ import webbrowser
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 
-from .people import enable_people, tag
+from .people import enable_people, person_menu, tag
 from PySide6.QtGui import QColor
 from PySide6.QtGui import QImage, QPainter, QPainterPath
 from PySide6.QtCore import QRectF
@@ -183,6 +183,11 @@ class LiveViewer(QWidget):
         self.chat = QTextBrowser()
         self.chat.document().setMaximumBlockCount(int(self.engine.settings.get("live.chat_buffer")))
         self.chat.setOpenLinks(False)
+        self._chat_people: dict[str, dict] = {}
+        self.chat.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.chat.customContextMenuRequested.connect(self._chat_menu)
+        self.chat.anchorClicked.connect(self._chat_click)
+        self.chat.setToolTip("Click a name for their profile and more")
         self.chat.setStyleSheet("QTextBrowser { padding: 8px; }")
         self.tabs.addTab(self._wrap(self.chat), icons.icon("message", t.text2, 16), "Chat")
         self.gifts = QListWidget()
@@ -410,9 +415,33 @@ class LiveViewer(QWidget):
         return self._watched
 
     def _who(self, u: dict | None) -> str:
+        """The person's name as a link: click or right-click it in the chat for their menu."""
         if not u:
             return "someone"
-        return html.escape(flatten(u.get("nickname") or u.get("handle") or "someone"))
+        name = html.escape(flatten(u.get("nickname") or u.get("handle") or "someone"))
+        key = str(u.get("id") or u.get("handle") or "")
+        if not key:
+            return name
+        self._chat_people[key] = u
+        if len(self._chat_people) > 4000:
+            self._chat_people.pop(next(iter(self._chat_people)))
+        return f"<a href='u:{html.escape(key, quote=True)}' style='color:inherit; text-decoration:none'>{name}</a>"
+
+    def _chat_person(self, href: str) -> dict | None:
+        return self._chat_people.get(href[2:]) if href.startswith("u:") else None
+
+    def _chat_menu(self, pos) -> None:
+        u = self._chat_person(self.chat.anchorAt(pos))
+        if u is not None:
+            person_menu(self.win, self.chat, u, self.chat.viewport().mapToGlobal(pos))
+        else:
+            self.chat.createStandardContextMenu().exec(self.chat.viewport().mapToGlobal(pos))
+
+    def _chat_click(self, url) -> None:
+        u = self._chat_person(url.toString())
+        if u is not None:
+            from PySide6.QtGui import QCursor
+            person_menu(self.win, self.chat, u, QCursor.pos())
 
     def _on_event(self, handle: str, kind: str, p):
         if handle != self.handle:

@@ -1,34 +1,46 @@
+"""Live: every watched account on the left (live ones first, then offline). On the right, the
+stream of someone who is on now, and for anyone their past lives with replay, numbers,
+gifts and people."""
 from __future__ import annotations
 
 import time
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QHBoxLayout, QListWidget, QListWidgetItem, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QListWidget, QListWidgetItem, QStackedWidget,
+                               QVBoxLayout, QWidget)
 
-from ...logic import human_ago, human_count, human_duration
+from ... import hostdata, replay
+from ... import insights as ins
+from ...logic import human_ago, human_count, human_duration, who
+from ...recorder import safe_name
+from .. import theme
 from ..viewer import LiveViewer
-from ..widgets import AutoList, Avatar, Card, CardHeader, EmptyState, Pill, button, flatten, hsep, label
+from ..widgets import (Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented,
+                       button, flatten, label)
 from .base import Page
+from .insights import fill, make_table
+from .pastlive import BroadcastView, scrolling
+
+HEADER = Qt.UserRole + 7  # marks the "LIVE NOW" / "OFFLINE" rows of the list
 
 
 class LiveRow(QWidget):
     def __init__(self, a: dict, connected: bool, recording: bool, viewers: int | None):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 2, 8, 2)
+        h.setContentsMargins(6, 3, 8, 3)
         h.setSpacing(10)
         av = Avatar(32)
         av.set(a.get("avatar_path"), a["handle"], True, a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()
         v.setSpacing(0)
-        n = label(flatten(a.get("nickname") or a["handle"])[:28], "h3")
-        n.setTextFormat(Qt.PlainText)
-        v.addWidget(n)
+        v.addWidget(ElideLabel(flatten(a.get("nickname") or a["handle"])[:40], "h3", Qt.ElideRight))
         sub = f"@{a['handle']} · {human_duration(time.time() - (a.get('live_since') or time.time()))}"
         if viewers:
             sub += f" · {human_count(viewers)} watching"
-        v.addWidget(label(sub, "small"))
+        v.addWidget(ElideLabel(sub, "small", Qt.ElideRight))
         h.addLayout(v, 1)
         if recording:
             h.addWidget(Pill("REC", "live", dot=True))
@@ -36,43 +48,196 @@ class LiveRow(QWidget):
             h.addWidget(Pill("connected", "accent"))
 
 
+class OfflineRow(QWidget):
+    def __init__(self, a: dict, info: dict | None):
+        super().__init__()
+        h = QHBoxLayout(self)
+        h.setContentsMargins(6, 3, 8, 3)
+        h.setSpacing(10)
+        av = Avatar(32)
+        av.set(a.get("avatar_path"), a["handle"], False, a.get("nickname") or a["handle"])
+        h.addWidget(av)
+        v = QVBoxLayout()
+        v.setSpacing(0)
+        v.addWidget(ElideLabel(flatten(a.get("nickname") or a["handle"])[:40], "h3", Qt.ElideRight))
+        if info:
+            sub = f"last live {human_ago(time.time() - info['last'])} · {info['count']} saved"
+        else:
+            sub = f"@{a['handle']} · no lives saved yet"
+        v.addWidget(ElideLabel(sub, "small", Qt.ElideRight))
+        h.addLayout(v, 1)
+
+
+class AccountPane(QWidget):
+    """Everything about one account on the Live page."""
+
+    def __init__(self, page: "LivePage", acc: dict):
+        super().__init__()
+        self.page, self.win, self.acc = page, page.win, acc
+        self.handle = acc["handle"]
+        self.viewer: LiveViewer | None = None
+        self.view: BroadcastView | None = None
+        self.blist: list[dict] = []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(12)
+        head = FlowLayout(spacing=12)
+        av = Avatar(40)
+        av.set(acc.get("avatar_path"), acc["handle"], bool(acc["is_live"]), acc.get("nickname") or acc["handle"])
+        head.addWidget(av)
+        nm = label(who(acc.get("nickname"), acc["handle"]), "h2")
+        nm.setTextFormat(Qt.PlainText)
+        nm.setMinimumHeight(40)
+        head.addWidget(nm)
+        self.pill = Pill(dot=True)
+        head.addWidget(self.pill)
+        self.mode = Segmented([("watch", "Watch live"), ("past", "Past lives")], "watch")
+        self.mode.changed.connect(self.show_mode)
+        self.mode.setVisible(bool(acc["is_live"]))
+        head.addWidget(self.mode)
+        prof = button("Profile", "user", "ghost", "Open their TikTok profile in the in-app browser")
+        prof.clicked.connect(lambda: self.win.browse(self.handle))
+        head.addWidget(prof)
+        v.addLayout(head)
+        self.stack = QStackedWidget()
+        v.addWidget(self.stack, 1)
+        self.past = self._build_past()
+        self.stack.addWidget(self.past)
+        self.pill.set("LIVE" if acc["is_live"] else "Offline", "live" if acc["is_live"] else "neutral")
+        self.show_mode("watch" if acc["is_live"] else "past")
+
+    def _build_past(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 6, 0)
+        v.setSpacing(12)
+        c = Card()
+        self.past_head = CardHeader("Past lives", "clock", "Click one to replay it with its chat, gifts and numbers")
+        c.add(self.past_head)
+        self.table = make_table(["When", "Length", "Peak viewers", "Comments", "Diamonds", "Recording"])
+        self.table.setCursor(Qt.PointingHandCursor)
+        self.table.cellClicked.connect(lambda r, _c: self.open_broadcast(r))
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._past_menu)
+        self.table.setToolTip("Click to replay. Right-click for numbers, gifts, people, exports and the recording.")
+        c.add(self.table)
+        self.past_empty = EmptyState("clock", "No lives saved yet",
+                                     "When this account goes live and the app connects, the live is saved here with "
+                                     "its chat and gifts. Turn on auto-record in Settings → Live to keep the video too.",
+                                     compact=True)
+        c.add(self.past_empty)
+        v.addWidget(c)
+        v.addStretch(1)
+        self.fill_past()
+        return scrolling(w)
+
+    def _past_menu(self, pos) -> None:
+        r = self.table.rowAt(pos.y())
+        if 0 <= r < len(self.blist):
+            from ..dive import broadcast_menu
+            broadcast_menu(self.win, self.table, self.blist[r], self.table.viewport().mapToGlobal(pos))
+
+    def fill_past(self) -> None:
+        self.blist = hostdata.grouped(self.page.db, self.acc["id"])[:80]
+        folder = self.page.engine.dp.recordings / safe_name(self.handle)
+        rows = []
+        for b in self.blist:
+            end = time.time() if b["open"] else b["end"]
+            recs = replay.find_recordings(folder, b["start"], end, b.get("recordings", []))
+            rows.append([time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"]))
+                         + ("  · on now" if b["open"] and self.acc["is_live"] else ""),
+                         human_duration(end - b["start"]), f"{b['peak_viewers']:,}" if b["peak_viewers"] else "–",
+                         f"{b['comments']:,}", f"{b['diamonds']:,}",
+                         (f"{len(recs)} file{'s' if len(recs) != 1 else ''}" if recs else "chat only")])
+        fill(self.table, rows, max_rows=16)
+        self.table.setVisible(bool(rows))
+        self.past_empty.setVisible(not rows)
+        n = len(self.blist)
+        self.past_head.sub.setText(f"{n} saved · click one to replay it with its chat, gifts and numbers" if n else "")
+
+    def show_mode(self, key: str) -> None:
+        if key == "watch" and self.acc["is_live"]:
+            if self.viewer is None:
+                self.viewer = LiveViewer(self.win, self.handle)
+                self.viewer.close_btn.clicked.connect(self.close_viewer)
+                self.stack.addWidget(self.viewer)
+            self.mode.set("watch")
+            self.stack.setCurrentWidget(self.viewer)
+        else:
+            self.mode.set("past")
+            self.stack.setCurrentWidget(self.view if self.view is not None else self.past)
+
+    def close_viewer(self) -> None:
+        """Stop watching (and disconnect unless the app keeps the room open for alerts or recording)."""
+        v, self.viewer = self.viewer, None
+        if v is None:
+            return
+        v.shutdown()
+        if v.handle not in self.page.engine.recorders:
+            acc = self.page.db.account(handle=v.handle)
+            if not acc or not self.page.settings.get("live.auto_connect", acc.get("overrides")):
+                self.page.engine.disconnect_live(v.handle)
+        self.stack.removeWidget(v)
+        v.deleteLater()
+        self.show_mode("past")
+
+    def open_broadcast(self, row: int, tab: str = "replay") -> None:
+        if not (0 <= row < len(self.blist)):
+            return
+        self._drop_view()
+        self.view = BroadcastView(self.page, self.acc, self.blist[row], self.back)
+        self.stack.addWidget(self.view)
+        self.mode.set("past")
+        self.stack.setCurrentWidget(self.view)
+        if tab != "replay":
+            self.view.show_tab(tab)
+
+    def back(self) -> None:
+        self._drop_view()
+        self.fill_past()
+        self.stack.setCurrentWidget(self.past)
+
+    def _drop_view(self) -> None:
+        v, self.view = self.view, None
+        if v is not None:
+            v.shutdown()
+            self.stack.removeWidget(v)
+            v.deleteLater()
+
+    def shutdown(self) -> None:
+        self._drop_view()
+        if self.viewer is not None:
+            self.viewer.shutdown()
+
+
 class LivePage(Page):
     def __init__(self, win):
-        super().__init__(win, "Live", "Streams with chat, gifts and guests", scroll=False)
+        self.search = SearchBox("Search accounts")
+        super().__init__(win, "Live", "Watch who is on now, and replay past lives with chat, gifts and numbers",
+                         [self.search], scroll=False)
+        self.search.textChanged.connect(lambda _t: self.refresh(force=True))
         h = QHBoxLayout()
         h.setSpacing(16)
-        left = QVBoxLayout()
-        left.setSpacing(16)
-        lc = Card(pad=12)
-        lc.add(CardHeader("Live now", "radio"))
-        self.live_list = AutoList()
-        self.live_list.itemClicked.connect(lambda it: self.open_handle(it.data(Qt.UserRole)))
-        lc.add(self.live_list)
-        self.live_empty = EmptyState("radio", "Nobody is live", "Watched accounts appear here when they go live.",
-                                     compact=True)
-        lc.add(self.live_empty)
-        left.addWidget(lc)
-        hc = Card(pad=12)
-        hc.add(CardHeader("Recent lives", "clock"))
-        self.hist = AutoList()
-        self.hist.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.hist.setTextElideMode(Qt.ElideRight)
-        self.hist.itemDoubleClicked.connect(lambda _it: self.win.go("insights"))
-        hc.add(self.hist)
-        self.hist_empty = label("Past live sessions you connected to are listed here.", "small", wrap=True)
-        hc.add(self.hist_empty)
-        left.addWidget(hc)
-        left.addStretch(1)
-        lw = QWidget()
-        lw.setLayout(left)
-        lw.setFixedWidth(320)
-        h.addWidget(lw)
-
+        lc = Card(pad=10, spacing=6)
+        self.people = QListWidget()
+        self.people.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.people.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.people.setSpacing(1)
+        self.people.currentItemChanged.connect(self._picked)
+        self.people.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.people.customContextMenuRequested.connect(self._people_menu)
+        self.people.setToolTip("Right-click an account for every way in")
+        lc.add(self.people, 1)
+        self.none = EmptyState("users", "No accounts yet", "Add an account on the Accounts page to see it here.",
+                               compact=True)
+        lc.add(self.none)
+        lc.setFixedWidth(320)
+        h.addWidget(lc)
         self.stack = QStackedWidget()
         card = Card()
-        card.add(EmptyState("video", "Pick a live stream",
-                            "Choose someone who is live on the left to watch with chat, gifts, viewers and guests.",
-                            compact=True))
+        card.add(EmptyState("video", "Pick an account",
+                            "Choose someone on the left. If they are live you can watch with chat, gifts and guests; "
+                            "for anyone you can replay their past lives.", compact=True))
         card.setMinimumHeight(230)
         self.placeholder = QWidget()  # card sized to its content; no tall empty box
         pv = QVBoxLayout(self.placeholder)
@@ -82,63 +247,141 @@ class LivePage(Page):
         self.stack.addWidget(self.placeholder)
         h.addWidget(self.stack, 1)
         self.body.addLayout(h, 1)
-        self.viewer: LiveViewer | None = None
+        self.pane: AccountPane | None = None
+        self.selected: int | None = None
+        self._filling = False
 
-    def open_handle(self, handle: str):
-        if self.viewer and self.viewer.handle == handle:
-            self.stack.setCurrentWidget(self.viewer)
+    @property
+    def viewer(self) -> LiveViewer | None:
+        """The live viewer of the selected account (kept for callers of the earlier page)."""
+        return self.pane.viewer if self.pane else None
+
+    def open_supporter(self, user: dict) -> None:
+        """Supporter history for someone in a table here (asked for by the right-click menu)."""
+        if self.pane is None:
             return
-        self._close_viewer(disconnect=False)
-        self.viewer = LiveViewer(self.win, handle)
-        self.viewer.close_btn.clicked.connect(lambda: self._close_viewer(disconnect=True))
-        self.stack.addWidget(self.viewer)
-        self.stack.setCurrentWidget(self.viewer)
-        self.refresh()
+        ip = self.win.page("insights")
+        ip.refresh(force=True)
+        i = ip.acc.findData(self.pane.acc["id"])
+        if i >= 0:
+            ip.acc.setCurrentIndex(i)
+            ip.open_supporter(user)
 
-    def _close_viewer(self, disconnect: bool):
-        v = self.viewer
-        if not v:
+    def open_handle(self, handle: str) -> None:
+        """Show this account, on its stream when it is live (used by Watch buttons and alerts)."""
+        acc = self.db.account(handle=handle)
+        if not acc:
             return
-        self.viewer = None
-        v.shutdown()
-        if disconnect and v.handle not in self.engine.recorders:
-            acc = self.db.account(handle=v.handle)
-            if not acc or not self.settings.get("live.auto_connect", acc.get("overrides")):
-                self.engine.disconnect_live(v.handle)
-        self.stack.removeWidget(v)
-        v.deleteLater()
-        self.stack.setCurrentWidget(self.placeholder)
+        if self.search.text():
+            self.search.clear()
+        self.select(acc["id"], mode="watch")
 
-    def refresh(self):
-        if self.unchanged((self.viewer.handle if self.viewer else None, tuple((h, s.stats.viewers // 5) for h, s in self.engine.sessions.items()))):
+    def open_past(self, account_id: int, key: str | None = None, tab: str = "replay") -> None:
+        """Show an account's past lives, or one of them (by broadcast key) on the given tab."""
+        self.select(account_id, mode="past")
+        if self.pane is not None and key:
+            row = next((i for i, b in enumerate(self.pane.blist) if b["key"] == key), -1)
+            self.pane.open_broadcast(row, tab)
+
+    def select(self, account_id: int, mode: str | None = None) -> None:
+        acc = self.db.account(account_id)
+        if not acc:
             return
-        live = [a for a in self.db.accounts() if a["is_live"]]
-        self.live_list.clear()
-        for a in live:
-            s = self.engine.sessions.get(a["handle"])
-            it = QListWidgetItem()
-            it.setData(Qt.UserRole, a["handle"])
-            w = LiveRow(a, bool(s and s.connected), a["handle"] in self.engine.recorders,
-                        s.stats.viewers if s and s.connected else None)
-            it.setSizeHint(QSize(100, w.sizeHint().height()))
-            self.live_list.addItem(it)
-            self.live_list.setItemWidget(it, w)
-            if self.viewer and self.viewer.handle == a["handle"]:
-                it.setSelected(True)
-        self.live_empty.setVisible(not live)
-        self.live_list.setVisible(bool(live))
-        from ... import insights as ins
-        rows = ins.group_broadcasts(self.db.sessions(400))[:20]  # reconnects to one room are one broadcast
-        self.hist.clear()
-        for r in rows:
-            end = time.time() if r["open"] else r["end"]
-            txt = (f"@{r['handle']}  ·  {human_ago(time.time() - r['start'])}  ·  {human_duration(end - r['start'])}"
-                   f"\npeak {r['peak_viewers']:,} viewers · {r['diamonds']:,} diamonds")
-            it = QListWidgetItem(txt)
-            it.setToolTip("Double-click for the full report in Insights")
-            self.hist.addItem(it)
-        self.hist_empty.setVisible(not rows)
+        if self.pane is None or self.pane.acc["id"] != account_id or bool(self.pane.acc["is_live"]) != bool(acc["is_live"]):
+            self._drop_pane()
+            self.pane = AccountPane(self, acc)
+            self.stack.addWidget(self.pane)
+        self.selected = account_id
+        self.stack.setCurrentWidget(self.pane)
+        if mode:
+            self.pane.show_mode(mode)
+        self.refresh(force=True)
 
-    def shutdown(self):
-        if self.viewer:
-            self.viewer.shutdown()
+    def _drop_pane(self) -> None:
+        p, self.pane = self.pane, None
+        if p is not None:
+            p.shutdown()
+            self.stack.removeWidget(p)
+            p.deleteLater()
+
+    def _picked(self, cur, _prev) -> None:
+        if self._filling or cur is None or cur.data(HEADER):
+            return
+        aid = cur.data(Qt.UserRole)
+        if aid is not None and aid != self.selected:
+            self.select(aid)
+
+    def _people_menu(self, pos) -> None:
+        it = self.people.itemAt(pos)
+        if it is not None and not it.data(HEADER):
+            from ..dive import account_menu
+            account_menu(self.win, self.people, self.db.account(it.data(Qt.UserRole)),
+                         self.people.viewport().mapToGlobal(pos))
+
+    def _header(self, text: str) -> None:
+        it = QListWidgetItem(text)
+        it.setData(HEADER, True)
+        it.setFlags(Qt.NoItemFlags)
+        f = QFont()
+        f.setBold(True)
+        f.setPointSizeF(max(7.5, f.pointSizeF() - 1.5))
+        it.setFont(f)
+        it.setForeground(QColor(theme.current().muted))
+        it.setSizeHint(QSize(100, 30))
+        self.people.addItem(it)
+
+    def refresh(self, force: bool = False) -> None:
+        sig = (self.selected, self.search.text(),
+               tuple((h, s.stats.viewers // 5, s.connected) for h, s in self.engine.sessions.items()))
+        if self.unchanged(sig) and not force:
+            return
+        q = self.search.text().strip().lower().lstrip("@")
+        accs = [a for a in self.db.accounts()
+                if not q or q in a["handle"].lower() or q in (a.get("nickname") or "").lower()]
+        info: dict[int, dict] = {}
+        for b in ins.group_broadcasts(self.db.sessions(3000)):
+            d = info.setdefault(b["account_id"], {"count": 0, "last": 0.0})
+            d["count"] += 1
+            d["last"] = max(d["last"], b["end"] or b["start"])
+        live = [a for a in accs if a["is_live"]]
+        off = sorted((a for a in accs if not a["is_live"]), key=lambda a: -(info.get(a["id"], {}).get("last") or 0))
+        self._filling = True
+        try:
+            bar = self.people.verticalScrollBar().value()
+            self.people.clear()
+            for title, group in ((f"LIVE NOW · {len(live)}", live), (f"OFFLINE · {len(off)}", off)):
+                if not group:
+                    continue
+                self._header(title)
+                for a in group:
+                    it = QListWidgetItem()
+                    it.setData(Qt.UserRole, a["id"])
+                    if a["is_live"]:
+                        s = self.engine.sessions.get(a["handle"])
+                        w = LiveRow(a, bool(s and s.connected), a["handle"] in self.engine.recorders,
+                                    s.stats.viewers if s and s.connected else None)
+                    else:
+                        w = OfflineRow(a, info.get(a["id"]))
+                    it.setSizeHint(QSize(100, w.sizeHint().height() + 4))
+                    self.people.addItem(it)
+                    self.people.setItemWidget(it, w)
+                    if a["id"] == self.selected:
+                        self.people.setCurrentItem(it)
+            self.people.verticalScrollBar().setValue(bar)
+        finally:
+            self._filling = False
+        self.none.setVisible(not accs)
+        self.people.setVisible(bool(accs))
+        # the selected account went live or ended: rebuild its pane so the right tabs show
+        if self.pane is not None:
+            now = self.db.account(self.pane.acc["id"])
+            if now is None:
+                self._drop_pane()
+                self.selected = None
+                self.stack.setCurrentWidget(self.placeholder)
+            elif bool(now["is_live"]) != bool(self.pane.acc["is_live"]) and self.pane.view is None:
+                self.select(now["id"])
+
+    def shutdown(self) -> None:
+        if self.pane is not None:
+            self.pane.shutdown()

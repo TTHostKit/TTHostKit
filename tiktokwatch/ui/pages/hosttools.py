@@ -210,10 +210,9 @@ class GiftPanel(Panel):
              people=a.get("streaks", [])[:20], page=page)
         self.hours.set(a.get("by_hour", []))
         self.days.set(a.get("by_weekday", []))
-        try:
+        if getattr(self, "_export_wired", False):  # replace the handler from the previous account
             self.export_btn.clicked.disconnect()
-        except (RuntimeError, TypeError):
-            pass
+        self._export_wired = True
         self.export_btn.clicked.connect(lambda: page.write_export(
             f"{safe_name(acc['handle'])}_gifts.csv", hostkit.gift_analysis_csv(a), bom=True))
 

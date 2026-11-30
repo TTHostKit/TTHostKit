@@ -40,6 +40,9 @@ class ActivityPage(Page):
         self.list = AutoList()
         self.list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.list.itemDoubleClicked.connect(self._open)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._menu)
+        self.list.setToolTip("Double-click to open. Right-click to replay the moment, see the person or the account.")
         card.add(self.list)
         self.empty = EmptyState("activity", "Nothing here yet",
                                 "Posts, lives, guests, profile changes and alerts will show up in this timeline.")
@@ -79,6 +82,13 @@ class ActivityPage(Page):
     def _more(self):
         self.limit += self.PAGE
         self.refresh()
+
+    def _menu(self, pos) -> None:
+        it = self.list.itemAt(pos)
+        row = self.list.itemWidget(it) if it is not None else None
+        if row is not None and getattr(row, "ev", None):
+            from ..dive import event_menu
+            event_menu(self.win, self.list, row.ev, self.list.viewport().mapToGlobal(pos))
 
     def _open(self, it: QListWidgetItem):
         url = it.data(Qt.UserRole)

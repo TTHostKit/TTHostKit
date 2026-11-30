@@ -295,6 +295,9 @@ class AccountsPage(Page):
         self.list = AutoList()
         self.list.setSpacing(1)
         self.list.currentItemChanged.connect(self._sel)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._list_menu)
+        self.list.setToolTip("Right-click an account for every way in: live, past lives, posts, followers, insights")
         lc.add(self.list)
         self.list_empty = EmptyState("users", "No accounts yet", "Add a public @handle to start watching.",
                                      self._add_btn())
@@ -529,6 +532,12 @@ class AccountsPage(Page):
             self.win.toast(f"@{a['handle']} " + ("monitoring on" if on else "paused"))
             self._data_sig = None
             self.refresh()
+
+    def _list_menu(self, pos) -> None:
+        it = self.list.itemAt(pos)
+        if it is not None:
+            from ..dive import account_menu
+            account_menu(self.win, self.list, self.db.account(it.data(Qt.UserRole)), self.list.viewport().mapToGlobal(pos))
 
     def select(self, account_id: int) -> None:
         """Show this account (used by 'open in Accounts' from other pages)."""
