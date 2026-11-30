@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 - 2026-11-30
+
+- **Battle scoreboard.** When a host is in a battle, the live viewer shows the running score, the time left, each side's top supporters and the result. The score is saved with the chat, so Replay shows it at the moment being played and marks where each battle starts and ends; a past live's Stats tab lists its battles.
+- **Gifter profile.** Right-click any gifter for one person in depth: over all time, the last 7, 30 or 90 days, or inside one live. It shows their segment (whale, regular, new, lapsed, one-time), whether their giving is rising or fading, rank and share, when in a live they give, how much during battles or with a guest on screen, favourite gifts, and every gift with a jump to that moment.
+- **Gifter segments.** The Insights Gifts tab sorts everyone who has gifted into segments with their share of your diamonds.
+- **Search.** A new page finds any comment, gift, follow, guest or battle in any saved live, by words, person, kind, account, period and gift size. Double-click a result to replay that exact moment; export the results to CSV.
+- **Data management.** About → Manage data shows what is stored and takes a "remove when older than" rule for each kind of data, with a size cap for recordings. Preview what would go, clean up by hand for one account or all, or let the saved rules run automatically. Files go to the Recycle Bin; files being written are never touched; automatic clean-up is off until you switch it on.
+- **Show more.** Every list of people shows 100 rows with a "Show more" button for the next 100, instead of stopping at a hidden limit.
+
 ## 1.3.0 - 2026-11-30
 
 - **Replay.** Watch a recording with its chat, gifts, follows and guest arrivals moving in step. A timeline marks the recorded stretches, the biggest gifts and guests; click a mark or any line to jump there. Filters, search, speeds up to 4×, and several recordings of one live joined on one timeline. Without a recording it steps through the chat and gifts on their own.
