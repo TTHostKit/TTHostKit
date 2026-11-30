@@ -1,0 +1,260 @@
+"""SQLite (WAL) storage. One connection per thread; all writes are short."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Iterable
+
+SCHEMA_VERSION = 1
+
+DDL = """
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS accounts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  handle TEXT UNIQUE NOT NULL COLLATE NOCASE,
+  user_id TEXT, sec_uid TEXT, nickname TEXT, signature TEXT,
+  avatar_url TEXT, avatar_key TEXT, avatar_path TEXT,
+  followers INTEGER, following INTEGER, hearts INTEGER, videos INTEGER,
+  verified INTEGER DEFAULT 0, private INTEGER DEFAULT 0,
+  enabled INTEGER DEFAULT 1, overrides TEXT DEFAULT '{}', notes TEXT DEFAULT '',
+  added_ts REAL, last_profile_ts REAL, last_posts_ts REAL, last_live_ts REAL,
+  is_live INTEGER DEFAULT 0, room_id TEXT, live_since REAL, live_title TEXT,
+  posts_baselined INTEGER DEFAULT 0, fail_count INTEGER DEFAULT 0, last_error TEXT,
+  sort_order INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS profile_history(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, ts REAL NOT NULL,
+  followers INTEGER, following INTEGER, hearts INTEGER, videos INTEGER);
+CREATE INDEX IF NOT EXISTS ix_hist ON profile_history(account_id, ts);
+CREATE TABLE IF NOT EXISTS posts(
+  id TEXT NOT NULL, account_id INTEGER NOT NULL, created_ts REAL, seen_ts REAL,
+  title TEXT, url TEXT, kind TEXT, duration REAL, views INTEGER, likes INTEGER,
+  thumb_path TEXT, file_path TEXT, info_path TEXT, downloaded INTEGER DEFAULT 0,
+  baseline INTEGER DEFAULT 0, error TEXT, PRIMARY KEY(account_id, id));
+CREATE INDEX IF NOT EXISTS ix_posts_seen ON posts(seen_ts);
+CREATE TABLE IF NOT EXISTS events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, account_id INTEGER,
+  handle TEXT, kind TEXT NOT NULL, title TEXT, body TEXT, url TEXT, data TEXT DEFAULT '{}',
+  notified TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS ix_events_ts ON events(ts);
+CREATE INDEX IF NOT EXISTS ix_events_kind ON events(kind, ts);
+CREATE TABLE IF NOT EXISTS live_sessions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, room_id TEXT,
+  started_ts REAL, ended_ts REAL, title TEXT, peak_viewers INTEGER DEFAULT 0,
+  total_viewers INTEGER DEFAULT 0, likes INTEGER DEFAULT 0, diamonds INTEGER DEFAULT 0,
+  comments INTEGER DEFAULT 0, gifts INTEGER DEFAULT 0, recording_path TEXT, chatlog_path TEXT);
+CREATE INDEX IF NOT EXISTS ix_sess ON live_sessions(account_id, started_ts);
+CREATE TABLE IF NOT EXISTS guests(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, host_handle TEXT, ts REAL,
+  guest_key TEXT, user_id TEXT, handle TEXT, nickname TEXT, left_ts REAL);
+CREATE TABLE IF NOT EXISTS sightings(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, host_handle TEXT, ts REAL,
+  user_id TEXT, handle TEXT, nickname TEXT, kind TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS users_cache(
+  user_id TEXT PRIMARY KEY, handle TEXT, nickname TEXT, avatar TEXT, last_seen REAL);
+CREATE INDEX IF NOT EXISTS ix_guests2 ON guests(session_id, guest_key);
+CREATE INDEX IF NOT EXISTS ix_sightings ON sightings(session_id);
+CREATE INDEX IF NOT EXISTS ix_events_acc ON events(account_id, ts);
+"""
+
+ACCOUNT_COLS = None
+
+
+class Database:
+    def __init__(self, path: Path | str):
+        self.path = str(path)
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self._local = threading.local()
+        self._wlock = threading.RLock()
+        c = self.conn()
+        c.executescript(DDL)
+        c.execute("INSERT OR IGNORE INTO meta VALUES('schema_version', ?)", (str(SCHEMA_VERSION),))
+        c.commit()
+
+    def conn(self) -> sqlite3.Connection:
+        c = getattr(self._local, "c", None)
+        if c is None:
+            c = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA synchronous=NORMAL")
+            c.execute("PRAGMA foreign_keys=ON")
+            self._local.c = c
+        return c
+
+    def q(self, sql: str, args: Iterable[Any] = ()) -> list[sqlite3.Row]:
+        return self.conn().execute(sql, tuple(args)).fetchall()
+
+    def one(self, sql: str, args: Iterable[Any] = ()) -> sqlite3.Row | None:
+        return self.conn().execute(sql, tuple(args)).fetchone()
+
+    def x(self, sql: str, args: Iterable[Any] = ()) -> int:
+        with self._wlock:
+            c = self.conn()
+            cur = c.execute(sql, tuple(args))
+            c.commit()
+            return cur.lastrowid
+
+    # -- accounts ------------------------------------------------------------
+    def add_account(self, handle: str) -> int:
+        handle = normalize_handle(handle)
+        row = self.one("SELECT id FROM accounts WHERE handle=?", (handle,))
+        if row:
+            return row["id"]
+        n = self.one("SELECT COALESCE(MAX(sort_order),0)+1 n FROM accounts")["n"]
+        return self.x("INSERT INTO accounts(handle, added_ts, sort_order) VALUES(?,?,?)", (handle, time.time(), n))
+
+    def remove_account(self, account_id: int) -> None:
+        with self._wlock:
+            c = self.conn()
+            for t in ("profile_history", "posts", "live_sessions"):
+                c.execute(f"DELETE FROM {t} WHERE account_id=?", (account_id,))
+            c.execute("DELETE FROM accounts WHERE id=?", (account_id,))
+            c.commit()
+
+    def accounts(self, enabled_only: bool = False) -> list[dict]:
+        sql = "SELECT * FROM accounts" + (" WHERE enabled=1" if enabled_only else "") + " ORDER BY sort_order, handle"
+        return [account_dict(r) for r in self.q(sql)]
+
+    def account(self, account_id: int | None = None, handle: str | None = None) -> dict | None:
+        if account_id is not None:
+            r = self.one("SELECT * FROM accounts WHERE id=?", (account_id,))
+        else:
+            r = self.one("SELECT * FROM accounts WHERE handle=?", (normalize_handle(handle or ""),))
+        return account_dict(r) if r else None
+
+    def update_account(self, account_id: int, **fields: Any) -> None:
+        if not fields:
+            return
+        if "overrides" in fields and not isinstance(fields["overrides"], str):
+            fields["overrides"] = json.dumps(fields["overrides"])
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self.x(f"UPDATE accounts SET {cols} WHERE id=?", (*fields.values(), account_id))
+
+    # -- history ---------------------------------------------------------------
+    def add_history(self, account_id: int, ts: float, followers, following, hearts, videos, min_gap: float = 0) -> bool:
+        last = self.one("SELECT * FROM profile_history WHERE account_id=? ORDER BY ts DESC LIMIT 1", (account_id,))
+        if last is not None:
+            same = (last["followers"], last["following"], last["hearts"], last["videos"]) == (followers, following, hearts, videos)
+            if same and ts - last["ts"] < min_gap:
+                return False
+        self.x("INSERT INTO profile_history(account_id, ts, followers, following, hearts, videos) VALUES(?,?,?,?,?,?)",
+               (account_id, ts, followers, following, hearts, videos))
+        return True
+
+    def history(self, account_id: int, since: float = 0) -> list[sqlite3.Row]:
+        return self.q("SELECT * FROM profile_history WHERE account_id=? AND ts>=? ORDER BY ts", (account_id, since))
+
+    # -- posts -------------------------------------------------------------------
+    def known_post_ids(self, account_id: int) -> set[str]:
+        return {r["id"] for r in self.q("SELECT id FROM posts WHERE account_id=?", (account_id,))}
+
+    def add_post(self, account_id: int, p: dict, baseline: bool) -> None:
+        self.x("""INSERT OR IGNORE INTO posts(id, account_id, created_ts, seen_ts, title, url, kind, duration,
+                  views, likes, baseline) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+               (p["id"], account_id, p.get("created_ts"), time.time(), p.get("title"), p.get("url"),
+                p.get("kind", "video"), p.get("duration"), p.get("views"), p.get("likes"), 1 if baseline else 0))
+
+    def update_post(self, account_id: int, post_id: str, **fields: Any) -> None:
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self.x(f"UPDATE posts SET {cols} WHERE account_id=? AND id=?", (*fields.values(), account_id, post_id))
+
+    def posts(self, account_id: int | None = None, downloaded_only: bool = False, limit: int = 500) -> list[sqlite3.Row]:
+        where, args = [], []
+        if account_id:
+            where.append("p.account_id=?"); args.append(account_id)
+        if downloaded_only:
+            where.append("p.downloaded=1")
+        sql = ("SELECT p.*, a.handle FROM posts p JOIN accounts a ON a.id=p.account_id"
+               + (" WHERE " + " AND ".join(where) if where else "")
+               + " ORDER BY COALESCE(p.created_ts, p.seen_ts) DESC LIMIT ?")
+        return self.q(sql, (*args, limit))
+
+    # -- events ------------------------------------------------------------------
+    def add_event(self, kind: str, title: str, body: str = "", account_id: int | None = None,
+                  handle: str | None = None, url: str = "", data: dict | None = None, ts: float | None = None) -> int:
+        return self.x("INSERT INTO events(ts, account_id, handle, kind, title, body, url, data) VALUES(?,?,?,?,?,?,?,?)",
+                      (ts or time.time(), account_id, handle, kind, title, body, url,
+                       json.dumps(data or {}, ensure_ascii=False, default=str)))
+
+    def set_event_notified(self, event_id: int, channels: str) -> None:
+        self.x("UPDATE events SET notified=? WHERE id=?", (channels, event_id))
+
+    def events(self, kinds: list[str] | None = None, account_id: int | None = None, search: str = "",
+               since: float = 0, limit: int = 500) -> list[sqlite3.Row]:
+        where, args = ["ts>=?"], [since]
+        if kinds:
+            where.append("kind IN (%s)" % ",".join("?" * len(kinds))); args += kinds
+        if account_id:
+            where.append("account_id=?"); args.append(account_id)
+        if search:
+            where.append("(title LIKE ? OR body LIKE ? OR handle LIKE ?)"); args += [f"%{search}%"] * 3
+        return self.q("SELECT * FROM events WHERE " + " AND ".join(where) + " ORDER BY ts DESC, id DESC LIMIT ?", (*args, limit))
+
+    def count_events(self, since: float, kinds: list[str] | None = None) -> int:
+        if kinds:
+            return self.one("SELECT COUNT(*) n FROM events WHERE ts>=? AND kind IN (%s)" % ",".join("?" * len(kinds)),
+                            (since, *kinds))["n"]
+        return self.one("SELECT COUNT(*) n FROM events WHERE ts>=?", (since,))["n"]
+
+    # -- live --------------------------------------------------------------------
+    def start_session(self, account_id: int, room_id: str, title: str, chatlog: str = "") -> int:
+        return self.x("INSERT INTO live_sessions(account_id, room_id, started_ts, title, chatlog_path) VALUES(?,?,?,?,?)",
+                      (account_id, room_id, time.time(), title, chatlog))
+
+    def update_session(self, session_id: int, **fields: Any) -> None:
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self.x(f"UPDATE live_sessions SET {cols} WHERE id=?", (*fields.values(), session_id))
+
+    def sessions(self, limit: int = 100) -> list[sqlite3.Row]:
+        return self.q("SELECT s.*, a.handle, a.nickname FROM live_sessions s JOIN accounts a ON a.id=s.account_id "
+                      "ORDER BY s.started_ts DESC LIMIT ?", (limit,))
+
+    def add_guest(self, session_id: int, host: str, key: str, user_id: str = "", handle: str = "", nickname: str = "") -> int:
+        return self.x("INSERT INTO guests(session_id, host_handle, ts, guest_key, user_id, handle, nickname) VALUES(?,?,?,?,?,?,?)",
+                      (session_id, host, time.time(), key, user_id, handle, nickname))
+
+    def add_sighting(self, session_id: int, host: str, user_id: str, handle: str, nickname: str, kind: str, detail: str) -> int:
+        return self.x("INSERT INTO sightings(session_id, host_handle, ts, user_id, handle, nickname, kind, detail) VALUES(?,?,?,?,?,?,?,?)",
+                      (session_id, host, time.time(), user_id, handle, nickname, kind, detail))
+
+    def cache_user(self, user_id: str, handle: str, nickname: str, avatar: str = "") -> None:
+        if not user_id:
+            return
+        self.x("INSERT INTO users_cache(user_id, handle, nickname, avatar, last_seen) VALUES(?,?,?,?,?) "
+               "ON CONFLICT(user_id) DO UPDATE SET handle=excluded.handle, nickname=excluded.nickname, "
+               "avatar=COALESCE(NULLIF(excluded.avatar,''), users_cache.avatar), last_seen=excluded.last_seen",
+               (user_id, handle, nickname, avatar, time.time()))
+
+    def cached_user(self, user_id: str) -> sqlite3.Row | None:
+        return self.one("SELECT * FROM users_cache WHERE user_id=?", (user_id,))
+
+    # -- housekeeping ------------------------------------------------------------
+    def prune(self, activity_days: int) -> int:
+        cut = time.time() - activity_days * 86400
+        with self._wlock:
+            c = self.conn()
+            n = c.execute("DELETE FROM events WHERE ts<?", (cut,)).rowcount
+            c.execute("DELETE FROM sightings WHERE ts<?", (cut,))
+            c.commit()
+        return n
+
+
+def normalize_handle(h: str) -> str:
+    h = (h or "").strip()
+    if "tiktok.com/" in h:
+        h = h.split("tiktok.com/", 1)[1]
+    h = h.split("?")[0].strip("/").split("/")[0]
+    return h.lstrip("@").strip().lower()
+
+
+def account_dict(r: sqlite3.Row) -> dict:
+    d = dict(r)
+    try:
+        d["overrides"] = json.loads(d.get("overrides") or "{}")
+    except ValueError:
+        d["overrides"] = {}
+    return d

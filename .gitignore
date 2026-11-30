@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.update.json
+docs/screenshots/
+*.log
+*.sqlite3*
+.claude/

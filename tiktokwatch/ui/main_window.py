@@ -1,0 +1,457 @@
+"""Main window: sidebar navigation, page stack, tray, toast-action routing."""
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import time
+import webbrowser
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QCloseEvent, QDesktopServices, QIcon, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+
+from .. import APP_NAME, __version__, paths
+from . import icons, theme
+from .tray import STATE_TEXT, Tray
+from .widgets import Toast, label
+
+log = logging.getLogger("tiktokwatch.ui")
+
+NAV = [("dashboard", "Dashboard", "dashboard"), ("live", "Live", "radio"), ("browse", "Browse", "compass"),
+       ("accounts", "Accounts", "users"),
+       ("activity", "Activity", "activity"), ("library", "Library", "library"),
+       None,
+       ("settings", "Settings", "settings"), ("logs", "Logs", "logs"), ("about", "About", "info")]
+
+
+class NavButton(QPushButton):
+    def __init__(self, key: str, text: str, icon: str):
+        super().__init__("  " + text)
+        self.key = key
+        self.icon_name = icon
+        self.setObjectName("NavButton")
+        self.setCheckable(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setIconSize(QSize(18, 18))
+        self.badge = QLabel(self)
+        self.badge.setObjectName("NavBadge")
+        self.badge.hide()
+        self.retint()
+
+    def retint(self):
+        t = theme.current()
+        self.setIcon(icons.icon(self.icon_name, t.muted, 18, active_color=t.accent if not t.dark else "#B9B0FF"))
+
+    def set_badge(self, n: int):
+        self.badge.setText(str(n))
+        self.badge.adjustSize()
+        self.badge.setVisible(n > 0)
+        self.badge.move(self.width() - self.badge.width() - 10, (self.height() - self.badge.height()) // 2)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.badge.isVisible():
+            self.badge.move(self.width() - self.badge.width() - 10, (self.height() - self.badge.height()) // 2)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, app, settings, db, engine):
+        super().__init__()
+        self.app = app
+        self.settings = settings
+        self.db = db
+        self.engine = engine
+        self._quitting = False
+        self._hint_shown = False
+        self.setWindowTitle(APP_NAME)
+        self.setWindowIcon(QIcon(str(paths.APP_ICON)))
+        self.resize(1320, 860)
+        self.setMinimumSize(1040, 680)
+        self._build()
+        self.tray = Tray(self)
+        self._wire()
+        self.refresh_state()
+        self.go("dashboard")
+
+    # -- layout ----------------------------------------------------------------
+    PAGE_KEYS = ["dashboard", "live", "browse", "accounts", "activity", "library", "settings", "logs", "about"]
+
+    def _page_class(self, key: str):
+        from .pages.about import AboutPage
+        from .pages.accounts import AccountsPage
+        from .pages.activity import ActivityPage
+        from .pages.browse import BrowsePage
+        from .pages.dashboard import DashboardPage
+        from .pages.library import LibraryPage
+        from .pages.live import LivePage
+        from .pages.logs import LogsPage
+        from .pages.settings_page import SettingsPage
+        return {"dashboard": DashboardPage, "live": LivePage, "browse": BrowsePage, "accounts": AccountsPage,
+                "activity": ActivityPage, "library": LibraryPage, "settings": SettingsPage, "logs": LogsPage,
+                "about": AboutPage}[key]
+
+    def page(self, key: str):
+        """Pages are built the first time they are shown (fast start-up, low memory)."""
+        p = self.pages.get(key)
+        if p is None:
+            p = self._page_class(key)(self)
+            self.pages[key] = p
+            self.stack.addWidget(p)
+        return p
+
+    def open_url(self, url: str):
+        """TikTok links open in the in-app browser; anything else in the system browser."""
+        if "tiktok.com" in url:
+            self.show_window()
+            self.go("browse")
+            self.page("browse").open_url(url)
+        elif url.startswith("http"):
+            webbrowser.open(url)
+
+    def browse(self, handle: str, mode: str = "profile"):
+        self.show_window()
+        self.go("browse")
+        self.page("browse").open_handle(handle, mode)
+
+    def _build(self):
+
+        root = QWidget()
+        root.setObjectName("Root")
+        h = QHBoxLayout(root)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+
+        side = QFrame()
+        side.setObjectName("Sidebar")
+        side.setFixedWidth(232)
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(14, 18, 14, 14)
+        sv.setSpacing(3)
+        brand = QHBoxLayout()
+        logo = QLabel()
+        from PySide6.QtGui import QPixmap
+        pm = QPixmap(str(paths.APP_PNG)).scaled(68, 68, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        pm.setDevicePixelRatio(2)
+        logo.setPixmap(pm)
+        brand.addWidget(logo)
+        bt = QVBoxLayout()
+        bt.setSpacing(0)
+        n = QLabel("TikTok Watch")
+        n.setObjectName("Brand")
+        s = QLabel(f"v{__version__}")
+        s.setObjectName("BrandSub")
+        bt.addWidget(n)
+        bt.addWidget(s)
+        brand.addLayout(bt)
+        brand.addStretch(1)
+        sv.addLayout(brand)
+        sv.addSpacing(18)
+        self.nav_group = QButtonGroup(self)
+        self.nav: dict[str, NavButton] = {}
+        sec = QLabel("MONITOR")
+        sec.setObjectName("SectionLabel")
+        sv.addWidget(sec)
+        for item in NAV:
+            if item is None:
+                sv.addSpacing(8)
+                sec = QLabel("APP")
+                sec.setObjectName("SectionLabel")
+                sv.addWidget(sec)
+                continue
+            key, text, ic = item
+            b = NavButton(key, text, ic)
+            b.clicked.connect(lambda _=False, k=key: self.go(k))
+            self.nav_group.addButton(b)
+            self.nav[key] = b
+            sv.addWidget(b)
+        sv.addStretch(1)
+
+        # status card
+        self.status_card = QFrame()
+        self.status_card.setObjectName("SideStatus")
+        sc = QVBoxLayout(self.status_card)
+        sc.setContentsMargins(12, 10, 12, 10)
+        sc.setSpacing(6)
+        row = QHBoxLayout()
+        self.status_dot = QLabel()
+        self.status_dot.setFixedSize(9, 9)
+        row.addWidget(self.status_dot)
+        self.status_text = label("Watching", "h3")
+        row.addWidget(self.status_text)
+        row.addStretch(1)
+        sc.addLayout(row)
+        self.status_sub = label("", "small", wrap=True)
+        sc.addWidget(self.status_sub)
+        brow = QHBoxLayout()
+        brow.setSpacing(6)
+        from .widgets import button
+        self.pause_btn = button("Pause", "pause", "ghost", "Pause or resume all monitoring")
+        self.pause_btn.clicked.connect(self.toggle_pause)
+        self.dnd_btn = button("", "bell-off", "ghost", "Do not disturb", checkable=True)
+        self.dnd_btn.clicked.connect(self.toggle_dnd)
+        self.theme_btn = button("", "sun", "ghost", "Switch light / dark theme")
+        self.theme_btn.clicked.connect(self.flip_theme)
+        brow.addWidget(self.pause_btn, 1)
+        brow.addWidget(self.dnd_btn)
+        brow.addWidget(self.theme_btn)
+        sc.addLayout(brow)
+        sv.addWidget(self.status_card)
+        h.addWidget(side)
+
+        self.stack = QStackedWidget()
+        h.addWidget(self.stack, 1)
+        self.pages: dict = {}
+        self.setCentralWidget(root)
+        self._toast = Toast(self.stack)
+
+        for i, key in enumerate(["dashboard", "live", "browse", "accounts", "activity", "library", "settings", "logs", "about"]):
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda k=key: self.go(k))
+        QShortcut(QKeySequence("F5"), self, activated=lambda: (self.engine.check_now(), self.toast("Checking all accounts…")))
+        QShortcut(QKeySequence("Ctrl+W"), self, activated=self.hide)
+
+    def _wire(self):
+        e = self.engine
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.timeout.connect(self._refresh_current)
+        for sig in (e.accounts_changed, e.account_updated, e.event_added, e.live_changed, e.recording_changed):
+            sig.connect(self.schedule_refresh)
+        e.state_changed.connect(self.refresh_state)
+        e.live_changed.connect(lambda *_: self.refresh_state())
+        e.recording_changed.connect(lambda *_: self.refresh_state())
+        e.toast_action.connect(self.on_toast_action)
+        e.open_viewer.connect(self.on_auto_open)
+        e.busy.connect(lambda s: s and self.toast(s))
+        e.restart_requested.connect(self.restart_app)
+        self.settings.on_change(lambda keys: QTimer.singleShot(0, lambda: self._settings_changed(keys)))
+        tick = QTimer(self)
+        tick.timeout.connect(self._tick)
+        tick.start(15000)
+
+    def _tick(self):
+        self.refresh_state()
+        if self.isVisible():
+            self._refresh_current()
+
+    def schedule_refresh(self, *_):
+        if not self._refresh_timer.isActive():
+            self._refresh_timer.start(400)
+
+    def _refresh_current(self):
+        if not self.isVisible():
+            return
+        w = self.stack.currentWidget()
+        if hasattr(w, "refresh"):
+            w.refresh()
+        self.refresh_state()
+
+    # -- navigation ----------------------------------------------------------------
+    def go(self, key: str):
+        if key not in self.PAGE_KEYS:
+            return
+        self.nav[key].setChecked(True)
+        page = self.page(key)
+        self.stack.setCurrentWidget(page)
+        if hasattr(page, "refresh"):
+            page.refresh()
+
+    def show_page_named(self, key: str):
+        def _f():
+            self.show_window()
+            self.go(key)
+        return _f
+
+    def show_window(self):
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def toggle_visible(self):
+        if self.isVisible() and not self.isMinimized():
+            self.hide()
+        else:
+            self.show_window()
+            self._refresh_current()
+
+    def toast(self, text: str, tone: str = "neutral"):
+        self._toast.show_message(text, tone=tone)
+
+    # -- actions ---------------------------------------------------------------------
+    def watch(self, handle: str):
+        self.show_window()
+        self.go("live")
+        self.page("live").open_handle(handle)
+
+    def on_auto_open(self, handle: str):
+        self.watch(handle)
+
+    def open_post(self, row: dict):
+        fp = row.get("file_path")
+        if fp and Path(fp).exists():
+            self.open_path(fp)
+        elif row.get("url"):
+            self.open_url(row["url"])
+
+    def open_path(self, p):
+        p = Path(p)
+        if p.is_dir():
+            p.mkdir(parents=True, exist_ok=True)
+        if p.exists():
+            os.startfile(str(p))  # noqa: S606 - opening a local file the user chose
+
+    def reveal(self, p):
+        p = Path(p)
+        if p.exists():
+            subprocess.Popen(["explorer", "/select,", str(p)])
+
+    def toggle_pause(self):
+        self.engine.set_paused(not self.engine.paused)
+        self.toast("Monitoring paused" if self.engine.paused else "Monitoring resumed")
+        self.refresh_state()
+
+    def toggle_dnd(self):
+        on = not self.settings.get("notify.dnd")
+        self.settings.set("notify.dnd", on)
+        self.toast("Do not disturb on" if on else "Do not disturb off")
+        self.refresh_state()
+
+    def flip_theme(self):
+        cur = theme.current().name
+        self.settings.set("general.theme", "light" if cur == "dark" else "dark")
+
+    def _settings_changed(self, keys: set[str]):
+        if "general.theme" in keys:
+            self.apply_theme()
+        if "general.start_with_windows" in keys:
+            from ..app import set_autostart
+            set_autostart(bool(self.settings.get("general.start_with_windows")))
+        if "general.log_level" in keys:
+            logging.getLogger("tiktokwatch").setLevel(self.settings.get("general.log_level"))
+        self.refresh_state()
+
+    def apply_theme(self):
+        theme.apply(self.app, self.settings.get("general.theme"))
+        icons.pixmap.cache_clear()
+        from .tray import tray_icon
+        tray_icon.cache_clear()
+        cur = self.stack.currentWidget()
+        key = next((k for k, v in self.pages.items() if v is cur), "dashboard")
+        for p in list(self.pages.values()):
+            self.stack.removeWidget(p)
+            p.deleteLater()
+        # rebuild every page so palette-dependent painting updates
+        self.pages = {}
+        for b in self.nav.values():
+            b.retint()
+        from .widgets import set_icon
+        for b, n in ((self.pause_btn, "play" if self.engine.paused else "pause"), (self.dnd_btn, "bell-off"),
+                     (self.theme_btn, "sun" if theme.current().dark else "moon")):
+            set_icon(b, n)
+        self._toast.deleteLater()
+        self._toast = Toast(self.stack)
+        self.go(key)
+        self.refresh_state()
+
+    def on_toast_action(self, arg: str):
+        kind, _, val = arg.partition(":")
+        if kind == "watch":
+            self.watch(val)
+        elif kind == "record":
+            self.engine.toggle_recording(val)
+            self.watch(val)
+        elif kind == "profile":
+            self.browse(val)
+        elif kind == "open":
+            self.open_url(val)
+        elif kind == "openfile":
+            self.open_path(val)
+        elif kind == "openfolder":
+            self.open_path(val)
+        elif kind == "mute":
+            pass
+        elif kind == "update":
+            self.engine.submit(self.engine.install_app_update())
+            self.toast("Installing update…")
+        else:
+            self.show_window()
+
+    # -- state -------------------------------------------------------------------------
+    def refresh_state(self):
+        e = self.engine
+        t = theme.current()
+        st = e.state()
+        accs = self.db.accounts(enabled_only=True)
+        live_n = sum(1 for a in accs if a["is_live"])
+        self.tray.set_state(st, live_n)
+        self.nav["live"].set_badge(live_n)
+        col = {"ok": t.success, "live": t.live, "recording": t.live, "paused": t.warning, "offline": t.muted,
+               "dnd": t.accent}.get(st, t.success)
+        self.status_dot.setStyleSheet(f"background: {col}; border-radius: 4px;")
+        self.status_text.setText(STATE_TEXT.get(st, ""))
+        if st == "offline":
+            sub = "TikTok is unreachable. Is NordVPN connected?"
+        elif e.paused:
+            sub = "No checks run until you resume."
+        else:
+            last = max([a.get("last_live_ts") or 0 for a in accs] or [0])
+            from ..logic import human_ago
+            sub = f"{len(accs)} account{'s' if len(accs) != 1 else ''}"
+            if live_n:
+                sub += f" · {live_n} live"
+            if e.recorders:
+                sub += f" · {len(e.recorders)} recording"
+            if last:
+                sub += f" · checked {human_ago(time.time() - last)}"
+        self.status_sub.setText(sub)
+        from .widgets import set_icon
+        self.pause_btn.setText(" Resume" if e.paused else " Pause")
+        set_icon(self.pause_btn, "play" if e.paused else "pause")
+        self.dnd_btn.setChecked(bool(self.settings.get("notify.dnd")))
+        set_icon(self.dnd_btn, "bell-off", t.accent if self.dnd_btn.isChecked() else None)
+        set_icon(self.theme_btn, "sun" if t.dark else "moon")
+
+    # -- close / quit -------------------------------------------------------------------
+    def closeEvent(self, e: QCloseEvent):
+        if not self._quitting and self.settings.get("general.close_to_tray"):
+            e.ignore()
+            self.hide()
+            if not self._hint_shown:
+                self._hint_shown = True
+                self.tray.icon.showMessage(APP_NAME, "Still watching in the tray. Right-click the icon for options.",
+                                           QIcon(str(paths.APP_ICON)), 4000)
+            return
+        e.ignore()
+        self.quit_app()
+
+    def restart_app(self):
+        from .. import updater
+        updater.spawn_restart()
+        self._quitting = True
+        self.tray.icon.hide()
+        self.hide()
+        for p in self.pages.values():
+            if hasattr(p, "shutdown"):
+                p.shutdown()
+        self.engine.shutdown()
+        QApplication.quit()
+
+    def quit_app(self):
+        if self.settings.get("general.confirm_quit"):
+            self.show_window()
+            r = QMessageBox.question(self, "Quit TikTok Watch",
+                                     "Stop monitoring and quit? Active recordings will be finalised.")
+            if r != QMessageBox.Yes:
+                return
+        self._quitting = True
+        self.tray.icon.hide()
+        self.hide()
+        for p in self.pages.values():
+            if hasattr(p, "shutdown"):
+                p.shutdown()
+        self.engine.shutdown()
+        QApplication.quit()

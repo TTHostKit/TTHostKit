@@ -1,0 +1,428 @@
+from __future__ import annotations
+
+import time
+import webbrowser
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem,
+                               QMessageBox, QPlainTextEdit, QScrollArea, QSplitter, QVBoxLayout, QWidget)
+
+from ...logic import human_ago, human_count, parse_handles
+from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
+from ..rows import AccountRow
+from ..widgets import (AreaChart, Avatar, Card, CardHeader, EmptyState, Pill, SearchBox, Segmented, Toggle, button,
+                       flatten, hsep, label)
+from .base import Page
+
+
+class AddDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("Add accounts")
+        self.setMinimumWidth(460)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(22, 20, 22, 18)
+        v.setSpacing(10)
+        v.addWidget(label("Add accounts to watch", "h2"))
+        v.addWidget(label("Paste @handles or profile links - one per line or comma-separated. "
+                          "Only public accounts can be watched; no login is used.", "muted", wrap=True))
+        self.edit = QPlainTextEdit()
+        self.edit.setPlaceholderText("@username\nhttps://www.tiktok.com/@username")
+        self.edit.setFixedHeight(120)
+        v.addWidget(self.edit)
+        bb = QDialogButtonBox()
+        ok = button("Add", "plus", "primary")
+        cancel = button("Cancel", kind="ghost")
+        bb.addButton(ok, QDialogButtonBox.AcceptRole)
+        bb.addButton(cancel, QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def handles(self) -> list[str]:
+        return parse_handles(self.edit.toPlainText())
+
+
+class OverridesDialog(QDialog):
+    """Per-account overrides, generated from schema fields marked per_account."""
+
+    def __init__(self, parent, settings, account: dict):
+        super().__init__(parent)
+        from .settings_page import make_editor
+        self.settings = settings
+        self.setWindowTitle(f"Overrides for @{account['handle']}")
+        self.resize(640, 640)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(22, 20, 22, 18)
+        v.setSpacing(10)
+        v.addWidget(label(f"Overrides for @{account['handle']}", "h2"))
+        v.addWidget(label("Switch on a row to give this account its own value. Rows left off follow the global "
+                          "setting shown.", "muted", wrap=True))
+        sa = QScrollArea()
+        sa.setWidgetResizable(True)
+        inner = QWidget()
+        g = QGridLayout(inner)
+        g.setHorizontalSpacing(14)
+        g.setVerticalSpacing(8)
+        self.rows = {}
+        ov = account.get("overrides") or {}
+        r = 0
+        for key in PER_ACCOUNT_KEYS:
+            f = FIELDS[key]
+            on = Toggle(key in ov)
+            ed, getter = make_editor(f, ov.get(key, settings.get(key)), lambda *_: None)
+            ed.setEnabled(key in ov)
+            on.toggled.connect(ed.setEnabled)
+            g.addWidget(on, r, 0)
+            g.addWidget(label(f.label), r, 1)
+            g.addWidget(ed, r, 2, Qt.AlignRight)
+            self.rows[key] = (on, getter)
+            r += 1
+        g.setColumnStretch(1, 1)
+        sa.setWidget(inner)
+        v.addWidget(sa, 1)
+        bb = QDialogButtonBox()
+        ok = button("Save", "check", "primary")
+        bb.addButton(ok, QDialogButtonBox.AcceptRole)
+        bb.addButton(button("Cancel", kind="ghost"), QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        v.addWidget(bb)
+
+    def overrides(self) -> dict:
+        return {k: getter() for k, (on, getter) in self.rows.items() if on.isChecked()}
+
+
+class StatBlock(QWidget):
+    def __init__(self, caption: str):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        self.value = label("–", "h2")
+        v.addWidget(self.value)
+        v.addWidget(label(caption, "small"))
+
+
+class AccountsPage(Page):
+    def __init__(self, win):
+        self.search = SearchBox("Search accounts")
+        add = button("Add account", "user-plus", "primary")
+        super().__init__(win, "Accounts", "People you watch", [self.search, add], scroll=False)
+        add.clicked.connect(self.add_dialog)
+        self.search.textChanged.connect(self.refresh)
+        self.selected: int | None = None
+
+        split = QSplitter(Qt.Horizontal)
+        split.setHandleWidth(16)
+        split.setChildrenCollapsible(False)
+        lc = Card(pad=10, spacing=6)
+        self.list = QListWidget()
+        self.list.setSpacing(1)
+        self.list.currentItemChanged.connect(self._sel)
+        lc.add(self.list, 1)
+        self.list_empty = EmptyState("users", "No accounts yet", "Add a public @handle to start watching.",
+                                     self._add_btn())
+        lc.add(self.list_empty)
+        split.addWidget(lc)
+
+        self.detail_scroll = QScrollArea()
+        self.detail_scroll.setWidgetResizable(True)
+        self.detail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.detail = QWidget()
+        self.dv = QVBoxLayout(self.detail)
+        self.dv.setContentsMargins(0, 0, 4, 0)
+        self.dv.setSpacing(16)
+        self.detail_scroll.setWidget(self.detail)
+        split.addWidget(self.detail_scroll)
+        split.setSizes([330, 800])
+        lc.setMinimumWidth(300)
+        lc.setMaximumWidth(420)
+        self.body.addWidget(split, 1)
+        self._build_detail()
+
+    def _add_btn(self):
+        b = button("Add account", "user-plus", "primary")
+        b.clicked.connect(self.add_dialog)
+        return b
+
+    def _build_detail(self):
+        hero = Card(pad=22)
+        top = QHBoxLayout()
+        top.setSpacing(16)
+        self.d_avatar = Avatar(76)
+        top.addWidget(self.d_avatar, 0, Qt.AlignTop)
+        nv = QVBoxLayout()
+        nv.setSpacing(3)
+        nm = QHBoxLayout()
+        self.d_name = label("", "title")
+        self.d_name.setTextFormat(Qt.PlainText)
+        nm.addWidget(self.d_name)
+        self.d_pill = Pill(dot=True)
+        nm.addWidget(self.d_pill)
+        nm.addStretch(1)
+        nv.addLayout(nm)
+        self.d_handle = label("", "muted")
+        nv.addWidget(self.d_handle)
+        self.d_bio = label("", "", wrap=True, sel=True)
+        self.d_bio.setTextFormat(Qt.PlainText)
+        nv.addWidget(self.d_bio)
+        top.addLayout(nv, 1)
+        hero.add(top)
+        stats = QHBoxLayout()
+        stats.setSpacing(36)
+        self.st = {k: StatBlock(c) for k, c in (("followers", "Followers"), ("following", "Following"),
+                                                 ("hearts", "Likes"), ("videos", "Posts"))}
+        for w in self.st.values():
+            stats.addWidget(w)
+        stats.addStretch(1)
+        hero.add(stats)
+        hero.add(hsep())
+        acts = QHBoxLayout()
+        acts.setSpacing(8)
+        self.b_check = button("Check now", "refresh-cw")
+        self.b_open = button("Browse", "compass", "", "Open their TikTok in the in-app browser")
+        self.b_watch = button("Watch live", "play", "live")
+        self.b_over = button("Overrides", "sliders")
+        self.b_remove = button("", "trash", "danger", "Stop watching and remove")
+        for b in (self.b_check, self.b_watch, self.b_open, self.b_over):
+            acts.addWidget(b)
+        acts.addStretch(1)
+        acts.addWidget(label("Monitoring", "muted"))
+        self.d_enabled = Toggle()
+        acts.addWidget(self.d_enabled)
+        acts.addWidget(self.b_remove)
+        hero.add(acts)
+        self.d_status = label("", "small", wrap=True)
+        hero.add(self.d_status)
+        self.dv.addWidget(hero)
+
+        self.b_check.clicked.connect(lambda: self.selected and (self.engine.check_now(self.selected),
+                                                                 self.win.toast("Checking…")))
+        self.b_open.clicked.connect(lambda: self._acc() and self.win.browse(self._acc()["handle"]))
+        self.b_watch.clicked.connect(lambda: self._acc() and self.win.watch(self._acc()["handle"]))
+        self.b_over.clicked.connect(self._overrides)
+        self.b_remove.clicked.connect(self._remove)
+        self.d_enabled.toggled.connect(self._toggle_enabled)
+
+        cc = Card()
+        self.range = Segmented([("1", "24h"), ("7", "7d"), ("30", "30d"), ("0", "All")], "30")
+        self.range.changed.connect(lambda _k: self._fill_chart())
+        cc.add(CardHeader("Follower history", "trending-up", "", [self.range]))
+        self.chart = AreaChart()
+        self.chart.setMinimumHeight(220)
+        cc.add(self.chart)
+        self.dv.addWidget(cc)
+
+        pc = Card()
+        lib = button("Library", "chevron-right", "ghost")
+        lib.clicked.connect(lambda: self.win.go("library"))
+        pc.add(CardHeader("Posts", "film", "Newest first", [lib]))
+        self.posts_box = QVBoxLayout()
+        self.posts_box.setSpacing(0)
+        pc.add(self.posts_box)
+        self.dv.addWidget(pc)
+        self.dv.addStretch(1)
+        self.detail_empty = EmptyState("user", "Select an account", "Pick an account on the left to see its details.")
+        self.dv.insertWidget(0, self.detail_empty)
+
+    def _acc(self):
+        return self.db.account(self.selected) if self.selected else None
+
+    def add_dialog(self):
+        d = AddDialog(self)
+        if d.exec() != QDialog.Accepted:
+            return
+        hs = d.handles()
+        last = None
+        for h in hs:
+            last = self.db.add_account(h)
+        if hs:
+            self.engine.accounts_changed.emit()
+            self.selected = last
+            self.win.toast(f"Added {len(hs)} account{'s' if len(hs) != 1 else ''} - first check starting", "success")
+            self._data_sig = None
+            self.refresh()
+
+    def _overrides(self):
+        a = self._acc()
+        if not a:
+            return
+        d = OverridesDialog(self, self.settings, a)
+        if d.exec() == QDialog.Accepted:
+            self.db.update_account(a["id"], overrides=d.overrides())
+            self.win.toast("Overrides saved", "success")
+            self._data_sig = None
+            self.refresh()
+
+    def _remove(self):
+        a = self._acc()
+        if not a:
+            return
+        r = QMessageBox.question(self, "Remove account",
+                                 f"Stop watching @{a['handle']} and delete its history, posts list and sessions from "
+                                 "the database? Downloaded files and recordings stay on disk.")
+        if r == QMessageBox.Yes:
+            self.engine.disconnect_live(a["handle"])
+            self.db.remove_account(a["id"])
+            self.selected = None
+            self.engine.accounts_changed.emit()
+            self._data_sig = None
+            self.refresh()
+
+    def _toggle_enabled(self, on: bool):
+        a = self._acc()
+        if a and bool(a["enabled"]) != on:
+            self.db.update_account(a["id"], enabled=int(on))
+            self.win.toast(f"@{a['handle']} " + ("monitoring on" if on else "paused"))
+            self._data_sig = None
+            self.refresh()
+
+    def _sel(self, cur, _prev):
+        if cur is not None:
+            self.selected = cur.data(Qt.UserRole)
+            self._fill_detail()
+
+    def refresh(self):
+        if self.unchanged((self.search.text(), self.selected)):
+            return
+        q = self.search.text().strip().lower().lstrip("@")
+        accs = self.db.accounts()
+        self.list_empty.setVisible(not accs)
+        self.list.setVisible(bool(accs))
+        self.list.blockSignals(True)
+        self.list.clear()
+        sel_row = None
+        for a in accs:
+            if q and q not in a["handle"] and q not in (a.get("nickname") or "").lower():
+                continue
+            hist = [r["followers"] for r in self.db.history(a["id"], time.time() - 7 * 86400)]
+            it = QListWidgetItem()
+            it.setData(Qt.UserRole, a["id"])
+            w = AccountRow(a, hist)
+            it.setSizeHint(QSize(100, 62))
+            self.list.addItem(it)
+            self.list.setItemWidget(it, w)
+            if a["id"] == self.selected:
+                sel_row = self.list.count() - 1
+        if sel_row is None and self.list.count():
+            sel_row = 0
+            self.selected = self.list.item(0).data(Qt.UserRole)
+        if sel_row is not None:
+            self.list.setCurrentRow(sel_row)
+        self.list.blockSignals(False)
+        self._fill_detail()
+
+    def _fill_detail(self):
+        a = self._acc()
+        has = a is not None
+        self.detail_empty.setVisible(not has)
+        for i in range(1, self.dv.count()):
+            w = self.dv.itemAt(i).widget()
+            if w:
+                w.setVisible(has)
+        if not has:
+            return
+        self.d_avatar.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])
+        self.d_name.setText(flatten(a.get("nickname") or a["handle"]))
+        badges = []
+        if a.get("verified"):
+            badges.append("verified")
+        if a.get("private"):
+            badges.append("private")
+        self.d_handle.setText(f"@{a['handle']}" + ("  ·  " + ", ".join(badges) if badges else ""))
+        bio = flatten(a.get("signature") or "")
+        self.d_bio.setText((bio[:120] + ("…" if len(bio) > 120 else "")) if bio else
+                           ("Waiting for first check…" if not a.get("user_id") else "No bio"))
+        self.d_bio.setToolTip(a.get("signature") or "")
+        if a["is_live"]:
+            self.d_pill.set("LIVE", "live")
+        elif not a["enabled"]:
+            self.d_pill.set("Paused", "neutral")
+        elif a.get("last_error"):
+            self.d_pill.set("Issue", "warning")
+        else:
+            self.d_pill.set("Watching", "success")
+        for k, w in self.st.items():
+            v = a.get(k)
+            w.value.setText(human_count(v))
+            w.value.setToolTip(f"{v:,}" if isinstance(v, int) else "")
+        self.b_watch.setVisible(bool(a["is_live"]))
+        self.d_enabled.blockSignals(True)
+        self.d_enabled.setChecked(bool(a["enabled"]))
+        self.d_enabled.blockSignals(False)
+        parts = []
+        for k, nm in (("last_profile_ts", "profile"), ("last_posts_ts", "posts"), ("last_live_ts", "live")):
+            if a.get(k):
+                parts.append(f"{nm} checked {human_ago(time.time() - a[k])}")
+        ov = a.get("overrides") or {}
+        if ov:
+            parts.append(f"{len(ov)} override{'s' if len(ov) != 1 else ''}")
+        if a.get("last_error"):
+            parts.append("last issue: " + a["last_error"][:160])
+        self.d_status.setText(" · ".join(parts) or "Queued for the first check.")
+        self._fill_chart()
+        while self.posts_box.count():
+            it = self.posts_box.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        posts = self.db.posts(a["id"], limit=6)
+        if not posts:
+            self.posts_box.addWidget(label("No posts recorded yet. The first check records existing posts "
+                                           "silently as a baseline.", "muted", wrap=True))
+        for i, p in enumerate(posts):
+            if i:
+                self.posts_box.addWidget(hsep())
+            self.posts_box.addWidget(self._post_row(dict(p)))
+
+    def _post_row(self, p: dict) -> QWidget:
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 6, 0, 6)
+        h.setSpacing(12)
+        from PySide6.QtGui import QPixmap
+        from PySide6.QtWidgets import QLabel
+        th = QLabel()
+        th.setFixedSize(42, 56)
+        pm = QPixmap(p["thumb_path"]) if p.get("thumb_path") else QPixmap()
+        if not pm.isNull():
+            th.setPixmap(pm.scaled(42, 56, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation).copy(0, 0, 42, 56))
+        th.setStyleSheet("border-radius: 6px; background: rgba(127,127,127,40);")
+        h.addWidget(th)
+        v = QVBoxLayout()
+        v.setSpacing(2)
+        t = label(flatten(p.get("title") or "(no caption)")[:90], "h3")
+        t.setTextFormat(Qt.PlainText)
+        v.addWidget(t)
+        when = time.strftime("%d %b %Y", time.localtime(p.get("created_ts") or p.get("seen_ts") or 0))
+        meta = [when, p.get("kind") or "video"]
+        if p.get("views"):
+            meta.append(f"{human_count(p['views'])} views")
+        v.addWidget(label(" · ".join(meta), "small"))
+        h.addLayout(v, 1)
+        if p.get("downloaded"):
+            h.addWidget(Pill("Saved", "success"))
+            b = button("", "play", "ghost", "Open file")
+            b.clicked.connect(lambda: self.win.open_path(p["file_path"]))
+        elif p.get("baseline"):
+            h.addWidget(Pill("Baseline", "neutral"))
+            b = button("", "download", "ghost", "Download now")
+            b.clicked.connect(lambda: (self.engine.download_post(p["account_id"], p["id"]), self.win.toast("Downloading…")))
+        else:
+            if p.get("error"):
+                h.addWidget(Pill("Failed", "warning"))
+            b = button("", "download", "ghost", "Download now")
+            b.clicked.connect(lambda: (self.engine.download_post(p["account_id"], p["id"]), self.win.toast("Downloading…")))
+        h.addWidget(b)
+        o = button("", "compass", "ghost", "Open in the in-app browser")
+        o.clicked.connect(lambda: self.win.open_url(p["url"]))
+        h.addWidget(o)
+        return w
+
+    def _fill_chart(self):
+        if not self.selected:
+            return
+        days = int(self.range.value() or 0)
+        since = time.time() - days * 86400 if days else 0
+        rows = self.db.history(self.selected, since)
+        self.chart.set_points([(r["ts"], r["followers"]) for r in rows if r["followers"] is not None])

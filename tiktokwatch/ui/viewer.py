@@ -1,0 +1,434 @@
+"""In-app live viewer: video + Chat / Gifts / Viewers / Guests / Stats tabs."""
+from __future__ import annotations
+
+import html
+import time
+import webbrowser
+
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtGui import QColor
+from PySide6.QtGui import QImage, QPainter, QPainterPath
+from PySide6.QtCore import QRectF
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoSink
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QListWidget,
+                               QListWidgetItem, QSlider, QSplitter, QStackedLayout, QTabWidget, QTableWidget,
+                               QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget)
+
+from ..logic import human_count, human_duration
+from . import icons, theme
+from .widgets import Avatar, Card, EmptyState, Pill, button, flatten, label, set_icon
+
+
+class VideoSurface(QWidget):
+    """Paints frames from a QVideoSink (rounded, aspect-fit) with a status overlay.
+    Unlike QVideoWidget it can be grabbed for screenshots and draws text on top."""
+
+    def __init__(self):
+        super().__init__()
+        self.sink = QVideoSink(self)
+        self.sink.videoFrameChanged.connect(self._frame)
+        self.image = QImage()
+        self.message = "Connecting to the live room…"
+        self.frames = 0
+        self.setMinimumSize(300, 420)
+
+    def _frame(self, f):
+        if not self.isVisible() or not self.window().isVisible():
+            return  # nobody is looking: skip the costly frame conversion
+        img = f.toImage()
+        if not img.isNull():
+            self.image = img
+            self.frames += 1
+            if self.message and self.frames > 2:
+                self.message = ""
+            self.update()
+
+    def set_message(self, text: str):
+        self.message = text
+        self.update()
+
+    def clear(self):
+        self.image = QImage()
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        r = QRectF(self.rect())
+        clip = QPainterPath()
+        clip.addRoundedRect(r, 14, 14)
+        p.setClipPath(clip)
+        p.fillRect(r, QColor("#000000"))
+        if not self.image.isNull():
+            iw, ih = self.image.width(), self.image.height()
+            s = min(r.width() / iw, r.height() / ih)
+            w, h = iw * s, ih * s
+            p.drawImage(QRectF(r.center().x() - w / 2, r.center().y() - h / 2, w, h), self.image)
+        if self.message:
+            p.fillRect(r, QColor(0, 0, 0, 120 if not self.image.isNull() else 0))
+            p.setPen(QColor("#C3C8D4"))
+            f = p.font()
+            f.setPixelSize(13)
+            p.setFont(f)
+            p.drawText(r.adjusted(20, 0, -20, 0), Qt.AlignCenter | Qt.TextWordWrap, self.message)
+
+
+class StatTile(QFrame):
+    def __init__(self, icon: str, caption: str):
+        super().__init__()
+        self.setProperty("card", "flat")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(2)
+        top = QHBoxLayout()
+        ic = QLabel()
+        ic.setPixmap(icons.pixmap(icon, theme.current().muted, 14))
+        top.addWidget(ic)
+        top.addWidget(label(caption, "small"))
+        top.addStretch(1)
+        v.addLayout(top)
+        self.value = label("0", "h2")
+        v.addWidget(self.value)
+
+
+class LiveViewer(QWidget):
+    def __init__(self, win, handle: str):
+        super().__init__()
+        self.win = win
+        self.engine = win.engine
+        self.handle = handle
+        self.stream_url = ""
+        self.started = time.time()
+        self._retry = 0
+        t = theme.current()
+        acc = self.engine.db.account(handle=handle) or {"handle": handle}
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(14)
+        # header
+        hdr = Card(pad=14)
+        hh = QHBoxLayout()
+        hh.setSpacing(12)
+        self.avatar = Avatar(40)
+        self.avatar.set(acc.get("avatar_path"), handle, bool(acc.get("is_live")), acc.get("nickname") or handle)
+        hh.addWidget(self.avatar)
+        tv = QVBoxLayout()
+        tv.setSpacing(1)
+        nm = QHBoxLayout()
+        n = label(flatten(acc.get("nickname") or handle)[:40], "h2")
+        n.setTextFormat(Qt.PlainText)
+        nm.addWidget(n)
+        self.live_pill = Pill("CONNECTING", "neutral", dot=True)
+        nm.addWidget(self.live_pill)
+        self.rec_pill = Pill("", "live", dot=True)
+        nm.addWidget(self.rec_pill)
+        nm.addStretch(1)
+        tv.addLayout(nm)
+        self.title = label(f"@{handle}", "small")
+        self.title.setTextFormat(Qt.PlainText)
+        tv.addWidget(self.title)
+        hh.addLayout(tv, 1)
+        self.viewers_lbl = label("", "h3")
+        hh.addWidget(self.viewers_lbl)
+        self.mute_btn = button("", "volume-x", "ghost", "Mute / unmute")
+        self.mute_btn.clicked.connect(self._toggle_mute)
+        hh.addWidget(self.mute_btn)
+        self.vol = QSlider(Qt.Horizontal)
+        self.vol.setFixedWidth(90)
+        self.vol.setRange(0, 100)
+        self.vol.setValue(int(self.engine.settings.get("live.viewer_volume")))
+        self.vol.valueChanged.connect(self._vol)
+        hh.addWidget(self.vol)
+        self.rec_btn = button("Record", "record", "", "Start or stop recording with ffmpeg")
+        self.rec_btn.clicked.connect(lambda: self.engine.toggle_recording(handle))
+        hh.addWidget(self.rec_btn)
+        ob = button("", "compass", "ghost", "Open this live in the in-app browser")
+        ob.clicked.connect(lambda: self.win.browse(handle, "live"))
+        hh.addWidget(ob)
+        self.close_btn = button("", "x", "ghost", "Disconnect and close viewer")
+        hh.addWidget(self.close_btn)
+        hdr.add(hh)
+        root.addWidget(hdr)
+
+        split = QSplitter(Qt.Horizontal)
+        split.setHandleWidth(14)
+        split.setChildrenCollapsible(False)
+        # video
+        self.video = VideoSurface()
+        split.addWidget(self.video)
+        # tabs
+        self.tabs = QTabWidget()
+        self.chat = QTextBrowser()
+        self.chat.document().setMaximumBlockCount(int(self.engine.settings.get("live.chat_buffer")))
+        self.chat.setOpenLinks(False)
+        self.chat.setStyleSheet("QTextBrowser { padding: 8px; }")
+        self.tabs.addTab(self._wrap(self.chat), icons.icon("message", t.text2, 16), "Chat")
+        self.gifts = QListWidget()
+        self.tabs.addTab(self._wrap(self.gifts), icons.icon("gift", t.text2, 16), "Gifts")
+        self.viewers = QTableWidget(0, 3)
+        self.viewers.setHorizontalHeaderLabels(["#", "Viewer", "Score"])
+        self._table(self.viewers)
+        self.tabs.addTab(self._wrap(self.viewers), icons.icon("crown", t.text2, 16), "Viewers")
+        self.guests = QListWidget()
+        self.guests_empty = EmptyState("users", "No guests", "People who join the host on screen appear here.",
+                                       compact=True)
+        gw = QWidget()
+        gl = QVBoxLayout(gw)
+        gl.addWidget(self.guests)
+        gl.addWidget(self.guests_empty)
+        self.tabs.addTab(gw, icons.icon("users", t.text2, 16), "Guests")
+        self.tabs.addTab(self._stats_tab(), icons.icon("chart", t.text2, 16), "Stats")
+        split.addWidget(self.tabs)
+        split.setSizes([440, 560])
+        self.tabs.setMinimumWidth(480)
+        root.addWidget(split, 1)
+
+        # player
+        self.player = QMediaPlayer(self)
+        self.audio = QAudioOutput(self)
+        self.audio.setVolume(self.vol.value() / 100)
+        self.audio.setMuted(bool(self.engine.settings.get("live.viewer_muted")))
+        self.player.setAudioOutput(self.audio)
+        self.player.setVideoSink(self.video.sink)
+        self.player.errorOccurred.connect(self._player_error)
+        self.player.mediaStatusChanged.connect(self._status)
+        self._update_mute_icon()
+
+        self.engine.live_event.connect(self._on_event)
+        self.engine.recording_changed.connect(self._on_rec)
+        self._on_rec(handle, handle in self.engine.recorders)
+        self.clock = QTimer(self)
+        self.clock.timeout.connect(self._tick)
+        self.clock.start(1000)
+        # attach to existing session or connect
+        s = self.engine.sessions.get(handle)
+        if s and s.connected:
+            self._connected({"room_id": s.room_id, "title": s.title, "stream_url": s.stream_url,
+                             "viewers": s.stats.viewers})
+            for kind, p in list(self.engine.chat_buffers.get(handle, []))[-300:]:
+                self._on_event(handle, kind, p)
+            self._stats(s.stats.as_dict() | {"guests": [g for g in s.guests.values() if not g.get("left")]})
+        elif not s:
+            self.engine.connect_live(handle)
+
+    def _wrap(self, w):
+        c = QWidget()
+        v = QVBoxLayout(c)
+        v.setContentsMargins(0, 8, 0, 0)
+        v.addWidget(w)
+        return c
+
+    def _table(self, t: QTableWidget):
+        t.verticalHeader().hide()
+        t.setShowGrid(False)
+        t.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        t.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        t.verticalHeader().setDefaultSectionSize(38)
+
+    def _stats_tab(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 10, 0, 0)
+        v.setSpacing(12)
+        g = QGridLayout()
+        g.setSpacing(10)
+        self.tiles = {}
+        for i, (k, ic, cap) in enumerate((("viewers", "eye", "Watching now"), ("peak", "trending-up", "Peak viewers"),
+                                          ("total_viewers", "users", "Total viewers"), ("likes", "heart", "Likes"),
+                                          ("diamonds", "sparkles", "Diamonds"), ("gifts", "gift", "Gifts"),
+                                          ("comments", "message", "Comments"), ("follows", "user-plus", "New follows"),
+                                          ("duration", "clock", "Duration"))):
+            tile = StatTile(ic, cap)
+            self.tiles[k] = tile
+            g.addWidget(tile, i // 3, i % 3)
+        v.addLayout(g)
+        v.addWidget(label("Top gifters", "h3"))
+        self.gifters = QTableWidget(0, 3)
+        self.gifters.setHorizontalHeaderLabels(["#", "Gifter", "Diamonds"])
+        self._table(self.gifters)
+        v.addWidget(self.gifters, 1)
+        return w
+
+    # -- player ---------------------------------------------------------------------
+    def _play(self, url: str):
+        if not url:
+            self.video.set_message("No playable stream URL for this room.")
+            return
+        self.stream_url = url
+        self.video.set_message("Buffering…")
+        self.player.setSource(QUrl(url))
+        self.player.play()
+
+    def _status(self, st):
+        if st in (QMediaPlayer.BufferedMedia, QMediaPlayer.LoadedMedia):
+            self.video.set_message("")
+            self._retry = 0
+        elif st == QMediaPlayer.EndOfMedia:
+            self.video.set_message("Stream ended.")
+
+    def _player_error(self, _err, msg):
+        self._retry += 1
+        if self._retry <= 4:
+            self.video.set_message(f"Stream hiccup - retrying ({self._retry}/4)…")
+            QTimer.singleShot(3000 * self._retry, self, self._reload)
+        else:
+            self.video.set_message(f"Can't play this stream: {msg}")
+
+    def _reload(self):
+        s = self.engine.sessions.get(self.handle)
+        url = s.stream_url if s and s.stream_url else self.stream_url
+        self.player.stop()
+        self._play(url)
+
+    def _toggle_mute(self):
+        self.audio.setMuted(not self.audio.isMuted())
+        self._update_mute_icon()
+
+    def _update_mute_icon(self):
+        set_icon(self.mute_btn, "volume-x" if self.audio.isMuted() else "volume")
+
+    def _vol(self, v):
+        self.audio.setVolume(v / 100)
+        if v and self.audio.isMuted():
+            self.audio.setMuted(False)
+            self._update_mute_icon()
+
+    def _tick(self):
+        dur = human_duration(time.time() - self.started)
+        self.tiles["duration"].value.setText(dur)
+
+    # -- events ------------------------------------------------------------------------
+    def _connected(self, p: dict):
+        t = theme.current()
+        self.live_pill.set("LIVE", "live")
+        acc = self.engine.db.account(handle=self.handle) or {}
+        self.started = acc.get("live_since") or time.time()
+        self.avatar.set(acc.get("avatar_path"), self.handle, True, acc.get("nickname") or self.handle)
+        self.title.setText(f"@{self.handle}" + (f"  ·  {flatten(p.get('title'))}" if p.get("title") else ""))
+        self.viewers_lbl.setText(f"{p.get('viewers', 0):,} watching")
+        self._play(p.get("stream_url", ""))
+        self.chat.append(f"<div style='color:{t.muted}'>Connected to room {p.get('room_id')}</div>")
+
+    def _on_rec(self, handle: str, on: bool):
+        if handle != self.handle:
+            return
+        self.rec_pill.set("REC" if on else "", "live")
+        self.rec_btn.setText(" Stop" if on else " Record")
+        set_icon(self.rec_btn, "stop" if on else "record", theme.current().live if on else None)
+
+    def _who(self, u: dict | None) -> str:
+        if not u:
+            return "someone"
+        return html.escape(flatten(u.get("nickname") or u.get("handle") or "someone"))
+
+    def _on_event(self, handle: str, kind: str, p):
+        if handle != self.handle:
+            return
+        t = theme.current()
+        if kind == "connected":
+            self._connected(p)
+        elif kind == "comment":
+            u = p.get("user") or {}
+            spot = u.get("handle", "").lower() in {a["handle"] for a in self.engine.db.accounts()}
+            name_col = t.warning if spot else t.accent2
+            body = html.escape(p.get("text", ""))
+            for em in p.get("emotes") or []:
+                f = self.engine.emote_file(em["id"])
+                if f.exists():
+                    body += f" <img src='{QUrl.fromLocalFile(str(f)).toString()}' height='26'>"
+                else:
+                    self.engine.fetch_emote(em["id"], em["url"])
+                    body += f" <span style='color:{t.muted}'>[sticker]</span>"
+            if not body:
+                body = f"<span style='color:{t.muted}'>[sticker]</span>"
+            self.chat.append(f"<div style='margin:2px 0'><b style='color:{name_col}' title='@{html.escape(u.get('handle',''))}'>"
+                             f"{self._who(u)}</b>&nbsp; {body}</div>")
+        elif kind == "gift":
+            u = p.get("user") or {}
+            it = QListWidgetItem(icons.icon("gift", t.warning, 16),
+                                 f"{flatten(u.get('nickname') or u.get('handle') or 'someone')}  sent  {p['gift']} ×{p['count']}"
+                                 f"   ·  {p['diamonds']} 💎")
+            self.gifts.insertItem(0, it)
+            if self.gifts.count() > 500:
+                self.gifts.takeItem(500)
+            self.chat.append(f"<div style='margin:2px 0;color:{t.warning}'><b>{self._who(u)}</b> sent {html.escape(p['gift'])}"
+                             f" ×{p['count']}</div>")
+        elif kind == "social":
+            self.chat.append(f"<div style='margin:2px 0;color:{t.muted}'>{self._who(p.get('user'))} "
+                             f"{html.escape(p.get('action', ''))}</div>")
+        elif kind == "join":
+            self.chat.append(f"<div style='margin:1px 0;color:{t.muted};font-size:11px'>{self._who(p.get('user'))} joined</div>")
+        elif kind == "stats":
+            self._stats(p)
+        elif kind == "guest_join":
+            gi = p["guest"]
+            if not gi.get("initial"):
+                nm = gi.get("nickname") or (f"Guest #{str(gi.get('id', ''))[-6:]}")
+                self.chat.append(f"<div style='margin:2px 0;color:{t.info}'><b>{html.escape(nm)}</b> joined on screen</div>")
+        elif kind == "guest_named":
+            gi = p["guest"]
+            self.chat.append(f"<div style='margin:2px 0;color:{t.info}'>Guest #{str(gi.get('id', ''))[-6:]} is "
+                             f"<b>{html.escape(gi.get('nickname') or '')}</b> (@{html.escape(gi.get('handle') or '')})</div>")
+        elif kind == "spotted":
+            u = p["user"]
+            self.chat.append(f"<div style='margin:2px 0;color:{t.warning}'>★ Spotted @{html.escape(u.get('handle',''))} "
+                             f"({html.escape(p['kind'])})</div>")
+        elif kind == "status":
+            None if self.stream_url else self.video.set_message(p.get("text", ""))
+            self.live_pill.set(p.get("text", "").upper()[:18], "warning")
+        elif kind in ("ended", "closed"):
+            if kind == "ended" or p.get("ended"):
+                self.live_pill.set("ENDED", "neutral")
+                self.video.set_message("The live has ended.")
+                self.player.stop()
+            else:
+                self.live_pill.set("DISCONNECTED", "neutral")
+        elif kind == "error":
+            self.chat.append(f"<div style='color:{t.danger}'>{html.escape(p.get('message', ''))[:300]}</div>")
+
+    def _stats(self, s: dict):
+        for k, tile in self.tiles.items():
+            if k in s:
+                tile.value.setText(human_count(s[k]) if isinstance(s[k], int) else str(s[k]))
+        self.viewers_lbl.setText(f"{s.get('viewers', 0):,} watching")
+        tv = s.get("top_viewers") or []
+        self.viewers.setRowCount(len(tv))
+        for i, u in enumerate(tv):
+            self.viewers.setItem(i, 0, QTableWidgetItem(str(i + 1)))
+            self.viewers.setItem(i, 1, QTableWidgetItem(f"{flatten(u.get('nickname'))}  (@{u.get('handle')})"))
+            self.viewers.setItem(i, 2, QTableWidgetItem(human_count(u.get("score")) if u.get("score") else ""))
+        tg = s.get("top_gifters") or []
+        self.gifters.setRowCount(len(tg))
+        for i, u in enumerate(tg):
+            self.gifters.setItem(i, 0, QTableWidgetItem(str(i + 1)))
+            self.gifters.setItem(i, 1, QTableWidgetItem(f"{flatten(u.get('nickname') or '')}  (@{u.get('handle', '')})"))
+            self.gifters.setItem(i, 2, QTableWidgetItem(f"{u.get('diamonds', 0):,}"))
+        gs = s.get("guests") or []
+        self.guests.clear()
+        for g in gs:
+            if g.get("resolved"):
+                name = flatten(g.get("nickname") or g.get("handle") or "Guest")
+                if g.get("handle"):
+                    name += f"  (@{g['handle']})"
+            else:
+                name = f"Guest #{str(g.get('id', ''))[-6:]}  · name shows when they chat, like or rank"
+            since = human_duration(time.time() - (g.get("joined") or time.time()))
+            it = QListWidgetItem(icons.icon("user", theme.current().info, 16), f"{name}   ·  on for {since}")
+            it.setToolTip(f"TikTok user ID {g.get('id', '')}")
+            self.guests.addItem(it)
+        self.guests_empty.setVisible(not gs)
+        self.guests.setVisible(bool(gs))
+        self.tabs.setTabText(3, f"Guests ({len(gs)})" if gs else "Guests")
+
+    def shutdown(self):
+        try:
+            self.engine.live_event.disconnect(self._on_event)
+            self.engine.recording_changed.disconnect(self._on_rec)
+        except (RuntimeError, TypeError):
+            pass
+        self.player.stop()
+        self.player.setSource(QUrl())

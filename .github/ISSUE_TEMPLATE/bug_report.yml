@@ -1,0 +1,21 @@
+name: Bug report
+description: Something is not working
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: {label: App version, description: "About page, e.g. 1.0.0"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: What you did and what went wrong}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: What you expected}
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Last 50 lines of Logs\tiktokwatch.log (remove usernames you do not want public)
+      render: text

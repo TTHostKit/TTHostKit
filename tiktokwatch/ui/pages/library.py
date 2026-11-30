@@ -1,0 +1,340 @@
+from __future__ import annotations
+
+import json
+import time
+import webbrowser
+from pathlib import Path
+
+from PySide6.QtCore import QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, QListWidgetItem, QMenu, QSplitter,
+                               QStackedWidget, QStyle, QStyledItemDelegate, QTableWidget, QTableWidgetItem,
+                               QTextBrowser, QVBoxLayout, QWidget, QHeaderView, QAbstractItemView)
+
+from ...logic import human_count
+from .. import icons, theme
+from ..widgets import Card, EmptyState, SearchBox, Segmented, button, flatten, label
+from .base import Page
+
+TW, TH = 168, 300
+
+
+class PostDelegate(QStyledItemDelegate):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._cache: dict[str, QPixmap] = {}
+
+    def sizeHint(self, _o, _i):
+        return QSize(TW + 12, TH + 12)
+
+    def _thumb(self, path: str) -> QPixmap:
+        if path not in self._cache:
+            pm = QPixmap(path) if path and Path(path).exists() else QPixmap()
+            if not pm.isNull():
+                pm = pm.scaled(TW * 2, (TH - 70) * 2, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            self._cache[path] = pm
+        return self._cache[path]
+
+    def paint(self, p: QPainter, opt, idx):
+        t = theme.current()
+        d = idx.data(Qt.UserRole) or {}
+        r = QRectF(opt.rect.adjusted(6, 6, -6, -6))
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        hover = opt.state & QStyle.State_MouseOver
+        sel = opt.state & QStyle.State_Selected
+        p.setPen(QColor(t.accent if sel else (t.border_strong if hover else t.border)))
+        p.setBrush(QColor(t.surface))
+        p.drawRoundedRect(r, 12, 12)
+        img = QRectF(r.left() + 1, r.top() + 1, r.width() - 2, TH - 70)
+        clip = QPainterPath()
+        clip.addRoundedRect(img, 11, 11)
+        p.setClipPath(clip)
+        pm = self._thumb(d.get("thumb_path") or "")
+        if not pm.isNull():
+            src = QRectF((pm.width() - img.width() * 2) / 2, (pm.height() - img.height() * 2) / 2, img.width() * 2, img.height() * 2)
+            p.drawPixmap(img, pm, src)
+        else:
+            p.fillRect(img, QColor(t.surface2))
+            ic = icons.pixmap("image" if d.get("kind") == "photo" else "film", t.muted, 30)
+            p.drawPixmap(int(img.center().x() - 15), int(img.center().y() - 15), ic)
+        p.setClipping(False)
+        # badges
+        f = QFont(opt.font)
+        f.setPixelSize(10)
+        f.setBold(True)
+        p.setFont(f)
+
+        def badge(x, y, text, bg, fg="white"):
+            fm = p.fontMetrics()
+            w = fm.horizontalAdvance(text) + 12
+            br = QRectF(x, y, w, 18)
+            c = QColor(bg)
+            c.setAlpha(225)
+            p.setPen(Qt.NoPen)
+            p.setBrush(c)
+            p.drawRoundedRect(br, 6, 6)
+            p.setPen(QColor(fg))
+            p.drawText(br, Qt.AlignCenter, text)
+            return w
+        x = img.left() + 8
+        if d.get("downloaded"):
+            x += badge(x, img.top() + 8, "SAVED", t.success) + 4
+        elif d.get("error"):
+            x += badge(x, img.top() + 8, "FAILED", t.warning) + 4
+        if d.get("kind") == "photo":
+            badge(x, img.top() + 8, "PHOTO", "#000000")
+        if d.get("duration"):
+            s = int(d["duration"])
+            badge(img.right() - 44, img.bottom() - 26, f"{s // 60}:{s % 60:02d}", "#000000")
+        # text
+        f2 = QFont(opt.font)
+        f2.setPixelSize(12)
+        f2.setBold(True)
+        p.setFont(f2)
+        p.setPen(QColor(t.text))
+        tr = QRectF(r.left() + 10, img.bottom() + 8, r.width() - 20, 34)
+        title = flatten(d.get("title") or "(no caption)")
+        p.drawText(tr, Qt.TextWordWrap | Qt.AlignLeft | Qt.AlignTop,
+                   p.fontMetrics().elidedText(title, Qt.ElideRight, int(tr.width() * 2 - 10)))
+        f3 = QFont(opt.font)
+        f3.setPixelSize(11)
+        p.setFont(f3)
+        p.setPen(QColor(t.muted))
+        when = time.strftime("%d %b %Y", time.localtime(d.get("created_ts") or d.get("seen_ts") or 0))
+        meta = f"@{d.get('handle', '')} · {when}"
+        if d.get("views"):
+            meta += f" · {human_count(d['views'])}"
+        p.drawText(QRectF(r.left() + 10, r.bottom() - 22, r.width() - 20, 16), Qt.AlignLeft | Qt.AlignVCenter,
+                   p.fontMetrics().elidedText(meta, Qt.ElideRight, int(r.width() - 20)))
+        p.restore()
+
+
+def fmt_size(n: int) -> str:
+    for u in ("B", "KB", "MB", "GB"):
+        if n < 1024:
+            return f"{n:.0f} {u}"
+        n /= 1024
+    return f"{n:.1f} TB"
+
+
+class LibraryPage(Page):
+    def __init__(self, win):
+        self.search = SearchBox("Search library")
+        self.folder_btn = button("Open folder", "folder-open")
+        super().__init__(win, "Library", "Posts, recordings and chat logs", [self.search, self.folder_btn],
+                         scroll=False)
+        bar = QHBoxLayout()
+        self.tab = Segmented([("posts", "Posts"), ("recordings", "Recordings"), ("chat", "Chat logs")], "posts")
+        self.tab.changed.connect(self._switch)
+        bar.addWidget(self.tab)
+        bar.addStretch(1)
+        self.acc = QComboBox()
+        self.acc.setMinimumWidth(170)
+        self.acc.currentIndexChanged.connect(lambda _i: self.refresh())
+        bar.addWidget(self.acc)
+        self.show_all = QComboBox()
+        self.show_all.addItem("Saved only", True)
+        self.show_all.addItem("All tracked posts", False)
+        self.show_all.currentIndexChanged.connect(lambda _i: self.refresh())
+        bar.addWidget(self.show_all)
+        self.body.addLayout(bar)
+        self.search.textChanged.connect(lambda _t: self.refresh())
+        self.folder_btn.clicked.connect(self._open_folder)
+
+        self.stack = QStackedWidget()
+        # posts grid
+        pc = Card(pad=8)
+        self.grid = QListWidget()
+        self.grid.setViewMode(QListView.IconMode)
+        self.grid.setResizeMode(QListView.Adjust)
+        self.grid.setMovement(QListView.Static)
+        self.grid.setUniformItemSizes(True)
+        self.grid.setSpacing(4)
+        self.grid.setMouseTracking(True)
+        self.grid.setItemDelegate(PostDelegate(self.grid))
+        self.grid.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        self.grid.itemDoubleClicked.connect(lambda it: self.win.open_post(it.data(Qt.UserRole)))
+        self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.grid.customContextMenuRequested.connect(self._post_menu)
+        pc.add(self.grid, 1)
+        self.posts_empty = EmptyState("film", "No saved posts yet",
+                                      "New posts from watched accounts are downloaded here automatically. "
+                                      "Switch to 'All tracked posts' to see the baseline.")
+        pc.add(self.posts_empty)
+        self.stack.addWidget(pc)
+        # recordings
+        rc = Card(pad=8)
+        self.rec = QTableWidget(0, 4)
+        self.rec.setHorizontalHeaderLabels(["Recording", "Account", "Size", "Date"])
+        self.rec.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.rec.verticalHeader().hide()
+        self.rec.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.rec.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.rec.setShowGrid(False)
+        self.rec.verticalHeader().setDefaultSectionSize(44)
+        self.rec.cellDoubleClicked.connect(lambda r, _c: self.win.open_path(self.rec.item(r, 0).data(Qt.UserRole)))
+        rc.add(self.rec, 1)
+        self.rec_empty = EmptyState("video", "No recordings", "Turn on auto-record in Settings → Live, or press "
+                                    "Record in the live viewer.")
+        rc.add(self.rec_empty)
+        self.stack.addWidget(rc)
+        # chat logs
+        split = QSplitter(Qt.Horizontal)
+        split.setHandleWidth(14)
+        cl = Card(pad=8)
+        self.logs = QListWidget()
+        self.logs.currentItemChanged.connect(self._show_log)
+        cl.add(self.logs, 1)
+        self.logs_empty = EmptyState("message", "No chat logs", "Chat is saved while connected to a live room.", compact=True)
+        cl.add(self.logs_empty)
+        split.addWidget(cl)
+        cv = Card(pad=12)
+        self.chat_view = QTextBrowser()
+        self.chat_view.setOpenExternalLinks(False)
+        cv.add(self.chat_view, 1)
+        split.addWidget(cv)
+        split.setSizes([320, 700])
+        self.stack.addWidget(split)
+        self.body.addWidget(self.stack, 1)
+
+    def _switch(self, key: str):
+        self.stack.setCurrentIndex({"posts": 0, "recordings": 1, "chat": 2}[key])
+        self.show_all.setVisible(key == "posts")
+        self.refresh()
+
+    def _open_folder(self):
+        dp = self.engine.dp
+        self.win.open_path({"posts": dp.downloads, "recordings": dp.recordings, "chat": dp.chatlogs}[self.tab.value()])
+
+    def _post_menu(self, pos):
+        it = self.grid.itemAt(pos)
+        if not it:
+            return
+        d = it.data(Qt.UserRole)
+        t = theme.current()
+        m = QMenu(self)
+        if d.get("file_path") and Path(d["file_path"]).exists():
+            m.addAction(icons.icon("play", t.text2), "Open", lambda: self.win.open_path(d["file_path"]))
+            m.addAction(icons.icon("folder-open", t.text2), "Show in folder", lambda: self.win.reveal(d["file_path"]))
+        else:
+            m.addAction(icons.icon("download", t.text2), "Download now",
+                        lambda: (self.engine.download_post(d["account_id"], d["id"]), self.win.toast("Downloading…")))
+        m.addAction(icons.icon("compass", t.text2), "Open in browser tab", lambda: self.win.open_url(d["url"]))
+        m.exec(self.grid.viewport().mapToGlobal(pos))
+
+    def _accounts_combo(self):
+        accs = self.db.accounts()
+        ids = [None] + [a["id"] for a in accs]
+        if [self.acc.itemData(i) for i in range(self.acc.count())] != ids:
+            cur = self.acc.currentData()
+            self.acc.blockSignals(True)
+            self.acc.clear()
+            self.acc.addItem("All accounts", None)
+            for a in accs:
+                self.acc.addItem(f"@{a['handle']}", a["id"])
+            if cur in ids:
+                self.acc.setCurrentIndex(ids.index(cur))
+            self.acc.blockSignals(False)
+        return {a["id"]: a["handle"] for a in accs}
+
+    def refresh(self):
+        handles = self._accounts_combo()
+        q = self.search.text().strip().lower()
+        aid = self.acc.currentData()
+        key = self.tab.value()
+        if key == "posts":
+            rows = [dict(r) for r in self.db.posts(aid, downloaded_only=bool(self.show_all.currentData()), limit=1000)]
+            if q:
+                rows = [r for r in rows if q in (r.get("title") or "").lower() or q in r["handle"]]
+            sig = [(r["id"], r["downloaded"], r.get("thumb_path")) for r in rows]
+            if sig != getattr(self, "_psig", None):
+                self._psig = sig
+                self.grid.clear()
+                for r in rows:
+                    it = QListWidgetItem()
+                    it.setData(Qt.UserRole, r)
+                    it.setToolTip(flatten(r.get("title") or "")[:300])
+                    self.grid.addItem(it)
+            self.posts_empty.setVisible(not rows)
+            self.grid.setVisible(bool(rows))
+        elif key == "recordings":
+            root = self.engine.dp.recordings
+            files = sorted([f for f in root.rglob("*") if f.suffix.lower() in (".mp4", ".mkv", ".ts", ".flv")],
+                           key=lambda f: f.stat().st_mtime, reverse=True) if root.exists() else []
+            if aid:
+                files = [f for f in files if f.parent.name.lower() == handles.get(aid, "").lower()]
+            if q:
+                files = [f for f in files if q in f.name.lower()]
+            self.rec.setRowCount(len(files))
+            for i, f in enumerate(files):
+                st = f.stat()
+                it = QTableWidgetItem(icons.icon("video", theme.current().text2), f.name)
+                it.setData(Qt.UserRole, str(f))
+                self.rec.setItem(i, 0, it)
+                live = " (recording)" if any(r.ts_path == f for r in self.engine.recorders.values()) else ""
+                self.rec.setItem(i, 1, QTableWidgetItem("@" + f.parent.name + live))
+                self.rec.setItem(i, 2, QTableWidgetItem(fmt_size(st.st_size)))
+                self.rec.setItem(i, 3, QTableWidgetItem(time.strftime("%d %b %Y %H:%M", time.localtime(st.st_mtime))))
+            self.rec_empty.setVisible(not files)
+            self.rec.setVisible(bool(files))
+        else:
+            root = self.engine.dp.chatlogs
+            files = sorted(root.rglob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True) if root.exists() else []
+            if aid:
+                files = [f for f in files if f.parent.name.lower() == handles.get(aid, "").lower()]
+            cur = self.logs.currentItem().data(Qt.UserRole) if self.logs.currentItem() else None
+            self.logs.blockSignals(True)
+            self.logs.clear()
+            for f in files:
+                it = QListWidgetItem(icons.icon("message", theme.current().text2),
+                                     f"@{f.parent.name}  ·  {f.stem.replace('_', ' ')}  ·  {fmt_size(f.stat().st_size)}")
+                it.setData(Qt.UserRole, str(f))
+                self.logs.addItem(it)
+                if str(f) == cur:
+                    self.logs.setCurrentItem(it)
+            self.logs.blockSignals(False)
+            self.logs_empty.setVisible(not files)
+            if files and not self.logs.currentItem():
+                self.logs.setCurrentRow(0)
+
+    def _show_log(self, cur, _prev):
+        if cur is None:
+            return
+        t = theme.current()
+        q = self.search.text().strip().lower()
+        out = []
+        try:
+            lines = Path(cur.data(Qt.UserRole)).read_text(encoding="utf-8", errors="replace").splitlines()[-3000:]
+        except OSError as e:
+            self.chat_view.setPlainText(str(e))
+            return
+        import html
+        for ln in lines:
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            ts = time.strftime("%H:%M:%S", time.localtime(r.get("ts") or 0)) if r.get("ts") else ""
+            u = r.get("user") or {}
+            who = html.escape(u.get("nickname") or u.get("handle") or "")
+            if r["t"] == "comment":
+                txt = r.get("text", "") or ("[sticker]" if r.get("emotes") else "")
+                if q and q not in txt.lower() and q not in who.lower():
+                    continue
+                out.append(f"<div style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
+                           f"<b style='color:{t.accent2}'>{who}</b> {html.escape(txt)}</div>")
+            elif r["t"] == "gift":
+                out.append(f"<div style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
+                           f"<b style='color:{t.warning}'>{who}</b> sent {html.escape(r.get('gift', ''))} ×{r.get('count', 1)}"
+                           f" <span style='color:{t.muted}'>({r.get('diamonds', 0)} diamonds)</span></div>")
+            elif r["t"] == "connect":
+                out.append(f"<div style='margin:8px 0;color:{t.muted}'>— connected to room {r.get('room_id')} · "
+                           f"{html.escape(r.get('title') or '')} —</div>")
+            elif r["t"] == "guests":
+                names = ", ".join(html.escape(g.get("nickname") or g.get("handle") or ("Guest #" + str(g.get("id", ""))[-6:]))
+                                  for g in r.get("guests", []) if not g.get("left"))
+                out.append(f"<div style='margin:3px 0;color:{t.info}'>Guests: {names}</div>")
+        self.chat_view.setHtml("".join(out) or f"<p style='color:{t.muted}'>Empty log</p>")
+        self.chat_view.verticalScrollBar().setValue(self.chat_view.verticalScrollBar().maximum())

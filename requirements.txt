@@ -1,0 +1,10 @@
+PySide6>=6.7
+curl_cffi>=0.7
+TikTokLive>=7.0.1,<8
+yt-dlp
+gallery-dl
+httpx>=0.27
+qrcode>=7.4
+pillow>=10
+Windows-Toasts>=1.1
+pytest>=8

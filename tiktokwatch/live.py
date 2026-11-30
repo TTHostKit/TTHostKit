@@ -1,0 +1,434 @@
+"""A connection to one live room via TikTokLive 7.x (no login).
+
+Event attributes are read directly: `event.to_dict()` crashes on 7.0.1.
+Everything here runs on the engine's asyncio loop; results go out through
+`emit(kind, payload)`, which the engine bridges to Qt signals.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any, Callable
+
+log = logging.getLogger("tiktokwatch.live")
+
+QUALITY_ORDER = ["FULL_HD1", "HD1", "SD1", "SD2"]
+
+
+def g(o: Any, *path: str) -> Any:
+    for k in path:
+        if o is None:
+            return None
+        o = getattr(o, k, None)
+    return o
+
+
+def user_info(u: Any) -> dict | None:
+    if u is None:
+        return None
+    uid = g(u, "id")
+    handle = g(u, "display_id") or g(u, "unique_id") or ""
+    if not uid and not handle:
+        return None
+    av = (g(u, "avatar_thumb", "url_list") or [None])[0] or ""
+    return {"id": str(uid or ""), "handle": str(handle or ""), "nickname": str(g(u, "nickname") or ""),
+            "followers": g(u, "follow_info", "follower_count"), "avatar": av}
+
+
+def find_users(obj: Any, depth: int = 0, out: list | None = None, seen: set | None = None) -> list[dict]:
+    """Walk a betterproto message and collect every embedded User."""
+    out = [] if out is None else out
+    seen = set() if seen is None else seen
+    if obj is None or depth > 6 or id(obj) in seen:
+        return out
+    seen.add(id(obj))
+    if isinstance(obj, (list, tuple)):
+        for x in obj[:50]:
+            find_users(x, depth + 1, out, seen)
+        return out
+    fields = getattr(obj, "__dataclass_fields__", None)
+    if not fields:
+        return out
+    if "display_id" in fields and "nickname" in fields:
+        ui = user_info(obj)
+        if ui:
+            out.append(ui)
+        return out
+    for name in fields:
+        try:
+            v = getattr(obj, name)
+        except Exception:
+            continue
+        if isinstance(v, (str, bytes, int, float, bool)) or v is None:
+            continue
+        find_users(v, depth + 1, out, seen)
+    return out
+
+
+def pick_stream(room_info: dict, quality: str = "best") -> str:
+    su = (room_info or {}).get("stream_url") or {}
+    flv = su.get("flv_pull_url") or {}
+    if quality != "best" and flv.get(quality):
+        return flv[quality]
+    for q in QUALITY_ORDER:
+        if flv.get(q):
+            return flv[q]
+    if flv:
+        return next(iter(flv.values()))
+    hls = su.get("hls_pull_url")
+    return hls or ""
+
+
+class LiveStats:
+    def __init__(self) -> None:
+        self.viewers = 0
+        self.peak = 0
+        self.total_viewers = 0
+        self.likes = 0
+        self.comments = 0
+        self.gifts = 0
+        self.diamonds = 0
+        self.follows = 0
+        self.shares = 0
+        self.joins = 0
+        self.top_viewers: list[dict] = []
+        self.gifters: Counter = Counter()
+        self.gifter_info: dict[str, dict] = {}
+        self.started = time.time()
+
+    def as_dict(self) -> dict:
+        top_g = [dict(self.gifter_info.get(k, {"handle": k}), diamonds=v) for k, v in self.gifters.most_common(20)]
+        return {k: getattr(self, k) for k in ("viewers", "peak", "total_viewers", "likes", "comments", "gifts",
+                                                "diamonds", "follows", "shares", "joins", "started")} | {
+            "top_viewers": self.top_viewers, "top_gifters": top_g}
+
+
+class LiveSession:
+    def __init__(self, handle: str, account_id: int, emit: Callable[[str, dict], None], *,
+                 proxy_kwargs: dict | None = None, quality: str = "best", chatlog: Path | None = None,
+                 log_joins: bool = False, detect_guests: bool = True, spot_ids: set[str] | None = None,
+                 spot_handles: set[str] | None = None, reconnects: int = 5, end_grace: int = 90,
+                 resolver: Callable[[str], dict | None] | None = None):
+        self.resolver = resolver
+        self.handle = handle
+        self.account_id = account_id
+        self.emit = emit
+        self.proxy_kwargs = proxy_kwargs or {}
+        self.quality = quality
+        self.chatlog = chatlog
+        self.log_joins = log_joins
+        self.detect_guests = detect_guests
+        self.spot_ids = spot_ids or set()
+        self.spot_handles = {h.lower() for h in (spot_handles or set())}
+        self.reconnects = reconnects
+        self.end_grace = end_grace
+        self.stats = LiveStats()
+        self.room_info: dict = {}
+        self.room_id = ""
+        self.stream_url = ""
+        self.title = ""
+        self.host_id = ""
+        self.guests: dict[str, dict] = {}
+        self.users_seen: dict[str, dict] = {}
+        self.ended = False
+        self.connected = False
+        self.session_id: int | None = None
+        self._client = None
+        self._task: asyncio.Task | None = None
+        self._stop = asyncio.Event()
+        self._fh = None
+        self._last_stats_emit = 0.0
+        self._layout_seen = False
+
+    # -- lifecycle -------------------------------------------------------------
+    def start(self) -> asyncio.Task:
+        self._task = asyncio.ensure_future(self._run())
+        return self._task
+
+    async def stop(self) -> None:
+        self._stop.set()
+        await self._disconnect()
+        if self._task:
+            try:
+                await asyncio.wait_for(self._task, 10)
+            except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+                pass
+
+    async def _disconnect(self) -> None:
+        c = self._client
+        if c is not None:
+            try:
+                await c.disconnect()
+            except Exception:
+                pass
+
+    async def _run(self) -> None:
+        attempts = 0
+        try:
+            while not self._stop.is_set() and not self.ended:
+                try:
+                    await self._connect_once()
+                    attempts = 0
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    name = type(e).__name__
+                    if "UserOffline" in name or "NotLive" in name:
+                        self.ended = True
+                        break
+                    log.warning("live %s connect error: %s: %s", self.handle, name, e)
+                    self.emit("error", {"message": f"{name}: {e}"})
+                if self._stop.is_set() or self.ended:
+                    break
+                attempts += 1
+                if attempts > self.reconnects:
+                    break
+                # still live? wait a little then try again
+                self.emit("status", {"text": f"Reconnecting ({attempts}/{self.reconnects})"})
+                try:
+                    await asyncio.wait_for(self._stop.wait(), min(5 * attempts, 30))
+                except asyncio.TimeoutError:
+                    pass
+        finally:
+            self.connected = False
+            if self._fh:
+                self._fh.close()
+                self._fh = None
+            self.emit("closed", {"ended": self.ended, "stats": self.stats.as_dict()})
+
+    async def _connect_once(self) -> None:
+        from TikTokLive import TikTokLiveClient
+        from TikTokLive import events as E
+
+        c = TikTokLiveClient(unique_id=self.handle, **self.proxy_kwargs)
+        self._client = c
+
+        @c.on(E.ConnectEvent)
+        async def _on_connect(_e):
+            self.room_info = c.room_info or {}
+            self.room_id = str(c.room_id or "")
+            self.title = self.room_info.get("title") or ""
+            owner = self.room_info.get("owner") or {}
+            self.host_id = str(owner.get("id_str") or owner.get("id") or self.room_info.get("owner_user_id") or "")
+            self.stream_url = pick_stream(self.room_info, self.quality)
+            self.stats.viewers = int(self.room_info.get("user_count") or 0)
+            self.stats.total_viewers = int((self.room_info.get("stats") or {}).get("total_user") or 0)
+            self.connected = True
+            if self.chatlog and self._fh is None:
+                self.chatlog.parent.mkdir(parents=True, exist_ok=True)
+                self._fh = open(self.chatlog, "a", encoding="utf-8")
+            self.emit("connected", {"room_id": self.room_id, "title": self.title, "stream_url": self.stream_url,
+                                    "cover": ((self.room_info.get("cover") or {}).get("url_list") or [""])[0],
+                                    "viewers": self.stats.viewers})
+            self._log({"t": "connect", "room_id": self.room_id, "title": self.title})
+
+        @c.on(E.CommentEvent)
+        async def _on_comment(e):
+            text = getattr(e, "content", None) or getattr(e, "comment", None) or ""
+            emotes = []
+            for em in getattr(e, "emotes", None) or []:
+                eid = str(g(em, "emote", "emote_id") or "")
+                url = (g(em, "emote", "image", "url_list") or [""])[0]
+                if eid and url:
+                    emotes.append({"id": eid, "url": url})
+            u = self._seen(e.user, "comment", text or ("[sticker]" if emotes else ""))
+            self.stats.comments += 1
+            p = {"user": u, "text": text, "emotes": emotes, "ts": time.time()}
+            self._log({"t": "comment", **p})
+            self.emit("comment", p)
+
+        @c.on(E.GiftEvent)
+        async def _on_gift(e):
+            u = self._seen(e.user, "gift", g(e, "gift", "name") or "")
+            name = g(e, "gift", "name") or "gift"
+            diamonds = int(g(e, "gift", "diamond_count") or 0)
+            count = int(getattr(e, "repeat_count", 1) or 1)
+            streaking = bool(getattr(e, "streaking", False))
+            if streaking:
+                return
+            total = diamonds * count
+            self.stats.gifts += count
+            self.stats.diamonds += total
+            if u:
+                key = u["handle"] or u["id"]
+                self.stats.gifters[key] += total
+                self.stats.gifter_info[key] = u
+            icon = (g(e, "gift", "image", "url_list") or [""])[0] if g(e, "gift", "image") else ""
+            p = {"user": u, "gift": name, "count": count, "diamonds": total, "icon": icon, "ts": time.time()}
+            self._log({"t": "gift", **p})
+            self.emit("gift", p)
+            self._emit_stats()
+
+        @c.on(E.LikeEvent)
+        async def _on_like(e):
+            self._seen(e.user, "like", "")
+            total = getattr(e, "total", None)
+            if total:
+                self.stats.likes = max(self.stats.likes, int(total))
+            else:
+                self.stats.likes += int(getattr(e, "count", 1) or 1)
+            self._emit_stats()
+
+        @c.on(E.JoinEvent)
+        async def _on_join(e):
+            u = self._seen(e.user, "join", "")
+            self.stats.joins += 1
+            if self.log_joins:
+                self._log({"t": "join", "user": u, "ts": time.time()})
+                self.emit("join", {"user": u})
+
+        @c.on(E.FollowEvent)
+        async def _on_follow(e):
+            u = self._seen(e.user, "follow", "")
+            self.stats.follows += 1
+            self._log({"t": "follow", "user": u, "ts": time.time()})
+            self.emit("social", {"user": u, "action": "followed the host"})
+
+        @c.on(E.ShareEvent)
+        async def _on_share(e):
+            u = self._seen(e.user, "share", "")
+            self.stats.shares += 1
+            self.emit("social", {"user": u, "action": "shared the live"})
+
+        @c.on(E.RoomUserSeqEvent)
+        async def _on_seq(e):
+            self.stats.viewers = int(getattr(e, "total", 0) or 0)
+            self.stats.peak = max(self.stats.peak, self.stats.viewers)
+            self.stats.total_viewers = max(self.stats.total_viewers, int(getattr(e, "total_user", 0) or 0))
+            top = []
+            for r in (getattr(e, "ranks", None) or [])[:20]:
+                u = self._seen(getattr(r, "user", None), "top_viewer", "")
+                if u:
+                    top.append(dict(u, score=getattr(r, "score", None) or getattr(r, "coin_count", None)))
+            if top:
+                self.stats.top_viewers = top
+            self._emit_stats(force=True)
+
+        fan_ev = getattr(E, "LinkMicFanTicketMethodEvent", None)
+        if fan_ev is not None:
+            @c.on(fan_ev)
+            async def _on_fan(e):
+                if not self.detect_guests:
+                    return
+                lst = g(e, "fan_ticket_room_notice", "user_fan_ticket") or []
+                ids = [str(getattr(x, "user_id", "") or "") for x in lst]
+                if ids:
+                    self._update_guest_ids(ids)
+
+        async def _on_link(e):
+            # some link-mic messages embed full user profiles - use them to name guests
+            for u in find_users(e):
+                if u["id"]:
+                    self.users_seen.setdefault(u["id"], u)
+                    if "user:" + u["id"] in self.guests:
+                        self._resolve_guest(u)
+
+        for name in ("LinkEvent", "LinkLayerEvent", "LinkMicMethodEvent", "LinkMicBattleEvent", "LinkMicArmiesEvent"):
+            ev = getattr(E, name, None)
+            if ev is not None:
+                c.add_listener(ev, _on_link)
+
+        @c.on(E.LiveEndEvent)
+        async def _on_end(_e):
+            self.ended = True
+            self.emit("ended", {})
+            await self._disconnect()
+
+        @c.on(E.DisconnectEvent)
+        async def _on_disc(_e):
+            self.connected = False
+            self.emit("status", {"text": "Disconnected"})
+
+        task = await c.start(fetch_room_info=True)
+        stopper = asyncio.ensure_future(self._stop.wait())
+        await asyncio.wait({task, stopper}, return_when=asyncio.FIRST_COMPLETED)
+        stopper.cancel()
+        if self._stop.is_set():
+            await self._disconnect()
+        try:
+            await asyncio.wait_for(task, 5)
+        except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+            pass
+        try:
+            await c.web.close()
+        except Exception:
+            pass
+
+    # -- helpers -----------------------------------------------------------------
+    def _seen(self, u: Any, kind: str, detail: str) -> dict | None:
+        info = user_info(u)
+        if not info:
+            return None
+        if info["id"]:
+            self.users_seen[info["id"]] = info
+            if "user:" + info["id"] in self.guests:
+                self._resolve_guest(info)
+        hit = (info["id"] and info["id"] in self.spot_ids) or (info["handle"] and info["handle"].lower() in self.spot_handles)
+        if hit and info["handle"].lower() != self.handle.lower():
+            self.emit("spotted", {"user": info, "kind": kind, "detail": detail})
+        return info
+
+    def _lookup(self, uid: str) -> dict | None:
+        if uid in self.users_seen:
+            return self.users_seen[uid]
+        if self.resolver:
+            try:
+                return self.resolver(uid)
+            except Exception:
+                return None
+        return None
+
+    def _update_guest_ids(self, ids: list[str]) -> None:
+        """Guests by real user ID (from the link-mic fan-ticket list, which names everyone on screen)."""
+        current = {i for i in ids if i and i != self.host_id}
+        initial = not self._layout_seen
+        self._layout_seen = True
+        changed = False
+        for gk, gi in self.guests.items():
+            if gi.get("id") not in current and not gi.get("left"):
+                gi["left"] = time.time()
+                changed = True
+                self.emit("guest_left", {"guest": gi})
+        for uid in current:
+            gk = "user:" + uid
+            if gk in self.guests and not self.guests[gk].get("left"):
+                continue
+            known = self._lookup(uid)
+            gi = {"key": gk, "id": uid, "handle": (known or {}).get("handle", ""),
+                  "nickname": (known or {}).get("nickname", ""), "avatar": (known or {}).get("avatar", ""),
+                  "joined": time.time(), "resolved": bool(known), "initial": initial}
+            self.guests[gk] = gi
+            changed = True
+            self.emit("guest_join", {"guest": gi})
+            if uid in self.spot_ids or (gi["handle"] and gi["handle"].lower() in self.spot_handles):
+                self.emit("spotted", {"user": gi, "kind": "guest", "detail": "on screen as a guest"})
+        if changed:
+            self._log({"t": "guests", "guests": list(self.guests.values()), "ts": time.time()})
+            self._emit_stats(force=True)
+
+    def _resolve_guest(self, info: dict) -> None:
+        """A guest we only knew by ID just showed up in chat/likes/ranks: fill in the name."""
+        gi = self.guests.get("user:" + info["id"])
+        if gi and not gi.get("resolved"):
+            gi.update(handle=info["handle"], nickname=info["nickname"], avatar=info.get("avatar", ""), resolved=True)
+            self.emit("guest_named", {"guest": gi})
+            self._log({"t": "guests", "guests": list(self.guests.values()), "ts": time.time()})
+            self._emit_stats(force=True)
+
+    def _emit_stats(self, force: bool = False) -> None:
+        now = time.time()
+        if force or now - self._last_stats_emit > 2:
+            self._last_stats_emit = now
+            self.emit("stats", self.stats.as_dict() | {"guests": [g_ for g_ in self.guests.values() if not g_.get("left")]})
+
+    def _log(self, rec: dict) -> None:
+        if self._fh:
+            try:
+                self._fh.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+                self._fh.flush()
+            except OSError:
+                pass
