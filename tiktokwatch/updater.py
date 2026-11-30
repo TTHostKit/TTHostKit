@@ -29,7 +29,7 @@ REPO = "tthostkit/tthostkit"
 API = f"https://api.github.com/repos/{REPO}"
 CREATE_NO_WINDOW = 0x08000000
 # Paths inside the project that an update may replace.
-MANAGED = ["tiktokwatch", "assets", "scripts", "tests", "docs", ".github", "launch.pyw", "install.ps1", "run.ps1", "get.ps1",
+MANAGED = ["tiktokwatch", "assets", "scripts", "tests", "docs", ".github", "LICENSE", "launch.pyw", "install.ps1", "run.ps1", "get.ps1",
            "requirements.txt", "README.md", "CHANGELOG.md", "pytest.ini"]
 KEEP = {".venv", ".git", "docs/screenshots"}
 

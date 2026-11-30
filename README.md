@@ -9,6 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/tthostkit/tthostkit?label=release)](https://github.com/tthostkit/tthostkit/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 [Install](#install) · [Features](#features) · [Help](docs/README.md) · [Troubleshooting](docs/troubleshooting.md) · [Releases](https://github.com/tthostkit/tthostkit/releases)
 
@@ -95,6 +96,10 @@ git clone https://github.com/tthostkit/tthostkit.git; cd TikTokWatch
 | Settings | Generated from `settings_schema.py` |
 | Self-update | `updater.py` |
 | Help settings page | Regenerated with `scripts/gen_settings_doc.py` |
+
+## License
+
+[MIT](LICENSE) © 2026 KIT
 
 ## Disclaimer
 
