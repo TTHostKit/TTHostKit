@@ -6,16 +6,27 @@
 
 ### by KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
 
-**Never miss a live again. Your lives, gifts and fans in one free Windows app.**
+**Never miss a live again.**<br>
+**Every live, gift, battle and fan — caught, saved and replayable, in one free Windows app.**
 
-[![Release](https://img.shields.io/github/v/release/tthostkit/tthostkit?label=download&color=7C6CFF)](https://github.com/tthostkit/tthostkit/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
-![Free](https://img.shields.io/badge/price-free-2BD48A)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Download](https://img.shields.io/github/v/release/tthostkit/tthostkit?label=download&color=7C6CFF&style=for-the-badge)](https://github.com/tthostkit/tthostkit/releases/latest)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge)
+![Free](https://img.shields.io/badge/price-free-2BD48A?style=for-the-badge)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-[Install](#install-in-one-line) · [What it does](#what-it-does) · [For hosts](#for-hosts-and-editors) · [Help](docs/README.md) · [Share it](#share-it)
+[Install](#install-in-one-line) · [See it](#see-it) · [For hosts](#for-hosts-and-editors) · [How do I…?](docs/faq.md) · [Help](docs/README.md) · [Share it](#share-it)
+
+<img src="docs/images/dark_dashboard.png" width="94%" alt="TikTok Watch dashboard">
 
 </div>
+
+## Why TikTok Watch
+
+1. **You stop missing things.** The moment someone you follow goes live or posts, you know, on your PC and on your phone.
+2. **Nothing disappears.** Lives are recorded, and every comment, gift, battle score and guest is saved with them. Stories and posts are saved before they are gone.
+3. **You can go back to any moment.** Replay a live with its chat, gifts and scores moving in step, or search every saved live for one comment and jump straight to it.
+4. **Hosts get real answers.** Who your gifters are, who is slipping away, what brought followers, and how each live compares with the last.
+5. **It is yours.** Free, no account, no cloud, no tracking. No TikTok login needed. Everything stays on your PC.
 
 ## Install in one line
 
@@ -31,27 +42,93 @@ No TikTok login is needed. Signing in is optional and happens on TikTok's own pa
 
 > TikTok is blocked in some countries. If it is blocked where you are, connect a VPN for the whole PC first.
 
+If you like it, a ⭐ on this page helps other people find it.
+
+## See it
+
+### Live now, or long over: it is all here
+
+Pick anyone you follow. If they are live, watch inside the app with chat, gifts, top gifters, TikTok's ranking, everyone seen, guests and the numbers beside the video. If they are not, every past live is listed, ready to replay. Record with one click, or let the app record every live for you.
+
+<div align="center">
+<img src="docs/images/dark_live_past.png" width="92%" alt="Who is live now, and every past live of an account">
+</div>
+
+### Battle and game scores, as they happen
+
+One against one, team battles in any combination with each host's own points, and a ranked board for multi-guest games. Top supporters sit under each side.
+
+<div align="center">
+<img src="docs/images/battle_bars.png" width="82%" alt="Battle bar for team battles and one against one">
+</div>
+
+### Replay any live, exactly as it was
+
+The recording plays with its chat, gifts, scores and rankings moving in step. Click anywhere on the timeline, or on any comment or gift, to jump to that moment.
+
+<div align="center">
+<img src="docs/images/dark_replay.png" width="92%" alt="Replay a live with its chat and gifts">
+</div>
+
+### Find anything, ever
+
+Search every saved live for a comment, gift, follow, guest or battle. Filter by person, account, kind and date, then replay that exact moment or export the results.
+
+<div align="center">
+<img src="docs/images/dark_search.png" width="92%" alt="Search across every saved live">
+</div>
+
+### Right-click anything. Ctrl+K anywhere.
+
+Every account, person, past live and event has a menu with every way into it. **Ctrl+K** jumps to anything by typing a few letters.
+
+<div align="center">
+<img src="docs/images/dark_jump.png" width="70%" alt="Jump to anything">
+</div>
+
 ## What it does
 
 | | |
 |---|---|
 | 🔴 **Live alerts** | Know the moment someone goes live, on your PC and on your phone. |
-| 🎥 **Watch and record** | Watch inside the app with chat, gifts, top viewers and guests. Record lives automatically. |
+| 🎥 **Watch and record** | Watch inside the app with chat, gifts, top gifters, TikTok's ranking, everyone seen, and guests. Record lives automatically. |
+| ⚔️ **Battle and game scores** | A score bar for battles, including team battles with each host's own points, and a board for multi-guest games. |
+| ⏪ **Replay any live** | Play a recording with its chat, gifts, scores and rankings moving in step. Click any moment to jump there. |
+| 🔎 **Search everything** | Find any comment, gift, follow, guest or battle in any saved live, then replay that exact moment. |
 | 📥 **Never lose a post** | New videos, photos and stories are saved before they disappear. Right-click anything to save a copy. |
 | 👀 **Know your people** | See who shows up, who gifts, who joins on screen, and who you look out for in other lives. |
 | 📈 **Track growth** | Follower charts, name, bio and picture changes, follower and following lists with CSV export. |
 | 🌐 **TikTok inside the app** | A built-in TikTok browser with your accounts one click away. |
-
-<div align="center">
-<img src="docs/images/dark_dashboard.png" width="92%" alt="Dashboard">
-</div>
+| 🧹 **Stays tidy** | See what is stored and clear old data by your own rules, by hand or on a timer. |
 
 ## For hosts and editors
 
 Watch your own account and the app turns every live into answers.
 
+<table>
+<tr>
+<td><img src="docs/images/dark_scorecard.png" alt="Host scorecard"></td>
+<td><img src="docs/images/dark_gifters.png" alt="Gifters board"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Scorecard</b>: how your lives are going, and what changed</sub></td>
+<td align="center"><sub><b>Gifters board</b>: who is rising, who is slipping away</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/dark_gifter_profile.png" alt="Gifter profile"></td>
+<td><img src="docs/images/dark_pastlive_stats.png" alt="A past live's numbers"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Gifter profile</b>: one gifter in depth, over time or in one live</sub></td>
+<td align="center"><sub><b>Past live</b>: every number, battle and game of one live</sub></td>
+</tr>
+</table>
+
 | | |
 |---|---|
+| 🧮 **Scorecard** | How your lives are going: key numbers with recent-against-earlier change, a live-by-live chart, audience loyalty and your battle record. |
+| 👑 **Gifter profile** | One gifter in depth, over time or inside one live: segment, trend, rank, when they give, favourite gifts. |
+| 📋 **Gifters board** | Every gifter with segment and trend; who is rising, who is slipping away, and how many come back. |
 | 💎 **Gift analysis** | Who gives, what they give, when gifts arrive, how much depends on a few people, new versus returning gifters. |
 | ❤️ **Supporter view** | One page per fan: every gift and comment, lives attended, whether they follow, plus your private notes. A **Gone quiet** list flags top supporters who stopped coming. |
 | 🧲 **What brought followers** | Which live or post was followed by new followers, and which by losses. |
@@ -61,6 +138,9 @@ Watch your own account and the app turns every live into answers.
 | 🧭 **Live co-pilot** | A small always-on-top window during your live: unanswered questions, supporters who just came back, first-time chatters and your goal. |
 | 🗓️ **Weekly digest** | A one-page summary every week: growth, best live, top supporters, best time to go live, what to repeat. |
 
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
 <table>
 <tr>
 <td><img src="docs/images/dark_insights_gifts.png" alt="Gift analysis"></td>
@@ -74,25 +154,35 @@ Watch your own account and the app turns every live into answers.
 <td><img src="docs/images/dark_accounts.png" alt="Accounts"></td>
 <td><img src="docs/images/light_accounts_posts.png" alt="Saved posts and stories"></td>
 </tr>
+<tr>
+<td><img src="docs/images/dark_live_past.png" alt="Past lives of an account"></td>
+<td><img src="docs/images/dark_manage_data.png" alt="Manage data"></td>
+</tr>
+<tr>
+<td><img src="docs/images/light_dashboard.png" alt="Dashboard, light theme"></td>
+<td><img src="docs/images/light_insights.png" alt="Insights, light theme"></td>
+</tr>
 </table>
 
 <div align="center">
 <img src="docs/images/copilot.png" width="300" alt="Live co-pilot">
 <img src="docs/images/dark_supporter.png" width="520" alt="Supporter view">
 </div>
+</details>
 
 <sub>Screenshots use made-up demo people.</sub>
 
 ## Made to be easy
 
-1. **Plain-English settings.** Every option says what it does in one line.
-2. **Light and dark themes**, a tray icon that shows what is happening, and a sidebar you can pin or auto-hide.
-3. **Quiet when you want it.** Quiet hours, Do not disturb, and per-person alert choices.
-4. **Yours.** Everything is saved on your PC. No account, no cloud, no tracking.
+1. **Right-click anything.** Every account, person, past live and event has a menu with every way into it. **Ctrl+K** jumps to anything by typing.
+2. **Plain-English settings.** Every option says what it does in one line.
+3. **Light and dark themes**, a tray icon that shows what is happening, and a sidebar you can pin or auto-hide.
+4. **Quiet when you want it.** Quiet hours, Do not disturb, and per-person alert choices.
+5. **Yours.** Everything is saved on your PC. No account, no cloud, no tracking.
 
 ## Share it
 
-Like it? Post about it. Here is a ready-made vertical image for TikTok:
+Like it? Star this page and post about it. Here is a ready-made vertical image for TikTok:
 
 <div align="center">
 <a href="docs/promo/tiktokwatch_promo_vertical.png"><img src="docs/promo/tiktokwatch_promo_vertical.png" width="300" alt="Promo image for TikTok"></a>
@@ -100,23 +190,28 @@ Like it? Post about it. Here is a ready-made vertical image for TikTok:
 
 Download it: [tiktokwatch_promo_vertical.png](docs/promo/tiktokwatch_promo_vertical.png) (1080×1920). Tag **@kit.surii**.
 
+Found a problem or have an idea? [Open an issue](https://github.com/tthostkit/tthostkit/issues).
+
 ## Help
 
 1. [Getting started](docs/getting-started.md)
-2. [User guide](docs/user-guide.md)
-3. [Settings reference](docs/settings.md)
-4. [Updating](docs/updating.md)
-5. [Troubleshooting](docs/troubleshooting.md)
-6. [FAQ](docs/faq.md)
+2. [FAQ: how do I…?](docs/faq.md) — over a hundred tasks, grouped by what you want to do
+3. [User guide](docs/user-guide.md) — every page explained
+4. [Settings reference](docs/settings.md)
+5. [Updating](docs/updating.md)
+6. [Troubleshooting](docs/troubleshooting.md)
+7. [Changelog](CHANGELOG.md) — what is new in each version
 
 ## Good to know
 
-1. **Public accounts only.** Private accounts show profile numbers only.
+1. **Public accounts only.** A private account is reported as private and nothing about it can be read.
 2. **Checks run on a timer**, so an alert can arrive a minute or two after something happens.
 3. **TikTok changes its site from time to time.** The app keeps its tools up to date to cope, but a change can break a feature for a few days.
 4. **Guests are named once they chat, like or rank**, or if they were seen in an earlier live.
 5. **Follower changes are known to within a day** by default, because the follower list is re-read on a schedule.
-6. **A highlight reel needs a recording** of that live.
+6. **A highlight reel needs a recording** of that live. Replay works without one, showing the chat and gifts on their own.
+7. **Numbers cover what the app saw.** Anything before it connected to a live, or while it was disconnected, is missing.
+8. **Your data stays manageable.** About → Manage data shows what is stored and removes old data by your rules, by hand or automatically.
 
 ## For developers
 
@@ -129,8 +224,10 @@ git clone https://github.com/tthostkit/tthostkit.git; cd TikTokWatch
 
 | Part | Where |
 |---|---|
-| Monitoring engine (asyncio on a worker thread, Qt signals to the UI) | `tiktokwatch/engine.py` |
-| Host and editor analytics (pure, unit tested) | `tiktokwatch/hostkit.py`, `tiktokwatch/insights.py` |
+| Monitoring engine (asyncio, one thread per account, Qt signals to the UI) | `tiktokwatch/engine.py` |
+| Host and editor analytics (pure, unit tested) | `tiktokwatch/hostkit.py`, `tiktokwatch/insights.py`, `tiktokwatch/analytics.py`, `tiktokwatch/gifters.py` |
+| Battles, replay, search and clean-up (pure, unit tested) | `tiktokwatch/battle.py`, `tiktokwatch/replay.py`, `tiktokwatch/search.py`, `tiktokwatch/cleanup.py` |
+| One layout shared by the live viewer and Replay | `tiktokwatch/ui/livetabs.py`, `tiktokwatch/ui/viewer.py`, `tiktokwatch/ui/replay.py` |
 | Settings, generated from one schema | `tiktokwatch/settings_schema.py` |
 | Self-update from GitHub releases | `tiktokwatch/updater.py` |
 | Demo data and screenshots | `scripts/demo_seed.py`, `scripts/make_promo.py` |

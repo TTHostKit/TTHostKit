@@ -49,13 +49,20 @@ From then on you're alerted about new posts, lives, name, bio and avatar changes
 | You want to… | Do this |
 |---|---|
 | See who is live | **Live** page, or the tray icon menu **Live now** |
-| Watch a live with chat, gifts and guests | **Live → pick a person**, or **Watch** on a notification |
+| Watch a live with chat, gifts, battle scores and guests | **Live → pick a person**, or **Watch** on a notification |
+| Replay a past live with its chat and gifts | **Live → pick the account → Past lives → click the live** |
 | Scroll someone's TikTok inside the app | **Browse** |
 | Record a live | **Record** in the viewer, or switch on auto-record (Settings → Live, or per account) |
 | Find a downloaded video | **Accounts** → the account → **Posts & stories**, or tray → **Open downloads** |
+| Find anything said or sent in a saved live | **Search** |
+| Look into one gifter | Right-click them anywhere → **Gifter profile** |
+| Jump to any account, person or page | **Ctrl+K** |
+| See what is using disk space and clean it up | **About → Manage data** |
 | Pause everything | Tray → **Pause monitoring** |
-| Silence alerts | Tray → **Do not disturb**, or set quiet hours |
+| Silence alerts | Tray → **Do not disturb**, or the bell at the bottom of the sidebar |
 
-Closing the window keeps the app running in the tray. Quit it from the tray menu.
+Closing the window quits the app. To keep it running in the tray instead, switch on **Settings → General → Close button hides to tray**; then quit it from the tray menu.
 
-Next: [User guide](user-guide.md) · [Settings reference](settings.md) · [Troubleshooting](troubleshooting.md)
+Right-click works almost everywhere: on an account, a person, a past live or an activity entry it lists every way into that thing.
+
+Next: [FAQ: how do I…?](faq.md) · [User guide](user-guide.md) · [Settings reference](settings.md) · [Troubleshooting](troubleshooting.md)

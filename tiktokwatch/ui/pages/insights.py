@@ -38,11 +38,16 @@ class FitTable(QTableWidget):
     than the card, the widest ones give way (their text shortens with …) so no column is hidden."""
 
     stretch_col = 0
+    fixed_cols: dict[int, int] = {}  # column -> width, for columns that hold buttons (their size is not measured)
 
     def fit_columns(self) -> None:
         hh = self.horizontalHeader()
         for i in range(self.columnCount()):
-            hh.setSectionResizeMode(i, QHeaderView.Stretch if i == self.stretch_col else QHeaderView.ResizeToContents)
+            if i in self.fixed_cols:
+                hh.setSectionResizeMode(i, QHeaderView.Fixed)
+                hh.resizeSection(i, self.fixed_cols[i])
+            else:
+                hh.setSectionResizeMode(i, QHeaderView.Stretch if i == self.stretch_col else QHeaderView.ResizeToContents)
         self._squeeze()
 
     def _squeeze(self) -> None:
@@ -51,7 +56,8 @@ class FitTable(QTableWidget):
             over = hh.length() - self.viewport().width()
             if over <= 0 or self.viewport().width() < 50:
                 return
-            cols = [i for i in range(self.columnCount()) if i != self.stretch_col and hh.sectionSize(i) > 48]
+            cols = [i for i in range(self.columnCount())
+                    if i != self.stretch_col and i not in self.fixed_cols and hh.sectionSize(i) > 48]
             if not cols:
                 return
             i = max(cols, key=hh.sectionSize)
@@ -344,6 +350,8 @@ class InsightsPage(Page):
         self.rec_lbl = label("", "small", wrap=True)
         hc.add(self.rec_lbl)
         self.hl = make_table(["Time", "Moment", "Detail", ""], stretch=2, row_h=32)
+        self.hl.fixed_cols = {3: 96}  # room for the Clip button
+        self.hl.fit_columns()
         self.hl.horizontalHeader().setSectionResizeMode(3, QHeaderView.Fixed)
         self.hl.setColumnWidth(3, 96)
         self.hl.setContextMenuPolicy(Qt.CustomContextMenu)

@@ -1,77 +1,197 @@
 # User guide
 
+Every page of TikTok Watch, top to bottom of the sidebar. For task-by-task answers ("how do I…?") see the [FAQ](faq.md).
+
+## Contents
+
+1. [Three habits that work everywhere](#three-habits-that-work-everywhere)
+2. [Dashboard](#dashboard)
+3. [Live](#live)
+4. [Browse](#browse)
+5. [Accounts](#accounts)
+6. [Activity](#activity)
+7. [Insights](#insights)
+8. [Search](#search)
+9. [Settings](#settings)
+10. [Logs and About](#logs-and-about)
+11. [Data management](#data-management)
+12. [Tray icon](#tray-icon)
+13. [Keyboard shortcuts](#keyboard-shortcuts)
+14. [Signing in to TikTok (optional)](#signing-in-to-tiktok-optional)
+15. [What the numbers do and do not cover](#what-the-numbers-do-and-do-not-cover)
+
+## Three habits that work everywhere
+
+1. **Right-click.** Every account, person, past live and activity entry has a menu with every way into it.
+2. **Ctrl+K.** "Jump to…" finds any account, viewer, follower, page or action as you type. It is also at the top of the sidebar.
+3. **Hover.** Every button and setting has a one-line tip.
+
+![Jump to anything](images/dark_jump.png)
+
+Long lists show 100 rows at a time with **Show more** underneath. Pages reflow to fit a small window: rows of buttons wrap and side-by-side panels stack.
+
 ## Dashboard
 ![Dashboard](images/dark_dashboard.png)
 
-This is your overview. The cards at the top count how many accounts you watch, how many are live, and how many new posts and events there have been. Below them are the people live right now with a **Watch** button, a follower-trend chart for any account (24 h, 7 d, 30 d or all time), and the latest activity.
+Your overview.
+
+1. **Four counters:** accounts watched, live right now, new posts in 7 days, events in 24 hours.
+2. **Live now:** everyone who is live, each with a **Watch** button. Right-click a row for the account menu.
+3. **Follower trend:** a chart for one account over 24 hours, 7 days, 30 days or all time.
+4. **Recent activity:** the latest events. Right-click one to replay the moment or open the account.
+5. **Add account** and **Check all** are at the top right.
 
 ## Live
-The left column lists who is live now and the lives you have watched recently. Pick a person to open the **viewer**:
+![Live](images/dark_live.png)
 
-1. **Video**, played in the app, with mute, volume and **Record** controls.
-2. **Chat**, which shows names and stickers. Watched people are highlighted.
-3. **Gifts**, with the sender, gift, count and diamonds.
-4. **Viewers**, the room's top viewers.
-5. **Guests**, the people on screen with the host. TikTok identifies guests by user ID. Their names appear once they chat, like or rank, or if TikTok Watch has seen them in an earlier live.
-6. **Stats**: watching now, peak, total viewers, likes, diamonds, gifts, comments, follows, duration and top gifters.
+Two jobs on one page: watch who is on now, and replay past lives.
+
+### The list on the left
+Every account you watch. **Live now** comes first, with how long they have been on, how many are watching, and a REC mark while recording. **Offline** follows, with when each was last live and how many of their lives are saved. Search at the top right; right-click an account for its menu.
+
+### Watching a live
+Pick a live account. The video plays on the left and the tabs sit on the right. In a narrow window the tabs move under the video.
+
+| Tab | What it shows |
+|---|---|
+| Chat | Comments, gifts, follows and joins as they happen. Click a name for that person's menu. |
+| Gifts | Every gift, newest first. |
+| Top gifters | Everyone who has gifted since the app connected: diamonds, gifts and share. |
+| Ranking | TikTok's own leaderboard for the room. TikTok sends its current top few; the app keeps everyone it has ranked. |
+| People | Everyone seen in the room and what each did. Filter by role or search by name. |
+| Guests | Who is on screen with the host. Names appear once TikTok or the chat reveals them. |
+| Stats | Watching now, peak, total viewers, time live, comments, gifts, diamonds, gifters, follows and likes. |
+
+![Battle bar: a team battle, one against one, four sides, and a finished battle](images/battle_bars.png)
+
+Above the video:
+
+1. **Battle bar.** In a battle: both scores, the split, the time left and each side's top supporters, then the result. In a team battle each team is one side, named by its hosts, with each host's own points underneath. Three or more sides show as a ranked list.
+2. **Game board.** In a multi-guest live: the points of everyone on screen, best first, with the host marked.
+
+Controls in the viewer header: mute and volume, **Record**, **Mark** (Ctrl+M) to flag a moment, the co-pilot, open in Browse, and close.
+
+### Past lives
+![Past lives of an account](images/dark_live_past.png)
+
+Pick any account and choose **Past lives** (it is the only view for an offline account). Each saved live shows when it was, its length, peak viewers, comments, diamonds and whether a recording exists. Click one to open it; right-click for its menu.
+
+![A past live's Stats tab](images/dark_pastlive_stats.png)
+
+A past live has four tabs:
+
+1. **Replay.** The recording with everything else moving in step. See below.
+2. **Stats.** Six key numbers, a minute-by-minute chart, the battles and games of that live, and highlights.
+3. **Gifts.** Top gifters, biggest gifts and gift types for the whole live.
+4. **People.** Everyone seen, the most active chatters, guests and new followers.
+
+Double-click a gift, a guest, a battle or a highlight in those tabs to jump Replay to that moment.
+
+### Replay
+![Replay with the chat moving in step](images/dark_replay.png)
+
+Replay is laid out like the live viewer, with the same seven tabs in the same order. Each tab shows the live as it stood at the moment being played, so Top gifters, Ranking, Guests and Stats change as the recording plays, and the battle bar and game board appear above the video when they were on.
+
+1. **Timeline.** Purple shows recorded stretches. Yellow ticks are the biggest gifts, blue are guest arrivals, red marks a battle starting or ending. Click anywhere to jump.
+2. **Chat tab.** Filter by everything, chat, gifts, or follows, guests and battles. Search by word or person. Click a line to jump there. **Follow the video** keeps the list on the current moment.
+3. **Controls.** Play, back and forward 10 seconds, speed from 0.5× to 4×, volume, and open the file.
+4. **Several recordings** of one live are joined on one timeline. Where there is no recording, the chat and gifts carry on without video.
+5. **No recording at all?** Replay steps through the chat and gifts on their own clock.
+
+![Top gifters at the moment being played](images/dark_replay_gifters.png)
+
+Replay stays quick on very busy lives: one with over 100,000 saved moments opens in under a second.
 
 ## Browse
-A full TikTok browser inside the app, built on Chromium. Your watched accounts sit on the left, showing each person's name and @username. Click one to open their profile, then switch between **Profile** and **Live**. Every TikTok link elsewhere in the app opens here too. Sign-ins made in Browse are kept, but signing in is never required.
+A full TikTok browser inside the app, built on Chromium. Your watched accounts are on the left; click one to open their profile, then switch between profile, videos and live. Click a video to play it in the panel on the right, where you can also save it. The address bar takes any TikTok link.
 
 ## Accounts
 ![Accounts](images/dark_accounts.png)
 
-Each account shows its name, @username, a short bio, followers, following, likes and posts, plus a follower-history chart and recent posts. The buttons do the following:
+The list on the left shows each account with its follower trend and a pill for Live, Issue, Pending or Disabled. Right-click an account for its menu.
 
-1. **Check now** checks the account immediately.
-2. **Browse** opens their TikTok in the app.
-3. **Watch live** appears only while they are live.
-4. **Overrides** gives this account its own intervals, auto-record, download or notification settings.
-5. The **Monitoring** switch pauses this one account.
-6. The bin icon removes the account. Files stay on disk.
+For the selected account:
+
+1. **Header:** name, @username, bio, followers, following, likes and posts.
+2. **Buttons:** **Check now**, **Watch live** (while live), **Browse**, **Overrides**, the **Monitoring** switch and the bin.
+3. **Overview:** follower history and the latest posts.
+4. **Posts & stories:** everything saved. Right-click for Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab and Copy link.
+5. **Recordings:** recorded lives. Double-click to replay one with its chat and gifts.
+6. **Chat logs:** each connected live's saved chat. Select and press Delete to remove; they go to the Recycle Bin.
+7. **Followers** and **Following:** the saved lists, 100 at a time, with search, **Current** and **No longer listed**, **Sync** and **Export CSV**. The list sizes itself to the window.
+
+**Overrides** gives one account its own check times, recording, downloads and alerts.
+
+**Removing an account** asks whether to remove its library too. If you tick the box, its posts, stories, recordings, chat logs, clips and exports go to the Recycle Bin.
 
 ## Activity
-This is the timeline of everything noticed. Filter it by type (Live, Posts, Profile, Guests & audience, System), by account, by period, or by text. Double-click an entry to open it.
+The timeline of everything the app noticed. Filter by type (Live, Posts, Profile, Guests & audience, System), by account, by period, or by text. Double-click an entry to open it. Right-click for **Replay this moment of the live**, the live's gifts and people, the post or file, and sub-menus for the person and the account involved.
 
 ## Insights
 
-For hosts and editors. Everything here is worked out from the chat logs the app saves while it is connected to a live, so watch your own account to get your own numbers.
+For hosts and editors. Everything here is worked out from lives the app was connected to, so watch your own account to get your own numbers. Pick the account at the top right.
 
-1. **Broadcasts.** One report per live: time live, peak viewers, comments, diamonds, an earnings estimate (set the value of a diamond in Settings → Insights & clips), new followers, a minute-by-minute chart, top gifters and the most active chatters.
-2. **Highlights.** Chat spikes, gift bursts, follow bursts and the viewer peak are found for you. Press **Mark** (Ctrl+M) in the live viewer to flag a moment yourself.
-3. **Clips.** If the live was recorded, **Clip** cuts the highlight out with ffmpeg and opens the folder. Right-click a highlight for a frame-accurate clip or audio only. Lead-in and lead-out are in Settings.
-4. **Export.** Broadcast report (HTML), chapter list, marker CSV, DaVinci Resolve marker EDL, chat as `.srt` subtitles (named like the recording so players load it), and chat CSV. Files go to the `Exports` folder in your data folder.
-5. **Supporters.** Everyone who gifted or chatted across all broadcasts, with CSV export.
-6. **Best times.** A week-by-hour heatmap of when your lives did best.
+| Tab | What it answers |
+|---|---|
+| Broadcasts | How did one live go? Report, highlights, clips, Replay, highlight reel and exports. |
+| Scorecard | How are my lives going overall? Takeaways, eight key numbers with change, a live-by-live chart, every live in a table, audience loyalty and the battle record. |
+| Supporters | Who shows up? Everyone who gifted or chatted, with private notes and **Gone quiet**. |
+| Gifters | Who gives, and how is that changing? Every gifter with segment and trend, rising, slipping away, new gifters and who comes back. |
+| Gifts | What do I receive? Totals and value, gift types, sizes, timing, streaks and segments. |
+| Followers | Which live or post brought followers in, and which was followed by losses? |
+| Posts | How fast did each post grow? |
+| Guests | What happened while each guest was on screen? Which hosts share an audience? |
+| Best times | When do my lives do best? A week-by-hour heatmap. |
 
-### Host tools in Insights
+![Scorecard](images/dark_scorecard.png)
 
-1. **Supporters.** Double-click a viewer to see everything about them and keep a private note. The **Gone quiet** card lists top supporters who missed your last few lives (the number is in Settings → Insights & clips).
-2. **Gifts.** The full gift picture: who gives, what they give, when gifts arrive, how much comes from a few people, and new versus returning gifters.
-3. **Followers.** Which live or post brought followers in or was followed by losses. The follower list is re-read on a schedule (once a day by default), so a change is known only to within that time.
-4. **Posts.** How each recent post grew. Views and likes are noted during the normal posts check, so the curves build up from the day you start.
-5. **Guests.** What happened while each guest was on screen, compared with the rest of the same broadcast, and the audience shared between hosts you watch.
-6. **Highlight reel.** On a broadcast, press **Highlight reel** to cut its best moments into one video. The broadcast must have been recorded.
-7. **Weekly digest.** Press **Weekly digest** for this week's summary now. It is also made automatically on the day and time set in Settings → Weekly digest.
-8. **Co-pilot.** Press **Co-pilot** (or the eye button in the live viewer) for a small window that stays on top during your own live. Click a question once you have answered it. Drag it anywhere; it remembers its place.
+![Gifters board](images/dark_gifters.png)
 
-## Signing in to TikTok (optional)
+### Gifter profile
+![Gifter profile](images/dark_gifter_profile.png)
 
-Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TikTok Watch never sees your password. **Sign out** forgets the sign-in on this PC. The switch **Use my sign-in for checks** is off by default, because TikTok may limit accounts used by tools.
+Right-click any gifter and choose **Gifter profile**. One window shows a viewer's giving to one host: segment, trend, diamonds, value, rank and share, lives given in, biggest gift, when in a live they usually give, giving during battles or with a guest on screen, favourite gifts, and a live-by-live table. Switch between **All time**, 90, 30 or 7 days and **One live**; inside one live you get every gift with a jump to that moment.
 
-## Library (inside Accounts)
+### Tools at the top of Insights
+1. **Weekly digest** makes this week's one-page summary now. It is also made on the day and time in Settings → Weekly digest.
+2. **Co-pilot** opens a small always-on-top window for your own live: unanswered questions, returning supporters, first-time chatters and your goal.
 
-Each account carries its own library. Pick the account in **Accounts**, then use the tabs under its profile.
+### On a broadcast
+1. **Replay** plays the recording with chat and gifts.
+2. **Highlight reel** cuts the best moments into one vertical video. The live must have been recorded.
+3. **Clip**, beside each highlight, cuts that moment out with ffmpeg.
+4. **Export** gives the report (HTML), chapter list, marker CSV, DaVinci Resolve EDL, chat subtitles (SRT) and chat CSV.
 
-1. **Posts & stories** shows downloaded videos, photos and stories. Double-click one to play it; right-click for more options.
-2. **Recordings** lists your recorded lives.
-3. **Chat logs** holds every connected live's chat, gifts and guests, saved as JSON lines and readable here.
-4. **Removing an account** asks whether to remove its library too. If you tick the box, its posts, stories, recordings, chat logs, clips and exports go to the Recycle Bin; otherwise the files stay in your data folder.
+## Search
+![Search](images/dark_search.png)
+
+Find any comment, gift, follow, guest or battle in any saved live.
+
+1. Type words: every word must appear in the message, the gift name or the person's name.
+2. Narrow by kind, account, period, person (**From**) and gift size.
+3. The summary line counts results, people, lives and diamonds.
+4. Double-click a result to replay that exact moment. Right-click for the person's menu or **Only this person**.
+5. **Export CSV** saves the results.
 
 ## Settings
 ![Settings](images/dark_settings_notifications.png)
 
-Every timer and switch is here, saved as you change it. See the [settings reference](settings.md).
+Every timer and switch, saved as you change it. Each has a one-line explanation, and the search box at the top finds a setting by name. Sections: General, Monitoring, Live, Guests & audience, Followers & following, Insights & clips, Live co-pilot, Weekly digest, Posts, Notifications, TikTok account, Network, Storage and Updates. See the [settings reference](settings.md).
+
+## Logs and About
+**Logs** shows what the app is doing, with a level filter. **About** has the version, **Check for updates**, **Update download tools**, **Open data folder**, **Manage data**, **Test with TikTok**, the tool versions and every file location.
+
+## Data management
+![Manage data](images/dark_manage_data.png)
+
+About → **Manage data**. It shows what is stored for twelve kinds of data: recordings, saved posts, chat and gifts of lives, clips, exports, activity entries, follower history, post samples, followers no longer listed, remembered viewers, temporary files and logs.
+
+1. Tick a kind and say how old it may get. A size cap is available for recordings.
+2. **Would be removed** previews exactly what the rules select, for all accounts or one.
+3. **Clean up now** runs them. Files go to the Recycle Bin; temporary files, logs and database entries are deleted for good.
+4. **Automatic clean-up** runs your saved rules a few times a day. It is off until you switch it on.
+
+Files being written are never touched.
 
 ## Tray icon
 The icon changes with state:
@@ -86,9 +206,28 @@ The icon changes with state:
 
 Right-click it for **Live now**, **Recent posts**, **Check all now**, **Pause**, **Do not disturb**, **Open downloads**, **Settings** and **Quit**.
 
+By default, closing the window quits the app. To keep it running in the tray, switch on Settings → General → **Close button hides to tray**.
+
 ## Keyboard shortcuts
 | Keys | Action |
 |---|---|
-| `Ctrl+1` … `Ctrl+9` | Switch page |
+| `Ctrl+K` | Jump to any account, viewer, follower, page or action |
+| `Ctrl+1` … `Ctrl+9` | Dashboard, Live, Browse, Accounts, Activity, Insights, Settings, Logs, About |
 | `F5` | Check all accounts now |
-| `Ctrl+W` | Hide to tray |
+| `Ctrl+M` | Mark this moment in a live |
+| `Space`, `Left`, `Right` | In Replay: play or pause, back or forward 10 seconds |
+| `Ctrl+W` | Hide the window |
+| `Esc` | Close a Replay or profile window |
+
+## Signing in to TikTok (optional)
+
+Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TikTok Watch never sees your password. **Sign out** forgets the session. **Use my sign-in for checks** makes downloads and checks use your session; it is off by default.
+
+## What the numbers do and do not cover
+
+1. **Only what the app saw.** Everything comes from lives the app was connected to. Anything before it joined, or while it was disconnected, is missing.
+2. **Earnings are estimates:** diamonds multiplied by the value you set. TikTok's payout is different.
+3. **Silent viewers** cannot be listed by any tool. The app sees people TikTok reports: those who chat, gift, like, follow, share, join or rank.
+4. **Follower lists are partial for big accounts.** TikTok hands out only part of a large list, so nobody is marked "no longer listed" unless nearly the whole list came back.
+5. **Older lives hold less.** Battle scores are saved from 1.4.0; multi-guest points, TikTok's ranking, shares, likes per person and people who only watched from 1.5.0.
+6. **Checks run on a timer,** so an alert can arrive a minute or two after something happens.

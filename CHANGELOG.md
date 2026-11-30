@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1 - 2026-12-01
+
+- **Team battles in any combination.** A battle of teams now shows each team as one side with its total, and each host's own points beside their name, whether it is two against two, three teams, or uneven teams. Before, every host was drawn as a side of their own.
+- **Host names carry over.** A host named in one battle keeps their name in the next, so a side no longer reads "Host" until they chat.
+- **Fix: Clip button.** The Clip column in a past live's highlights was cut off in a narrow window.
+- **How do I…? FAQ.** Over a hundred tasks grouped by what you want to do, from adding an account to reading a gifter's profile.
+- **Documentation brought up to date.** The user guide, getting started and troubleshooting pages cover Replay, Search, the Scorecard, the Gifters board, Gifter profiles, battles and data management, with new screenshots.
+
 ## 1.7.0 - 2026-12-01
 
 - **Live and Replay share one layout.** Both have the same tabs in the same order: Chat, Gifts, Top gifters, Ranking, People, Guests and Stats, with the same tables and the same ten numbers.

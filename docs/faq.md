@@ -1,31 +1,488 @@
-# FAQ
+# FAQ: how do I…?
 
-**Do I need a TikTok account?**
-No. Everything works on public pages without logging in. The Browse page lets you sign in if you want to, but nothing requires it.
+Short answers, grouped by what you are trying to do. Each one says where to click.
 
-**Can it watch private accounts?**
-No. For a private account you get the profile stats only.
+Three things work almost everywhere and are worth learning first:
 
-**How fast are alerts?**
-Lives are checked every 2 minutes by default, profiles every 15 and posts every 20, each with random jitter. You can make them faster in Settings → Monitoring, per account if you like. Very frequent checks across many accounts risk TikTok throttling you.
+1. **Right-click** any account, person, past live or activity entry for every way into it.
+2. **Ctrl+K** jumps to any account, viewer, follower, page or action by typing a few letters.
+3. **Hover** over any button or setting for a plain-English tip.
 
-**Can it see everyone watching a live?**
-No, and nothing outside TikTok can. Audience spotting sees people who comment, gift, like, follow, share or rank as a top viewer. Joins are visible too, if you switch on **Log viewer joins**.
+## Contents
 
-**Why does a guest show a number instead of a name?**
-TikTok sends on-screen guests as user IDs. The app fills in names from people it has seen in the room, and remembers them for future lives.
+1. [Getting set up](#1-getting-set-up)
+2. [Accounts](#2-accounts)
+3. [Alerts](#3-alerts)
+4. [Watching a live](#4-watching-a-live)
+5. [Recording](#5-recording)
+6. [Battles and games](#6-battles-and-games)
+7. [Replaying a past live](#7-replaying-a-past-live)
+8. [People: gifters, viewers and followers](#8-people-gifters-viewers-and-followers)
+9. [Numbers for hosts](#9-numbers-for-hosts)
+10. [Searching](#10-searching)
+11. [Posts and stories](#11-posts-and-stories)
+12. [Clips, reels and exports](#12-clips-reels-and-exports)
+13. [Getting around](#13-getting-around)
+14. [Storage, clean-up and privacy](#14-storage-clean-up-and-privacy)
+15. [Updates](#15-updates)
+16. [When something is wrong](#16-when-something-is-wrong)
+17. [About the app](#17-about-the-app)
 
-**Where are my files?**
-Settings → Storage, or About → Locations. The default is `%LOCALAPPDATA%\TikTokWatch\Data`.
+---
 
-**Does anything leave my PC?**
+## 1. Getting set up
+
+### How do I install it?
+Paste this into PowerShell and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex
+```
+
+It installs the app, puts an icon on the desktop and in the Start menu, and starts it. See [Getting started](getting-started.md).
+
+### Do I need a TikTok account?
+No. Everything works on public pages without logging in. Signing in is optional; see [How do I sign in to TikTok?](#how-do-i-sign-in-to-tiktok)
+
+### How do I make it start with Windows?
+Settings → General → **Start with Windows**. **Start minimised to tray** decides whether the window opens or it starts quietly in the tray.
+
+### How do I keep it running when I close the window?
+Settings → General → **Close button hides to tray**. With this off, closing the window quits the app. To quit from the tray, right-click the tray icon and choose **Quit**.
+
+### How do I switch between dark and light?
+Click the sun or moon at the bottom of the sidebar, or choose Settings → General → **Theme**.
+
+### How do I hide or pin the sidebar?
+Click the pin at the top of the sidebar. Unpinned, it shrinks to icons and slides open when you hover.
+
+### TikTok only works for me through a VPN. Anything to set?
+Connect the VPN and the app uses it. If you use a proxy instead, enter it in Settings → Network → **Proxy**. When TikTok cannot be reached the sidebar says **Offline** and checks wait instead of failing.
+
+### How do I sign in to TikTok?
+1. Go to Settings → **TikTok account** and press **Sign in to TikTok**.
+2. Sign in on TikTok's own page, which opens inside the app. The app never sees or stores your password.
+3. Optional: switch on **Use my sign-in for checks** so downloads and checks use your session.
+
+Sign out again from the same place.
+
+---
+
+## 2. Accounts
+
+### How do I add an account to watch?
+1. Open **Accounts** and press **Add account**.
+2. Paste an @username or a profile link. You can paste several at once.
+
+The first check is silent: existing posts are noted, not announced.
+
+### How do I add someone I see in a list?
+Right-click them anywhere (a gifter, a follower, a guest, a chat name) and choose **Start watching this account**.
+
+### How do I stop watching an account?
+1. To pause it, open the account and switch **Monitoring** off, or right-click it and choose **Pause monitoring**.
+2. To remove it, open the account and press the bin icon. Its saved files go to the Recycle Bin.
+
+### How do I check an account right now?
+Open it and press **Check now**, or right-click it and choose **Check now**. **F5** checks every account.
+
+### How do I give one account its own settings?
+Open the account and press **Overrides**. You can set its own check times, recording, downloads and alerts. Settings marked **per account** on the Settings page are the ones you can override.
+
+### How do I see an account's follower history?
+Open the account. The **Overview** tab has the follower chart; choose 24 hours, 7 days, 30 days or all.
+
+### Why does an account show "Issue"?
+Open it and read the line under the buttons. The usual causes are a wrong username, an account that went private or was removed, or TikTok limiting checks for a while. See [When something is wrong](#16-when-something-is-wrong).
+
+---
+
+## 3. Alerts
+
+### How do I get alerts on my phone?
+1. Install the free **ntfy** app from the Play Store or App Store.
+2. In Settings → **Notifications**, scan the QR code with your phone and tap Subscribe.
+3. Switch on **ntfy push to phone** and press **Send test to phone**.
+
+### How do I choose what I get alerted about?
+Settings → Notifications has a row for each kind of event, with one switch for Windows pop-ups and one for your phone. The events are: went live, live ended, new post, new story, guest joined, a watched account is a guest elsewhere, a watched person spotted in an audience, a keyword said in chat, nickname, bio or avatar changed, follower milestone, recording finished, post downloaded, repeated errors, app update, weekly digest.
+
+### How do I silence alerts for a while?
+Click the bell at the bottom of the sidebar, or right-click the tray icon and choose **Do not disturb**. Checks carry on; only the alerts stop.
+
+### How do I get an alert when a word is said in a live chat?
+Settings → Live → **Chat keywords to alert on**. Enter words separated by commas, for example your name or "collab".
+
+### How do I get an alert when a particular person turns up in someone's live?
+Settings → **Guests & audience** → **Extra people to spot**. Enter their @usernames. People you already watch are spotted automatically. The app sees people who chat, gift, like, follow, share or rank; it cannot see silent viewers by name unless TikTok reports them joining.
+
+### How do I get an alert when someone joins a live as a guest?
+Guests of watched hosts are detected automatically. To be told about every guest, switch on Settings → Guests & audience → **Alert on every guest**.
+
+### How do I change how fast it notices things?
+Settings → **Monitoring**. By default lives are checked every 2 minutes, profiles every 15, posts every 20 and stories every 30. Shorter times across many accounts risk TikTok limiting you.
+
+### I get no pop-ups on Windows. Why?
+Check Windows Settings → System → Notifications → TikTok Watch, and turn off Do Not Disturb or Focus. Then press **Test Windows toast** in Settings → Notifications.
+
+---
+
+## 4. Watching a live
+
+### How do I watch a live?
+1. Open **Live**. People who are live are at the top of the list.
+2. Click one. The video plays on the left with tabs on the right.
+
+A **Watch** button also appears on the Dashboard, in the alert, and in every right-click menu while someone is live.
+
+### What are the tabs beside the video?
+| Tab | What it shows |
+|---|---|
+| Chat | Comments, gifts, follows and joins as they happen |
+| Gifts | Every gift, newest first |
+| Top gifters | Everyone who has gifted since the app connected, with diamonds, gifts and share |
+| Ranking | TikTok's own leaderboard for the room |
+| People | Everyone seen in the room and what each did |
+| Guests | Who is on screen with the host |
+| Stats | Watching now, peak, total viewers, time, comments, gifts, diamonds, gifters, follows, likes |
+
+### Why is Top gifters different from Ranking?
+They measure different things. **Top gifters** is the app's own count of diamonds from gifts it saw after it connected. **Ranking** is TikTok's leaderboard in TikTok's points, which can include giving from before the app joined. TikTok sends only its current top few; the app keeps everyone it has ranked.
+
+### Can I see everyone who is watching?
+No tool can list every silent viewer. The **People** tab lists everyone TikTok reports: people who chat, gift, like, follow, share, join or rank. Filter it by Gifters, Chatters, Followed or shared, Likers, or Only watched.
+
+### How do I look someone up from the chat?
+Click or right-click their name in the chat. The menu offers their profile, their Gifter profile, their comments and gifts, and Start watching.
+
+### How do I mark a moment to come back to?
+Press **Mark** in the viewer, or **Ctrl+M**. Marks show as highlights for that live.
+
+### How do I open their TikTok page?
+Press **Profile**, or the compass button in the viewer. It opens in the app's own browser (the **Browse** page).
+
+### How do I have the viewer open by itself when someone goes live?
+Settings → Live → **Auto-open live viewer**. Use Overrides to do this for one account only.
+
+---
+
+## 5. Recording
+
+### How do I record a live?
+Press **Record** in the viewer. The button shows clearly when recording is on. Press it again to stop.
+
+### How do I record every live automatically?
+Settings → Live → **Auto-record lives**. To record only some accounts, leave this off and switch it on in each account's **Overrides**.
+
+### Where do recordings go?
+`Recordings\<username>` inside your data folder. In the app: open the account → **Recordings**, or About → Locations.
+
+### What do I need for recording?
+ffmpeg. If recording does not start, run `winget install Gyan.FFmpeg`, or set the path in Settings → Live → **ffmpeg**.
+
+### How do I stop recordings filling my disk?
+1. Settings → Live → **Maximum recording length** and **Stop recording below free space**.
+2. [Data management](#how-do-i-free-up-space) can remove recordings older than a number of days, or keep recordings under a size.
+
+### Can I restart the app while it is recording?
+Yes. Quitting from the tray, or restarting after an update, finishes the recording file first. A new file starts when the app reconnects, and Replay joins both on one timeline.
+
+---
+
+## 6. Battles and games
+
+### How do I see the score of a battle?
+Open the live. When the host is in a battle a score bar appears above the video with both scores, the time left and each side's top supporters. It shows the result when the battle ends.
+
+### What about team battles?
+The bar treats each team as one side, named by its hosts, with the team totals and each host's own points underneath. With three or more hosts or teams it becomes a ranked list. TikTok names the hosts when a battle starts, so if you join mid-battle an unnamed host shows as "Host" with the end of their id until the next battle begins.
+
+### What is the board in a multi-guest live?
+When several people are on screen, TikTok gives each of them points. The app shows them as a ranked board above the video: everyone on screen, best first, with the host marked.
+
+### Are scores saved?
+Yes, with the chat, from version 1.4.0 (battles) and 1.5.0 (multi-guest points). Replay shows them at the moment being played, and a past live's **Stats** tab lists its battles and games. Lives saved by older versions have no saved scores.
+
+---
+
+## 7. Replaying a past live
+
+### How do I replay a past live?
+1. Open **Live** and pick the account (offline accounts are listed under the live ones).
+2. Choose **Past lives** and click the live.
+3. The **Replay** tab plays the recording with the chat and gifts moving in step.
+
+You can also double-click a recording in an account's **Recordings**, or right-click any past live and choose **Replay with chat and gifts**.
+
+### What can I do in Replay?
+1. Click any line to jump the video there.
+2. Use the timeline: purple is recorded, yellow ticks are the biggest gifts, blue are guest arrivals, red marks a battle starting or ending.
+3. Use the same tabs as a live. Each shows the live as it stood at the moment being played, so Top gifters and Ranking fill up as the recording plays.
+4. Filter the chat by kind, or search it.
+5. Change speed up to 4×. **Space** plays and pauses; **Left** and **Right** move 10 seconds.
+
+### What if the live was not recorded?
+Replay still works. It steps through the chat and gifts on their own clock, without video.
+
+### Where is the top gifters list for a whole live?
+Open the past live and click the **Gifts** tab beside Replay. **Top gifters** is the first table. In Replay itself, the **Top gifters** tab shows the ranking up to the moment being played.
+
+### How do I jump straight to a gift, a guest or a highlight?
+Double-click it in the past live's **Gifts**, **People** or **Stats** tab. Replay opens at that moment.
+
+### How do I see a past live's numbers?
+The past live's **Stats** tab: time live, peak viewers, comments, diamonds, estimated earnings, new followers, a minute-by-minute chart, battles, games and highlights.
+
+---
+
+## 8. People: gifters, viewers and followers
+
+### How do I learn everything about one gifter?
+Right-click them in any list and choose **Gifter profile**. It shows:
+
+1. their segment (whale, regular, new, lapsed, one-time, occasional) and whether their giving is rising or fading;
+2. diamonds, estimated value, rank and share, lives they gave in, average per live and biggest gift;
+3. when in a live they usually give, and how much during battles or with a guest on screen;
+4. a live-by-live table and their favourite gifts.
+
+Choose **All time**, 90, 30 or 7 days, or **One live** at the top; every number follows.
+
+### How do I see who my biggest supporters are?
+Insights → **Gifters** lists every gifter with segment and trend; filter by segment or search by name. Insights → **Supporters** lists everyone who gifted or chatted.
+
+### How do I see who is giving more, and who is slipping away?
+Insights → Gifters has **Rising**, **Slipping away** and **New gifters** lists, and **Who comes back**: of each live's first-time gifters, how many gave again.
+
+### How do I find supporters who stopped coming?
+Insights → Supporters → **Gone quiet** lists top supporters who missed your recent lives. Set how many in Settings → Insights & clips → **Gone quiet after**.
+
+### How do I keep a private note about a viewer?
+Insights → Supporters → double-click the viewer and type in the note box. Notes stay on your PC.
+
+### How do I see an account's followers and following?
+Open the account and choose **Followers** or **Following**. The list shows 100 at a time with **Show more**, and **Search** reaches the whole list. **No longer listed** shows people who left.
+
+### How do I export followers to a spreadsheet?
+Open the account → Followers (or Following) → **Export CSV**.
+
+### Why does the follower list hold fewer people than the profile says?
+TikTok hands out only part of a big list, and a different part each time. The app keeps everyone it has been given. For that reason nobody is marked "no longer listed" unless nearly the whole list came back.
+
+### How do I open someone's TikTok profile?
+Right-click them and choose **View profile** (inside the app) or **Open profile in web browser**. Double-clicking a follower or a ranked viewer does the same.
+
+### How do I see everything one person said or sent?
+Right-click them and choose **Find their comments and gifts**. Search opens on that person across every saved live.
+
+---
+
+## 9. Numbers for hosts
+
+Everything here is worked out from lives the app was connected to. Watch your own account to get your own numbers.
+
+### How do I see how my lives are going overall?
+Insights → **Scorecard**. It gives the takeaways in plain sentences, eight key numbers with recent-against-earlier change, a live-by-live chart you can switch between nine measures, every live in one table, audience loyalty and your battle record.
+
+### How do I see one live's report?
+Insights → **Broadcasts** → click the live. Or open it from Live → Past lives.
+
+### How do I see what gifts I receive?
+Insights → **Gifts**: totals and value, top gifters, gift types, biggest gifts, gift sizes, when gifts arrive, streaks and gifter segments.
+
+### How do I set what a diamond is worth?
+Settings → Insights & clips → **Value of one diamond** and **Currency symbol**. Earnings shown are estimates.
+
+### How do I see which live or post brought followers?
+Insights → **Followers**. Each gain or loss is credited to the last live or post before it. The follower list is re-read about once a day, so a change is known only to within that time.
+
+### How do I see how a post is doing?
+Insights → **Posts**. Views and likes are sampled over time, so the curves build up from the day you start.
+
+### How do I see which guests help?
+Insights → **Guests** compares each guest's time on screen with the rest of the same live, and shows the audience shared between hosts you watch.
+
+### How do I find my best time to go live?
+Insights → **Best times**: a week-by-hour heatmap. An hour needs at least 10 minutes of live time to count.
+
+### How do I use the co-pilot during my own live?
+Press **Co-pilot** in Insights, or the eye button in the viewer. A small window stays on top showing unanswered questions, returning supporters, first-time chatters and your goal. Click a question once you have answered it. Set your goal in Settings → **Live co-pilot**.
+
+### How do I get the weekly digest?
+Press **Weekly digest** in Insights to make it now. It is also made on the day and time in Settings → **Weekly digest**, and the headline can go to your phone.
+
+---
+
+## 10. Searching
+
+### How do I find a comment, gift or person in any saved live?
+Open **Search**. Type words, then narrow it:
+
+1. by kind: chat, gifts, follows, guests or battles;
+2. by account and by period;
+3. by person (**From**);
+4. by gift size (**gifts of N diamonds or more**).
+
+Double-click a result to replay that exact moment. **Export CSV** saves the results.
+
+### How do I find the biggest gifts across all my lives?
+Search → **Gifts** → set **gifts of 500 diamonds or more** (or any size).
+
+### How do I search what the app noticed, not what was said?
+Open **Activity** and use its filters and search box. Right-click an entry for **Replay this moment of the live**.
+
+### How do I jump to an account or page quickly?
+Press **Ctrl+K** and type. It finds accounts, viewers, followers, pages and actions.
+
+---
+
+## 11. Posts and stories
+
+### How do I save new posts automatically?
+It is on by default: Settings → Posts → **Auto-download new posts** and **Auto-download stories**. Stories vanish after 24 hours, so every story found is saved.
+
+### How do I save posts that existed before I added the account?
+Settings → Posts → **Download existing posts at first check**, before adding the account. For an account already added, right-click any post and choose **Download all not yet saved**.
+
+### How do I save or open one post?
+Right-click it for **Open**, **Save a copy to…**, **Show in folder**, **Download now**, **Open in browser tab** and **Copy link**.
+
+### How do I watch a post inside the app?
+Open **Browse**, pick the account and click a video. It plays in the panel on the right.
+
+### Where are saved posts?
+`Downloads\<username>` in your data folder, or the account's **Posts & stories** tab.
+
+---
+
+## 12. Clips, reels and exports
+
+### How do I cut a clip from a live?
+Insights → Broadcasts → pick the live → press **Clip** beside a highlight. The live must have been recorded. Set the lead-in and lead-out in Settings → Insights & clips.
+
+### How do I make a highlight reel?
+Insights → Broadcasts → pick the live → **Highlight reel**. It cuts the best moments into one vertical video. Set its length and captions in Settings → Insights & clips.
+
+### What can I export from a live?
+Insights → Broadcasts → **Export**: the broadcast report (HTML), a chapter list, highlight markers (CSV), DaVinci Resolve markers (EDL), the chat as subtitles (SRT) and the chat and gifts (CSV).
+
+### Where do exports go?
+The `Exports` folder in your data folder. The app opens the folder when an export finishes.
+
+---
+
+## 13. Getting around
+
+### What does right-click do?
+| Right-click on | You get |
+|---|---|
+| An account | Watch, record, past lives, details, posts, followers, insights, gift analysis, profile, copy username, check now, pause |
+| A person | View profile, open in web browser, copy username, Gifter profile, supporter history, their comments and gifts, start watching |
+| A past live | Replay, numbers, gifts, people, own window, exports, show the recording |
+| An activity entry | Replay that moment, the live's gifts and people, open the post or file, plus the person and the account |
+| A post or recording | Open, save, download, show in folder |
+
+### What are the keyboard shortcuts?
+| Keys | Does |
+|---|---|
+| Ctrl+K | Jump to anything |
+| Ctrl+1 to Ctrl+9 | Dashboard, Live, Browse, Accounts, Activity, Insights, Settings, Logs, About |
+| F5 | Check every account now |
+| Ctrl+M | Mark this moment in a live |
+| Space, Left, Right | In Replay: play or pause, back or forward 10 seconds |
+| Ctrl+W | Hide the window |
+| Esc | Close a Replay or profile window |
+
+### What is in the tray menu?
+Right-click the tray icon for: open the app, who is live, recent posts, check all now, pause monitoring, do not disturb, open downloads, settings and quit.
+
+### A list stops at 100 people. How do I see the rest?
+Press **Show more** under the list for the next 100.
+
+---
+
+## 14. Storage, clean-up and privacy
+
+### Where are my files?
+About → Locations lists every folder. The default data folder is `%LOCALAPPDATA%\TikTokWatch\Data`; change it in Settings → Storage. Settings live in `%APPDATA%\TikTokWatch\settings.json`.
+
+### How do I free up space?
+1. Open About → **Manage data** (or Ctrl+K and type "manage").
+2. Tick a kind of data and say how old it may get. You can also cap the space recordings take.
+3. Read **Would be removed**, then press **Clean up now**.
+
+Files go to the Recycle Bin. Temporary files, logs and database entries are deleted for good. Files being written are never touched.
+
+### How do I clean up automatically?
+In **Manage data**, set the rules, press **Save these rules** and switch on **Automatic clean-up**. It is off until you switch it on, and it removes only what your saved rules say.
+
+### How do I clean up one account only?
+In Manage data, choose the account under **Apply to**.
+
+### How do I delete saved chats?
+Open the account → **Chat logs**, select one or more and press Delete, or use the menu to remove old ones or all of them. They go to the Recycle Bin. Removing a live's chat removes it from Replay, Search and Insights.
+
+### What is saved for each live?
+Every comment, gift, follow and share; likes per person; guest changes; battle and game scores; TikTok's ranking; the viewer count over time; and everyone seen in the room. People joining one by one are not saved unless you switch on Settings → Live → **Log viewer joins**.
+
+### Does anything leave my PC?
 Only these:
 
 1. requests to TikTok;
 2. requests to GitHub for update checks;
-3. notifications you choose to send to ntfy.
+3. alerts you choose to send to ntfy.
 
 There is no telemetry.
 
-**Is this affiliated with TikTok?**
+---
+
+## 15. Updates
+
+### How do I update the app?
+About → **Check for updates**, then **Install update**. Your data and settings are kept. The app can also check by itself: Settings → Updates.
+
+### How do I update the download tools?
+About → **Update download tools**. This fixes most problems that appear after TikTok changes its site.
+
+### How do I see what changed?
+Read the [changelog](../CHANGELOG.md) or the [releases page](https://github.com/tthostkit/tthostkit/releases).
+
+---
+
+## 16. When something is wrong
+
+### How do I check that everything works?
+About → **Test with TikTok**. It checks every account, connects to a live if one is on, and records for a short while. It needs TikTok to be reachable.
+
+### The sidebar says Offline. What do I do?
+TikTok cannot be reached. Connect your VPN or check your proxy. The app retries by itself and carries on when TikTok answers.
+
+### It says TikTok is limiting checks. What does that mean?
+TikTok is answering without data for now, usually because too many requests came from your connection. The app rests those checks, for longer each time, and tries again by itself. Lives, chat and recording usually keep working. Raising the check times in Settings → Monitoring helps.
+
+### A guest shows as a number. Why?
+TikTok sends guests as user ids. The name fills in once they chat, like or rank, and is remembered for later lives.
+
+### Where do I see what the app is doing?
+Open **Logs**. The files are in `Logs` in your data folder.
+
+### How do I reset my settings?
+Close the app, rename `%APPDATA%\TikTokWatch\settings.json` and start the app again. Your data is not touched.
+
+### Where do I report a problem?
+[Open an issue](https://github.com/tthostkit/tthostkit/issues/new/choose) with the version from About, what you did, what happened, and the last lines of the log. Remove any usernames you do not want public. More fixes are in [Troubleshooting](troubleshooting.md).
+
+---
+
+## 17. About the app
+
+### Can it watch private accounts?
+No. A private account is reported as private, and nothing about it can be read.
+
+### Is the money figure exact?
+No. It multiplies diamonds by the value you set, as an estimate. TikTok's payout to a creator is different.
+
+### Do the numbers cover a whole live?
+They cover what the app saw while it was connected. Anything before it joined, or while it was disconnected, is missing.
+
+### Is this affiliated with TikTok?
 No. It is an independent tool. Use it responsibly, and respect creators' rights and privacy.

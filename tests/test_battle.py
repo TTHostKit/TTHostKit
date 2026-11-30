@@ -172,7 +172,7 @@ def team_battle_msg(action="OPEN", status="BATTLE_STARTED", final=None):
     d = {"battleId": "888", "action": action,
          "battleSettings": {"startTimeMs": "1000000000", "duration": 301, "status": status, "battleType": "TEAM_BATTLE"},
          "anchorsInfo": [{"key": k, "value": {"user": {"userId": k, "nickName": n, "displayId": h}}}
-                         for k, n, h in ((A2, "Asha", "asha.demo"), (A1, "Ravi", "ravi.demo"), (B1, "Bina", "bina.demo"), (B2, "Bo", "bo.demo"))]}
+                         for k, n, h in ((A2, "Asha", "asha.demo"), (A1, "Remy", "remy.demo"), (B1, "Bina", "bina.demo"), (B2, "Bo", "bo.demo"))]}
     if final:
         d["teamBattleResult"] = [{"teamId": "2", "teamUser": [{"userId": B1, "score": str(final[2])}, {"userId": B2, "score": str(final[3])}], "totalScore": str(final[2] + final[3])},
                                  {"teamId": "1", "teamUser": [{"userId": A1, "score": str(final[0])}, {"userId": A2, "score": str(final[1])}], "result": 1, "totalScore": str(final[0] + final[1])}]
@@ -181,21 +181,21 @@ def team_battle_msg(action="OPEN", status="BATTLE_STARTED", final=None):
 
 def test_team_battle_two_against_two():
     t0 = 1_000_000.0
-    tr = battle.BattleTracker(host_id=A1, host_handle="ravi.demo", log_every=5)
+    tr = battle.BattleTracker(host_id=A1, host_handle="remy.demo", log_every=5)
     tr.on_battle(team_battle_msg(), t0 + 1)
     st = tr.on_armies(team_armies(16080, 5307, 8107, 21912), t0 + 200)
     assert st["team"] and st["type"] == "TEAM_BATTLE" and len(st["sides"]) == 2      # two teams, not six "sides"
     mine, theirs = st["sides"]
     assert mine["mine"] and mine["score"] == 21387 and theirs["score"] == 30019
-    assert mine["nickname"] == "Ravi & Asha" and theirs["nickname"] == "Bo & Bina"    # each team named by its hosts
-    assert [(m["nickname"], m["score"], m["mine"]) for m in mine["members"]] == [("Ravi", 16080, True), ("Asha", 5307, False)]
+    assert mine["nickname"] == "Remy & Asha" and theirs["nickname"] == "Bo & Bina"    # each team named by its hosts
+    assert [(m["nickname"], m["score"], m["mine"]) for m in mine["members"]] == [("Remy", 16080, True), ("Asha", 5307, False)]
     assert sum(m["score"] for m in theirs["members"]) == theirs["score"]              # members add up to the team
     assert mine["top"][0]["nickname"] == "Fan A"
     # the same scores filed under the OTHER member of each team must give the same board
     st2 = tr.on_armies(team_armies(16080, 5307, 8210, 21912, filed_under=(A2, B1)), t0 + 210)
-    assert len(st2["sides"]) == 2 and st2["sides"][1]["score"] == 30122 and st2["sides"][0]["nickname"] == "Ravi & Asha"
+    assert len(st2["sides"]) == 2 and st2["sides"][1]["score"] == 30122 and st2["sides"][0]["nickname"] == "Remy & Asha"
     rec = tr.record(t0 + 210, force=True)
-    assert rec["team"] and len(rec["sides"]) == 2 and rec["sides"][0]["members"][0]["nickname"] == "Ravi"
+    assert rec["team"] and len(rec["sides"]) == 2 and rec["sides"][0]["members"][0]["nickname"] == "Remy"
     end = tr.on_battle(team_battle_msg("FINISH", "BATTLE_PUNISH_STARTED", final=(16586, 5312, 8210, 21912)), t0 + 302)
     assert end["status"] == "ended" and [s["score"] for s in end["sides"]] == [21898, 30122]
     last = tr.record(t0 + 302)
@@ -214,14 +214,14 @@ def test_other_combinations():
                                            B2: {"hostscore": "70", "anchorIdStr": B2}},
             "battleSettings": {"startTimeMs": "1000000000", "duration": 301, "status": "BATTLE_STARTED"}}
     st = tr.on_armies(free, t0 + 5)
-    assert not st["team"] and [(s["nickname"], s["score"], s["mine"]) for s in st["sides"]] == [("Bina", 90, True), ("Bo", 70, False), ("Ravi", 50, False)]
+    assert not st["team"] and [(s["nickname"], s["score"], s["mine"]) for s in st["sides"]] == [("Bina", 90, True), ("Bo", 70, False), ("Remy", 50, False)]
     # uneven teams: one host against two
     tr2 = battle.BattleTracker(host_id=A1)
     tr2.on_battle(team_battle_msg(), t0)
     uneven = team_armies(100, 0, 40, 30)
     uneven["teamArmies"][0]["teamUser"] = uneven["teamArmies"][0]["teamUser"][:1]
     st = tr2.on_armies(uneven, t0 + 5)
-    assert [(s["nickname"], len(s["members"])) for s in st["sides"]] == [("Ravi", 1), ("Bina & Bo", 2)]
+    assert [(s["nickname"], len(s["members"])) for s in st["sides"]] == [("Remy", 1), ("Bina & Bo", 2)]
     # three teams
     three = team_armies(10, 10, 20, 20)
     three["teamArmies"].append({"teamId": "3", "teamUser": [{"userId": "7000000000000000009", "score": "99"}], "teamTotalScore": "99"})
@@ -231,7 +231,7 @@ def test_other_combinations():
     tr2.name_host({"id": "7000000000000000009", "nickname": "Zed", "handle": "zed.demo"})
     assert tr2.state(t0 + 9)["sides"][1]["nickname"] == "Zed" and tr2.unnamed() == []
     # a line saved by an older version: scores under "1" and "2", four hosts on zero
-    old = [{"id": A1, "nickname": "Ravi", "score": 0, "mine": True}, {"id": "1", "nickname": "", "score": 23728},
+    old = [{"id": A1, "nickname": "Remy", "score": 0, "mine": True}, {"id": "1", "nickname": "", "score": 23728},
            {"id": "2", "nickname": "", "score": 19015}, {"id": B1, "nickname": "Bina", "score": 0}]
     fixed = battle.repair_sides(old)
     assert [(s["nickname"], s["score"]) for s in fixed] == [("Team 1", 23728), ("Team 2", 19015)]
@@ -248,4 +248,4 @@ def test_names_carry_over_to_the_next_battle():
     nxt = team_armies(5, 5, 5, 5)
     nxt["battleId"] = "999"
     st = tr.on_armies(nxt, t0 + 60)                                       # a new battle, no opening message seen
-    assert st["id"] == "999" and st["sides"][0]["nickname"] == "Ravi & Asha" and tr.unnamed() == []
+    assert st["id"] == "999" and st["sides"][0]["nickname"] == "Remy & Asha" and tr.unnamed() == []
