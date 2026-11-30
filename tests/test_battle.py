@@ -122,3 +122,29 @@ def test_scores_in_replay_and_final_standings():
     assert battle.scores_at(ev, t0 + 300) is None           # long after the last update of that game
     fin = battle.final_scores(ev)
     assert [(f["match_id"], f["rows"][0]["score"], f["start"] - t0) for f in fin] == [("a", 50, 10.0), ("b", 3, 400.0)]
+
+
+def test_board_and_ranking_at_a_moment():
+    t0 = 3_000_000.0
+
+    def rec(dt, a, b, status="running", named=True):
+        return {"t": "battle", "ts": t0 + dt, "id": "b1", "status": status, "start": t0, "duration": 300,
+                "sides": [{"id": "h", "nickname": "Host" if named else "", "handle": "", "score": a, "top": [{"nickname": "Fan", "score": 9}], "mine": True},
+                          {"id": "r", "nickname": "Rival" if named else "", "handle": "", "score": b, "top": [], "mine": False}]}
+
+    recs = battle.battle_records([rec(0, 0, 0), {"t": "comment", "ts": t0 + 1}, rec(60, 100, 40, named=False), rec(300, 500, 480, "ended")])
+    ts = [r["ts"] for r in recs]
+    assert battle.board_at(recs, ts, t0 - 5) is None                       # before the battle
+    mid = battle.board_at(recs, ts, t0 + 90)
+    assert mid["status"] == "running" and round(mid["left"]) == 210 and mid["replay"]
+    assert [(s["nickname"], s["score"]) for s in mid["sides"]] == [("Host", 100), ("Rival", 40)]   # names kept from the first line
+    assert mid["sides"][0]["top"][0]["nickname"] == "Fan"
+    end = battle.board_at(recs, ts, t0 + 305)
+    assert end["status"] == "ended" and end["sides"][0]["score"] == 500
+    assert battle.board_at(recs, ts, t0 + 400) is None                     # the result stays up briefly, then goes
+    ranks = [{"t": "rank", "ts": t0 + 10, "top": [{"id": "1", "nickname": "A", "score": 50}, {"id": "2", "nickname": "B", "score": 30}]},
+             {"t": "rank", "ts": t0 + 70, "top": [{"id": "3", "nickname": "C", "score": 90}, {"id": "1", "nickname": "A", "score": 70}]}]
+    rts = [e["ts"] for e in ranks]
+    assert battle.ranking_at(ranks, rts, t0 + 5) == []
+    assert [(r["nickname"], r["score"]) for r in battle.ranking_at(ranks, rts, t0 + 20)] == [("A", 50), ("B", 30)]
+    assert [(r["nickname"], r["score"]) for r in battle.ranking_at(ranks, rts, t0 + 80)] == [("C", 90), ("A", 70), ("B", 30)]

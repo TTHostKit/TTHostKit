@@ -121,6 +121,20 @@ class Scoreboard(QWidget):
             QTimer.singleShot(90_000, self._hide_if_over)  # keep the result on screen for a while
         self.update()
 
+    def show_at(self, st: dict | None) -> None:
+        """Replay: draw the bar as it stood at one moment (no clock of its own); None hides it."""
+        if not st or len(st.get("sides") or []) < 2:
+            if self.isVisible():
+                self.hide()
+            return
+        self._tick.stop()
+        changed = st != self.st
+        self.st = st
+        if not self.isVisible():
+            self.show()
+        if changed:
+            self.update()
+
     def _hide_if_over(self) -> None:
         if self.st and self.st["status"] != "running":
             self.hide()
@@ -170,7 +184,8 @@ class Scoreboard(QWidget):
                    fm.elidedText(f"{name(b)}  {b['score']:,}", Qt.ElideLeft, half))
         running = st["status"] == "running"
         if running:
-            left = max(0, int((st.get("ends") or 0) - time.time())) if st.get("ends") else 0
+            left = (int(st.get("left") or 0) if st.get("replay")  # a replay carries the time left at that moment
+                    else max(0, int((st.get("ends") or 0) - time.time())) if st.get("ends") else 0)
             mid = f"{left // 60}:{left % 60:02d}" if st.get("ends") else "BATTLE"
         else:
             lead = a["score"] - b["score"]
@@ -338,6 +353,7 @@ class LiveViewer(QWidget):
         split.setChildrenCollapsible(False)
         # video
         self.video = VideoSurface()
+        self.video.setMinimumSize(230, 300)
         vbox = QWidget()
         vl = QVBoxLayout(vbox)
         vl.setContentsMargins(0, 0, 0, 0)
@@ -367,32 +383,37 @@ class LiveViewer(QWidget):
         self.chat.anchorClicked.connect(self._chat_click)
         self.chat.setToolTip("Click a name for their profile and more")
         self.chat.setStyleSheet("QTextBrowser { padding: 8px; }")
-        self.tabs.addTab(self._wrap(self.chat), icons.icon("message", t.text2, 16), "Chat")
+        from . import livetabs as lt
         self.gifts = QListWidget()
-        self.tabs.addTab(self._wrap(self.gifts), icons.icon("gift", t.text2, 16), "Gifts")
-        from .pages.insights import make_table
-        self.viewers = make_table(["#", "Viewer", "TikTok points"], stretch=1, row_h=30)
+        gf = QWidget()
+        gfl = QVBoxLayout(gf)
+        gfl.setContentsMargins(0, 8, 0, 0)
+        gfl.setSpacing(6)
+        self.gift_lbl = label("Every gift as it arrives, newest first.", "small")
+        gfl.addWidget(self.gift_lbl)
+        gfl.addWidget(self.gifts, 1)
+
+        tg = QWidget()
+        tgl = QVBoxLayout(tg)
+        tgl.setContentsMargins(0, 8, 0, 0)
+        tgl.setSpacing(6)
+        self.top_lbl = label("Everyone who has gifted since this app connected, biggest first.", "small", wrap=True)
+        tgl.addWidget(self.top_lbl)
+        self.gifters = lt.gifter_table(self.win, self.open_gifter)
+        tgl.addWidget(self.gifters, 1)
+
         rk = QWidget()
         rl = QVBoxLayout(rk)
         rl.setContentsMargins(0, 8, 0, 0)
         rl.setSpacing(6)
-        rl.addWidget(label("TikTok's own leaderboard for this room. TikTok sends only its current top few; everyone it has "
-                           "ranked while this app was connected is kept here, best score first.", "small", wrap=True))
+        rl.addWidget(lt.note(lt.RANK_NOTE))
+        self.viewers = lt.rank_table(self.win, self.open_gifter)
         rl.addWidget(self.viewers, 1)
-        self.tabs.addTab(rk, icons.icon("crown", t.text2, 16), "Ranking")
-        self.tabs.setTabToolTip(self.tabs.count() - 1, "TikTok's own leaderboard for this room, in TikTok's points. It can "
-                                "count giving from before this app connected, so it differs from Top gifters.")
+
         from .pages.scorecards import AudiencePanel
         self.people = AudiencePanel(self)  # everyone seen since the app connected, with what they did
         self.people.max_rows = 18
-        self.tabs.addTab(self._wrap(self.people), icons.icon("users", t.text2, 16), "People")
-        self.tabs.setTabToolTip(self.tabs.count() - 1, "Everyone this app has seen in the room since it connected: "
-                                "gifters, chatters, likers and people who only watched.")
-        self._people_timer = QTimer(self)
-        self._people_timer.setInterval(3000)
-        self._people_timer.timeout.connect(self._refresh_people)
-        self._people_timer.start()
-        self.tabs.currentChanged.connect(lambda _i: self._refresh_people())
+
         self.guests = QListWidget()
         self.guests_empty = EmptyState("users", "No guests", "People who join the host on screen appear here.",
                                        compact=True)
@@ -400,11 +421,30 @@ class LiveViewer(QWidget):
         gl = QVBoxLayout(gw)
         gl.addWidget(self.guests)
         gl.addWidget(self.guests_empty)
-        self._guests_tab = self.tabs.addTab(gw, icons.icon("users", t.text2, 16), "Guests")
-        self.tabs.addTab(self._stats_tab(), icons.icon("chart", t.text2, 16), "Stats")
+
+        pages = {"chat": self._wrap(self.chat), "gifts": gf, "gifters": tg, "ranking": rk,
+                 "people": self._wrap(self.people), "guests": gw, "stats": self._stats_tab()}
+        tips = {"gifters": "Everyone who has gifted since this app connected, with diamonds, gifts and share.",
+                "ranking": "TikTok's own leaderboard for this room, in TikTok's points.",
+                "people": "Everyone this app has seen in the room since it connected: gifters, chatters, likers and "
+                          "people who only watched."}
+        self._tab_keys = []
+        for key, text, icon in lt.TABS:  # the same tabs in the same order as Replay
+            i = self.tabs.addTab(pages[key], icons.icon(icon, t.text2, 16), text)
+            self._tab_keys.append(key)
+            if key in tips:
+                self.tabs.setTabToolTip(i, tips[key])
+        self._guests_tab = self._tab_keys.index("guests")
+        self._people_timer = QTimer(self)
+        self._people_timer.setInterval(2500)
+        self._people_timer.timeout.connect(self._refresh_people)
+        self._people_timer.start()
+        self.tabs.currentChanged.connect(lambda _i: self._refresh_people())
         split.addWidget(self.tabs)
         split.setSizes([440, 560])
-        self.tabs.setMinimumWidth(480)
+        self.split = split
+        self.tabs.setMinimumWidth(330)  # fits beside the video in a narrow pane; the tab bar scrolls if it must
+        self.tabs.setUsesScrollButtons(True)
         root.addWidget(split, 1)
 
         # player
@@ -419,7 +459,7 @@ class LiveViewer(QWidget):
         self._update_mute_icon()
 
         self.engine.live_event.connect(self._on_event)
-        for lst in (self.gifters, self.gifts, self.guests):  # the ranking table gets its menu when it is filled
+        for lst in (self.gifts, self.guests):  # the ranking and gifter tables bring their own menus
             enable_people(lst, self.win, double_click=True)
         sess = self.engine.sessions.get(handle)  # opened in the middle of a battle: show the score at once
         if sess is not None and getattr(sess, "battles", None) is not None:
@@ -460,29 +500,25 @@ class LiveViewer(QWidget):
         t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         t.verticalHeader().setDefaultSectionSize(32)
 
+    def resizeEvent(self, e) -> None:
+        """Video and tabs side by side when there is room; the tabs go under the video in a narrow pane."""
+        super().resizeEvent(e)
+        want = Qt.Horizontal if self.width() >= 640 else Qt.Vertical
+        if self.split.orientation() != want:
+            self.split.setOrientation(want)
+            self.split.setSizes([440, 560] if want == Qt.Horizontal else [380, 420])
+            self.video.setMinimumSize(230, 300 if want == Qt.Horizontal else 200)
+
     def _stats_tab(self):
+        from . import livetabs as lt
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 10, 0, 0)
-        v.setSpacing(12)
-        g = QGridLayout()
-        g.setSpacing(10)
-        self.tiles = {}
-        for i, (k, ic, cap) in enumerate((("viewers", "eye", "Watching now"), ("peak", "trending-up", "Peak viewers"),
-                                          ("total_viewers", "users", "Total viewers"), ("likes", "heart", "Likes"),
-                                          ("diamonds", "sparkles", "Diamonds"), ("gifts", "gift", "Gifts"),
-                                          ("comments", "message", "Comments"), ("follows", "user-plus", "New follows"),
-                                          ("duration", "clock", "Duration"))):
-            tile = StatTile(ic, cap)
-            self.tiles[k] = tile
-            g.addWidget(tile, i // 3, i % 3)
-        v.addLayout(g)
-        v.addWidget(label("Top gifters", "h3"))
-        v.addWidget(label("The first 100 by diamonds since this app connected. Everyone is on the People tab.", "small"))
-        self.gifters = QTableWidget(0, 3)
-        self.gifters.setHorizontalHeaderLabels(["#", "Gifter", "Diamonds"])
-        self._table(self.gifters)
-        v.addWidget(self.gifters, 1)
+        v.setSpacing(10)
+        v.addWidget(label("The live right now. The same numbers appear in Replay for any moment.", "small"))
+        self.grid = lt.StatsGrid(replay=False)
+        v.addWidget(self.grid)
+        v.addStretch(1)
         return w
 
     # -- player ---------------------------------------------------------------------
@@ -539,7 +575,7 @@ class LiveViewer(QWidget):
 
     def _tick(self):
         dur = human_duration(time.time() - self.started)
-        self.tiles["duration"].value.setText(dur)
+        self.grid.set({"time": dur})
         r = self.engine.recorders.get(self.handle)
         if r is not None:
             # live counter on the button and a blinking REC dot: the state can't be missed
@@ -633,21 +669,32 @@ class LiveViewer(QWidget):
         return f"<a href='u:{html.escape(key, quote=True)}' style='color:inherit; text-decoration:none'>{name}</a>"
 
     def _refresh_people(self) -> None:
-        if not self.people.isVisible():
-            return  # only while the People tab is showing
+        """People and Top gifters come straight from the room's running tally, for the tab on show."""
+        key = self._tab_keys[self.tabs.currentIndex()] if self.tabs.count() else ""
+        if key not in ("people", "gifters") or not self.isVisible():
+            return
         sess = self.engine.sessions.get(self.handle)
         if sess is None:
             return
+        from . import livetabs as lt
         from .. import analytics
         rows = []
         for r in sess.stats.people_rows():
             u = r["user"]
             row = {"id": str(u.get("id") or ""), "handle": u.get("handle") or "", "nickname": u.get("nickname") or "",
                    **{k: r[k] for k in analytics.FIELDS}, "first": r["first"], "last": r["last"]}
-            row["role"] = analytics.role_of(row)
-            rows.append(row)
+            if key == "people" or row["diamonds"] > 0:
+                rows.append(row)
         rows.sort(key=lambda r: (-r["diamonds"], -r["comments"], -r["likes"], -r["joins"]))
-        self.people.set_rows(rows, "Since this app connected.")
+        if key == "people":
+            for row in rows:
+                row["role"] = analytics.role_of(row)
+            self.people.set_rows(rows, "Since this app connected.")
+        else:
+            self.gifters.set_rows(lt.gifter_rows(rows))
+            self.top_lbl.setText(f"{len(rows):,} people have gifted {sum(r['diamonds'] for r in rows):,} diamonds since "
+                                 "this app connected.")
+            self.tabs.setTabText(self._tab_keys.index("gifters"), f"Top gifters ({len(rows)})" if rows else "Top gifters")
 
     def open_supporter(self, user: dict) -> None:
         self.win.go("live")
@@ -747,27 +794,19 @@ class LiveViewer(QWidget):
             self._say(f"<div style='color:{t.danger}'>{html.escape(p.get('message', ''))[:300]}</div>")
 
     def _stats(self, s: dict):
-        for k, tile in self.tiles.items():
-            if k in s:
-                tile.value.setText(human_count(s[k]) if isinstance(s[k], int) else str(s[k]))
+        from . import livetabs as lt
+        self.grid.set({k: (human_count(s[k]) if isinstance(s.get(k), int) else str(s.get(k, "–")))
+                       for k in ("viewers", "peak", "total_viewers", "comments", "gifts", "diamonds", "follows", "likes")
+                       if k in s})
+        if "gifters_n" in s:
+            self.grid.set({"gifters": f"{s['gifters_n']:,}"})
         self.viewers_lbl.setText(f"{s.get('viewers', 0):,} watching")
         tv = s.get("top_viewers") or []
         sig = tuple((u.get("id"), u.get("score")) for u in tv)
         if sig != getattr(self, "_rank_sig", None):  # only when the ranking moved: no needless redraws
             self._rank_sig = sig
-            from .pages.insights import fill
-            bar = self.viewers.verticalScrollBar().value()
-            fill(self.viewers, [[i + 1, f"{flatten(u.get('nickname'))}  (@{u.get('handle')})",
-                                 f"{int(u.get('score') or 0):,}" if u.get("score") else ""] for i, u in enumerate(tv)],
-                 fit=False, people=tv, page=self, person_col=1, _keep=True)
-            self.viewers.verticalScrollBar().setValue(bar)
-            self.tabs.setTabText(self.tabs.indexOf(self.viewers.parentWidget()), f"Ranking ({len(tv)})" if tv else "Ranking")
-        tg = s.get("top_gifters") or []
-        self.gifters.setRowCount(len(tg))
-        for i, u in enumerate(tg):
-            self.gifters.setItem(i, 0, tag(QTableWidgetItem(str(i + 1)), u))
-            self.gifters.setItem(i, 1, QTableWidgetItem(f"{flatten(u.get('nickname') or '')}  (@{u.get('handle', '')})"))
-            self.gifters.setItem(i, 2, QTableWidgetItem(f"{u.get('diamonds', 0):,}"))
+            self.viewers.set_rows(lt.rank_rows(tv))
+            self.tabs.setTabText(self._tab_keys.index("ranking"), f"Ranking ({len(tv)})" if tv else "Ranking")
         gs = s.get("guests") or []
         self.guests.clear()
         for g in gs:

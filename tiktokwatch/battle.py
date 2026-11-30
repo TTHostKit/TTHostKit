@@ -337,3 +337,56 @@ def final_scores(events: list[dict]) -> list[dict]:
     for r in out:
         r.pop("_total", None)
     return out
+
+
+def battle_records(events: list[dict]) -> list[dict]:
+    """The saved battle lines of a live, in time order (for board_at)."""
+    return sorted((e for e in events if e.get("t") == "battle" and e.get("id")), key=lambda e: e["ts"])
+
+
+def board_at(records: list[dict], ts_list: list[float], ts: float) -> dict | None:
+    """The battle bar as it stood at `ts`, in the same shape the live viewer draws:
+    {status, sides: [{nickname, handle, score, top, mine}], ends, left, replay: True}.
+    None when no battle was on (or it ended more than 20 seconds earlier)."""
+    import bisect
+    i = bisect.bisect_right(ts_list, ts) - 1
+    if i < 0:
+        return None
+    r = records[i]
+    start, dur = r.get("start") or r["ts"], r.get("duration") or 0
+    ends = start + dur if dur else 0.0
+    ended = r.get("status") == "ended" or (ends and ts > ends)
+    if ended and ts - max(r["ts"], ends or r["ts"]) > 20:
+        return None  # the result stays up for a moment, then the bar goes
+    if not ended and ends == 0.0 and ts - r["ts"] > 120:
+        return None
+    sides = [dict(s) for s in (r.get("sides") or []) if isinstance(s, dict)]
+    if len(sides) < 2:
+        return None
+    # names learnt in an earlier line of the same battle
+    for j in range(i - 1, max(-1, i - 40), -1):
+        if records[j]["id"] != r["id"]:
+            break
+        known = {s.get("id"): s for s in records[j].get("sides") or []}
+        for s in sides:
+            old = known.get(s.get("id")) or {}
+            s["nickname"] = s.get("nickname") or old.get("nickname", "")
+            s["handle"] = s.get("handle") or old.get("handle", "")
+    sides.sort(key=lambda s: (not s.get("mine"), -(s.get("score") or 0)))
+    return {"id": r["id"], "status": "ended" if ended else "running", "sides": sides, "ends": ends,
+            "left": max(0.0, ends - ts) if ends and not ended else 0.0, "replay": True}
+
+
+def ranking_at(rank_events: list[dict], ts_list: list[float], ts: float) -> list[dict]:
+    """Everyone TikTok had ranked up to `ts`, best score first: the same growing list the live viewer keeps."""
+    import bisect
+    best: dict[str, dict] = {}
+    for e in rank_events[:bisect.bisect_right(ts_list, ts)]:
+        for x in e.get("top") or []:
+            k = str(x.get("id") or x.get("handle") or "")
+            if not k:
+                continue
+            sc = _int(x.get("score"))
+            if k not in best or sc >= _int(best[k].get("score")):
+                best[k] = dict(x, score=sc)
+    return sorted(best.values(), key=lambda r: -_int(r.get("score")))

@@ -228,6 +228,13 @@ class ReplayPanel(QWidget):
         self._stat_ts = [e["ts"] for e in st]
         self._stat_viewers = [int(e.get("viewers") or 0) for e in st]
         self._stat_likes = [int(e.get("likes") or 0) for e in st]
+        self._stat_total = [int(e.get("total_viewers") or 0) for e in st]
+        from ..battle import battle_records
+        self._battle_recs = battle_records(events)
+        self._battle_ts = [r["ts"] for r in self._battle_recs]
+        self._rank_ev = sorted((e for e in events if e.get("t") == "rank"), key=lambda e: e["ts"])
+        self._rank_ts = [e["ts"] for e in self._rank_ev]
+        self._rank_shown = -1
         self._stat_peak, hi = [], 0
         for v in self._stat_viewers:
             hi = max(hi, v)
@@ -318,7 +325,10 @@ class ReplayPanel(QWidget):
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
         lv.setSpacing(8)
-        from .viewer import MatchBoard
+        from .viewer import MatchBoard, Scoreboard
+        self.battle_bar = Scoreboard()  # the battle score at the moment being played, as in the live viewer
+        self.battle_bar.hide()
+        lv.addWidget(self.battle_bar)
         self.board = MatchBoard()  # the on-screen standings of a multi-guest game, as in the live viewer
         self.board.hide()
         lv.addWidget(self.board)
@@ -400,12 +410,17 @@ class ReplayPanel(QWidget):
         cv.addWidget(self.list, 1)
         self.empty = label("", "muted", wrap=True)
         cv.addWidget(self.empty)
-        self.rtabs.addTab(chat, icons.icon("message", t.text2, 16), "Chat")
+        from . import livetabs as lt
+        from .people import enable_people
 
-        gifts = QWidget()
-        gv = QVBoxLayout(gifts)
-        gv.setContentsMargins(0, 8, 0, 0)
-        gv.setSpacing(6)
+        def box() -> tuple[QWidget, QVBoxLayout]:
+            w = QWidget()
+            lay = QVBoxLayout(w)
+            lay.setContentsMargins(0, 8, 0, 0)
+            lay.setSpacing(6)
+            return w, lay
+
+        gifts, gv = box()
         self.gift_lbl = label("", "small")
         gv.addWidget(self.gift_lbl)
         self.feed = FeedModel(self)
@@ -417,77 +432,41 @@ class ReplayPanel(QWidget):
         self.gift_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.gift_list.customContextMenuRequested.connect(self._gift_menu)
         gv.addWidget(self.gift_list, 1)
-        self.rtabs.addTab(gifts, icons.icon("gift", t.text2, 16), "Gifts")
 
-        top = QWidget()
-        tv2 = QVBoxLayout(top)
-        tv2.setContentsMargins(0, 8, 0, 0)
-        tv2.setSpacing(6)
+        top, tv2 = box()
         self.top_lbl = label("", "small", wrap=True)
         tv2.addWidget(self.top_lbl)
-        # This table changes all the time while a recording plays, so it is built to be cheap: fixed
-        # column widths (nothing to measure) and only the cells that changed are rewritten.
-        self.top_table = QTableWidget(0, 5)
-        self.top_table.setHorizontalHeaderLabels(["#", "Gifter", "Diamonds", "Gifts", "Share"])
-        self.top_table.verticalHeader().hide()
-        self.top_table.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
-        self.top_table.verticalHeader().setDefaultSectionSize(30)
-        self.top_table.setShowGrid(False)
-        self.top_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.top_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.top_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.top_table.setTextElideMode(Qt.ElideRight)
-        hh = self.top_table.horizontalHeader()
-        hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        for col, wd in ((0, 44), (2, 96), (3, 64), (4, 64)):
-            hh.setSectionResizeMode(col, QHeaderView.Fixed)
-            hh.resizeSection(col, wd)
-        hh.setSectionResizeMode(1, QHeaderView.Stretch)
-        self.top_table.setToolTip("Who has given most up to the moment being played. Right-click for their Gifter profile.")
-        from .people import enable_people as _people_menu
-        _people_menu(self.top_table, self.win, gifter=self.open_gifter)
-        tv2.addWidget(self.top_table, 1)
-        self._top_n = 100
-        self.top_more = button("Show 100 more", "chevron-right", "ghost", "Show the next 100 gifters")
-        self.top_more.clicked.connect(self._top_show_more)
-        tv2.addWidget(self.top_more, 0, Qt.AlignLeft)
-        self.rtabs.addTab(top, icons.icon("crown", t.text2, 16), "Top gifters")
+        self.top = lt.gifter_table(self.win, self.open_gifter)
+        tv2.addWidget(self.top, 1)
 
-        self.people_host = QWidget()
-        pv = QVBoxLayout(self.people_host)
-        pv.setContentsMargins(0, 8, 0, 0)
-        self.rtabs.addTab(self.people_host, icons.icon("users", t.text2, 16), "People")
+        rank, rv = box()
+        self.rank_lbl = lt.note(lt.RANK_NOTE)
+        rv.addWidget(self.rank_lbl)
+        self.rank = lt.rank_table(self.win, self.open_gifter)
+        rv.addWidget(self.rank, 1)
 
-        guests = QWidget()
-        uv = QVBoxLayout(guests)
-        uv.setContentsMargins(0, 8, 0, 0)
-        uv.setSpacing(6)
+        self.people_host, _pv = box()
+
+        guests, uv = box()
         self.guest_lbl = label("", "small", wrap=True)
         uv.addWidget(self.guest_lbl)
         self.guest_list = QListWidget()
-        from .people import enable_people
         enable_people(self.guest_list, self.win, double_click=True)
         uv.addWidget(self.guest_list, 1)
-        self._guests_tab = self.rtabs.addTab(guests, icons.icon("users", t.text2, 16), "Guests")
 
-        stats = QWidget()
-        sv = QVBoxLayout(stats)
-        sv.setContentsMargins(0, 10, 0, 0)
+        stats, sv = box()
         sv.setSpacing(10)
         sv.addWidget(label("The live as it stood at the moment being played.", "small"))
-        tiles = TileLayout(min_width=140, spacing=10, max_cols=3)
-        self.tiles: dict[str, StatCard] = {}
-        for k, icon, cap, tone in (("viewers", "eye", "Watching then", "info"), ("peak", "trending-up", "Peak so far", "info"),
-                                   ("time", "clock", "Into the live", "accent"), ("comments", "message", "Comments so far", "accent"),
-                                   ("gifts", "gift", "Gifts so far", "warning"), ("diamonds", "sparkles", "Diamonds so far", "warning"),
-                                   ("gifters", "crown", "Gifters so far", "warning"), ("follows", "user-plus", "Follows so far", "live"),
-                                   ("likes", "heart", "Likes so far", "live")):
-            c = StatCard(icon, cap, tone)
-            self.tiles[k] = c
-            tiles.addWidget(c)
-        sv.addLayout(tiles)
+        self.grid = lt.StatsGrid(replay=True)
+        sv.addWidget(self.grid)
         sv.addStretch(1)
-        self.rtabs.addTab(stats, icons.icon("chart", t.text2, 16), "Stats")
+
+        pages = {"chat": chat, "gifts": gifts, "gifters": top, "ranking": rank, "people": self.people_host,
+                 "guests": guests, "stats": stats}
+        self._tab_keys = []
+        for key, text, icon in lt.TABS:  # the same tabs in the same order as the live viewer
+            self.rtabs.addTab(pages[key], icons.icon(icon, t.text2, 16), text)
+            self._tab_keys.append(key)
         self.rtabs.currentChanged.connect(lambda _i: self._sync_tabs(force=True))
         right = self.rtabs
         split.addWidget(right)
@@ -533,21 +512,30 @@ class ReplayPanel(QWidget):
         if not force and now - self._tabs_at < 0.5:
             return
         self._tabs_at = now
-        w = self.rtabs.currentIndex()
-        name = self.rtabs.tabText(w).split(" (")[0]
+        from . import livetabs as lt
+        name = self._tab_keys[self.rtabs.currentIndex()]
         ts = self.b["start"] + self.pos
-        if name == "Gifts":
+        if name == "gifts":
             self.feed.set_pos(self.pos)
             self.gift_lbl.setText(f"{self.feed.n:,} of {len(self.gift_items):,} gifts so far · newest first")
-        elif name == "Top gifters":
+        elif name == "gifters":
             n = bisect.bisect_right(self._gift_pos, self.pos)
             if (n != self._g_shown and now - self._top_at >= 1.0) or force:
                 self._g_shown, self._top_at = n, now
                 rows = self._gifters_at(self.pos)
-                self._fill_top(rows)
+                self.top.set_rows(lt.gifter_rows(rows))
                 self.top_lbl.setText(f"{len(rows):,} people have gifted {sum(r['diamonds'] for r in rows):,} diamonds up to "
                                      f"{replay.clock(self.pos)}. The list fills as the recording plays.")
-        elif name == "People":
+        elif name == "ranking":
+            i = bisect.bisect_right(self._rank_ts, ts)
+            if i != self._rank_shown or force:
+                self._rank_shown = i
+                from ..battle import ranking_at
+                rows = ranking_at(self._rank_ev, self._rank_ts, ts)
+                self.rank.set_rows(lt.rank_rows(rows))
+                self.rank_lbl.setText(lt.RANK_NOTE if self._rank_ev else
+                                      "TikTok's ranking was not saved for this live. It is saved from version 1.5.0 on.")
+        elif name == "people":
             if self._people is None:  # the whole live's audience: built the first time the tab is opened
                 from .. import analytics
                 from .pages.scorecards import AudiencePanel
@@ -555,7 +543,7 @@ class ReplayPanel(QWidget):
                 self._people.max_rows = 18
                 self._people.set_rows(analytics.audience(self._events_all), "Everyone seen in the whole live.")
                 self.people_host.layout().addWidget(self._people)
-        elif name == "Guests":
+        elif name == "guests":
             i = bisect.bisect_right(self._guest_ts, ts) - 1
             if i != self._guest_shown or force:
                 self._guest_shown = i
@@ -569,54 +557,17 @@ class ReplayPanel(QWidget):
                     self.guest_list.addItem(tag(it, g))
                 self.guest_lbl.setText(f"{len(on)} on screen with the host at {replay.clock(self.pos)}" if on
                                        else "Nobody on screen with the host at this moment.")
-        elif name == "Stats":
+                self.rtabs.setTabText(self._tab_keys.index("guests"), f"Guests ({len(on)})" if on else "Guests")
+        elif name == "stats":
             tot = self.totals.at(self.pos)
             j = bisect.bisect_right(self._stat_ts, ts) - 1
-            tl = self.tiles
-            tl["viewers"].set(f"{self._stat_viewers[j]:,}" if j >= 0 else "–")
-            tl["peak"].set(f"{self._stat_peak[j]:,}" if j >= 0 else "–")
-            tl["likes"].set(human_count(self._stat_likes[j]) if j >= 0 else "–")
-            tl["time"].set(replay.clock(self.pos), f"of {replay.clock(self.total)}")
-            tl["comments"].set(f"{tot['comments']:,}")
-            tl["gifts"].set(f"{tot['gifts']:,}")
-            tl["diamonds"].set(f"{tot['diamonds']:,}")
-            tl["follows"].set(f"{tot['follows']:,}")
-            tl["gifters"].set(f"{len(self._gifters_at(self.pos)):,}")
-
-    def _fill_top(self, rows: list[dict]) -> None:
-        """Write the first `_top_n` gifters into the table, touching only what changed."""
-        from .pages.insights import person
-        from .people import ROLE, as_person
-        total = sum(r["diamonds"] for r in rows) or 1
-        shown = rows[:self._top_n]
-        t = self.top_table
-        if t.rowCount() != len(shown):
-            t.setRowCount(len(shown))
-        right = Qt.AlignRight | Qt.AlignVCenter
-        for i, r in enumerate(shown):
-            cells = (str(i + 1), flatten(person(r)), f"{r['diamonds']:,}", str(r["gifts"]), f"{r['diamonds'] / total:.0%}")
-            for c, text in enumerate(cells):
-                it = t.item(i, c)
-                if it is None:
-                    it = QTableWidgetItem(text)
-                    if c != 1:
-                        it.setTextAlignment(right)
-                    t.setItem(i, c, it)
-                elif it.text() != text:
-                    it.setText(text)
-            first = t.item(i, 0)
-            who = as_person(r)
-            if first.data(ROLE) != who:  # the right-click menu reads the person from here
-                first.setData(ROLE, who)
-                t.item(i, 1).setData(ROLE, who)
-        left = len(rows) - len(shown)
-        self.top_more.setVisible(left > 0)
-        if left > 0:
-            self.top_more.setText(f" Show {min(100, left)} more  ·  {left:,} not shown")
-
-    def _top_show_more(self) -> None:
-        self._top_n += 100
-        self._sync_tabs(force=True)
+            self.grid.set({
+                "viewers": f"{self._stat_viewers[j]:,}" if j >= 0 else "–", "peak": f"{self._stat_peak[j]:,}" if j >= 0 else "–",
+                "total_viewers": human_count(self._stat_total[j]) if j >= 0 and self._stat_total[j] else "–",
+                "time": (replay.clock(self.pos), f"of {replay.clock(self.total)}"), "comments": f"{tot['comments']:,}",
+                "gifts": f"{tot['gifts']:,}", "diamonds": f"{tot['diamonds']:,}",
+                "gifters": f"{len(self._gifters_at(self.pos)):,}", "follows": f"{tot['follows']:,}",
+                "likes": human_count(self._stat_likes[j]) if j >= 0 else "–"})
 
     def _gift_menu(self, pos) -> None:
         ix = self.gift_list.indexAt(pos)
@@ -694,12 +645,9 @@ class ReplayPanel(QWidget):
         elif self.board.isVisible():
             self.board.hide()
             self._board_for = None
-        self.battle_lbl.setVisible(bs is not None)
-        if bs is not None:
-            tail = ({"won": "won", "lost": "lost", "draw": "draw"}.get(bs["result"], "ended") if bs["over"]
-                    else f"{replay.clock(bs['left'])} left")
-            self.battle_lbl.setText(f"Battle against {bs['opponent'] or 'another host'}  ·  "
-                                    f"{bs['mine']:,} to {bs['theirs']:,}  ·  {tail}")
+        from ..battle import board_at
+        self.battle_bar.show_at(board_at(self._battle_recs, self._battle_ts, self.b["start"] + self.pos)
+                                if self._battle_recs else None)
         self._sync_tabs()
 
     def seek(self, pos: float) -> None:
