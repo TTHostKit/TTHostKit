@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-11-30
 
 - **Supporter view.** Double-click anyone in Insights → Supporters for their full history: every gift and comment, lives attended, whether they follow, guest appearances, and a private note. A "Gone quiet" list flags top supporters who missed your last lives.
 - **Gift analysis.** A Gifts tab: totals and estimated value, top gifters and their share, gift types, biggest gifts, gift sizes, new versus returning gifters, when gifts arrive (hour and weekday), per-broadcast numbers, gifting streaks, and CSV export.
