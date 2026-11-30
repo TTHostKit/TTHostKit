@@ -298,10 +298,16 @@ class LiveViewer(QWidget):
         self.tabs.addTab(self._wrap(self.chat), icons.icon("message", t.text2, 16), "Chat")
         self.gifts = QListWidget()
         self.tabs.addTab(self._wrap(self.gifts), icons.icon("gift", t.text2, 16), "Gifts")
-        self.viewers = QTableWidget(0, 3)
-        self.viewers.setHorizontalHeaderLabels(["#", "Viewer", "Score"])
-        self._table(self.viewers)
-        self.tabs.addTab(self._wrap(self.viewers), icons.icon("crown", t.text2, 16), "TikTok ranking")
+        from .pages.insights import make_table
+        self.viewers = make_table(["#", "Viewer", "TikTok points"], stretch=1, row_h=30)
+        rk = QWidget()
+        rl = QVBoxLayout(rk)
+        rl.setContentsMargins(0, 8, 0, 0)
+        rl.setSpacing(6)
+        rl.addWidget(label("TikTok's own leaderboard for this room. TikTok sends only its current top few; everyone it has "
+                           "ranked while this app was connected is kept here, best score first.", "small", wrap=True))
+        rl.addWidget(self.viewers, 1)
+        self.tabs.addTab(rk, icons.icon("crown", t.text2, 16), "TikTok ranking")
         self.tabs.setTabToolTip(self.tabs.count() - 1, "TikTok's own leaderboard for this room, in TikTok's points. It can "
                                 "count giving from before this app connected, so it differs from Top gifters.")
         from .pages.scorecards import AudiencePanel
@@ -322,7 +328,7 @@ class LiveViewer(QWidget):
         gl = QVBoxLayout(gw)
         gl.addWidget(self.guests)
         gl.addWidget(self.guests_empty)
-        self.tabs.addTab(gw, icons.icon("users", t.text2, 16), "Guests")
+        self._guests_tab = self.tabs.addTab(gw, icons.icon("users", t.text2, 16), "Guests")
         self.tabs.addTab(self._stats_tab(), icons.icon("chart", t.text2, 16), "Stats")
         split.addWidget(self.tabs)
         split.setSizes([440, 560])
@@ -341,7 +347,7 @@ class LiveViewer(QWidget):
         self._update_mute_icon()
 
         self.engine.live_event.connect(self._on_event)
-        for lst in (self.viewers, self.gifters, self.gifts, self.guests):
+        for lst in (self.gifters, self.gifts, self.guests):  # the ranking table gets its menu when it is filled
             enable_people(lst, self.win, double_click=True)
         sess = self.engine.sessions.get(handle)  # opened in the middle of a battle: show the score at once
         if sess is not None and getattr(sess, "battles", None) is not None:
@@ -666,11 +672,16 @@ class LiveViewer(QWidget):
                 tile.value.setText(human_count(s[k]) if isinstance(s[k], int) else str(s[k]))
         self.viewers_lbl.setText(f"{s.get('viewers', 0):,} watching")
         tv = s.get("top_viewers") or []
-        self.viewers.setRowCount(len(tv))
-        for i, u in enumerate(tv):
-            self.viewers.setItem(i, 0, tag(QTableWidgetItem(str(i + 1)), u))
-            self.viewers.setItem(i, 1, QTableWidgetItem(f"{flatten(u.get('nickname'))}  (@{u.get('handle')})"))
-            self.viewers.setItem(i, 2, QTableWidgetItem(human_count(u.get("score")) if u.get("score") else ""))
+        sig = tuple((u.get("id"), u.get("score")) for u in tv)
+        if sig != getattr(self, "_rank_sig", None):  # only when the ranking moved: no needless redraws
+            self._rank_sig = sig
+            from .pages.insights import fill
+            bar = self.viewers.verticalScrollBar().value()
+            fill(self.viewers, [[i + 1, f"{flatten(u.get('nickname'))}  (@{u.get('handle')})",
+                                 f"{int(u.get('score') or 0):,}" if u.get("score") else ""] for i, u in enumerate(tv)],
+                 fit=False, people=tv, page=self, person_col=1, _keep=True)
+            self.viewers.verticalScrollBar().setValue(bar)
+            self.tabs.setTabText(self.tabs.indexOf(self.viewers.parentWidget()), f"TikTok ranking ({len(tv)})" if tv else "TikTok ranking")
         tg = s.get("top_gifters") or []
         self.gifters.setRowCount(len(tg))
         for i, u in enumerate(tg):
@@ -692,7 +703,7 @@ class LiveViewer(QWidget):
             self.guests.addItem(tag(it, g))
         self.guests_empty.setVisible(not gs)
         self.guests.setVisible(bool(gs))
-        self.tabs.setTabText(3, f"Guests ({len(gs)})" if gs else "Guests")
+        self.tabs.setTabText(self._guests_tab, f"Guests ({len(gs)})" if gs else "Guests")  # by position, not a fixed number
 
     def shutdown(self):
         self._people_timer.stop()

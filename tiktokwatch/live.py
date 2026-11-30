@@ -96,6 +96,7 @@ class LiveStats:
         self.shares = 0
         self.joins = 0
         self.top_viewers: list[dict] = []
+        self.ranked: dict[str, dict] = {}  # everyone TikTok has ranked in this room, with their best score
         self.gifters: Counter = Counter()
         self.gifter_info: dict[str, dict] = {}
         self.started = time.time()
@@ -351,7 +352,16 @@ class LiveSession:
                 if u:
                     top.append(dict(u, score=getattr(r, "score", None) or getattr(r, "coin_count", None)))
             if top:
-                self.stats.top_viewers = top
+                # TikTok sends only its current top few. Keep everyone it has ranked, so the list grows
+                # instead of forgetting people as they drop out of the top.
+                for x in top:
+                    k = str(x.get("id") or x.get("handle") or "")
+                    if k:
+                        old = self.stats.ranked.get(k)
+                        sc = int(x.get("score") or 0)
+                        if old is None or sc >= int(old.get("score") or 0):
+                            self.stats.ranked[k] = dict(x, score=sc)
+                self.stats.top_viewers = sorted(self.stats.ranked.values(), key=lambda r: -int(r.get("score") or 0))[:500]
                 sig = tuple((x.get("id"), x.get("score")) for x in top)
                 now = time.time()
                 if sig != self._rank_sig and now - self._rank_logged >= 60:  # TikTok's own ranking, once a minute

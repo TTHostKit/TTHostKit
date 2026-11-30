@@ -118,7 +118,7 @@ def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12
     A long list shows its first 100 rows with a 'Show more' button under the table for the next
     100; the table itself stays `max_rows` tall and scrolls inside."""
     total = len(rows)
-    if not _keep:
+    if not _keep or not hasattr(t, "_shown"):
         t._shown = PAGE
     t._all = (rows, {"fit": fit, "max_rows": max_rows, "people": people, "page": page, "person_col": person_col})
     shown = min(total, getattr(t, "_shown", PAGE))
