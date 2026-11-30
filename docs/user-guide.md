@@ -44,6 +44,21 @@ For hosts and editors. Everything here is worked out from the chat logs the app 
 5. **Supporters.** Everyone who gifted or chatted across all broadcasts, with CSV export.
 6. **Best times.** A week-by-hour heatmap of when your lives did best.
 
+### Host tools in Insights
+
+1. **Supporters.** Double-click a viewer to see everything about them and keep a private note. The **Gone quiet** card lists top supporters who missed your last few lives (the number is in Settings → Insights & clips).
+2. **Gifts.** The full gift picture: who gives, what they give, when gifts arrive, how much comes from a few people, and new versus returning gifters.
+3. **Followers.** Which live or post brought followers in or was followed by losses. The follower list is re-read on a schedule (once a day by default), so a change is known only to within that time.
+4. **Posts.** How each recent post grew. Views and likes are noted during the normal posts check, so the curves build up from the day you start.
+5. **Guests.** What happened while each guest was on screen, compared with the rest of the same broadcast, and the audience shared between hosts you watch.
+6. **Highlight reel.** On a broadcast, press **Highlight reel** to cut its best moments into one video. The broadcast must have been recorded.
+7. **Weekly digest.** Press **Weekly digest** for this week's summary now. It is also made automatically on the day and time set in Settings → Weekly digest.
+8. **Co-pilot.** Press **Co-pilot** (or the eye button in the live viewer) for a small window that stays on top during your own live. Click a question once you have answered it. Drag it anywhere; it remembers its place.
+
+## Signing in to TikTok (optional)
+
+Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TikTok Watch never sees your password. **Sign out** forgets the sign-in on this PC. The switch **Use my sign-in for checks** is off by default, because TikTok may limit accounts used by tools.
+
 ## Library (inside Accounts)
 
 Each account carries its own library. Pick the account in **Accounts**, then use the tabs under its profile.

@@ -59,6 +59,10 @@ CREATE TABLE IF NOT EXISTS relations(
   account_id INTEGER NOT NULL, kind TEXT NOT NULL, user_id TEXT NOT NULL, handle TEXT, nickname TEXT,
   avatar TEXT, followers INTEGER, verified INTEGER DEFAULT 0, first_seen REAL, last_seen REAL, gone_ts REAL,
   PRIMARY KEY(account_id, kind, user_id));
+CREATE TABLE IF NOT EXISTS post_samples(
+  account_id INTEGER NOT NULL, post_id TEXT NOT NULL, ts REAL NOT NULL, views INTEGER, likes INTEGER);
+CREATE INDEX IF NOT EXISTS ix_post_samples ON post_samples(account_id, post_id, ts);
+CREATE TABLE IF NOT EXISTS viewer_notes(user_key TEXT PRIMARY KEY, note TEXT, updated_ts REAL);
 CREATE INDEX IF NOT EXISTS ix_guests2 ON guests(session_id, guest_key);
 CREATE INDEX IF NOT EXISTS ix_sightings ON sightings(session_id);
 CREATE INDEX IF NOT EXISTS ix_events_acc ON events(account_id, ts);
@@ -114,7 +118,7 @@ class Database:
     def remove_account(self, account_id: int) -> None:
         with self._wlock:
             c = self.conn()
-            for t in ("profile_history", "posts", "live_sessions", "relations"):
+            for t in ("profile_history", "posts", "live_sessions", "relations", "post_samples"):
                 c.execute(f"DELETE FROM {t} WHERE account_id=?", (account_id,))
             c.execute("DELETE FROM accounts WHERE id=?", (account_id,))
             c.commit()
@@ -288,6 +292,32 @@ class Database:
                 "synced": r["synced"]}
 
     # -- housekeeping ------------------------------------------------------------
+    # -- post performance ----------------------------------------------------------
+    def add_post_sample(self, account_id: int, post_id: str, ts: float, views, likes) -> None:
+        self.x("INSERT INTO post_samples(account_id, post_id, ts, views, likes) VALUES(?,?,?,?,?)",
+               (account_id, post_id, ts, views, likes))
+
+    def last_sample_times(self, account_id: int) -> dict[str, float]:
+        return {r["post_id"]: r["t"] for r in self.q(
+            "SELECT post_id, MAX(ts) t FROM post_samples WHERE account_id=? GROUP BY post_id", (account_id,))}
+
+    def post_samples(self, account_id: int) -> list[dict]:
+        return [dict(r) for r in self.q(
+            "SELECT post_id, ts, views, likes FROM post_samples WHERE account_id=? ORDER BY post_id, ts", (account_id,))]
+
+    # -- private notes about viewers ---------------------------------------------------
+    def viewer_note(self, user_key: str) -> str:
+        r = self.one("SELECT note FROM viewer_notes WHERE user_key=?", (user_key,))
+        return (r["note"] or "") if r else ""
+
+    def set_viewer_note(self, user_key: str, note: str) -> None:
+        if note.strip():
+            self.x("INSERT INTO viewer_notes(user_key, note, updated_ts) VALUES(?,?,?) "
+                   "ON CONFLICT(user_key) DO UPDATE SET note=excluded.note, updated_ts=excluded.updated_ts",
+                   (user_key, note.strip(), time.time()))
+        else:
+            self.x("DELETE FROM viewer_notes WHERE user_key=?", (user_key,))
+
     def prune(self, activity_days: int) -> int:
         cut = time.time() - activity_days * 86400
         with self._wlock:

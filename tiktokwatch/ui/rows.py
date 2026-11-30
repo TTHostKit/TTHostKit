@@ -13,6 +13,7 @@ from .widgets import Avatar, Pill, Sparkline, button, flatten, label
 
 # kind -> (icon, tone, category)
 EVENT_STYLE = {
+    "digest": ("chart", "accent", "system"),
     "live_start": ("radio", "live", "live"), "live_end": ("radio", "neutral", "live"),
     "recording_start": ("record", "live", "live"), "recording_done": ("film", "success", "live"),
     "new_post": ("film", "accent", "posts"), "new_story": ("clock", "accent", "posts"), "download_done": ("download", "success", "posts"),

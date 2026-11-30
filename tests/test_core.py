@@ -261,3 +261,18 @@ def test_network_errors_are_recognised():
     assert logic.is_network_error(wrapped)
     assert not logic.is_network_error(ValueError("profile page had no data"))
     assert not logic.is_network_error(KeyError("user"))
+
+
+def test_relations_csv_export():
+    from tiktokwatch.relations_export import relations_csv
+    text = relations_csv([
+        {"user_id": "1", "handle": "ana.demo", "nickname": 'Ana "A", B', "followers": 12, "verified": 1,
+         "first_seen": 1700000000, "last_seen": 1700003600, "gone_ts": None},
+        {"user_id": "2", "handle": "", "nickname": "No Handle", "followers": None, "verified": 0,
+         "first_seen": 1700000000, "last_seen": 1700000000, "gone_ts": 1700090000},
+    ])
+    lines = text.splitlines()
+    assert lines[0].startswith("status,name,username,profile,followers")
+    assert lines[1].startswith('current,"Ana ""A"", B",@ana.demo,https://www.tiktok.com/@ana.demo,12,yes,')
+    assert lines[2].startswith("no longer listed,No Handle,,,,,")
+    assert len(lines) == 3

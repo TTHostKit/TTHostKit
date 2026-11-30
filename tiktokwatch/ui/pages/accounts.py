@@ -627,6 +627,11 @@ class AccountsPage(Page):
 
     def _post_row(self, p: dict) -> QWidget:
         w = QWidget()
+        w.setContextMenuPolicy(Qt.CustomContextMenu)
+        w.customContextMenuRequested.connect(
+            lambda pos, w=w, p=p: __import__("tiktokwatch.ui.pages.library", fromlist=["post_menu"]).post_menu(
+                self.win, w, p, w.mapToGlobal(pos)))
+        w.setToolTip("Right-click to save, open or copy the link")
         h = QHBoxLayout(w)
         h.setContentsMargins(0, 6, 0, 6)
         h.setSpacing(12)

@@ -121,6 +121,54 @@ def fmt_size(n: int) -> str:
     return f"{n:.1f} TB"
 
 
+def save_copy(win, parent, d: dict) -> None:
+    """Save a copy of a downloaded post or story wherever the user chooses."""
+    import shutil
+
+    from PySide6.QtCore import QStandardPaths
+    from PySide6.QtWidgets import QFileDialog
+    src = Path(d["file_path"])
+    start = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)) / src.name
+    dest, _ = QFileDialog.getSaveFileName(parent, "Save a copy", str(start), f"*{src.suffix}")
+    if not dest:
+        return
+    try:
+        shutil.copy2(src, dest)
+        win.toast(f"Saved a copy to {Path(dest).name}", "success")
+    except OSError as e:
+        win.toast(f"Could not save: {e}", "danger")
+
+
+def post_menu(win, parent, d: dict, global_pos, siblings: list[dict] | None = None) -> None:
+    """Right-click menu for a post or story, shared by the library grid and the account overview."""
+    from PySide6.QtGui import QGuiApplication
+    t = theme.current()
+    m = QMenu(parent)
+    kind = "story" if d.get("kind") == "story" else "post"
+    saved = bool(d.get("file_path")) and Path(d["file_path"]).exists()
+    if saved:
+        m.addAction(icons.icon("play", t.text2), "Open", lambda: win.open_path(d["file_path"]))
+        m.addAction(icons.icon("download", t.text2), "Save a copy to…", lambda: save_copy(win, parent, d))
+        m.addAction(icons.icon("folder-open", t.text2), "Show in folder", lambda: win.reveal(d["file_path"]))
+    else:
+        m.addAction(icons.icon("download", t.text2), "Download now",
+                    lambda: (win.engine.download_post(d["account_id"], d["id"]),
+                             win.toast(f"Saving this {kind} to your library…")))
+    todo = [r for r in (siblings or []) if not (r.get("file_path") and Path(r["file_path"]).exists())]
+    if len(todo) > 1:
+        def all_():
+            for r in todo:
+                win.engine.download_post(r["account_id"], r["id"])
+            win.toast(f"Saving {len(todo)} items to your library…")
+        m.addAction(icons.icon("download", t.text2), f"Download all not yet saved ({len(todo)})", all_)
+    m.addSeparator()
+    if d.get("url"):
+        m.addAction(icons.icon("compass", t.text2), "Open in browser tab", lambda: win.open_url(d["url"]))
+        m.addAction(icons.icon("copy", t.text2), "Copy link",
+                    lambda: (QGuiApplication.clipboard().setText(d["url"]), win.toast("Link copied")))
+    m.exec(global_pos)
+
+
 class LibraryPanel(QWidget):
     """One account's library: posts and stories, recordings and chat logs. Lives inside the Accounts page."""
 
@@ -256,17 +304,8 @@ class LibraryPanel(QWidget):
         it = self.grid.itemAt(pos)
         if not it:
             return
-        d = it.data(Qt.UserRole)
-        t = theme.current()
-        m = QMenu(self)
-        if d.get("file_path") and Path(d["file_path"]).exists():
-            m.addAction(icons.icon("play", t.text2), "Open", lambda: self.win.open_path(d["file_path"]))
-            m.addAction(icons.icon("folder-open", t.text2), "Show in folder", lambda: self.win.reveal(d["file_path"]))
-        else:
-            m.addAction(icons.icon("download", t.text2), "Download now",
-                        lambda: (self.engine.download_post(d["account_id"], d["id"]), self.win.toast("Downloading…")))
-        m.addAction(icons.icon("compass", t.text2), "Open in browser tab", lambda: self.win.open_url(d["url"]))
-        m.exec(self.grid.viewport().mapToGlobal(pos))
+        rows = [self.grid.item(i).data(Qt.UserRole) for i in range(self.grid.count())]
+        post_menu(self.win, self, it.data(Qt.UserRole), self.grid.viewport().mapToGlobal(pos), rows)
 
     def refresh(self):
         aid = self.account_id

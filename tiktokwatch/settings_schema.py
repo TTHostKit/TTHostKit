@@ -24,6 +24,7 @@ EVENT_KINDS: list[tuple[str, str]] = [
     ("download_done", "Post downloaded"),
     ("error", "Repeated errors / account unreachable"),
     ("app_update", "TikTok Watch update available"),
+    ("digest", "Weekly digest ready"),
 ]
 
 # Defaults per event: (toast, ntfy, ntfy priority 1-5)
@@ -44,6 +45,7 @@ _EVENT_DEFAULTS = {
     "download_done": (False, False, 1),
     "error": (True, False, 3),
     "app_update": (True, False, 2),
+    "digest": (True, True, 3),
 }
 
 
@@ -82,7 +84,7 @@ SCHEMA: list[Section] = [
         _f("general.sidebar", "choice", "pinned", "Sidebar", "Auto-hide shows an icon rail that opens when you hover it.", choices=[("pinned", "Pinned open"), ("auto", "Auto-hide")]),
         _f("general.start_with_windows", "bool", True, "Start with Windows", "Adds TikTok Watch to your sign-in programs (HKCU Run key)."),
         _f("general.start_minimized", "bool", True, "Start minimised to tray"),
-        _f("general.close_to_tray", "bool", True, "Close button hides to tray", "Quit from the tray menu."),
+        _f("general.close_to_tray", "bool", False, "Close button hides to tray", "Quit from the tray menu."),
         _f("general.confirm_quit", "bool", False, "Ask before quitting"),
         _f("general.log_level", "choice", "INFO", "Log level", choices=[("DEBUG", "Debug"), ("INFO", "Info"), ("WARNING", "Warning"), ("ERROR", "Error")]),
     ]),
@@ -144,6 +146,27 @@ SCHEMA: list[Section] = [
         _f("insights.clip_after", "int", 20, "Clip lead-out", "Seconds kept after a highlight.", 0, 600, 5, " s"),
         _f("insights.clip_mode", "choice", "copy", "Clip export", "Instant copy cuts on the nearest keyframe (can start a second or two early).", choices=[("copy", "Instant, lossless"), ("exact", "Frame-accurate (re-encode)")]),
         _f("insights.subtitle_hold", "float", 4.0, "Chat subtitle display time", "", 1.0, 15.0, 0.5, " s"),
+        _f("insights.quiet_after", "int", 3, "Gone quiet after", "", 1, 30, 1, " lives", group="Supporters"),
+        _f("insights.attribution_window", "int", 172800, "Follower attribution window", "", 3600, 1209600, 3600, " s", group="Followers"),
+        _f("insights.reel_target", "int", 60, "Highlight reel length", "", 15, 600, 5, " s", group="Highlight reel"),
+        _f("insights.reel_captions", "bool", True, "Captions on reel moments", group="Highlight reel"),
+        _f("insights.reel_vertical", "bool", True, "Vertical reel (9:16)", group="Highlight reel"),
+    ]),
+    Section("copilot", "Live co-pilot", "eye", [
+        _f("copilot.goal_kind", "choice", "diamonds", "Goal", choices=[("diamonds", "Diamonds"), ("follows", "New followers")]),
+        _f("copilot.goal_target", "int", 1000, "Goal target", "", 0, 10000000, 50),
+        _f("copilot.question_window", "int", 180, "Question stays open for", "", 30, 1800, 30, " s"),
+        _f("copilot.opacity", "int", 92, "Window opacity", "", 40, 100, 2, " %"),
+        _f("copilot.font_size", "int", 13, "Text size", "", 10, 24, 1, " px"),
+        _f("copilot.auto_open", "bool", False, "Open when my account goes live"),
+        _f("copilot.my_handle", "str", "", "My account"),
+    ]),
+    Section("digest", "Weekly digest", "chart", [
+        _f("digest.enabled", "bool", True, "Make a weekly digest"),
+        _f("digest.weekday", "choice", "0", "Day", choices=[("0", "Monday"), ("1", "Tuesday"), ("2", "Wednesday"), ("3", "Thursday"), ("4", "Friday"), ("5", "Saturday"), ("6", "Sunday")]),
+        _f("digest.time", "time", "09:00", "Time"),
+        _f("digest.ntfy", "bool", True, "Send headline to phone"),
+        _f("digest.open", "bool", False, "Open the digest when it is ready"),
     ]),
     Section("posts", "Posts", "film", [
         _f("posts.enabled", "bool", True, "Track posts", per_account=True),
@@ -156,6 +179,9 @@ SCHEMA: list[Section] = [
         _f("posts.gallery_fallback", "bool", True, "gallery-dl fallback for photo posts"),
         _f("posts.download_timeout", "int", 600, "Download timeout", "", 30, 7200, 30, " s"),
         _f("posts.folder_pattern", "str", "{handle}", "Download sub-folder", "Placeholders: {handle} {year} {month}."),
+        _f("posts.track_performance", "bool", True, "Track post performance", per_account=True, group="Performance"),
+        _f("posts.sample_interval", "int", 3600, "Sample views and likes every", "", 600, 86400, 600, " s", per_account=True, group="Performance"),
+        _f("posts.sample_days", "int", 14, "Track each post for", "", 1, 90, 1, " days", group="Performance"),
     ]),
     Section("notify", "Notifications", "bell", [
         _f("notify.toast_enabled", "bool", True, "Windows toasts", group="Channels"),
@@ -215,7 +241,7 @@ HELP: dict[str, str] = {
     "general.sidebar": "Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it.",
     "general.start_with_windows": "Opens TikTok Watch automatically when you sign in to Windows, so you never miss a live.",
     "general.start_minimized": "When it starts with Windows, it waits quietly in the tray instead of opening a window.",
-    "general.close_to_tray": "Clicking X hides the window but keeps watching. Use Quit in the tray menu to really close it.",
+    "general.close_to_tray": "On: X hides the window to the tray icon and keeps watching. Off: X closes the app completely.",
     "general.confirm_quit": "Asks 'Are you sure?' before quitting, so you don't stop watching by accident.",
     "general.log_level": "How much detail goes into the Logs page. Leave on Info unless you are reporting a problem.",
     # Monitoring
@@ -272,6 +298,25 @@ HELP: dict[str, str] = {
     "insights.clip_after": "How much video to keep after a highlight when you make a clip.",
     "insights.clip_mode": "Instant is fast and keeps full quality but may start a second early. Frame-accurate is exact but slower.",
     "insights.subtitle_hold": "How long each chat message stays on screen in exported chat subtitles.",
+    "insights.quiet_after": "A top supporter is flagged as 'gone quiet' after missing this many of your lives in a row.",
+    "insights.attribution_window": "A new or lost follower is credited to the last live or post within this time before it.",
+    "insights.reel_target": "Roughly how long the automatic highlight reel should be.",
+    "insights.reel_captions": "Shows a short caption on each moment in the reel, such as 'Gift burst'.",
+    "insights.reel_vertical": "Makes the reel tall (9:16) for TikTok, Reels and Shorts. Off keeps the recording's shape.",
+    # Live co-pilot
+    "copilot.goal_kind": "What the progress bar in the co-pilot window counts during a live.",
+    "copilot.goal_target": "The number you want to reach in one live. 0 hides the goal bar.",
+    "copilot.question_window": "How long an unanswered question stays on the co-pilot before it drops off.",
+    "copilot.opacity": "How see-through the co-pilot window is, so you can keep it over other apps.",
+    "copilot.font_size": "Size of the text in the co-pilot window.",
+    "copilot.auto_open": "Opens the co-pilot automatically when the account below goes live.",
+    "copilot.my_handle": "Your own @username. The co-pilot treats this account as the host.",
+    # Weekly digest
+    "digest.enabled": "Once a week, makes a one-page summary of growth, best live, top supporters and best time.",
+    "digest.weekday": "Which day the weekly digest is made.",
+    "digest.time": "What time of day the weekly digest is made.",
+    "digest.ntfy": "Also sends the headline numbers to your phone, if phone alerts are on.",
+    "digest.open": "Opens the digest page in your browser as soon as it is made.",
     # Posts & stories
     "posts.enabled": "Watch for new videos and photo posts.",
     "posts.auto_download": "Saves every new post to your PC as soon as it appears.",
@@ -283,6 +328,9 @@ HELP: dict[str, str] = {
     "posts.gallery_fallback": "Uses a second download tool for photo slideshows when the first one can't.",
     "posts.download_timeout": "Gives up on a single download if it takes longer than this.",
     "posts.folder_pattern": "How downloads are sorted into folders, e.g. one folder per account.",
+    "posts.track_performance": "Records each recent post's views and likes over time, so you can see how fast it grew.",
+    "posts.sample_interval": "How often views and likes are noted. They are read during the normal posts check.",
+    "posts.sample_days": "Posts older than this are no longer sampled.",
     # Notifications
     "notify.toast_enabled": "Shows pop-up notifications on this PC.",
     "notify.toast_sound": "Plays a sound with each pop-up.",
@@ -340,6 +388,7 @@ EVENT_HELP: dict[str, str] = {
     "download_done": "A post has been saved to your PC.",
     "error": "An account keeps failing to load, for example the VPN dropped or the account was removed.",
     "app_update": "A new version of TikTok Watch is ready.",
+    "digest": "Your weekly summary has been made.",
 }
 
 for _s in SCHEMA:

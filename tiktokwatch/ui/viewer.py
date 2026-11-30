@@ -152,6 +152,10 @@ class LiveViewer(QWidget):
         mk.setShortcut("Ctrl+M")
         mk.clicked.connect(self._mark)
         hh.addWidget(mk)
+        cp = button("", "eye", "ghost", "Open the co-pilot: a small always-on-top window with new chatters, "
+                    "returning supporters, unanswered questions and your goal")
+        cp.clicked.connect(lambda: self.win.open_copilot(handle))
+        hh.addWidget(cp)
         ob = button("", "compass", "ghost", "Open this live in the in-app browser")
         ob.clicked.connect(lambda: self.win.browse(handle, "live"))
         hh.addWidget(ob)

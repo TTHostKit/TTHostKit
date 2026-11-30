@@ -170,6 +170,39 @@ class MainWindow(QMainWindow):
         elif url.startswith("http"):
             webbrowser.open(url)
 
+    def open_copilot(self, handle: str | None = None):
+        """Always-on-top helper for the host's own live."""
+        from ..db import normalize_handle
+        accs = self.db.accounts()
+        handle = normalize_handle(handle or self.settings.get("copilot.my_handle") or "") or next(
+            (a["handle"] for a in accs if a["is_live"]), accs[0]["handle"] if accs else "")
+        if not handle:
+            self.toast("Add your account first, then open the co-pilot")
+            return
+        from .copilot import CoPilotWindow
+        old = getattr(self, "_copilot", None)
+        try:
+            if old is not None and old.handle == handle and old.isVisible():
+                old.raise_()
+                return
+            if old is not None:
+                old.close()
+        except RuntimeError:
+            pass  # the old window was already closed and deleted
+        if self.db.account(handle=handle) and handle not in self.engine.sessions:
+            self.engine.connect_live(handle)  # the co-pilot needs the room's chat
+        self._copilot = CoPilotWindow(self, handle)
+        self._copilot.show()
+
+    def _maybe_auto_copilot(self, account_id: int, live: bool):
+        if not live or not self.settings.get("copilot.auto_open"):
+            return
+        from ..db import normalize_handle
+        mine = normalize_handle(self.settings.get("copilot.my_handle") or "")
+        acc = self.db.account(account_id)
+        if mine and acc and acc["handle"] == mine:
+            self.open_copilot(mine)
+
     def sign_in(self):
         """Open TikTok's own sign-in page in the in-app browser."""
         self.show_window()
@@ -372,6 +405,7 @@ class MainWindow(QMainWindow):
             sig.connect(self.schedule_refresh)
         e.state_changed.connect(self.refresh_state)
         e.live_changed.connect(lambda *_: self.refresh_state())
+        e.live_changed.connect(self._maybe_auto_copilot)
         e.recording_changed.connect(lambda *_: self.refresh_state())
         e.toast_action.connect(self.on_toast_action)
         e.open_viewer.connect(self.on_auto_open)

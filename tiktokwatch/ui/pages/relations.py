@@ -42,6 +42,10 @@ class RelationsPanel(QWidget):
         self.sync = button("Sync", "refresh-cw", "", "Read the list from TikTok again now")
         self.sync.clicked.connect(self._sync)
         bar.addWidget(self.sync)
+        self.export_btn = button("Export CSV", "download", "",
+                                 "Save the whole list (current and no longer listed) as a spreadsheet file")
+        self.export_btn.clicked.connect(self._export)
+        bar.addWidget(self.export_btn)
         v.addLayout(bar)
         card = Card(pad=8)
         self.table = AutoTable(0, 4)
@@ -78,6 +82,25 @@ class RelationsPanel(QWidget):
         self.kind, self.account_id = kind, account_id
         self.table.horizontalHeaderItem(3).setText("First seen" if self.view.value() == "current" else "Gone since")
         self.refresh(force=True)
+
+    def _export(self):
+        """Every person in this list, current and gone, to a CSV file in the Exports folder."""
+        if not self.account_id:
+            return
+        acc = self.db.account(self.account_id) or {}
+        rows = self.db.q("SELECT * FROM relations WHERE account_id=? AND kind=? ORDER BY gone_ts IS NOT NULL, "
+                         "first_seen DESC", (self.account_id, self.kind))
+        if not rows:
+            self.win.toast("Nothing to export yet - press Sync first")
+            return
+        from ...recorder import safe_name
+        from ...relations_export import relations_csv
+        folder = self.engine.dp.exports / safe_name(acc.get("handle") or "account")
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / f"{safe_name(acc.get('handle') or 'account')}_{self.kind}_{time.strftime('%Y-%m-%d')}.csv"
+        dest.write_text(relations_csv([dict(r) for r in rows]), encoding="utf-8-sig")  # BOM so Excel reads names right
+        self.win.toast(f"Exported {len(rows):,} {self.kind} to {dest.name}", "success")
+        self.win.reveal(dest)
 
     def _sync(self):
         if self.account_id:

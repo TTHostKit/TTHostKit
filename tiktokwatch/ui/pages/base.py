@@ -31,8 +31,14 @@ class Page(QWidget):
             sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
             sa.setWidget(body)
             outer.addWidget(sa)
+            self.scroll_area = sa
         else:
             outer.addWidget(body)
+
+    def scroll_top(self) -> None:
+        sa = getattr(self, "scroll_area", None)
+        if sa is not None:
+            sa.verticalScrollBar().setValue(0)
 
     def refresh(self) -> None:  # pragma: no cover - overridden
         pass

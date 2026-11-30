@@ -69,6 +69,10 @@ def main() -> None:
     for s in (16, 20, 24, 32, 40, 48, 64, 128, 256):
         frames.append((face if s <= 48 else big).resize((s, s), Image.LANCZOS))
     frames[-1].save(OUT / "app.ico", sizes=[f.size for f in frames], append_images=frames[:-1])
+    # Same icon under a second name for shortcuts: Windows caches shortcut icons by file path, so
+    # shortcuts made for the old logo kept showing it. A new path makes Explorer load the new one.
+    import shutil
+    shutil.copyfile(OUT / "app.ico", OUT / "tiktokwatch.ico")
     print("wrote", OUT / "app.ico")
 
 

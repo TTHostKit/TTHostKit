@@ -84,6 +84,7 @@ class Engine(QObject):
         self.loop.create_task(self._supervisor())
         self.loop.create_task(self._housekeeping())
         self.loop.create_task(self._updater())
+        self.loop.create_task(self._digest_loop())
         self.loop.run_forever()
 
     def start(self) -> None:
@@ -332,6 +333,21 @@ class Engine(QObject):
             return None
 
     # -- posts -------------------------------------------------------------------
+    def _sample_posts(self, acc: dict, listed: list[dict], now: float) -> None:
+        """Note views and likes of recent posts over time. The numbers come with the listing
+        we already fetched, so this costs no extra requests."""
+        if not self.acc_get(acc, "posts.track_performance"):
+            return
+        from .hostkit import should_sample
+        last = self.db.last_sample_times(acc["id"])
+        days = int(self.settings.get("posts.sample_days"))
+        every = float(self.acc_get(acc, "posts.sample_interval"))
+        for p in listed:
+            if p.get("views") is None or p.get("kind") == "story":
+                continue
+            if should_sample(last.get(p["id"]), p.get("created_ts"), now, days, every):
+                self.db.add_post_sample(acc["id"], p["id"], now, p.get("views"), p.get("likes"))
+
     async def check_posts(self, acc: dict) -> None:
         if acc.get("private"):
             return
@@ -347,6 +363,7 @@ class Engine(QObject):
                 self.loop.create_task(self._fetch_thumb(acc["id"], p))
         now = time.time()
         self.db.update_account(acc["id"], last_posts_ts=now, posts_baselined=1)
+        self._sample_posts(acc, listed, now)
         if baseline:
             self.db.add_event("baseline", f"{self.who(acc)}: {len(fresh)} existing posts recorded",
                               "Existing posts recorded silently; only newer posts will alert.", acc["id"], acc["handle"])
@@ -811,6 +828,21 @@ class Engine(QObject):
             except Exception:
                 log.exception("housekeeping")
             await asyncio.sleep(6 * 3600)
+
+    async def _digest_loop(self) -> None:
+        """Weekly digest on the chosen day and time; one missed while the PC was off is made at start-up."""
+        from . import hostjobs
+        await asyncio.sleep(45)
+        while True:
+            try:
+                if hostjobs.digest_due(self):
+                    files = await self.loop.run_in_executor(None, hostjobs.run_digest, self)
+                    log.info("weekly digest: %d file(s)", len(files))
+                    if files and self.settings.get("digest.open"):
+                        self.toast_action.emit(f"openfile:{files[0]}")
+            except Exception:
+                log.exception("digest")
+            await asyncio.sleep(300)
 
     async def check_app_update(self, notify: bool = True) -> str:
         from . import updater

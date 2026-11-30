@@ -47,6 +47,101 @@ def gradient(w: int, h: int, a, b, seed: int) -> Image.Image:
     return img.filter(ImageFilter.GaussianBlur(6))
 
 
+VIEWERS = [("ana.demo", "Ana"), ("bo.demo", "Bo K"), ("cy.demo", "Cyrus"), ("dee.demo", "Dee Dee"), ("eli.demo", "Eli"),
+           ("fay.demo", "Fay"), ("gus.demo", "Gus"), ("hana.demo", "Hana"), ("ivo.demo", "Ivo"), ("jun.demo", "Jun"),
+           ("kai.demo", "Kai"), ("lea.demo", "Lea"), ("mo.demo", "Mo"), ("nia.demo", "Nia"), ("oz.demo", "Oz")]
+GIFTS = [("Rose", 1), ("Heart", 5), ("Finger Heart", 5), ("Doughnut", 30), ("Perfume", 20), ("Hat", 99),
+         ("Corgi", 299), ("Galaxy", 1000)]
+LINES = ["love this!!", "where are you from?", "first time here", "play that song again", "hahaha", "so good",
+         "what time tomorrow?", "hello from the demo crew", "can you do a shoutout?", "this is my favourite live"]
+
+
+def user(i: int) -> dict:
+    h, n = VIEWERS[i]
+    return {"id": str(9000 + i), "handle": h, "nickname": n}
+
+
+def write_live(folder: Path, start: float, minutes: int, seed: int, regulars: list[int], guest: int | None,
+               still_live: bool = False) -> tuple[Path, int, int, int]:
+    """One fictional broadcast as a chat log. Returns (path, peak viewers, comments, diamonds)."""
+    rnd = random.Random(seed)
+    recs = [{"t": "connect", "ts": start, "room_id": str(7700 + seed), "title": "Demo live"}]
+    peak = com = dia = 0
+    for m in range(minutes):
+        t0 = start + m * 60
+        spike = 2.6 if m in (minutes // 3, minutes // 3 + 1) else 1.0
+        g_on = guest is not None and minutes * 0.45 <= m < minutes * 0.75
+        viewers = int((120 + 60 * math.sin(m / 6) + m * 2) * (1.35 if g_on else 1) * spike ** 0.5)
+        peak = max(peak, viewers)
+        for q in range(4):
+            recs.append({"t": "stats", "ts": t0 + q * 15, "viewers": viewers, "likes": m * 40})
+        for _ in range(int(rnd.randint(2, 6) * spike * (1.3 if g_on else 1))):
+            # regulars talk most; a few passers-by (never the first eight, so regulars can "go quiet")
+            i = rnd.choice(regulars * 3 + [rnd.randrange(8, len(VIEWERS))])
+            recs.append({"t": "comment", "user": user(i), "text": rnd.choice(LINES), "ts": t0 + rnd.random() * 60})
+            com += 1
+        if rnd.random() < 0.45 * spike:
+            i = rnd.choice(regulars)
+            name, d = rnd.choice(GIFTS[:6] if rnd.random() < 0.9 else GIFTS)
+            n = rnd.randint(1, 5) if d < 50 else 1
+            recs.append({"t": "gift", "user": user(i), "gift": name, "count": n, "diamonds": d * n,
+                         "ts": t0 + rnd.random() * 60})
+            dia += d * n
+        if rnd.random() < 0.08:
+            recs.append({"t": "follow", "user": user(rnd.randrange(8, len(VIEWERS))), "ts": t0 + 30})
+    if guest is not None:
+        gi = dict(user(guest), key=f"user:{9000 + guest}", joined=start + minutes * 0.45 * 60, resolved=True)
+        recs.append({"t": "guests", "guests": [gi], "ts": gi["joined"]})
+        recs.append({"t": "guests", "guests": [dict(gi, left=start + minutes * 0.75 * 60)], "ts": start + minutes * 0.75 * 60})
+    recs.sort(key=lambda r: r["ts"])
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / (time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(start)) + ".jsonl")
+    f.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+    return f, peak, com, dia
+
+
+def seed_lives(db: Database, data: Path, accs: dict, now: float) -> None:
+    plan = [  # (handle, days ago, minutes, regular viewers, guest index, live now)
+        ("nova.demo", 13, 55, [0, 1, 2, 3, 4], None, False), ("nova.demo", 10, 70, [0, 1, 2, 3, 5], 12, False),
+        ("nova.demo", 7, 62, [0, 1, 3, 5, 6], None, False), ("nova.demo", 4, 80, [1, 3, 5, 6, 7], 13, False),
+        ("nova.demo", 2, 66, [1, 3, 6, 7, 8], None, False), ("nova.demo", 0, 27, [1, 3, 6, 7, 8], None, True),
+        ("kiran.demo", 6, 45, [1, 3, 9, 10], None, False), ("trail.demo", 3, 40, [3, 9, 11], None, False),
+    ]
+    for n, (h, days, minutes, regs, guest, live) in enumerate(plan):
+        start = now - 27 * 60 if live else now - days * 86400 - (4 - n % 3) * 3600
+        f, peak, com, dia = write_live(data / "ChatLogs" / h, start, minutes, 100 + n, regs, guest, live)
+        sid = db.start_session(accs[h]["id"], str(7713 + n), "Demo live", str(f))
+        db.update_session(sid, started_ts=start, ended_ts=None if live else start + minutes * 60,
+                          peak_viewers=peak, comments=com, diamonds=dia)
+
+
+def seed_followers_and_samples(db: Database, accs: dict, now: float) -> None:
+    aid = accs["nova.demo"]["id"]
+    rnd = random.Random(7)
+    c = db.conn()
+    rows = []
+    for i in range(160):  # the first read: everyone already following
+        rows.append((aid, "followers", str(50000 + i), f"fan{i}.demo", f"Fan {i}", now - 20 * 86400, now, None))
+    for i in range(46):   # later gains, clustered after lives
+        first = now - rnd.choice([13, 10, 10, 7, 4, 4, 4, 2]) * 86400 + rnd.randint(3, 30) * 3600
+        rows.append((aid, "followers", str(60000 + i), f"new{i}.demo", f"New {i}", first, now, None))
+    for i in range(9):    # some who left
+        rows.append((aid, "followers", str(70000 + i), f"gone{i}.demo", f"Gone {i}", now - 20 * 86400, now - 3 * 86400,
+                     now - rnd.choice([9, 6, 3]) * 86400 + 5 * 3600))
+    c.executemany("INSERT OR REPLACE INTO relations(account_id, kind, user_id, handle, nickname, first_seen, last_seen, "
+                  "gone_ts) VALUES(?,?,?,?,?,?,?,?)", rows)
+    for p in db.q("SELECT id, created_ts FROM posts WHERE account_id=?", (aid,)):
+        base = rnd.randint(800, 6000)
+        t = p["created_ts"] + 1800
+        while t < now:
+            age_h = (t - p["created_ts"]) / 3600
+            views = int(base * (1 - math.exp(-age_h / 30)) * 6)
+            c.execute("INSERT INTO post_samples(account_id, post_id, ts, views, likes) VALUES(?,?,?,?,?)",
+                      (aid, p["id"], t, views, views // 12))
+            t += 6 * 3600
+    c.commit()
+
+
 def main(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
     data = root / "data"
@@ -104,12 +199,8 @@ def main(root: Path) -> None:
     ]
     for kind, title, body, h, mins in ev:
         db.add_event(kind, title, body, accs[h]["id"], h, f"https://www.tiktok.com/@{h}", ts=now - mins * 60)
-    for i, (h, mins, dur, peak, com, dia) in enumerate([("nova.demo", 27, 0, 1830, 2412, 15400),
-                                                       ("trail.demo", 3200, 2530, 240, 310, 820),
-                                                       ("nova.demo", 1500 + 72, 4360, 2210, 3120, 22030)]):
-        sid = db.start_session(accs[h]["id"], str(7713 + i), "Live")
-        db.update_session(sid, started_ts=now - mins * 60, ended_ts=(now - mins * 60 + dur) if dur else None,
-                          peak_viewers=peak, comments=com, diamonds=dia)
+    seed_lives(db, data, accs, now)
+    seed_followers_and_samples(db, accs, now)
     print("demo data ready in", root)
 
 

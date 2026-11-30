@@ -126,14 +126,25 @@ class Heatmap(QWidget):
 
 class InsightsPage(Page):
     job_done = Signal(str, str)  # (output path or "", error text)
+    reel_done = Signal(str, str)  # (output path or "", message)
 
     def __init__(self, win):
         self.acc = QComboBox()
         self.acc.setMinimumWidth(200)
-        self.tab = Segmented([("broadcasts", "Broadcasts"), ("supporters", "Supporters"), ("times", "Best times")],
-                             "broadcasts")
+        self.tab = Segmented([("broadcasts", "Broadcasts"), ("supporters", "Supporters"), ("gifts", "Gifts"),
+                              ("followers", "Followers"), ("posts", "Posts"), ("guests", "Guests"),
+                              ("times", "Best times")], "broadcasts")
+        self.digest_btn = button("Weekly digest", "chart", "", "Make this week's one-page summary now and open it")
+        self.copilot_btn = button("Co-pilot", "eye", "", "Open the always-on-top helper for your own live: new chatters, "
+                                  "returning supporters, unanswered questions and your goal")
         super().__init__(win, "Insights", "Broadcast reports, clip tools, supporters and your best hours",
-                         [self.acc, self.tab])
+                         [self.acc, self.digest_btn, self.copilot_btn])
+        self.digest_btn.clicked.connect(self._digest_now)
+        self.copilot_btn.clicked.connect(self._open_copilot)
+        tabrow = QHBoxLayout()
+        tabrow.addWidget(self.tab)
+        tabrow.addStretch(1)
+        self.body.addLayout(tabrow)
         self._cache: dict[str, tuple] = {}
         self._sig = None
         self.cur: dict | None = None      # selected broadcast
@@ -142,13 +153,20 @@ class InsightsPage(Page):
         self.cur_recs: list[tuple[Path, float]] = []
         self.blist: list[dict] = []
         self.acc.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
-        self.tab.changed.connect(lambda _k: self.refresh(force=True))
+        self.tab.changed.connect(lambda _k: (self.scroll_top(), self.refresh(force=True)))
         self.job_done.connect(self._job_done)
+        self.reel_done.connect(self._reel_done)
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_broadcasts())
         self.stack.addWidget(self._build_supporters())
         self.stack.addWidget(self._build_times())
+        from . import hosttools  # here, not at the top: hosttools uses this module's table helpers
+        self.hosttools = hosttools
+        self.panels = {"gifts": hosttools.GiftPanel(), "followers": hosttools.FollowerPanel(),
+                       "posts": hosttools.PostPerfPanel(), "guests": hosttools.GuestPanel()}
+        for w in self.panels.values():
+            self.stack.addWidget(w)
         self.empty = Card()
         self.empty.add(EmptyState("chart", "No broadcasts recorded yet",
                                   "A report appears here after TikTok Watch has been connected to a live with "
@@ -191,6 +209,10 @@ class InsightsPage(Page):
         m.addSeparator()
         m.addAction("Export everything", lambda: self._export("all"))
         self.export_btn.setMenu(m)
+        self.reel_btn = button("Highlight reel", "film", "", "Cut this broadcast's best moments into one video. "
+                               "Needs a recording of the broadcast.")
+        self.reel_btn.clicked.connect(self._reel)
+        head.addWidget(self.reel_btn, 0, Qt.AlignTop)
         head.addWidget(self.export_btn, 0, Qt.AlignTop)
         right.addLayout(head)
 
@@ -259,10 +281,20 @@ class InsightsPage(Page):
                                    [self.sup_search, ex])
         c.add(self.sup_head)
         self.sup = make_table(["Viewer", "Diamonds", "Est. value", "Gifts", "Comments", "Lives", "Last seen"], row_h=38)
-        self.sup.setMinimumHeight(520)
+        self.sup.setMinimumHeight(360)
+        self.sup.setToolTip("Double-click a viewer for their full history and your private note")
+        self.sup.cellDoubleClicked.connect(lambda r, _c: self._open_shown_supporter(r))
         c.add(self.sup, 1)
         self.sup_rows: list[dict] = []
-        return c
+        self.sup_shown: list[dict] = []
+        w = QWidget()
+        self.sup_box = QVBoxLayout(w)
+        self.sup_box.setContentsMargins(0, 0, 0, 0)
+        self.sup_box.setSpacing(16)
+        self.quiet_holder = QVBoxLayout()
+        self.sup_box.addLayout(self.quiet_holder)
+        self.sup_box.addWidget(c, 1)
+        return w
 
     def _build_times(self) -> QWidget:
         c = Card()
@@ -298,7 +330,9 @@ class InsightsPage(Page):
     def refresh(self, force: bool = False):
         rows = self.db.sessions(5000)
         with_data = {r["account_id"] for r in rows}
-        accs = [a for a in self.db.accounts() if a["id"] in with_data]
+        # Posts and Followers work from stored posts and the follower list, so they need no recorded live
+        no_live_needed = self.tab.value() in ("posts", "followers")
+        accs = [a for a in self.db.accounts() if a["id"] in with_data or no_live_needed]
         ids = [a["id"] for a in accs]
         if [self.acc.itemData(i) for i in range(self.acc.count())] != ids:
             cur = self.acc.currentData()
@@ -318,6 +352,12 @@ class InsightsPage(Page):
             return
         self._sig = sig
         self.blist = bl
+        if tab in self.panels and (bl or no_live_needed) and aid:
+            from ... import hostdata
+            acc = self.db.account(aid) or {}
+            self.stack.setCurrentWidget(self.panels[tab])
+            self.panels[tab].load(self, acc, hostdata.broadcasts(self.db, aid))
+            return
         if not bl:
             self.stack.setCurrentWidget(self.empty)
             return
@@ -343,6 +383,7 @@ class InsightsPage(Page):
         elif tab == "supporters":
             self.sup_rows = ins.supporters([self._load(b)[1] for b in bl[:200]])
             self._fill_supporters()
+            self._fill_quiet(aid)
         else:
             self.times = ins.best_times([self._load(b)[0] for b in bl[:200]])
             self._fill_times()
@@ -412,6 +453,7 @@ class InsightsPage(Page):
         rate, sym = self._rate()
         q = self.sup_search.text().strip().lower()
         rows = [r for r in self.sup_rows if not q or q in r["handle"].lower() or q in r["nickname"].lower()]
+        self.sup_shown = rows[:500]
         fill(self.sup, [[person(r), f"{r['diamonds']:,}", ins.money(r["diamonds"], rate, sym) if r["diamonds"] else "",
                          r["gifts"] or "", r["comments"] or "", r["lives"],
                          time.strftime("%d %b %Y", time.localtime(r["last"]))] for r in rows[:500]], fit=False)
@@ -475,6 +517,97 @@ class InsightsPage(Page):
             except Exception as e:  # the worker thread must never raise into Qt
                 self.job_done.emit("", str(e))
         self.engine.submit(go()).add_done_callback(done)
+
+    # -- host tools -----------------------------------------------------------------
+    def _hb(self, aid: int) -> list[dict]:
+        from ... import hostdata
+        return hostdata.broadcasts(self.db, aid)
+
+    def _fill_quiet(self, aid: int):
+        while self.quiet_holder.count():
+            it = self.quiet_holder.takeAt(0)
+            if it.widget():
+                it.widget().hide()
+                it.widget().deleteLater()
+        card, _n = self.hosttools.quiet_card(self, self._hb(aid))
+        self.quiet_holder.addWidget(card)
+
+    def _open_shown_supporter(self, row: int):
+        if 0 <= row < len(self.sup_shown):
+            self.open_supporter(self.sup_shown[row])
+
+    def open_supporter(self, user: dict):
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        if acc:
+            self.hosttools.SupporterDialog(self, acc, user, self._hb(aid)).exec()
+
+    def write_export(self, name: str, text: str, bom: bool = False):
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        folder = self.engine.dp.exports / safe_name((acc or {}).get("handle") or "account")
+        folder.mkdir(parents=True, exist_ok=True)
+        p = folder / name
+        p.write_text(text, encoding="utf-8-sig" if bom else "utf-8", newline="")
+        self.win.toast(f"Saved {name} to Exports", "success")
+        self.win.reveal(p)
+
+    def _open_copilot(self):
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        self.win.open_copilot((acc or {}).get("handle"))
+
+    def _digest_now(self):
+        from ... import hostjobs
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        if not acc:
+            self.win.toast("Pick an account first")
+            return
+        try:
+            res = hostjobs.build_digest(self.engine, acc)
+        except Exception as e:  # noqa: BLE001
+            self.win.toast(f"Digest failed: {e}", "danger")
+            return
+        if res is None:
+            self.win.toast("Nothing to report yet for this account")
+            return
+        folder = self.engine.dp.exports / safe_name(acc["handle"])
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / f"{safe_name(acc['handle'])}_digest_{time.strftime('%Y-%m-%d')}.html"
+        f.write_text(res[1], encoding="utf-8")
+        self.win.toast(res[0].get("headline") or "Digest ready", "success")
+        self.win.open_path(f)
+
+    def _reel(self):
+        b = self.cur
+        if not b:
+            return
+        from ... import hostjobs
+        self.reel_btn.setEnabled(False)
+        self.reel_btn.setText(" Making reel…")
+        self.win.toast("Making the highlight reel - this can take a minute")
+
+        def done(fut):
+            try:
+                path, msg = fut.result()
+            except Exception as e:  # the worker thread must never raise into Qt
+                path, msg = "", str(e)
+            self.reel_done.emit(path, msg)
+        self.engine.submit(hostjobs.make_reel(self.engine, b)).add_done_callback(done)
+
+    def _reel_done(self, path: str, msg: str):
+        try:
+            self.reel_btn.setEnabled(True)
+            self.reel_btn.setText(" Highlight reel")
+        except RuntimeError:
+            return
+        if path:
+            self.win.toast(msg, "success")
+            self.win.reveal(path)
+        else:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.information(self, "Highlight reel", msg)
 
     def _job_done(self, path: str, err: str):
         if path:

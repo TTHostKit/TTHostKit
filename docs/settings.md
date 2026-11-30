@@ -89,6 +89,33 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Clip lead-out | 20 s | How much video to keep after a highlight when you make a clip. |
 | Clip export | Instant, lossless | Instant is fast and keeps full quality but may start a second early. Frame-accurate is exact but slower. |
 | Chat subtitle display time | 4.0 s | How long each chat message stays on screen in exported chat subtitles. |
+| Gone quiet after | 3 lives | A top supporter is flagged as 'gone quiet' after missing this many of your lives in a row. |
+| Follower attribution window | 172800 s | A new or lost follower is credited to the last live or post within this time before it. |
+| Highlight reel length | 60 s | Roughly how long the automatic highlight reel should be. |
+| Captions on reel moments | On | Shows a short caption on each moment in the reel, such as 'Gift burst'. |
+| Vertical reel (9:16) | On | Makes the reel tall (9:16) for TikTok, Reels and Shorts. Off keeps the recording's shape. |
+
+## Live co-pilot
+
+| Setting | Default | Notes |
+|---|---|---|
+| Goal | Diamonds | What the progress bar in the co-pilot window counts during a live. |
+| Goal target | 1000 | The number you want to reach in one live. 0 hides the goal bar. |
+| Question stays open for | 180 s | How long an unanswered question stays on the co-pilot before it drops off. |
+| Window opacity | 92 % | How see-through the co-pilot window is, so you can keep it over other apps. |
+| Text size | 13 px | Size of the text in the co-pilot window. |
+| Open when my account goes live | Off | Opens the co-pilot automatically when the account below goes live. |
+| My account | auto | Your own @username. The co-pilot treats this account as the host. |
+
+## Weekly digest
+
+| Setting | Default | Notes |
+|---|---|---|
+| Make a weekly digest | On | Once a week, makes a one-page summary of growth, best live, top supporters and best time. |
+| Day | Monday | Which day the weekly digest is made. |
+| Time | 09:00 | What time of day the weekly digest is made. |
+| Send headline to phone | On | Also sends the headline numbers to your phone, if phone alerts are on. |
+| Open the digest when it is ready | Off | Opens the digest page in your browser as soon as it is made. |
 
 ## Posts
 
@@ -104,6 +131,9 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | gallery-dl fallback for photo posts | On | Uses a second download tool for photo slideshows when the first one can't. |
 | Download timeout | 600 s | Gives up on a single download if it takes longer than this. |
 | Download sub-folder | {handle} | How downloads are sorted into folders, e.g. one folder per account. |
+| Track post performance | On | Records each recent post's views and likes over time, so you can see how fast it grew. _(per-account)_ |
+| Sample views and likes every | 3600 s | How often views and likes are noted. They are read during the normal posts check. _(per-account)_ |
+| Track each post for | 14 days | Posts older than this are no longer sampled. |
 
 ## Notifications
 
@@ -143,6 +173,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Post downloaded | Off | Off | 1 |
 | Repeated errors / account unreachable | On | Off | 3 |
 | TikTok Watch update available | On | Off | 2 |
+| Weekly digest ready | On | On | 3 |
 
 ## TikTok account
 

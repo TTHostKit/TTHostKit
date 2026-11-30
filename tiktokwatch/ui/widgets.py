@@ -502,6 +502,7 @@ SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
     "following": "user-plus", "all": "list", "live": "radio", "profile": "user", "people": "users",
     "system": "settings", "broadcasts": "radio", "supporters": "heart", "times": "clock", "current": "check",
     "gone": "x", "DEBUG": "list", "INFO": "info", "WARNING": "alert", "ERROR": "x",
+    "gifts": "gift", "guests": "user-plus",
 }
 
 
@@ -619,7 +620,8 @@ class AreaChart(QWidget):
         vals = [v for _, v in self.points]
         vmin, vmax = min(vals), max(vals)
         pad = max(2.0, (vmax - vmin) * 0.15)
-        vmin, vmax = vmin - pad, vmax + pad
+        floor = 0.0 if vmin >= 0 else vmin - pad  # counts never go below zero
+        vmin, vmax = max(floor, vmin - pad), vmax + pad
         if self.floor is not None:
             vmin = max(self.floor, vmin)
         tmin, tmax = self.points[0][0], self.points[-1][0]

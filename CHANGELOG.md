@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Supporter view.** Double-click anyone in Insights → Supporters for their full history: every gift and comment, lives attended, whether they follow, guest appearances, and a private note. A "Gone quiet" list flags top supporters who missed your last lives.
+- **Gift analysis.** A Gifts tab: totals and estimated value, top gifters and their share, gift types, biggest gifts, gift sizes, new versus returning gifters, when gifts arrive (hour and weekday), per-broadcast numbers, gifting streaks, and CSV export.
+- **Follower attribution.** A Followers tab credits each new or lost follower to the last live or post before it, and states the limits of what the follower list can show.
+- **Highlight reel.** One button cuts a broadcast's best moments into a single vertical video with optional captions. Needs a recording.
+- **Post performance.** Views and likes of recent posts are sampled over time; a Posts tab ranks posts by first-day and first-week growth and draws each post's curve.
+- **Guest and collaboration finder.** A Guests tab compares each guest's time on screen with the rest of the broadcast, and shows the audience shared between hosts you watch.
+- **Live co-pilot.** A small always-on-top window for your own live: unanswered questions, returning supporters, first-time chatters and a goal bar. It remembers its position.
+- **Weekly digest.** A one-page summary made on the day and time you choose, with the headline sent to your phone if phone alerts are on.
+- **Optional TikTok sign-in.** Sign in on TikTok's own page in Browse; status and sign-out in Settings → TikTok account. An opt-in switch lets checks use the sign-in (off by default).
+- **Export followers and following to CSV** from each account's Followers and Following tabs.
+- **Right-click a post or story** to save a copy, download it, download everything not yet saved, or copy its link.
+- **No more window flashes.** Small status labels no longer appear as tiny windows while pages update.
+- **Faster.** Settings opens in about 60 ms (was about 900), a theme switch takes about 0.2 s (was 2.7), and Activity adds new rows instead of rebuilding.
+- **Offline handling.** A dropped VPN counts as "offline", not as failing accounts, so there are no error alerts per account. Browse explains when TikTok cannot be reached.
+
 ## 1.1.0 - 2026-11-30
 
 - **By KIT ([@kit.surii](https://www.tiktok.com/@kit.surii)).** The byline shows in the window title, sidebar, tray tooltip, About page and README.

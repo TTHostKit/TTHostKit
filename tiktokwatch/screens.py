@@ -87,6 +87,7 @@ class ScreenshotRunner:
         def tab(key):
             self.win.go("insights")
             ip.tab.set(key)
+            ip.scroll_top()
             ip.refresh(force=True)
         QTimer.singleShot(900, lambda: tab("supporters"))
         QTimer.singleShot(1500, lambda: self._grab(f"{th}_insights_supporters"))
@@ -101,7 +102,12 @@ class ScreenshotRunner:
                 sa.verticalScrollBar().setValue(sa.verticalScrollBar().maximum())
         QTimer.singleShot(2900, lower)
         QTimer.singleShot(3400, lambda: self._grab(f"{th}_insights_lower"))
-        return 7000
+        # host tools tabs (after the account tabs above have finished)
+        for n, key in enumerate(("gifts", "followers", "posts", "guests")):
+            QTimer.singleShot(7000 + n * 1100, lambda key=key: tab(key))
+            QTimer.singleShot(7700 + n * 1100, lambda key=key: self._grab(f"{th}_insights_{key}"))
+        QTimer.singleShot(11500, lambda: tab("broadcasts"))
+        return 12200
 
     def _viewer(self):
         if DEMO or not self.win.engine._started:
