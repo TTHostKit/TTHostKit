@@ -1,0 +1,462 @@
+"""Replay window: a broadcast's recording on the left, its chat, gifts, follows and guests on the
+right, moving together. Click a line or a tick on the timeline to jump the video there."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QListView, QSlider, QSplitter,
+                               QToolTip, QVBoxLayout, QWidget)
+
+from .. import APP_NAME, hostdata, replay
+from ..logic import human_count, who
+from . import icons, theme
+from .people import person_menu
+from .viewer import VideoSurface
+from .pages.accounts import StatBlock
+from .widgets import Card, FlowLayout, SearchBox, Segmented, button, label, set_icon
+
+FILTERS = [("all", "Everything"), ("chat", "Chat"), ("gifts", "Gifts"), ("people", "Follows & guests")]
+KINDS = {"all": None, "chat": {"comment"}, "gifts": {"gift"}, "people": {"follow", "guest"}}
+SPEEDS = [("0.5", "0.5×"), ("1", "1×"), ("1.5", "1.5×"), ("2", "2×"), ("4", "4×")]
+
+
+class ReplayModel(QAbstractListModel):
+    """The chat and gift lines. Qt draws only the rows on screen, so a busy three-hour live is fine."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.items: list[dict] = []
+        self.current = -1
+
+    def rowCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(self.items)
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        it = self.items[index.row()]
+        t = theme.current()
+        if role == Qt.DisplayRole:
+            return replay.line(it)
+        if role == Qt.ForegroundRole:
+            if index.row() > self.current:
+                return QColor(t.muted)  # not happened yet at this point of the video
+            return QColor({"gift": t.warning, "follow": t.success, "guest": t.info}.get(it["kind"], t.text))
+        if role == Qt.FontRole and index.row() == self.current:
+            f = QFont()
+            f.setBold(True)  # the moment that is playing
+            return f
+        if role == Qt.ToolTipRole:
+            u = it["user"]
+            return (f"{time.strftime('%H:%M:%S', time.localtime(it['ts']))} · @{u['handle']}" if u.get("handle")
+                    else time.strftime("%H:%M:%S", time.localtime(it["ts"]))) + " · click to jump here, right-click for the person"
+        return None
+
+    def set_items(self, items: list[dict]) -> None:
+        self.beginResetModel()
+        self.items = items
+        self.current = -1
+        self.endResetModel()
+
+    def set_current(self, row: int) -> None:
+        if row == self.current:
+            return
+        lo, hi = sorted((self.current, row))
+        self.current = row
+        if self.items:
+            self.dataChanged.emit(self.index(max(0, lo), 0), self.index(min(len(self.items) - 1, max(0, hi)), 0))
+
+
+class Timeline(QWidget):
+    """The whole broadcast as one bar: recorded stretches, gift and guest ticks, and the play head."""
+
+    seek = Signal(float)
+
+    def __init__(self):
+        super().__init__()
+        self.total = 1.0
+        self.pos = 0.0
+        self.parts: list[dict] = []
+        self.marks: list[dict] = []
+        self.setFixedHeight(30)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def set_data(self, total: float, parts: list[dict], marks: list[dict]) -> None:
+        self.total, self.parts, self.marks = max(1.0, total), parts, marks
+        self.update()
+
+    def set_pos(self, pos: float) -> None:
+        self.pos = pos
+        self.update()
+
+    def _x(self, pos: float) -> float:
+        return 6 + (self.width() - 12) * min(1.0, max(0.0, pos / self.total))
+
+    def _pos_at(self, x: float) -> float:
+        return min(self.total, max(0.0, (x - 6) / max(1, self.width() - 12) * self.total))
+
+    def _mark_near(self, x: float) -> dict | None:
+        best = min(self.marks, key=lambda m: abs(self._x(m["pos"]) - x), default=None)
+        return best if best is not None and abs(self._x(best["pos"]) - x) <= 5 else None
+
+    def paintEvent(self, _e) -> None:
+        t = theme.current()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        y, h = 12.0, 6.0
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(t.border))
+        p.drawRoundedRect(QRectF(6, y, self.width() - 12, h), 3, 3)
+        rec = QColor(t.accent)
+        rec.setAlpha(110)
+        p.setBrush(rec)
+        for part in self.parts:  # the stretches that have video
+            x0 = self._x(part["offset"])
+            x1 = self._x(part["offset"] + (part.get("duration") or 0))
+            p.drawRoundedRect(QRectF(x0, y, max(2.0, x1 - x0), h), 3, 3)
+        for m in self.marks:
+            p.setBrush(QColor(t.warning if m["kind"] == "gift" else t.info))
+            p.drawRoundedRect(QRectF(self._x(m["pos"]) - 1.5, 4, 3, 22), 1.5, 1.5)
+        p.setBrush(QColor(t.text))
+        p.drawEllipse(QRectF(self._x(self.pos) - 6, y + h / 2 - 6, 12, 12))
+
+    def mousePressEvent(self, e) -> None:
+        m = self._mark_near(e.position().x())
+        self.seek.emit(max(0.0, m["pos"] - 3) if m else self._pos_at(e.position().x()))
+
+    def mouseMoveEvent(self, e) -> None:
+        if e.buttons() & Qt.LeftButton:
+            self.seek.emit(self._pos_at(e.position().x()))
+            return
+        m = self._mark_near(e.position().x())
+        QToolTip.showText(e.globalPosition().toPoint(),
+                          f"{replay.clock(m['pos'])} · {m['label']}" if m else replay.clock(self._pos_at(e.position().x())), self)
+
+
+class ReplayWindow(QWidget):
+    def __init__(self, win, b: dict, start_file: str | None = None):
+        super().__init__(None, Qt.Window)
+        self.win, self.engine, self.db = win, win.engine, win.db
+        self.b = b
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        self.setObjectName("Root")
+        acc = self.db.account(b["account_id"]) if b.get("account_id") else None
+        self.handle = b.get("handle") or (acc["handle"] if acc else "")
+        name = who(acc.get("nickname") if acc else b.get("nickname"), self.handle)
+        when = time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"]))
+        self.setWindowTitle(f"Replay · {name} · {when} - {APP_NAME}")
+        self.resize(1180, 760)
+        self.setMinimumSize(760, 520)
+
+        _a, events = hostdata.load_broadcast(b)
+        self.items = replay.build_timeline(events, b["start"])
+        self.totals = replay.Totals(self.items)
+        end = time.time() if b.get("open") else (b.get("end") or b["start"])
+        self.total = max(end - b["start"], self.items[-1]["pos"] if self.items else 0, 1.0)
+        from ..recorder import safe_name
+        folder = self.engine.dp.recordings / safe_name(self.handle or "unknown")
+        recs = replay.find_recordings(folder, b["start"], end, b.get("recordings", []))
+        self.parts: list[dict] = []
+        for i, r in enumerate(recs):
+            off = r["start"] - b["start"]
+            nxt = recs[i + 1]["start"] - b["start"] if i + 1 < len(recs) else self.total
+            self.parts.append({"path": r["path"], "offset": off, "duration": max(1.0, nxt - off), "known": False})
+        self.part = -1          # index of the recording that is loaded
+        self.pos = 0.0          # where we are, in seconds from the start of the broadcast
+        self.playing = False
+        self._pending: float | None = None  # seconds into the file to jump to once it has loaded
+        self._last_tick = time.time()
+
+        self._build(name, when)
+        self.player = QMediaPlayer(self)
+        self.audio = QAudioOutput(self)
+        self.audio.setVolume(0.8)
+        self.player.setAudioOutput(self.audio)
+        self.player.setVideoSink(self.video.sink)
+        self.player.positionChanged.connect(self._video_pos)
+        self.player.durationChanged.connect(self._video_duration)
+        self.player.mediaStatusChanged.connect(self._video_status)
+        self.player.errorOccurred.connect(lambda _e, m: self.video.set_message(f"Can't play this recording: {m}"))
+        self.clock = QTimer(self)  # moves the chat on when there is no video for this moment
+        self.clock.setInterval(200)
+        self.clock.timeout.connect(self._tick)
+        self.timeline.set_data(self.total, self.parts, replay.markers(self.items))
+        for key, fn in (("Space", self.toggle), ("Left", lambda: self.seek(self.pos - 10)),
+                        ("Right", lambda: self.seek(self.pos + 10)), ("Esc", self.close)):
+            QShortcut(QKeySequence(key), self, activated=fn)
+        self._apply_filter()
+        first = 0.0
+        if start_file:
+            hit = next((p for p in self.parts if Path(p["path"]) == Path(start_file)), None)
+            first = hit["offset"] if hit else 0.0
+        elif self.parts:
+            first = max(0.0, self.parts[0]["offset"])
+        if not self.parts:
+            self.video.set_message("No recording was saved for this live.\nPress play to step through the chat and gifts.")
+        self.seek(first)
+
+    # -- layout ------------------------------------------------------------------
+    def _build(self, name: str, when: str) -> None:
+        t = theme.current()
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 16, 18, 16)
+        root.setSpacing(12)
+        head = QHBoxLayout()
+        tv = QVBoxLayout()
+        tv.setSpacing(2)
+        tv.addWidget(label(name, "h2"))
+        dur = replay.clock(self.total)
+        n_rec = len(self.parts)
+        self._sub_tail = (f"{n_rec} recording{'s' if n_rec != 1 else ''}" if n_rec else "no recording, chat and gifts only")
+        self._when = when
+        self.sub_lbl = label(f"{when} · {dur} long · {self._sub_tail}", "small")
+        tv.addWidget(self.sub_lbl)
+        head.addLayout(tv, 1)
+        self.stats = {k: StatBlock(c) for k, c in (("viewers", "Watching then"), ("comments", "Comments so far"),
+                                                    ("gifts", "Gifts so far"), ("diamonds", "Diamonds so far"),
+                                                    ("follows", "Follows so far"))}
+        for s in self.stats.values():
+            head.addWidget(s)
+            head.addSpacing(14)
+        root.addLayout(head)
+
+        split = QSplitter(Qt.Horizontal)
+        split.setHandleWidth(14)
+        split.setChildrenCollapsible(False)
+        split.setStyleSheet("QSplitter::handle { background: transparent; }")
+        left = QWidget()
+        lv = QVBoxLayout(left)
+        lv.setContentsMargins(0, 0, 0, 0)
+        lv.setSpacing(8)
+        self.video = VideoSurface()
+        self.video.setMinimumSize(280, 260)
+        self.video.set_message("")
+        lv.addWidget(self.video, 1)
+        self.timeline = Timeline()
+        self.timeline.seek.connect(self.seek)
+        self.timeline.setToolTip("The whole live. Purple: recorded. Yellow ticks: biggest gifts. Blue ticks: guests. Click to jump.")
+        lv.addWidget(self.timeline)
+        ctl = FlowLayout(spacing=6)
+        self.play_btn = button("", "play", "primary", "Play / pause (Space)")
+        self.play_btn.clicked.connect(self.toggle)
+        back = button("10 s", "chevron-left", "", "Back 10 seconds (Left arrow)")
+        back.clicked.connect(lambda: self.seek(self.pos - 10))
+        fwd = button("10 s", "chevron-right", "", "Forward 10 seconds (Right arrow)")
+        fwd.clicked.connect(lambda: self.seek(self.pos + 10))
+        self.mute_btn = button("", "volume", "ghost", "Mute / unmute")
+        self.mute_btn.clicked.connect(self._mute)
+        self.time_lbl = label("0:00 / 0:00", "small")
+        self.time_lbl.setMinimumHeight(34)
+        self.speed = QComboBox()
+        for v, text in SPEEDS:
+            self.speed.addItem(text, float(v))
+        self.speed.setCurrentIndex(1)
+        self.speed.setToolTip("Playback speed")
+        self.speed.currentIndexChanged.connect(lambda _i: self.player.setPlaybackRate(float(self.speed.currentData())))
+        self.vol = QSlider(Qt.Horizontal)
+        self.vol.setRange(0, 100)
+        self.vol.setValue(80)
+        self.vol.setFixedWidth(90)
+        self.vol.setToolTip("Volume")
+        self.vol.valueChanged.connect(lambda v: self.audio.setVolume(v / 100))
+        for w in (self.play_btn, back, fwd, self.time_lbl, self.speed, self.mute_btn, self.vol):
+            ctl.addWidget(w)
+        self.clip_btn = button("Open file", "external-link", "ghost", "Open this recording in your video player")
+        self.clip_btn.clicked.connect(lambda: 0 <= self.part < len(self.parts) and self.win.open_path(self.parts[self.part]["path"]))
+        ctl.addWidget(self.clip_btn)
+        lv.addLayout(ctl)
+        split.addWidget(left)
+
+        right = Card(pad=12, spacing=8)
+        bar = FlowLayout(spacing=8)
+        self.filter = Segmented(FILTERS, "all")
+        self.filter.changed.connect(lambda _k: self._apply_filter())
+        bar.addWidget(self.filter)
+        self.search = SearchBox("Search chat, gifts or a person")
+        self.search.setMinimumWidth(160)
+        self.search.textChanged.connect(lambda _t: self._apply_filter())
+        bar.addWidget(self.search)
+        self.follow = QCheckBox("Follow the video")
+        self.follow.setChecked(True)
+        self.follow.setToolTip("Keep the list scrolled to the moment that is playing")
+        bar.addWidget(self.follow)
+        right.add(bar)
+        self.count_lbl = label("", "small")
+        right.add(self.count_lbl)
+        self.model = ReplayModel(self)
+        self.list = QListView()
+        self.list.setModel(self.model)
+        self.list.setUniformItemSizes(False)
+        self.list.setWordWrap(True)
+        self.list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setSelectionMode(QAbstractItemView.NoSelection)
+        self.list.setStyleSheet("QListView::item { padding: 2px 8px; border-radius: 6px; border: none; }")
+        self.list.clicked.connect(lambda ix: self.seek(self.model.items[ix.row()]["pos"] - 1))
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._row_menu)
+        right.add(self.list, 1)
+        self.empty = label("", "muted", wrap=True)
+        right.add(self.empty)
+        split.addWidget(right)
+        split.setSizes([640, 500])
+        root.addWidget(split, 1)
+        self.setStyleSheet(f"QWidget#Root {{ background: {t.bg}; }}")
+
+    # -- the list ------------------------------------------------------------------
+    def _apply_filter(self) -> None:
+        shown = replay.filtered(self.items, KINDS[self.filter.value()], self.search.text())
+        self.model.set_items(shown)
+        self.count_lbl.setText(f"{len(shown):,} of {len(self.items):,} moments")
+        self.list.setVisible(bool(shown))
+        self.empty.setVisible(not shown)
+        self.empty.setText("Nothing was logged for this live." if not self.items else "Nothing matches this filter.")
+        self._sync_list(force=True)
+
+    def _sync_list(self, force: bool = False) -> None:
+        row = replay.index_at(self.model.items, self.pos)
+        if row == self.model.current and not force:
+            return
+        self.model.set_current(row)
+        if self.follow.isChecked() and row >= 0:
+            self.list.scrollTo(self.model.index(row, 0), QAbstractItemView.PositionAtCenter)
+
+    def _row_menu(self, pos) -> None:
+        ix = self.list.indexAt(pos)
+        if not ix.isValid():
+            return
+        it = self.model.items[ix.row()]
+        u = it["user"]
+        extra = [("Jump the video here", "play", lambda: self.seek(it["pos"] - 1))]
+        if u.get("id") or u.get("handle"):
+            extra.append(("Show only this person", "search",
+                          lambda: self.search.setText("@" + u["handle"] if u.get("handle") else u.get("nickname", ""))))
+        person_menu(self.win, self.list, u, self.list.viewport().mapToGlobal(pos), extra=extra)
+
+    # -- the clock -------------------------------------------------------------------
+    def _show(self) -> None:
+        self.timeline.set_pos(self.pos)
+        self.time_lbl.setText(f"{replay.clock(self.pos)} / {replay.clock(self.total)}")
+        now = self.totals.at(self.pos)
+        for k, s in self.stats.items():
+            s.value.setText(human_count(now[k]))
+        self._sync_list()
+
+    def seek(self, pos: float) -> None:
+        """Go to this second of the broadcast: the right recording at the right place, or chat only."""
+        self.pos = min(self.total, max(0.0, pos))
+        hit = replay.part_for(self.parts, self.pos)
+        if hit is None:
+            if self.parts:
+                self.player.pause()
+                self.video.clear()
+                self.video.set_message("No recording for this part of the live.\nThe chat and gifts carry on.")
+            self._last_tick = time.time()
+            if self.playing:
+                self.clock.start()
+        else:
+            self.clock.stop()
+            i, into = hit
+            if i != self.part:
+                self.part = i
+                self._pending = into
+                self.video.clear()
+                self.video.set_message("Loading the recording…")
+                self.player.setSource(QUrl.fromLocalFile(self.parts[i]["path"]))
+            else:
+                self.video.set_message("")
+                self.player.setPosition(int(into * 1000))
+            if self.playing:
+                self.player.play()
+        self._show()
+
+    def toggle(self) -> None:
+        self.playing = not self.playing
+        set_icon(self.play_btn, "pause" if self.playing else "play")
+        if self.pos >= self.total - 0.5 and self.playing:
+            self.pos = 0.0
+        if self.playing:
+            self.seek(self.pos)
+        else:
+            self.player.pause()
+            self.clock.stop()
+
+    def _tick(self) -> None:
+        """No video here: move the chat forward at the chosen speed until a recording begins."""
+        now = time.time()
+        step = (now - self._last_tick) * float(self.speed.currentData())
+        self._last_tick = now
+        nxt = self.pos + step
+        if nxt >= self.total:
+            self.pos = self.total
+            self.playing = False
+            set_icon(self.play_btn, "play")
+            self.clock.stop()
+            self._show()
+        elif replay.part_for(self.parts, nxt) is not None:
+            self.seek(nxt)
+        else:
+            self.pos = nxt
+            self._show()
+
+    def _video_pos(self, ms: int) -> None:
+        if not (0 <= self.part < len(self.parts)) or self._pending is not None:
+            return
+        self.pos = self.parts[self.part]["offset"] + ms / 1000
+        self._show()
+
+    def _video_duration(self, ms: int) -> None:
+        if ms > 0 and 0 <= self.part < len(self.parts):
+            self.parts[self.part].update(duration=ms / 1000, known=True)
+            self.total = max(self.total, self.parts[self.part]["offset"] + ms / 1000)
+            self.timeline.set_data(self.total, self.parts, self.timeline.marks)
+            self.sub_lbl.setText(f"{self._when} · {replay.clock(self.total)} long · {self._sub_tail}")
+
+    def _video_status(self, st) -> None:
+        if st in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia) and self._pending is not None:
+            into, self._pending = self._pending, None
+            self.video.set_message("")
+            self.player.setPosition(int(into * 1000))
+            if self.playing:
+                self.player.play()
+            else:
+                self.player.pause()  # shows the frame at this point
+        elif st == QMediaPlayer.EndOfMedia and 0 <= self.part < len(self.parts):
+            p = self.parts[self.part]
+            self.seek(p["offset"] + p["duration"] + 0.05)  # carry on: the next recording, or chat only
+
+    def _mute(self) -> None:
+        self.audio.setMuted(not self.audio.isMuted())
+        set_icon(self.mute_btn, "volume-x" if self.audio.isMuted() else "volume")
+
+    def closeEvent(self, e) -> None:
+        self.clock.stop()
+        self.player.stop()
+        self.player.setSource(QUrl())
+        super().closeEvent(e)
+
+
+def open_replay(win, b: dict, start_file: str | None = None) -> ReplayWindow:
+    """Open (and keep alive) a replay window for one broadcast."""
+    w = ReplayWindow(win, b, start_file)
+    keep = getattr(win, "_replays", [])
+    keep.append(w)
+    win._replays = keep
+    w.destroyed.connect(lambda *_: keep.remove(w) if w in keep else None)
+    w.show()
+    w.raise_()
+    w.activateWindow()
+    return w
+
+
+def open_replay_for_file(win, path: str) -> ReplayWindow | None:
+    """Replay the broadcast a recording file belongs to; None when no saved live matches it."""
+    b = replay.broadcast_for_recording(hostdata.grouped(win.db), path)
+    if b is None:
+        return None
+    return open_replay(win, b, path)

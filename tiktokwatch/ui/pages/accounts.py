@@ -530,6 +530,19 @@ class AccountsPage(Page):
             self._data_sig = None
             self.refresh()
 
+    def select(self, account_id: int) -> None:
+        """Show this account (used by 'open in Accounts' from other pages)."""
+        if self.search.text():
+            self.search.clear()
+        self._data_sig = None
+        self.refresh()
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            if it.data(Qt.UserRole) == account_id:
+                self.list.setCurrentItem(it)
+                self.list.scrollToItem(it)
+                return
+
     def _sel(self, cur, _prev):
         if cur is not None:
             self.selected = cur.data(Qt.UserRole)

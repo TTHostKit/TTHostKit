@@ -5,7 +5,7 @@ import io
 from collections import OrderedDict
 
 from PySide6.QtCore import QSize, Qt, QTime, QTimer
-from PySide6.QtGui import QGuiApplication, QPixmap
+from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QScrollArea, QSpinBox, QStackedWidget, QTimeEdit,
                                QVBoxLayout, QWidget)
@@ -60,6 +60,31 @@ def make_duration(f: Field, value, on_change):
     return box, lambda: num.value() * unit.currentData()
 
 
+class _WideEdit(QLineEdit):
+    """A text box that is 300 wide when there is room and gives way down to 150 when there is not."""
+
+    def sizeHint(self) -> QSize:
+        return QSize(300, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(150, super().minimumSizeHint().height())
+
+
+class _RowName(QLabel):
+    """A setting's name: asks for the width of its text on one line, and only wraps below that."""
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setMinimumWidth(120)
+
+    def sizeHint(self) -> QSize:
+        f = self.font()
+        f.setWeight(QFont.DemiBold)
+        w = QFontMetrics(f).horizontalAdvance(self.text()) + 8
+        return QSize(w, max(super().heightForWidth(w), self.fontMetrics().lineSpacing()))
+
+
 def make_editor(f: Field, value, on_change):
     """Return (widget, getter) for a schema field."""
     if f.type == "bool":
@@ -111,9 +136,7 @@ def make_editor(f: Field, value, on_change):
     h = QHBoxLayout(box)
     h.setContentsMargins(0, 0, 0, 0)
     h.setSpacing(6)
-    e = QLineEdit(str(value or ""))
-    e.setMinimumWidth(150)
-    e.setMaximumWidth(300)
+    e = _WideEdit(str(value or ""))
     if f.type == "secret":
         e.setEchoMode(QLineEdit.Password)
     if f.type == "list":
@@ -229,8 +252,7 @@ class SettingsPage(Page):
         tv.setSpacing(1)
         tl = QHBoxLayout()
         tl.setSpacing(8)
-        name = label(f.label, wrap=True)
-        name.setMinimumWidth(120)  # may wrap onto two lines instead of pushing the control off the card
+        name = _RowName(f.label)  # one line when there is room, wraps only when the card is narrow
         name.setStyleSheet("font-weight: 600;")
         tl.addWidget(name, 0, Qt.AlignVCenter)
         if f.restart:

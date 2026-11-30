@@ -6,6 +6,8 @@ import time
 import webbrowser
 
 from PySide6.QtCore import Qt, QTimer, QUrl
+
+from .people import enable_people, tag
 from PySide6.QtGui import QColor
 from PySide6.QtGui import QImage, QPainter, QPainterPath
 from PySide6.QtCore import QRectF
@@ -215,6 +217,8 @@ class LiveViewer(QWidget):
         self._update_mute_icon()
 
         self.engine.live_event.connect(self._on_event)
+        for lst in (self.viewers, self.gifters, self.gifts, self.guests):
+            enable_people(lst, self.win, double_click=True)
         self.engine.recording_changed.connect(self._on_rec)
         self._on_rec(handle, handle in self.engine.recorders)
         self.clock = QTimer(self)
@@ -437,7 +441,7 @@ class LiveViewer(QWidget):
             it = QListWidgetItem(icons.icon("gift", t.warning, 16),
                                  f"{flatten(u.get('nickname') or u.get('handle') or 'someone')}  sent  {p['gift']} ×{p['count']}"
                                  f"   ·  {p['diamonds']} 💎")
-            self.gifts.insertItem(0, it)
+            self.gifts.insertItem(0, tag(it, u))
             if self.gifts.count() > 500:
                 self.gifts.takeItem(500)
             self._say(f"<div style='margin:2px 0;color:{t.warning}'><b>{self._who(u)}</b> sent {html.escape(p['gift'])}"
@@ -483,13 +487,13 @@ class LiveViewer(QWidget):
         tv = s.get("top_viewers") or []
         self.viewers.setRowCount(len(tv))
         for i, u in enumerate(tv):
-            self.viewers.setItem(i, 0, QTableWidgetItem(str(i + 1)))
+            self.viewers.setItem(i, 0, tag(QTableWidgetItem(str(i + 1)), u))
             self.viewers.setItem(i, 1, QTableWidgetItem(f"{flatten(u.get('nickname'))}  (@{u.get('handle')})"))
             self.viewers.setItem(i, 2, QTableWidgetItem(human_count(u.get("score")) if u.get("score") else ""))
         tg = s.get("top_gifters") or []
         self.gifters.setRowCount(len(tg))
         for i, u in enumerate(tg):
-            self.gifters.setItem(i, 0, QTableWidgetItem(str(i + 1)))
+            self.gifters.setItem(i, 0, tag(QTableWidgetItem(str(i + 1)), u))
             self.gifters.setItem(i, 1, QTableWidgetItem(f"{flatten(u.get('nickname') or '')}  (@{u.get('handle', '')})"))
             self.gifters.setItem(i, 2, QTableWidgetItem(f"{u.get('diamonds', 0):,}"))
         gs = s.get("guests") or []
@@ -503,8 +507,8 @@ class LiveViewer(QWidget):
                 name = f"Guest #{str(g.get('id', ''))[-6:]}  · name shows when they chat, like or rank"
             since = human_duration(time.time() - (g.get("joined") or time.time()))
             it = QListWidgetItem(icons.icon("user", theme.current().info, 16), f"{name}   ·  on for {since}")
-            it.setToolTip(f"TikTok user ID {g.get('id', '')}")
-            self.guests.addItem(it)
+            it.setToolTip(f"TikTok user ID {g.get('id', '')} · right-click to view their profile")
+            self.guests.addItem(tag(it, g))
         self.guests_empty.setVisible(not gs)
         self.guests.setVisible(bool(gs))
         self.tabs.setTabText(3, f"Guests ({len(gs)})" if gs else "Guests")

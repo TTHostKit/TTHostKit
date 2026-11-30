@@ -83,14 +83,26 @@ def make_table(headers: list[str], stretch: int = 0, row_h: int = 36) -> QTableW
     return t
 
 
-def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12) -> None:
+def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12,
+         people: list | None = None, page=None, person_col: int = 0) -> None:
+    """Fill a table. `people` (one dict per row) says who each row is about, which gives the
+    table the right-click person menu; `page` is the Insights page, for 'Supporter history'."""
     t.setRowCount(len(rows))
+    if people is not None and page is not None and not getattr(t, "_people_on", False):
+        from ..people import enable_people
+        enable_people(t, page.win, history=page.open_supporter)
+        t._people_on = True
     for r, row in enumerate(rows):
         for c, v in enumerate(row):
             it = QTableWidgetItem(str(v))
             if isinstance(v, (int, float)) or (isinstance(v, str) and v[:1].isdigit() and c > 0):
                 it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             t.setItem(r, c, it)
+        if people is not None and r < len(people) and t.item(r, person_col) is not None:
+            from ..people import tag
+            tag(t.item(r, person_col), people[r])
+            if person_col:
+                tag(t.item(r, 0), people[r])
     if isinstance(t, FitTable):
         t.fit_columns()
     if fit:
@@ -248,6 +260,10 @@ class InsightsPage(Page):
         self.reel_btn = button("Highlight reel", "film", "", "Cut this broadcast's best moments into one video. "
                                "Needs a recording of the broadcast.")
         self.reel_btn.clicked.connect(self._reel)
+        self.replay_btn = button("Replay", "play", "", "Watch the recording with the chat and gifts moving in step. "
+                                 "Without a recording it steps through the chat and gifts on their own.")
+        self.replay_btn.clicked.connect(self._replay)
+        head.addWidget(self.replay_btn, 0, Qt.AlignTop)
         head.addWidget(self.reel_btn, 0, Qt.AlignTop)
         head.addWidget(self.export_btn, 0, Qt.AlignTop)
         right.addLayout(head)
@@ -470,8 +486,10 @@ class InsightsPage(Page):
         self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * 46 + 6)
         self.hl.setVisible(bool(hl))
         self.hl_empty.setVisible(not hl)
-        fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"][:10]])
-        fill(self.chatters, [[person(r), r["comments"]] for r in a["top_chatters"][:10]])
+        fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"][:10]],
+             people=a["top_gifters"][:10], page=self)
+        fill(self.chatters, [[person(r), r["comments"]] for r in a["top_chatters"][:10]],
+             people=a["top_chatters"][:10], page=self)
 
     def _draw_chart(self):
         a = self.cur_a
@@ -490,7 +508,8 @@ class InsightsPage(Page):
         self.sup_shown = rows[:500]
         fill(self.sup, [[person(r), f"{r['diamonds']:,}", ins.money(r["diamonds"], rate, sym) if r["diamonds"] else "",
                          r["gifts"] or "", r["comments"] or "", r["lives"],
-                         time.strftime("%d %b %Y", time.localtime(r["last"]))] for r in rows[:500]], fit=False)
+                         time.strftime("%d %b %Y", time.localtime(r["last"]))] for r in rows[:500]], fit=False,
+             people=rows[:500], page=self)
         self.sup_head.sub.setText(f"{len(self.sup_rows):,} people across {len(self.blist)} broadcast"
                                   f"{'s' if len(self.blist) != 1 else ''}")
 
@@ -565,6 +584,11 @@ class InsightsPage(Page):
                 it.widget().deleteLater()
         card, _n = self.hosttools.quiet_card(self, self._hb(aid))
         self.quiet_holder.addWidget(card)
+
+    def _replay(self):
+        if self.cur:
+            from ..replay import open_replay
+            open_replay(self.win, self.cur)
 
     def _open_shown_supporter(self, row: int):
         if 0 <= row < len(self.sup_shown):

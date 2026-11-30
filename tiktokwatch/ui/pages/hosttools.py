@@ -195,18 +195,19 @@ class GiftPanel(Panel):
         fill(self.top, [[person(r), f"{int(r['diamonds']):,}", pct(r.get("share")), r.get("gifts", 0), r.get("lives", 0),
                          (f"{(r.get('biggest_gift') or {}).get('gift', '')} · {int((r.get('biggest_gift') or {}).get('diamonds') or 0):,}"
                           if r.get("biggest_gift") else "–"), human_ago(time.time() - r["last_ts"]) if r.get("last_ts") else "–"]
-                        for r in a.get("top_gifters", [])[:50]])
+                        for r in a.get("top_gifters", [])[:50]], people=a.get("top_gifters", [])[:50], page=page)
         fill(self.types, [[r["gift"], r["count"], f"{int(r['diamonds']):,}", pct(r.get("share")), r.get("senders", 0)]
                           for r in a.get("by_gift", [])[:40]])
         fill(self.big, [[day(r["ts"]), r.get("nickname") or "@" + (r.get("handle") or ""),
                          f"{r.get('gift')} ×{r.get('count', 1)}", f"{int(r['diamonds']):,}"]
-                        for r in a.get("biggest_gifts", [])])
+                        for r in a.get("biggest_gifts", [])], people=a.get("biggest_gifts", []), page=page, person_col=1)
         fill(self.per, [[time.strftime("%a %d %b %H:%M", time.localtime(r["start"])), f"{int(r['diamonds']):,}", r["gifts"],
                          r["gifters"], f"{float(r.get('avg_gift') or 0):,.0f}", r.get("top_gifter_nickname") or "–"]
                         for r in reversed(a.get("per_broadcast", []))][:40])
         fill(self.sizes, [[r["label"], r["gifts"], f"{int(r['diamonds']):,}", pct(r.get("share"))]
                           for r in a.get("size_buckets", [])])
-        fill(self.streaks, [[person(r), r["consecutive_lives"]] for r in a.get("streaks", [])[:20]])
+        fill(self.streaks, [[person(r), r["consecutive_lives"]] for r in a.get("streaks", [])[:20]],
+             people=a.get("streaks", [])[:20], page=page)
         self.hours.set(a.get("by_hour", []))
         self.days.set(a.get("by_weekday", []))
         try:
@@ -342,12 +343,12 @@ class GuestPanel(Panel):
             for g in res.get("guests", []):
                 if g.get("score") is None:
                     continue
-                rows.append((g.get("score") or 0, [
+                rows.append((g.get("score") or 0, g, [
                     person(g), time.strftime("%d %b %H:%M", time.localtime(b["start"])), f"{g['on_minutes']:.0f} min",
                     f"{g['viewers_with']:.0f} vs {g['viewers_without']:.0f}", f"{g['viewers_change_pct']:+.0f}%",
                     f"{g['cpm_with']:.1f} vs {g['cpm_without']:.1f}", f"{g['dpm_with']:.1f} vs {g['dpm_without']:.1f}"]))
         rows.sort(key=lambda r: r[0], reverse=True)
-        fill(self.table, [r[1] for r in rows], max_rows=14)
+        fill(self.table, [r[2] for r in rows], max_rows=14, people=[r[1] for r in rows], page=page)
         self.explain.setText((explain or "Each guest's time on screen is compared with the rest of the same broadcast.")
                              + " Numbers read as 'with the guest vs without'. Guests on screen under two minutes are left out.")
         self.none.setText("" if rows else "No guests with at least two minutes on screen in the recorded broadcasts.")
@@ -359,7 +360,8 @@ class GuestPanel(Panel):
         ov = hostkit.audience_overlap(hosts) if len(hosts) > 1 else []
         fill(self.overlap, [["@" + r["a"], "@" + r["b"], r["shared_chatters"], r["shared_gifters"], f"{r['overlap_pct']:.0f}%",
                              ", ".join((t.get("nickname") or "@" + (t.get("handle") or "")) for t in r.get("top_shared", [])[:4])]
-                            for r in ov if r["shared_chatters"] or r["shared_gifters"]], max_rows=10)
+                            for r in ov if r["shared_chatters"] or r["shared_gifters"]], max_rows=10,
+             people=[{"handle": r["a"]} for r in ov if r["shared_chatters"] or r["shared_gifters"]], page=page)
         self.onone.setText("" if ov else "This needs recorded lives from at least two of the hosts you watch.")
 
 
@@ -455,7 +457,7 @@ def quiet_card(page, hb: list[dict]) -> tuple[Card, int]:
         t = make_table(["Viewer", "Why they matter", "Diamonds", "Comments", "Lives", "Last seen", "Missed"])
         fill(t, [[person(r), r.get("why", ""), f"{int(r['diamonds']):,}", r["comments"], r["lives"],
                   human_ago(time.time() - r["last_seen"]) if r.get("last_seen") else "–", r.get("missed", n)] for r in rows],
-             max_rows=8)
+             max_rows=8, people=rows, page=page)
         t.cellDoubleClicked.connect(lambda r, _c: page.open_supporter(rows[r]))
         c.add(t)
     else:

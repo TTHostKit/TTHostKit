@@ -70,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-engine", action="store_true", help="do not start monitoring (UI testing)")
     ap.add_argument("--wait", type=int, default=0, help="screenshots: seconds to let monitoring run first")
     ap.add_argument("--wait-pid", type=int, default=0, help=argparse.SUPPRESS)
+    ap.add_argument("--restart", action="store_true",
+                    help="ask the running TikTok Watch to finish its recordings and start again")
     args = ap.parse_args(argv)
     if args.wait_pid:  # relaunch after an update: let the old process exit first
         from .updater import wait_for_pid
@@ -103,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         sock = QLocalSocket()
         sock.connectToServer(SERVER_NAME)
         if sock.waitForConnected(400):
-            sock.write(b"show")
+            sock.write(b"restart" if args.restart else b"show")
             sock.flush()
             sock.waitForBytesWritten(400)
             sock.disconnectFromServer()
@@ -142,7 +144,11 @@ def main(argv: list[str] | None = None) -> int:
             c = server.nextPendingConnection()
             if c:
                 c.waitForReadyRead(300)
-                win.show_window()
+                if bytes(c.readAll()).strip() == b"restart":
+                    log.info("restart requested from the command line")
+                    win.restart_app()  # recordings are finalised first
+                else:
+                    win.show_window()
         server.newConnection.connect(on_conn)
 
     if not args.no_engine:

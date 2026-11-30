@@ -233,7 +233,10 @@ class LibraryPanel(QWidget):
         self.rec.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.rec.setShowGrid(False)
         self.rec.verticalHeader().setDefaultSectionSize(34)
-        self.rec.cellDoubleClicked.connect(lambda r, _c: self.win.open_path(self.rec.item(r, 0).data(Qt.UserRole)))
+        self.rec.cellDoubleClicked.connect(lambda r, _c: self._replay_rec(self.rec.item(r, 0).data(Qt.UserRole)))
+        self.rec.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.rec.customContextMenuRequested.connect(self._rec_menu)
+        self.rec.setToolTip("Double-click to replay with the chat and gifts. Right-click for more.")
         rc.add(self.rec)
         self.rec_empty = EmptyState("video", "No recordings", "Turn on auto-record in Settings → Live, or press "
                                     "Record in the live viewer.")
@@ -304,6 +307,28 @@ class LibraryPanel(QWidget):
             return
         rows = [self.grid.item(i).data(Qt.UserRole) for i in range(self.grid.count())]
         post_menu(self.win, self, it.data(Qt.UserRole), self.grid.viewport().mapToGlobal(pos), rows)
+
+    def _replay_rec(self, path: str) -> None:
+        """Replay a recording together with its chat and gifts; plain playback when no saved live matches."""
+        from ..replay import open_replay_for_file
+        if open_replay_for_file(self.win, path) is None:
+            self.win.toast("No saved chat for this recording - opening the video on its own")
+            self.win.open_path(path)
+
+    def _rec_menu(self, pos) -> None:
+        it = self.rec.item(self.rec.rowAt(pos.y()), 0) if self.rec.rowAt(pos.y()) >= 0 else None
+        if it is None:
+            return
+        path = it.data(Qt.UserRole)
+        t = theme.current()
+        m = QMenu(self)
+        m.addAction(icons.icon("play", t.text2, 16), "Replay with chat and gifts", lambda: self._replay_rec(path))
+        m.addAction(icons.icon("external-link", t.text2, 16), "Open in your video player", lambda: self.win.open_path(path))
+        m.addAction(icons.icon("folder-open", t.text2, 16), "Show in folder", lambda: self.win.reveal(path))
+        handle = Path(path).parent.name
+        m.addSeparator()
+        m.addAction(icons.icon("user", t.text2, 16), f"View @{handle}'s profile", lambda: self.win.browse(handle))
+        m.exec(self.rec.viewport().mapToGlobal(pos))
 
     def refresh(self):
         aid = self.account_id

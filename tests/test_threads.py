@@ -78,3 +78,29 @@ def test_relations_model_updates_in_place():
     assert inserts == [(0, 1), (5, 6)] and resets == [1]  # no rebuild
     m.set_rows([row(9), row(8)] + [row(i) for i in range(5)])
     assert resets == [1] and m.rowCount() == 7 and m.handle_at(0) == "@h9"
+
+
+def test_toggle_stays_in_place_when_switched_on():
+    """The switch once animated a property called "pos" - QWidget's own position - and slid to the
+    left edge of its row when turned on."""
+    import time as _t
+    from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QWidget
+    from tiktokwatch.ui.widgets import Toggle
+    app = QApplication.instance() or QApplication([])
+    row = QWidget()
+    h = QHBoxLayout(row)
+    h.addWidget(QLabel("ntfy push to phone"), 1)
+    tg = Toggle(False)
+    h.addWidget(tg)
+    row.resize(600, 50)
+    row.show()
+    app.processEvents()
+    before = tg.geometry()
+    assert before.x() > 400
+    tg.click()
+    end = _t.time() + 0.4
+    while _t.time() < end:
+        app.processEvents()
+    assert tg.isChecked() and tg.geometry() == before
+    assert abs(tg.knob - 1.0) < 0.01
+    row.close()

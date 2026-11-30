@@ -48,6 +48,12 @@ class RelationsModel(QAbstractTableModel):
             self.headers[3] = text
             self.headerDataChanged.emit(Qt.Horizontal, 3, 3)
 
+    def person_at(self, row: int) -> dict | None:
+        if not (0 <= row < len(self.rows)):
+            return None
+        uid, cells = self.rows[row]
+        return {"id": uid, "nickname": cells[0], "handle": cells[1].lstrip("@")}
+
     def handle_at(self, row: int) -> str:
         return self.rows[row][1][1] if 0 <= row < len(self.rows) else ""
 
@@ -128,6 +134,9 @@ class RelationsPanel(QWidget):
         hh.resizeSection(2, 110)
         hh.resizeSection(3, 130)
         self.table.doubleClicked.connect(lambda ix: self._open(ix.row(), ix.column()))
+        from ..people import enable_people
+        enable_people(self.table, self.win, getter=self.model.person_at)
+        self.table.setToolTip("Double-click to view the profile. Right-click for more.")
         card.add(self.table)
         self.empty = QWidget()
         ev = QVBoxLayout(self.empty)
