@@ -148,3 +148,104 @@ def test_board_and_ranking_at_a_moment():
     assert battle.ranking_at(ranks, rts, t0 + 5) == []
     assert [(r["nickname"], r["score"]) for r in battle.ranking_at(ranks, rts, t0 + 20)] == [("A", 50), ("B", 30)]
     assert [(r["nickname"], r["score"]) for r in battle.ranking_at(ranks, rts, t0 + 80)] == [("C", 90), ("A", 70), ("B", 30)]
+
+
+# -- team battles: shape taken from a real capture of a two-against-two battle (ids and names invented) --
+A1, A2, B1, B2 = "7000000000000000001", "7000000000000000002", "7000000000000000003", "7000000000000000004"
+
+
+def team_armies(a1, a2, b1, b2, filed_under=(A1, B2)):
+    """TikTok files each team's total under ONE member's id, and not always the same member."""
+    sup_a = [{"userId": "91", "userIdStr": "91", "score": "500", "nickname": "Fan A"}]
+    sup_b = [{"userId": "92", "userIdStr": "92", "score": "900", "nickname": "Fan B"}]
+    return {"battleId": "888",
+            "armies": {filed_under[0]: {"userArmies": sup_a, "hostscore": str(a1 + a2), "anchorIdStr": "1"},
+                       filed_under[1]: {"userArmies": sup_b, "hostscore": str(b1 + b2), "anchorIdStr": "2"}},
+            "teamArmies": [{"teamId": "1", "teamUser": [{"userId": A1, "userIdStr": A1, "score": str(a1)}, {"userId": A2, "userIdStr": A2, "score": str(a2)}],
+                            "teamTotalScore": str(a1 + a2), "userArmies": {"userArmies": sup_a, "hostscore": str(a1 + a2), "anchorIdStr": "1"}},
+                           {"teamId": "2", "teamUser": [{"userId": B1, "userIdStr": B1, "score": str(b1)}, {"userId": B2, "userIdStr": B2, "score": str(b2)}],
+                            "teamTotalScore": str(b1 + b2), "userArmies": {"userArmies": sup_b, "hostscore": str(b1 + b2), "anchorIdStr": "2"}}],
+            "battleSettings": {"startTimeMs": "1000000000", "duration": 301, "status": "BATTLE_STARTED", "battleType": "TEAM_BATTLE"}}
+
+
+def team_battle_msg(action="OPEN", status="BATTLE_STARTED", final=None):
+    d = {"battleId": "888", "action": action,
+         "battleSettings": {"startTimeMs": "1000000000", "duration": 301, "status": status, "battleType": "TEAM_BATTLE"},
+         "anchorsInfo": [{"key": k, "value": {"user": {"userId": k, "nickName": n, "displayId": h}}}
+                         for k, n, h in ((A2, "Asha", "asha.demo"), (A1, "Ravi", "ravi.demo"), (B1, "Bina", "bina.demo"), (B2, "Bo", "bo.demo"))]}
+    if final:
+        d["teamBattleResult"] = [{"teamId": "2", "teamUser": [{"userId": B1, "score": str(final[2])}, {"userId": B2, "score": str(final[3])}], "totalScore": str(final[2] + final[3])},
+                                 {"teamId": "1", "teamUser": [{"userId": A1, "score": str(final[0])}, {"userId": A2, "score": str(final[1])}], "result": 1, "totalScore": str(final[0] + final[1])}]
+    return d
+
+
+def test_team_battle_two_against_two():
+    t0 = 1_000_000.0
+    tr = battle.BattleTracker(host_id=A1, host_handle="ravi.demo", log_every=5)
+    tr.on_battle(team_battle_msg(), t0 + 1)
+    st = tr.on_armies(team_armies(16080, 5307, 8107, 21912), t0 + 200)
+    assert st["team"] and st["type"] == "TEAM_BATTLE" and len(st["sides"]) == 2      # two teams, not six "sides"
+    mine, theirs = st["sides"]
+    assert mine["mine"] and mine["score"] == 21387 and theirs["score"] == 30019
+    assert mine["nickname"] == "Ravi & Asha" and theirs["nickname"] == "Bo & Bina"    # each team named by its hosts
+    assert [(m["nickname"], m["score"], m["mine"]) for m in mine["members"]] == [("Ravi", 16080, True), ("Asha", 5307, False)]
+    assert sum(m["score"] for m in theirs["members"]) == theirs["score"]              # members add up to the team
+    assert mine["top"][0]["nickname"] == "Fan A"
+    # the same scores filed under the OTHER member of each team must give the same board
+    st2 = tr.on_armies(team_armies(16080, 5307, 8210, 21912, filed_under=(A2, B1)), t0 + 210)
+    assert len(st2["sides"]) == 2 and st2["sides"][1]["score"] == 30122 and st2["sides"][0]["nickname"] == "Ravi & Asha"
+    rec = tr.record(t0 + 210, force=True)
+    assert rec["team"] and len(rec["sides"]) == 2 and rec["sides"][0]["members"][0]["nickname"] == "Ravi"
+    end = tr.on_battle(team_battle_msg("FINISH", "BATTLE_PUNISH_STARTED", final=(16586, 5312, 8210, 21912)), t0 + 302)
+    assert end["status"] == "ended" and [s["score"] for s in end["sides"]] == [21898, 30122]
+    last = tr.record(t0 + 302)
+    bs = battle.battles_from_events([rec, last])
+    assert (bs[0]["mine"], bs[0]["theirs"], bs[0]["result"], bs[0]["opponent"]) == (21898, 30122, "lost", "Bo & Bina")
+    board = battle.board_at(battle.battle_records([rec, last]), [rec["ts"], last["ts"]], t0 + 250)
+    assert board["team"] and board["sides"][0]["members"][1]["nickname"] == "Asha"
+
+
+def test_other_combinations():
+    t0 = 1_000_000.0
+    # three hosts, every one for themselves: three sides, each a single host
+    tr = battle.BattleTracker(host_id=B1)
+    tr.on_battle(team_battle_msg(), t0)
+    free = {"battleId": "888", "armies": {A1: {"hostscore": "50", "anchorIdStr": A1}, B1: {"hostscore": "90", "anchorIdStr": B1},
+                                           B2: {"hostscore": "70", "anchorIdStr": B2}},
+            "battleSettings": {"startTimeMs": "1000000000", "duration": 301, "status": "BATTLE_STARTED"}}
+    st = tr.on_armies(free, t0 + 5)
+    assert not st["team"] and [(s["nickname"], s["score"], s["mine"]) for s in st["sides"]] == [("Bina", 90, True), ("Bo", 70, False), ("Ravi", 50, False)]
+    # uneven teams: one host against two
+    tr2 = battle.BattleTracker(host_id=A1)
+    tr2.on_battle(team_battle_msg(), t0)
+    uneven = team_armies(100, 0, 40, 30)
+    uneven["teamArmies"][0]["teamUser"] = uneven["teamArmies"][0]["teamUser"][:1]
+    st = tr2.on_armies(uneven, t0 + 5)
+    assert [(s["nickname"], len(s["members"])) for s in st["sides"]] == [("Ravi", 1), ("Bina & Bo", 2)]
+    # three teams
+    three = team_armies(10, 10, 20, 20)
+    three["teamArmies"].append({"teamId": "3", "teamUser": [{"userId": "7000000000000000009", "score": "99"}], "teamTotalScore": "99"})
+    st = tr2.on_armies(three, t0 + 9)
+    assert len(st["sides"]) == 3 and st["sides"][1]["score"] == 99 and st["sides"][1]["nickname"] == "Host 0009"
+    assert "7000000000000000009" in tr2.unnamed()
+    tr2.name_host({"id": "7000000000000000009", "nickname": "Zed", "handle": "zed.demo"})
+    assert tr2.state(t0 + 9)["sides"][1]["nickname"] == "Zed" and tr2.unnamed() == []
+    # a line saved by an older version: scores under "1" and "2", four hosts on zero
+    old = [{"id": A1, "nickname": "Ravi", "score": 0, "mine": True}, {"id": "1", "nickname": "", "score": 23728},
+           {"id": "2", "nickname": "", "score": 19015}, {"id": B1, "nickname": "Bina", "score": 0}]
+    fixed = battle.repair_sides(old)
+    assert [(s["nickname"], s["score"]) for s in fixed] == [("Team 1", 23728), ("Team 2", 19015)]
+    assert battle.repair_sides(old[:1] + old[3:]) == old[:1] + old[3:]            # an ordinary battle is left alone
+
+
+def test_names_carry_over_to_the_next_battle():
+    """Battles repeat with the same hosts; TikTok names them only when a battle starts."""
+    t0 = 1_000_000.0
+    tr = battle.BattleTracker(host_id=A1)
+    late = tr.on_armies(team_armies(1, 2, 3, 4), t0)                      # joined mid-battle: nobody named yet
+    assert late["sides"][0]["nickname"].startswith("Host ") and len(tr.unnamed()) == 4
+    tr.on_battle(team_battle_msg("FINISH", "BATTLE_FINISHED"), t0 + 10)   # the closing message names all four
+    nxt = team_armies(5, 5, 5, 5)
+    nxt["battleId"] = "999"
+    st = tr.on_armies(nxt, t0 + 60)                                       # a new battle, no opening message seen
+    assert st["id"] == "999" and st["sides"][0]["nickname"] == "Ravi & Asha" and tr.unnamed() == []

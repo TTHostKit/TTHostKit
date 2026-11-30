@@ -95,8 +95,11 @@ class StatTile(QFrame):
 
 
 class Scoreboard(QWidget):
-    """The battle score, like the bar TikTok draws over the video: both hosts, their points, the
-    split between them, the time left and each side's top supporters."""
+    """The battle score, like the bar TikTok draws over the video.
+
+    Two sides (two hosts, or two teams): a split bar with both scores, the time left, the hosts
+    of each team with their own points, and each side's top supporters.
+    More than two sides: a ranked list, one line per host or team."""
 
     def __init__(self):
         super().__init__()
@@ -106,13 +109,25 @@ class Scoreboard(QWidget):
         self._tick.setInterval(1000)
         self._tick.timeout.connect(self._count)
         self._got = 0.0
-        self.setToolTip("Battle score from TikTok. Under each side: its top supporters in this battle.")
+        self.setToolTip("Battle score from TikTok. In a team battle each host's own points are listed under the team.")
+
+    # -- sizing ----------------------------------------------------------------------
+    def _fit(self) -> None:
+        sides = (self.st or {}).get("sides") or []
+        if len(sides) > 2:
+            h = 30 + min(8, len(sides)) * 22 + 6
+        else:
+            teams = any(len(s.get("members") or []) > 1 for s in sides)
+            h = 96 if teams else 76
+        if self.height() != h:
+            self.setFixedHeight(h)
 
     def set_state(self, st: dict | None) -> None:
         if not st or len(st.get("sides") or []) < 2:
             return
         self.st = dict(st)
         self._got = time.time()
+        self._fit()
         self.show()
         if st["status"] == "running":
             self._tick.start()
@@ -130,6 +145,7 @@ class Scoreboard(QWidget):
         self._tick.stop()
         changed = st != self.st
         self.st = st
+        self._fit()
         if not self.isVisible():
             self.show()
         if changed:
@@ -145,18 +161,49 @@ class Scoreboard(QWidget):
             self._tick.stop()
         self.update()
 
+    # -- words -----------------------------------------------------------------------
+    @staticmethod
+    def _name(s: dict) -> str:
+        from ..battle import side_name
+        return flatten(side_name(s))
+
+    def _clock(self) -> str:
+        st = self.st
+        if not st.get("ends"):
+            return "BATTLE"
+        left = (int(st.get("left") or 0) if st.get("replay")  # a replay carries the time left at that moment
+                else max(0, int(st["ends"] - time.time())))
+        return f"{left // 60}:{left % 60:02d}"
+
+    @staticmethod
+    def _members(s: dict) -> str:
+        from ..battle import host_name
+        return "   ".join(f"{flatten(host_name(m))[:14]} {m['score']:,}" for m in (s.get("members") or []))
+
+    @staticmethod
+    def _tops(s: dict) -> str:
+        return "   ".join(f"{flatten(x.get('nickname') or 'viewer')[:14]} {x['score']:,}" for x in (s.get("top") or [])[:3])
+
+    # -- drawing ---------------------------------------------------------------------
     def paintEvent(self, _e) -> None:
         st = self.st
         if not st:
             return
         t = theme.current()
-        a, b = st["sides"][0], st["sides"][1]
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w = self.width()
         card = QPainterPath()
         card.addRoundedRect(QRectF(0, 0, w, self.height()), 12, 12)
         p.fillPath(card, QColor(t.surface))
+        if len(st["sides"]) > 2:
+            self._paint_many(p, t, w)
+        else:
+            self._paint_two(p, t, w)
+
+    def _paint_two(self, p: QPainter, t, w: int) -> None:
+        st = self.st
+        a, b = st["sides"][0], st["sides"][1]
         total = a["score"] + b["score"]
         share = a["score"] / total if total else 0.5
         bar = QRectF(12, 30, w - 24, 14)
@@ -173,20 +220,14 @@ class Scoreboard(QWidget):
         p.setFont(f)
         p.setPen(QColor(t.text))
         fm = p.fontMetrics()
-
-        def name(s: dict) -> str:
-            return flatten(s.get("nickname") or (("@" + s["handle"]) if s.get("handle") else "Host"))
-
         half = (w - 24) // 2 - 60
         p.drawText(QRectF(12, 6, half, 20), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm.elidedText(f"{a['score']:,}  {name(a)}", Qt.ElideRight, half))
+                   fm.elidedText(f"{a['score']:,}  {self._name(a)}", Qt.ElideRight, half))
         p.drawText(QRectF(w - 12 - half, 6, half, 20), Qt.AlignRight | Qt.AlignVCenter,
-                   fm.elidedText(f"{name(b)}  {b['score']:,}", Qt.ElideLeft, half))
+                   fm.elidedText(f"{self._name(b)}  {b['score']:,}", Qt.ElideLeft, half))
         running = st["status"] == "running"
         if running:
-            left = (int(st.get("left") or 0) if st.get("replay")  # a replay carries the time left at that moment
-                    else max(0, int((st.get("ends") or 0) - time.time())) if st.get("ends") else 0)
-            mid = f"{left // 60}:{left % 60:02d}" if st.get("ends") else "BATTLE"
+            mid = self._clock()
         else:
             lead = a["score"] - b["score"]
             mid = ("WON" if lead > 0 else "LOST" if lead < 0 else "DRAW") if a.get("mine") else "ENDED"
@@ -195,16 +236,54 @@ class Scoreboard(QWidget):
         f.setBold(False)
         f.setPointSizeF(8.5)
         p.setFont(f)
-        p.setPen(QColor(t.muted))
         fm = p.fontMetrics()
+        y = 50
+        if any(len(s.get("members") or []) > 1 for s in (a, b)):  # a team battle: each host's own points
+            p.setPen(QColor(t.text2))
+            p.drawText(QRectF(12, y, half + 40, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                       fm.elidedText(self._members(a), Qt.ElideRight, half + 40))
+            p.drawText(QRectF(w - 52 - half, y, half + 40, 18), Qt.AlignRight | Qt.AlignVCenter,
+                       fm.elidedText(self._members(b), Qt.ElideRight, half + 40))
+            y += 20
+        p.setPen(QColor(t.muted))
+        p.drawText(QRectF(12, y, half + 40, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                   fm.elidedText(self._tops(a), Qt.ElideRight, half + 40))
+        p.drawText(QRectF(w - 52 - half, y, half + 40, 18), Qt.AlignRight | Qt.AlignVCenter,
+                   fm.elidedText(self._tops(b), Qt.ElideRight, half + 40))
 
-        def tops(s: dict) -> str:
-            return "   ".join(f"{flatten(x.get('nickname') or 'viewer')[:14]} {x['score']:,}" for x in (s.get("top") or [])[:3])
-
-        p.drawText(QRectF(12, 50, half + 40, 18), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm.elidedText(tops(a), Qt.ElideRight, half + 40))
-        p.drawText(QRectF(w - 52 - half, 50, half + 40, 18), Qt.AlignRight | Qt.AlignVCenter,
-                   fm.elidedText(tops(b), Qt.ElideRight, half + 40))
+    def _paint_many(self, p: QPainter, t, w: int) -> None:
+        """Three or more hosts or teams: a ranked list."""
+        st = self.st
+        rows = sorted(st["sides"], key=lambda s: -s["score"])[:8]
+        running = st["status"] == "running"
+        f = p.font()
+        f.setBold(True)
+        f.setPointSizeF(9.5)
+        p.setFont(f)
+        p.setPen(QColor(t.warning if running else t.text))
+        head = f"Battle · {len(st['sides'])} {'teams' if st.get('team') else 'hosts'} · " + (self._clock() + " left" if running else "ended")
+        p.drawText(QRectF(12, 6, w - 24, 18), Qt.AlignLeft | Qt.AlignVCenter, head)
+        top = max(1, rows[0]["score"])
+        name_w = min(240, max(110, w // 2 - 60))
+        for i, s in enumerate(rows):
+            y = 28 + i * 22
+            f.setBold(bool(s.get("mine")) or i == 0)
+            f.setPointSizeF(9.0)
+            p.setFont(f)
+            fm = p.fontMetrics()
+            p.setPen(QColor(t.text))
+            p.drawText(QRectF(12, y, 18, 20), Qt.AlignLeft | Qt.AlignVCenter, str(i + 1))
+            nm = self._name(s) + ("  (you)" if s.get("mine") else "")
+            p.drawText(QRectF(30, y, name_w, 20), Qt.AlignLeft | Qt.AlignVCenter, fm.elidedText(nm, Qt.ElideRight, name_w))
+            bx = 38 + name_w
+            bw = max(20, w - bx - 92)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(t.border))
+            p.drawRoundedRect(QRectF(bx, y + 7, bw, 7), 3.5, 3.5)
+            p.setBrush(QColor(t.live if s.get("mine") else t.info))
+            p.drawRoundedRect(QRectF(bx, y + 7, max(3.0, bw * s["score"] / top), 7), 3.5, 3.5)
+            p.setPen(QColor(t.text))
+            p.drawText(QRectF(w - 88, y, 76, 20), Qt.AlignRight | Qt.AlignVCenter, f"{s['score']:,}")
 
 
 class MatchBoard(QWidget):

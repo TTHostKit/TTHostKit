@@ -583,12 +583,13 @@ class LiveSession:
         st = self.battles.on_battle(d, now) if announce else self.battles.on_armies(d, now)
         if st is None:
             return
-        for side in st["sides"]:  # a rival host is a person too: remember them for menus and names
-            if side.get("handle"):
-                self.users_seen.setdefault(side["id"], {"id": side["id"], "handle": side["handle"],
-                                                        "nickname": side.get("nickname") or ""})
-            elif side["id"] in self.users_seen:
-                self.battles.name_host(self.users_seen[side["id"]])
+        for uid in self.battles.unnamed():  # name the hosts TikTok did not name: guests on screen, people seen
+            who = self._name_of(uid)
+            if who and (who.get("handle") or who.get("nickname")):
+                self.battles.name_host(dict(who, id=uid))
+        for h in (self.battles.cur or {}).get("hosts", {}).values():  # a rival host is a person too
+            if h.get("handle"):
+                self.users_seen.setdefault(h["id"], {"id": h["id"], "handle": h["handle"], "nickname": h.get("nickname") or ""})
         ended = st["status"] == "ended"
         if announce or ended or now - self._battle_shown >= 1.0:  # the score can move many times a second
             self._battle_shown = now
