@@ -56,10 +56,16 @@ def _videos(folder: Path) -> list[tuple[str, float]]:
             t = recording_start(f)
             if t is not None:
                 out.append((str(f), t))
+    # A folder that changed in the last two seconds is not remembered: a second change inside the same tick of
+    # the file system's clock would leave its modified time as it is, and the remembered list would be wrong.
+    quiet = abs(time.time() - st.st_mtime) > 2.0
     with _SCANS_LOCK:
         if len(_SCANS) > 200:
             _SCANS.clear()
-        _SCANS[key] = (now, st.st_mtime_ns, out)
+        if quiet:
+            _SCANS[key] = (now, st.st_mtime_ns, out)
+        else:
+            _SCANS.pop(key, None)
     return out
 
 

@@ -440,6 +440,7 @@ def test_forty_lives_read_the_recordings_folder_once(tmp_path, monkeypatch):
     for i in range(200):
         (folder / f"nova_{stamp(t0 - (i + 2) * DAY)}.mp4").write_bytes(b"x")
     replay._SCANS.clear()
+    os.utime(folder, (time.time() - 60, time.time() - 60))   # a folder left alone for a minute: one that has just changed is read every time
     scans = []
     real = os.scandir
     monkeypatch.setattr(os, "scandir", lambda p=".": (scans.append(str(p)), real(p))[1])
