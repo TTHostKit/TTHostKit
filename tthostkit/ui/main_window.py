@@ -359,7 +359,10 @@ class MainWindow(QMainWindow):
         # A window that gets its first web view after it is on screen has to be torn down and made again
         # for the graphics the web view needs, which shows as a flash the first time Browse opens. One
         # empty, one-pixel web view from the start means the window is made the right way once.
+        # Windows only: on a Mac the window needs no such help, and a web view placed inside it this way stopped the app.
         try:
+            if not plat.IS_WIN:
+                raise RuntimeError("not needed here")
             from PySide6.QtWebEngineWidgets import QWebEngineView
             self._surface_keeper = QWebEngineView(root)
             self._surface_keeper.setGeometry(0, 0, 1, 1)

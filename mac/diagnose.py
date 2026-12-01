@@ -103,7 +103,7 @@ def main() -> int:
         print(f"{'ok    ' if good else 'FAILED'}  {name}" + ("" if good else f"  (code {r.returncode})"), flush=True)
         if not good:
             bad += 1
-            print("\n".join("        " + line for line in (r.stderr or "").splitlines()[:30]), flush=True)
+            print("\n".join("        " + line for line in ((r.stdout or "")[-300:] + chr(10) + (r.stderr or "")).splitlines()[:40]), flush=True)
     return 1 if bad else 0
 
 
