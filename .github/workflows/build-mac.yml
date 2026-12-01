@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14          # Apple silicon
+          - runner: macos-15          # Apple silicon
           - runner: macos-15-intel    # Intel
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -112,14 +112,17 @@ jobs:
       - name: Run the app's tests with the app's own Python
         env:
           QT_QPA_PLATFORM: offscreen
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu"
         run: |
           cd "dist/TT HostKit.app/Contents/Resources/app"
           ../python/bin/python3 -X utf8 -c "import tthostkit, sys; print('built:', tthostkit.APP_NAME, tthostkit.__version__, sys.platform)"
           ../python/bin/python3 -X utf8 -m pytest -q tests
       - name: Start the app without a screen and draw every page (demo data)
+        if: ${{ !cancelled() }}
         timeout-minutes: 15
         env:
           QT_QPA_PLATFORM: offscreen
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu"
           TTHOSTKIT_DEMO: "1"
         run: |
           APP="$PWD/dist/TT HostKit.app"
@@ -135,6 +138,7 @@ jobs:
           echo "$logs" | while IFS= read -r f; do tail -n 40 "$f"; done
           if echo "$logs" | tr '\n' '\0' | xargs -0 grep -l -E "CRITICAL|unhandled exception" >/dev/null 2>&1; then echo "the app logged an unhandled error"; exit 1; fi
       - name: Open the app on the runner's real desktop and take a picture of the screen (best effort)
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -158,6 +162,7 @@ jobs:
 
       # ---- proof that the Terminal installer works ------------------------------------------
       - name: Install with get.sh, check the copy, refuse a tampered download, uninstall
+        if: ${{ !cancelled() }}
         run: |
           export TTHOSTKIT_APPS="$RUNNER_TEMP/Apps"
           export TTHOSTKIT_FROM="$(ls "$PWD"/dist/TTHostKit-*-mac-*.tar.gz)"
