@@ -14,7 +14,11 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "promo"
 IMG = ROOT / "docs" / "images"
 FONTS = Path(r"C:\Windows\Fonts")
-VIOLET, CYAN, PINK, INK, WHITE = (124, 108, 255), (45, 212, 240), (255, 61, 104), (10, 11, 18), (255, 255, 255)
+# Leasha's colours, as on the website: the dark ground and indigo, blue as a fill, orange for accent words.
+INK, INDIGO, BLUE, ORANGE, CHROME, WHITE = (12, 4, 41), (21, 8, 75), (10, 121, 219), (255, 153, 51), (205, 203, 216), (255, 255, 255)
+GLOW = (59, 31, 184)        # a lighter indigo, only for the soft glows behind everything
+PANEL = (36, 18, 110)       # a lifted indigo for the second kind of chip
+BLUE_TEXT = (8, 102, 189)   # the blue that is safe for words on white
 
 
 def font(size: int, weight: str = "bold") -> ImageFont.FreeTypeFont:
@@ -28,12 +32,12 @@ def font(size: int, weight: str = "bold") -> ImageFont.FreeTypeFont:
 
 
 def background(w: int, h: int) -> Image.Image:
-    """Deep ink with violet, cyan and pink glows."""
+    """The dark ground with blue and indigo glows and a little orange."""
     img = Image.new("RGB", (w, h), INK)
     glow = Image.new("RGB", (w, h), INK)
     d = ImageDraw.Draw(glow)
-    for (cx, cy, r, col) in ((0.12, 0.10, 0.55, VIOLET), (0.95, 0.38, 0.50, CYAN), (0.20, 0.92, 0.50, PINK),
-                             (0.85, 0.98, 0.35, VIOLET)):
+    for (cx, cy, r, col) in ((0.12, 0.10, 0.55, BLUE), (0.95, 0.38, 0.50, GLOW), (0.20, 0.92, 0.45, GLOW),
+                             (0.90, 0.98, 0.30, tuple(c // 3 for c in ORANGE))):
         R = int(r * w)
         d.ellipse((cx * w - R, cy * h - R, cx * w + R, cy * h + R), fill=tuple(int(c * 0.55) for c in col))
     glow = glow.filter(ImageFilter.GaussianBlur(w // 5))
@@ -70,7 +74,7 @@ def paste_shot(canvas: Image.Image, path: Path, box: tuple[int, int, int], angle
     canvas.alpha_composite(border, (x, y))
 
 
-def gradient_text(canvas: Image.Image, xy: tuple[int, int], text: str, f, c1=VIOLET, c2=CYAN) -> int:
+def gradient_text(canvas: Image.Image, xy: tuple[int, int], text: str, f, c1=ORANGE, c2=ORANGE) -> int:
     d = ImageDraw.Draw(canvas)
     l, t, r, b = d.textbbox(xy, text, font=f)
     w, h = r - l, b - t
@@ -109,11 +113,11 @@ def vertical() -> Image.Image:
     lg = logo(150)
     c.alpha_composite(lg, (70, 96))
     d.text((244, 104), "TT HostKit", font=font(74, "black"), fill=WHITE)
-    d.text((248, 196), "by KIT  ·  @kit.surii", font=font(34, "semi"), fill=(200, 205, 222))
+    d.text((248, 196), "by KIT  ·  @kit.surii", font=font(34, "semi"), fill=CHROME)
     # hook
     d.text((70, 300), "Record, replay", font=font(118, "black"), fill=WHITE)
-    gradient_text(c, (70, 428), "and grow.", font(118, "black"), PINK, VIOLET)
-    d.text((72, 578), "Your lives, gifts and fans. One free app.", font=font(42, "semi"), fill=(214, 218, 232))
+    gradient_text(c, (70, 428), "and grow.", font(118, "black"))
+    d.text((72, 578), "Your lives, gifts and fans. One free app.", font=font(42, "semi"), fill=CHROME)
     # screenshots
     paste_shot(c, IMG / "dark_dashboard.png", (150, 700, 1010), angle=-4)
     paste_shot(c, IMG / "dark_insights_gifts.png", (-90, 1010, 860), angle=5)
@@ -121,17 +125,17 @@ def vertical() -> Image.Image:
     f = font(36, "bold")
     y = 1470
     x = 70
-    for text, col in (("LIVE alerts", PINK), ("Auto-record", VIOLET), ("Gift analysis", (20, 150, 190))):
+    for text, col in (("LIVE alerts", BLUE), ("Auto-record", PANEL), ("Gift analysis", BLUE)):
         w, h = pill(c, (x, y), text, f, col)
         x += w + 18
     x, y = 70, y + 86
-    for text, col in (("Top supporters", (20, 150, 190)), ("Highlight reels", PINK), ("Live co-pilot", VIOLET)):
+    for text, col in (("Top supporters", PANEL), ("Highlight reels", BLUE), ("Live co-pilot", PANEL)):
         w, h = pill(c, (x, y), text, f, col)
         x += w + 18
     # footer
     d.rounded_rectangle((70, 1690, W - 70, 1830), 36, fill=(255, 255, 255, 235))
     d.text((110, 1712), "FREE for Windows  ·  no login needed", font=font(40, "black"), fill=INK)
-    d.text((110, 1768), "tthostkit.github.io", font=font(34, "semi"), fill=(70, 60, 190))
+    d.text((110, 1768), "tthostkit.github.io", font=font(34, "semi"), fill=BLUE_TEXT)
     return c.convert("RGB")
 
 
@@ -141,10 +145,10 @@ def banner() -> Image.Image:
     d = ImageDraw.Draw(c)
     c.alpha_composite(logo(120), (70, 70))
     d.text((214, 74), "TT HostKit", font=font(64, "black"), fill=WHITE)
-    d.text((218, 152), "by KIT  ·  @kit.surii", font=font(28, "semi"), fill=(200, 205, 222))
+    d.text((218, 152), "by KIT  ·  @kit.surii", font=font(28, "semi"), fill=CHROME)
     d.text((70, 250), "Record, replay", font=font(84, "black"), fill=WHITE)
-    gradient_text(c, (70, 342), "and grow.", font(84, "black"), PINK, VIOLET)
-    d.text((72, 462), "Live alerts · recording · gift analysis · supporters", font=font(30, "semi"), fill=(214, 218, 232))
+    gradient_text(c, (70, 342), "and grow.", font(84, "black"))
+    d.text((72, 462), "Live alerts · recording · gift analysis · supporters", font=font(30, "semi"), fill=CHROME)
     pill(c, (70, 528), "FREE for Windows · no login needed", font(28, "bold"), (255, 255, 255, 235), INK)
     paste_shot(c, IMG / "dark_dashboard.png", (800, 90, 900), angle=-3)
     return c.convert("RGB")
