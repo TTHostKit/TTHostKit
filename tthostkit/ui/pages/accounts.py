@@ -154,6 +154,9 @@ class OverridesDialog(QDialog):
         hdr.addLayout(hv, 1)
         self.count = Pill("", "accent")
         hdr.addWidget(self.count, 0, Qt.AlignVCenter)
+        hear = button("Hear its alert", "bell", "ghost", "Show a test pop-up with the sound chosen for this account under Notifications")
+        hear.clicked.connect(lambda: self._hear(account))
+        hdr.addWidget(hear)
         reset = button("Reset all", "rotate-ccw", "ghost", "Turn every override off")
         reset.clicked.connect(self._reset)
         hdr.addWidget(reset)
@@ -187,6 +190,13 @@ class OverridesDialog(QDialog):
             v.setSpacing(8)
             v.addWidget(label(gtitle, "h2"))
             if gid == "notify":
+                for k in keys:  # the sound this account's alerts play, above the list of events
+                    if k.startswith("notify.ev."):
+                        continue
+                    f = FIELDS[k]
+                    row = OverrideRow(f, ov.get(k, settings.get(k)), k in ov, settings.get(k), self._update_counts)
+                    self.rows[k] = row
+                    v.addWidget(row)
                 v.addWidget(label("Switch an event to Custom to change how this account notifies you.", "small",
                                   wrap=True))
                 grid = QGridLayout()
@@ -242,6 +252,19 @@ class OverridesDialog(QDialog):
         root.addLayout(bb)
         self._update_counts()
 
+    def _hear(self, account: dict) -> None:
+        """A test pop-up with this account's sound, as chosen in the dialog right now (saved or not)."""
+        ov = self.overrides()
+        engine = getattr(self.parent(), "engine", None)
+        if engine is None:
+            return
+        try:
+            engine.notifier.toast(f"@{account['handle']}", "This is how alerts for this account sound.", image=account.get("avatar_path") or "",
+                                  sound=str(self.settings.get("notify.sound", ov)), sound_file=str(self.settings.get("notify.sound_file", ov)))
+        except Exception as e:  # noqa: BLE001 - a failed test must not close the dialog
+            log_ = __import__("logging").getLogger("tthostkit.ui")
+            log_.warning("test alert failed: %s", e)
+
     def overrides(self) -> dict:
         out = {k: r.getter() for k, r in self.rows.items() if r.custom.isChecked()}
         for kind, (cu, tg, ng) in self.event_rows.items():
@@ -293,6 +316,9 @@ class AccountsPage(Page):
         self.list = AutoList()
         self.list.setSpacing(1)
         self.list.currentItemChanged.connect(self._sel)
+        # A click always shows that account, even when the list already counts it as the current one
+        # (it does after the list is rebuilt, and then "current item changed" never fires for it).
+        self.list.itemPressed.connect(self._pressed)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._list_menu)
         self.list.setToolTip("Right-click an account for every way in: live, past lives, posts, followers, insights")
@@ -430,6 +456,15 @@ class AccountsPage(Page):
         self.latest_none = label("No posts recorded yet. The first check records existing posts silently as a baseline.", "muted", wrap=True)
         pc.add(self.latest_none)
         pc.add(self.latest)
+        more_row = QHBoxLayout()
+        self.latest_count = label("", "small")
+        self.latest_more = button("More", "chevron-down", "ghost", "Show the next posts of this account")
+        self.latest_more.clicked.connect(self._more_posts)
+        more_row.addWidget(self.latest_count)
+        more_row.addStretch(1)
+        more_row.addWidget(self.latest_more)
+        pc.add(more_row)
+        self._extra_posts: dict[int, int] = {}  # account id -> how many more than the usual number are on show
         self.dv.addWidget(pc)
         self.library = LibraryPanel(self.win)
         self.library.setMinimumHeight(520)
@@ -517,7 +552,7 @@ class AccountsPage(Page):
         box.setIcon(QMessageBox.Question)
         box.setWindowTitle("Remove account")
         box.setText(f"Stop watching @{a['handle']}?")
-        box.setInformativeText("Its follower history, post list and live sessions are deleted from the app."
+        box.setInformativeText("Its follower history, post list, live sessions, activity entries and guest records are deleted from the app."
                                + ("" if n else " It has no saved files."))
         also = None
         if n:
@@ -534,6 +569,7 @@ class AccountsPage(Page):
                 self.engine.toggle_recording(a["handle"])  # stop the recording before its folder goes
             self.engine.disconnect_live(a["handle"])
             self.db.remove_account(a["id"])
+            self.db.purge_orphans()  # and anything an earlier removal left behind
             if also is not None and also.isChecked():
                 from PySide6.QtCore import QFile
                 failed = [f for f in folders if not QFile.moveToTrash(str(f))]
@@ -590,8 +626,24 @@ class AccountsPage(Page):
             self.selected = cur.data(Qt.UserRole)
             self._fill_detail()
 
+    def _pressed(self, it) -> None:
+        aid = it.data(Qt.UserRole) if it is not None else None
+        if aid is None:
+            return
+        shown = self.d_name.isVisible() and not self.detail_empty.isVisible()
+        if aid != self.selected or not shown:
+            self.selected = aid
+            self._fill_detail()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        if self.selected and (self.detail_empty.isVisible() or not self.d_name.isVisible()):
+            self._fill_detail()  # the page was filled while hidden: make sure the chosen account is on show
+
     def refresh(self):
         if self.unchanged((self.search.text(), self.selected)):
+            if self.selected and self.isVisible() and (self.detail_empty.isVisible() or not self.d_name.isVisible()):
+                self._fill_detail()  # nothing changed, but the right side is empty: fill it
             return
         q = self.search.text().strip().lower().lstrip("@")
         accs = self.db.accounts()
@@ -671,9 +723,26 @@ class AccountsPage(Page):
         self._show_doing()
         self.d_status.setText(" · ".join(parts) or "Queued for the first check.")
         self._fill_chart()
-        posts = [dict(p) for p in self.db.posts(a["id"], limit=12)]
+        step = max(1, int(self.engine.acc_get(a, "posts.latest_count")))
+        want = step + self._extra_posts.get(a["id"], 0)
+        posts = [dict(p) for p in self.db.posts(a["id"], limit=want + 1)]
+        more = len(posts) > want                       # one extra was asked for, only to know whether More has anything to show
+        posts = posts[:want]
+        total = self.db.one("SELECT COUNT(*) FROM posts WHERE account_id=?", (a["id"],))[0]
         self.latest_none.setVisible(not posts)
         self.latest.set_posts(posts)
+        self.latest_more.setVisible(more)
+        self.latest_count.setVisible(bool(posts))
+        self.latest_count.setText(f"Showing {len(posts):,} of {total:,}")
+
+    def _more_posts(self) -> None:
+        """Show the next lot of this account's posts (as many again as its usual number)."""
+        a = self._acc()
+        if not a:
+            return
+        step = max(1, int(self.engine.acc_get(a, "posts.latest_count")))
+        self._extra_posts[a["id"]] = self._extra_posts.get(a["id"], 0) + step
+        self._fill_detail()
 
     def _fill_chart(self):
         if not self.selected:

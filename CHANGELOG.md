@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.5 - 2026-12-01
+
+- **Smaller recordings.** Settings → Live → Make recordings smaller encodes a recording again after the live ends. Pick a level from the list (Light, Balanced, Strong, Smallest) or Custom with your own quality number and picture size, and H.265 or H.264. Each account can have its own level. The original is only replaced when the smaller file is complete.
+- **Recordings to keep per account.** Only the newest recordings of an account are kept and older ones go to the Recycle Bin. 0, the default, keeps them all; each account can have its own number. The maximum recording length can also be set per account.
+- **Alerts on or off per account.** Overrides → Notifications → Alerts on switches one account's pop-ups and phone alerts off without touching the others.
+- **Latest posts: your number, and More.** How many posts an account's Overview shows is a setting, per account, and a More button shows the next ones.
+- **Storage shows where things are.** An empty folder setting now shows the folder actually in use.
+- **Fix: pop-ups could fail after an account stopped being checked.** Every pop-up is now shown from one thread that lives as long as the app, so "recording saved" appears when the app closes or restarts mid-live.
+- **Fix: clicking an account always shows it.** On the Accounts page a click fills the right side even when the list already counted that account as selected.
+- **Tidier.** A half-made smaller copy left by a closed app is cleared at the next start.
+- **Fix: activity of a removed account is removed too,** including recording entries that were saved under the username only.
+- **A sound of its own for each account.** Settings → Notifications → Which sound picks the alert sound: one of Windows' own, your own .wav file, or none. In an account's Overrides → Notifications you can give that account a different one, and **Hear its alert** plays it.
+- **Removing an account removes all of it.** Its activity entries and the guests and viewers recorded in its lives now go too, and leftovers from earlier removals are swept up.
+
 ## 2.0.4 - 2026-12-01
 
 - **Built in the open.** Releases are now built by GitHub Actions from the tagged source, installed and tested on a clean machine, and published with their checksums. How it works is in the code signing policy; releases are not signed yet.

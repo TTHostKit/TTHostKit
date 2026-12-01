@@ -9,6 +9,7 @@ import hashlib
 import logging
 import shutil
 import sys
+import os
 import threading
 import time
 from pathlib import Path
@@ -63,6 +64,18 @@ class AccountWorker:
         self.fails = {k: 0 for k in kinds}
         self.next_at = {k: 0.0 for k in kinds}
         self.last_live_true = 0.0
+
+
+def _seconds(ffmpeg: str, f: Path) -> float:
+    """How long a video file plays, or 0 when it cannot be told (ffprobe sits beside ffmpeg)."""
+    import subprocess
+    probe = Path(ffmpeg).with_name("ffprobe.exe")
+    try:
+        r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                           capture_output=True, text=True, timeout=60, creationflags=0x08000000, stdin=subprocess.DEVNULL)
+        return float((r.stdout or "0").strip() or 0)
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 
 class Engine(QObject):
@@ -276,6 +289,10 @@ class Engine(QObject):
         self.workers.clear()
         self.loop.call_soon_threadsafe(self.loop.stop)
         self.thread.join(5)
+        try:
+            self.notifier.flush(3)  # "recording saved" and the like, asked for while stopping
+        except Exception:  # noqa: BLE001
+            pass
 
     async def _shutdown(self) -> None:
         # whatever runs on the main loop (a live opened for an account that is not being watched)
@@ -1187,8 +1204,9 @@ class Engine(QObject):
     async def _start_recording(self, handle: str, url: str) -> None:
         if handle in self.recorders:
             return
+        owner = self.db.account(handle=handle) or {}
         r = Recorder(paths.find_ffmpeg(self.settings.get("live.ffmpeg_path")), url, self.dp.recordings, handle,
-                     self.settings.get("live.record_container"), float(self.settings.get("live.record_max_hours")),
+                     self.settings.get("live.record_container"), float(self.acc_get(owner, "live.record_max_hours")),
                      float(self.settings.get("live.min_free_gb")), self.settings.get("network.proxy"))
         try:
             await r.start()
@@ -1199,7 +1217,8 @@ class Engine(QObject):
         r.loop = asyncio.get_running_loop()  # type: ignore[attr-defined]
         self.recorders[handle] = r
         self.recording_changed.emit(handle, True)
-        self.db.add_event("recording_start", f"Recording @{handle}", str(r.ts_path), None, handle)
+        acc = self.db.account(handle=handle)  # tied to the account, so it goes when the account is removed
+        self.db.add_event("recording_start", f"Recording @{handle}", str(r.ts_path), acc["id"] if acc else None, handle)
         self.event_added.emit({"kind": "recording_start"})
 
         async def _wait():
@@ -1224,10 +1243,101 @@ class Engine(QObject):
                        f"{out.name} · {mb:.0f} MB · {logic.human_duration(time.time() - r.started)}"
                        + (f" · stopped: {r.stop_reason}" if r.stop_reason else ""), acc, "", {"file": str(out)},
                        buttons=[("Play", f"openfile:{out}"), ("Show folder", f"openfolder:{out.parent}")])
+            self._after_recording(handle, acc, out)
+
+    def _after_recording(self, handle: str, acc: dict | None, out: Path) -> None:
+        """Once a recording is saved: make it smaller if that is switched on for the account, then keep
+        only the newest few if a limit is set. Both run off the account's own thread, so checks carry on."""
+        a = acc or {}
+        from . import shrink
+        todo = shrink.plan(str(self.acc_get(a, "live.shrink")), int(self.acc_get(a, "live.shrink_quality")),
+                           str(self.acc_get(a, "live.shrink_side")), str(self.settings.get("live.shrink_codec")))
+        keep = int(self.acc_get(a, "live.record_keep"))
+
+        def work() -> None:
+            try:
+                if todo:
+                    self._shrink_file(handle, acc, out, todo)
+                if keep > 0:
+                    self._keep_newest(handle, out.parent, keep)
+            except Exception:  # noqa: BLE001 - never let tidying up break monitoring
+                log.exception("after recording %s", handle)
+        threading.Thread(target=work, name=f"after-recording-{handle}", daemon=True).start()
+
+    _shrink_lock = threading.Lock()  # one recording is encoded at a time, so the PC stays usable
+
+    def _shrink_file(self, handle: str, acc: dict | None, out: Path, todo: dict) -> bool:
+        """Encode `out` again, smaller, and put the result in its place. True when it was replaced."""
+        import subprocess
+        from . import shrink
+        ffmpeg = paths.find_ffmpeg(self.settings.get("live.ffmpeg_path"))
+        tmp = shrink.temp_path(out)
+        with self._shrink_lock:
+            if not out.exists():
+                return False
+            before = out.stat().st_size
+            if acc:
+                self._busy_set(acc, "shrink", "Making the recording smaller")
+            log.info("shrinking %s (%s)", out.name, todo)
+            try:
+                # below-normal priority: the encode yields to everything else on the PC
+                p = subprocess.run(shrink.ffmpeg_args(ffmpeg, out, tmp, todo["crf"], todo["side"], todo["codec"]), capture_output=True,
+                                   text=True, errors="replace", timeout=12 * 3600, creationflags=0x08000000 | 0x00004000, stdin=subprocess.DEVNULL)
+                after = tmp.stat().st_size if tmp.exists() else 0
+                ok = p.returncode == 0 and shrink.worth_keeping(before, after, _seconds(ffmpeg, out), _seconds(ffmpeg, tmp))
+                if ok:
+                    for _try in range(5):  # the file may be open in the player for a moment
+                        try:
+                            os.replace(tmp, out)
+                            break
+                        except OSError:
+                            time.sleep(3)
+                    else:
+                        ok = False
+                if not ok:
+                    log.info("shrink of %s not kept (code %s, %s -> %s bytes) %s", out.name, p.returncode, before, after, (p.stderr or "").strip()[-200:])
+            except Exception as e:  # noqa: BLE001 - the original recording is untouched on any failure
+                log.warning("shrink of %s failed: %s", out.name, e)
+                ok, after = False, 0
+            finally:
+                try:
+                    if tmp.exists():
+                        tmp.unlink()
+                except OSError:
+                    pass
+                if acc:
+                    self._busy_clear(acc, "shrink")
+        if ok:
+            self.emit_event("recording_done", f"Recording of {self.who(acc, handle)} made smaller", f"{out.name} · {shrink.saved_text(before, after)}",
+                            acc, "", {"file": str(out)}, notify=False)
+        return ok
+
+    def _keep_newest(self, handle: str, folder: Path, keep: int) -> int:
+        """Send the account's oldest recordings to the Recycle Bin so only the newest `keep` remain."""
+        from PySide6.QtCore import QFile
+        from . import shrink
+        busy = self.recorders.get(handle)
+        files = [(p, p.stat().st_mtime) for p in folder.iterdir() if p.is_file() and (busy is None or p != busy.ts_path)]
+        gone = 0
+        for p in shrink.beyond_newest(files, keep):
+            if QFile.moveToTrash(str(p)):
+                gone += 1
+                self.db.x("UPDATE live_sessions SET recording_path=NULL WHERE recording_path=?", (str(p),))
+        if gone:
+            log.info("%s: %d older recording(s) moved to the Recycle Bin (keeping the newest %d)", handle, gone, keep)
+        return gone
 
     # -- maintenance -----------------------------------------------------------------
     async def _housekeeping(self) -> None:
         await asyncio.sleep(60)
+        try:  # smaller copies an earlier run was still making when it closed
+            from . import shrink
+            if not self._shrink_lock.locked():
+                for f in shrink.leftovers(self.dp.recordings):
+                    f.unlink()
+                    log.info("removed a half-made file: %s", f.name)
+        except Exception:  # noqa: BLE001
+            log.exception("tidying half-made recordings")
         while True:
             try:
                 self.db.prune(int(self.settings.get("storage.activity_keep_days")))

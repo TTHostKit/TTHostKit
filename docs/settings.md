@@ -53,8 +53,13 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Chat keywords to alert on | auto | Words or names to listen for in live chats, separated by commas. You get an alert when one is said. _(per-account)_ |
 | Keyword alert cooldown | 120 s | After a keyword alert, stay quiet about the same word in the same live for this long. |
 | ffmpeg | auto | The free tool that records lives. Leave empty and the app finds it for you. |
+| Recordings to keep per account | 0 recordings | Only the newest recordings of each account are kept; older ones go to the Recycle Bin. 0 keeps them all. _(per-account)_ |
+| Make recordings smaller | Off: keep as recorded | After a live ends, encodes the recording again so it takes less space. Uses the PC's processor for a while. _(per-account)_ |
+| Custom: quality number | 29 | For Custom. 18 is nearly as recorded, 40 is very small and soft. 26 to 32 suits most lives. _(per-account)_ |
+| Custom: picture size | Keep the size | For Custom. Makes the picture itself smaller, which saves the most space. _(per-account)_ |
+| Encode with | H.265: smallest | H.265 makes the smallest file. H.264 is bigger but plays on anything, including old phones and editors. |
 | Recording format | MP4 (remux after) | File type for recordings. MP4 plays everywhere. TS is the raw file and safest if the PC crashes. |
-| Maximum recording length | 6.0 h | Stops a recording after this long, so a forgotten live does not fill your disk. |
+| Maximum recording length | 6.0 h | Stops a recording after this long, so a forgotten live does not fill your disk. _(per-account)_ |
 | Stop recording below free space | 5.0 GB | Stops recording if your disk gets this close to full. |
 
 ## Guests & audience
@@ -191,6 +196,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | gallery-dl fallback for photo posts | On | Uses a second download tool for photo slideshows when the first one can't. |
 | Download timeout | 600 s | Gives up on a single download if it takes longer than this. |
 | Download sub-folder | {handle} | How downloads are sorted into folders, e.g. one folder per account. |
+| Latest posts shown for an account | 12 posts | How many posts an account's Overview shows at first. More adds the same number again. Each account can have its own. _(per-account)_ |
 | Track post performance | On | Records each recent post's views and likes over time, so you can see how fast it grew. _(per-account)_ |
 | Sample views and likes every | 3600 s | How often views and likes are noted. They are read during the normal posts check. _(per-account)_ |
 | Track each post for | 14 days | Posts older than this are no longer sampled. |
@@ -199,8 +205,11 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
+| Alerts on | On | Off: no pop-ups and no phone alerts. Each account can be switched off on its own; its activity is still recorded. _(per-account)_ |
 | Windows toasts | On | Shows pop-up notifications on this PC. |
 | Toast sound | On | Plays a sound with each pop-up. |
+| Which sound | Windows default | The sound an alert plays. Each account can have its own, so you know who it is without looking. _(per-account)_ |
+| My own sound file | auto | A .wav file to play when 'My own sound file' is chosen. Each account can have its own. _(per-account)_ |
 | ntfy push to phone | Off | Sends alerts to your phone with the free ntfy app. Scan the QR code above to set it up. |
 | ntfy server | https://ntfy.sh | The ntfy service to use. Leave as ntfy.sh unless you run your own. |
 | ntfy topic | auto | Your private channel name for phone alerts. Anyone who knows it can read them, so keep it secret. |

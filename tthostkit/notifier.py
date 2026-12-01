@@ -40,6 +40,26 @@ class Plan:
     silent: bool
     priority: int
     reason: str = ""
+    sound: str = "default"      # which sound the pop-up plays; an account can have its own
+    sound_file: str = ""        # the .wav to play when sound is "file"
+
+
+# The choices of notify.sound that are Windows' own notification sounds, by Windows' names for them.
+SOUNDS = {"default": "Default", "im": "IM", "mail": "Mail", "reminder": "Reminder", "sms": "SMS", "alarm": "Alarm", "alarm2": "Alarm2",
+          "call": "Call", "call2": "Call2"}
+
+
+def sound_for(sound: str, sound_file: str = "") -> tuple[str, str]:
+    """How a pop-up should sound: ("silent", ""), ("file", path), ("windows", Windows' name) or ("default", "").
+    A file that is missing falls back to the Windows default, so an alert is never lost to a moved file."""
+    sound = (sound or "default").lower()
+    if sound == "none":
+        return "silent", ""
+    if sound == "file":
+        return ("file", sound_file) if sound_file and Path(sound_file).is_file() else ("default", "")
+    if sound in SOUNDS and sound != "default":
+        return "windows", SOUNDS[sound]
+    return "default", ""
 
 
 def plan(settings: Settings, kind: str, overrides: dict | None = None, now: dt.datetime | None = None,
@@ -48,7 +68,11 @@ def plan(settings: Settings, kind: str, overrides: dict | None = None, now: dt.d
     pr = int(settings.get(f"notify.ev.{kind}.priority") or 3)
     toast = bool(settings.get("notify.toast_enabled")) and bool(settings.get(f"notify.ev.{kind}.toast", overrides))
     ntfy = bool(settings.get("notify.ntfy_enabled")) and bool(settings.get(f"notify.ev.{kind}.ntfy", overrides))
-    silent = not settings.get("notify.toast_sound")
+    sound = str(settings.get("notify.sound", overrides) or "default")
+    sound_file = str(settings.get("notify.sound_file", overrides) or "")
+    silent = not settings.get("notify.toast_sound") or sound == "none"
+    if not settings.get("notify.enabled", overrides):
+        return Plan(False, False, True, pr, "alerts are off" + (" for this account" if overrides and "notify.enabled" in overrides else ""))
     if settings.get("notify.dnd"):
         return Plan(False, False, True, pr, "do not disturb")
     if muted_until and now.timestamp() < muted_until:
@@ -60,7 +84,7 @@ def plan(settings: Settings, kind: str, overrides: dict | None = None, now: dt.d
             return Plan(False, False, True, pr, "quiet hours")
         if mode == "silent":
             return Plan(toast, ntfy, True, min(pr, 2), "quiet hours (silent)")
-    return Plan(toast, ntfy, silent, pr)
+    return Plan(toast, ntfy, silent, pr, sound=sound, sound_file=sound_file)
 
 
 def register_aumid(icon_png: Path) -> None:
@@ -79,6 +103,12 @@ class Notifier:
         self.on_action = on_action
         self.muted_until = 0.0
         self._toaster = None
+        # Windows ties a pop-up's machinery to the thread that made it. Alerts come from many threads
+        # (one per account), and one of those ending used to break pop-ups for the rest, so every
+        # pop-up is shown from one thread that lives as long as the app.
+        import queue
+        self._jobs: "queue.Queue" = queue.Queue()
+        self._worker: threading.Thread | None = None
         try:
             register_aumid(icon_png)
         except OSError as e:
@@ -94,11 +124,11 @@ class Notifier:
                overrides: dict | None = None, buttons: list[tuple[str, str]] | None = None, force: bool = False) -> str:
         p = plan(self.settings, kind, overrides, muted_until=self.muted_until)
         if force:
-            p = Plan(True, bool(self.settings.get("notify.ntfy_enabled")), False, p.priority)
+            p = Plan(True, bool(self.settings.get("notify.ntfy_enabled")), False, p.priority, sound=p.sound, sound_file=p.sound_file)
         sent = []
         if p.toast:
             try:
-                self.toast(title, body, image=image, silent=p.silent, buttons=buttons, launch=url)
+                self.toast(title, body, image=image, silent=p.silent, buttons=buttons, launch=url, sound=p.sound, sound_file=p.sound_file)
                 sent.append("toast")
             except Exception as e:
                 log.warning("toast failed: %s", e)
@@ -110,9 +140,52 @@ class Notifier:
             log.info("notification '%s' held: %s", title, p.reason)
         return ",".join(sent)
 
+    def _run_jobs(self) -> None:
+        while True:
+            job = self._jobs.get()
+            try:
+                job()
+            except Exception as e:  # noqa: BLE001 - one bad pop-up must not stop the next
+                log.warning("toast failed: %s", e)
+            finally:
+                self._jobs.task_done()
+
     def toast(self, title: str, body: str, image: str = "", silent: bool = False,
-              buttons: list[tuple[str, str]] | None = None, launch: str = "") -> None:
-        from windows_toasts import (Toast, ToastAudio, ToastButton, ToastDisplayImage,
+              buttons: list[tuple[str, str]] | None = None, launch: str = "", sound: str = "default", sound_file: str = "",
+              wait: float = 0.0) -> None:
+        """Show a pop-up. It is handed to the pop-up thread and this returns at once; with `wait`
+        (seconds) it waits for the result and raises what went wrong, for the test button."""
+        if self._worker is None or not self._worker.is_alive():
+            self._worker = threading.Thread(target=self._run_jobs, name="toasts", daemon=True)
+            self._worker.start()
+        done = threading.Event()
+        err: list[BaseException] = []
+
+        def job() -> None:
+            try:
+                self._show_toast(title, body, image, silent, buttons, launch, sound, sound_file)
+            except BaseException as e:  # noqa: BLE001
+                err.append(e)
+                if not wait:
+                    raise
+            finally:
+                done.set()
+        self._jobs.put(job)
+        if wait:
+            if not done.wait(wait):
+                raise TimeoutError("Windows did not show the pop-up in time")
+            if err:
+                raise err[0]
+
+    def flush(self, timeout: float = 3.0) -> None:
+        """Give pop-ups already asked for a moment to appear (used when the app is closing)."""
+        end = time.time() + timeout
+        while self._jobs.unfinished_tasks and time.time() < end:
+            time.sleep(0.05)
+
+    def _show_toast(self, title: str, body: str, image: str = "", silent: bool = False,
+                    buttons: list[tuple[str, str]] | None = None, launch: str = "", sound: str = "default", sound_file: str = "") -> None:
+        from windows_toasts import (AudioSource, Toast, ToastAudio, ToastButton, ToastDisplayImage,
                                     ToastImagePosition)
         t = Toast([title, body])
         if image and Path(image).exists():
@@ -121,10 +194,19 @@ class Notifier:
             t.AddAction(ToastButton(label, arg))
         if launch:
             t.launch_action = "open:" + launch
-        if silent:
-            t.audio = ToastAudio(silent=True)
+        how, what = ("silent", "") if silent else sound_for(sound, sound_file)
+        if how in ("silent", "file"):
+            t.audio = ToastAudio(silent=True)          # a file is played by the app itself, below
+        elif how == "windows":
+            t.audio = ToastAudio(AudioSource[what], looping=False)
         t.on_activated = self._activated
         self._get_toaster().show_toast(t)
+        if how == "file":
+            try:
+                import winsound
+                winsound.PlaySound(what, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            except Exception as e:  # noqa: BLE001 - a sound must never stop an alert
+                log.warning("alert sound %s could not be played: %s", what, e)
 
     def _activated(self, args) -> None:
         arg = getattr(args, "arguments", "") or ""

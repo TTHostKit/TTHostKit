@@ -104,6 +104,12 @@ Open it and read the line under the buttons. The usual causes are a wrong userna
 
 ## 3. Alerts
 
+### How do I switch alerts off for one account?
+Accounts → pick the account → **Overrides** → **Notifications** → switch **Alerts on** to Custom and turn it off. That account still appears in Activity; it just stops pop-ups and phone alerts.
+
+### How do I give one account its own alert sound?
+Accounts → pick the account → **Overrides** → **Notifications**. Switch **Which sound** to Custom and choose a Windows sound, **My own sound file** (a .wav you pick underneath) or **No sound**. **Hear its alert** at the top plays it. The sound for everyone else is in Settings → Notifications.
+
 ### How do I get alerts on my phone?
 1. Install the free **ntfy** app from the Play Store or App Store.
 2. In Settings → **Notifications**, scan the QR code with your phone and tap Subscribe.
@@ -175,6 +181,12 @@ Settings → Live → **Auto-open live viewer**. Use Overrides to do this for on
 ---
 
 ## 5. Recording
+
+### How do I make recordings take less space?
+Settings → Live → **Make recordings smaller**. After a live ends the app encodes the recording again at the level you pick: Light, Balanced, Strong, Smallest, or Custom with your own numbers. It uses the processor for a while and never touches a recording until the smaller one is complete. To do it for one account only, set it in that account's Overrides → Live & recording.
+
+### How do I keep only the last few recordings of an account?
+Settings → Live → **Recordings to keep per account**. 0 keeps them all. With 5, the sixth-newest and older go to the Recycle Bin after each new recording. Each account can have its own number in its Overrides.
 
 ### How do I record a live?
 Press **Record** in the viewer. The button shows clearly when recording is on. Press it again to stop.

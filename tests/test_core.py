@@ -13,7 +13,7 @@ import pytest
 from tthostkit import logic
 from tthostkit.db import Database, normalize_handle
 from tthostkit.live import find_users, pick_stream, user_info
-from tthostkit.notifier import in_quiet_hours, plan
+from tthostkit.notifier import in_quiet_hours, plan, sound_for
 from tthostkit.settings import Settings, clean_overrides
 from tthostkit.settings_schema import FIELDS, PER_ACCOUNT_KEYS, SCHEMA, coerce, defaults
 from tthostkit.tiktok import NotFound, Profile, avatar_key, normalize_entry, parse_profile_html, tiktok_id_ts
@@ -217,6 +217,26 @@ def test_plan_policy(tmp_path):
     assert plan(s, "live_start", now=night).toast
     assert not plan(s, "live_start", {"notify.ev.live_start.toast": False}, now=noon).toast
     assert not plan(s, "new_post", now=noon, muted_until=noon.timestamp() + 60).toast
+    # alerts can be switched off for one account, or for everyone
+    off = plan(s, "live_start", {"notify.enabled": False}, now=noon)
+    assert not off.toast and not off.ntfy and off.reason == "alerts are off for this account"
+    assert plan(s, "live_start", {"notify.sound": "mail"}, now=noon).toast                       # other accounts are unaffected
+    s.set("notify.enabled", False)
+    assert not plan(s, "live_start", now=noon).toast and plan(s, "live_start", {"notify.enabled": True}, now=noon).toast
+    s.set("notify.enabled", True)
+    # the sound: one for everyone, and an account can have its own
+    assert plan(s, "live_start", now=noon).sound == "default" and not plan(s, "live_start", now=noon).silent
+    s.set("notify.sound", "mail")
+    assert plan(s, "live_start", now=noon).sound == "mail"
+    own = plan(s, "live_start", {"notify.sound": "call"}, now=noon)
+    assert own.sound == "call" and not own.silent
+    assert plan(s, "live_start", {"notify.sound": "none"}, now=noon).silent          # this account alone is silent
+    wav = tmp_path / "ding.wav"
+    wav.write_bytes(b"RIFF")
+    mine = plan(s, "live_start", {"notify.sound": "file", "notify.sound_file": str(wav)}, now=noon)
+    assert sound_for(mine.sound, mine.sound_file) == ("file", str(wav))
+    assert sound_for("file", str(tmp_path / "moved.wav")) == ("default", "")          # a missing file never loses the alert
+    assert sound_for("call2") == ("windows", "Call2") and sound_for("none") == ("silent", "") and sound_for("") == ("default", "")
     s.set("notify.dnd", True)
     assert not plan(s, "live_start", now=noon).toast
 
@@ -239,8 +259,20 @@ def test_database_flow(tmp_path):
     assert db.events(["new_post"])[0]["id"] == eid
     sid = db.start_session(aid, "r", "title")
     db.add_guest(sid, "demo.user", "rtc:1")
+    db.add_sighting(sid, "demo.user", "7", "v.demo", "V", "comment", "hi")
+    other = db.add_account("other.demo")
+    keep = db.add_event("new_post", "K", account_id=other, handle="other.demo")
+    db.add_event("recording_start", "Recording @demo.user", "f.ts", None, "demo.user")   # written with the handle only
+    db.add_event("update", "Tool update check", "ok")                                     # about the app, not an account
     db.remove_account(aid)
     assert db.account(aid) is None
+    assert [e["kind"] for e in db.events(["recording_start", "update"])] == ["update"]
+    # nothing of the removed account is left: not its activity, its guests or the viewers seen in its lives
+    assert [e["id"] for e in db.events(["new_post"])] == [keep]
+    assert db.one("SELECT COUNT(*) FROM guests")[0] == 0 and db.one("SELECT COUNT(*) FROM sightings")[0] == 0
+    db.x("INSERT INTO events(ts, account_id, handle, kind, title) VALUES(1, 999, 'gone.demo', 'new_post', 'old')")   # left by an earlier version
+    db.add_event("recording_start", "Recording @gone.demo", "g.ts", None, "gone.demo")
+    assert db.purge_orphans() == 2 and db.events(["recording_start"]) == [] and len(db.events(["update"])) == 1 and [e["id"] for e in db.events(["new_post"])] == [keep]
     assert db.one("PRAGMA journal_mode")[0] == "wal"
 
 

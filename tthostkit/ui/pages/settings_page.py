@@ -141,6 +141,12 @@ def make_editor(f: Field, value, on_change):
         e.setEchoMode(QLineEdit.Password)
     if f.type == "list":
         e.setPlaceholderText("@handle, @another")
+    if f.type == "path":  # an empty folder setting means "the usual place": say where that is
+        where = in_use(f.key)
+        if where:
+            # a long path keeps both ends, which are the parts that tell folders apart
+            e.setPlaceholderText(where if len(where) <= 44 else where[:14] + "…" + where[-28:])
+            e.setToolTip(f"In use now: {where}" + ("" if str(value or "").strip() else "  (the default; type or browse to change it)"))
     e.editingFinished.connect(on_change)
     h.addWidget(e, 1)
     if f.type in ("path", "file"):
@@ -148,7 +154,7 @@ def make_editor(f: Field, value, on_change):
 
         def browse():
             if f.type == "path":
-                p = QFileDialog.getExistingDirectory(box, f.label, e.text())
+                p = QFileDialog.getExistingDirectory(box, f.label, e.text() or in_use(f.key))
             else:
                 p, _ = QFileDialog.getOpenFileName(box, f.label, e.text())
             if p:
@@ -157,6 +163,20 @@ def make_editor(f: Field, value, on_change):
         b.clicked.connect(browse)
         h.addWidget(b)
     return box, lambda: e.text().strip()
+
+
+def in_use(key: str) -> str:
+    """The folder a path setting really points at right now, whether it was typed in or left empty."""
+    try:
+        from ...settings import Settings
+        s = Settings()
+        dp = s.data_paths()
+        typed = str(s.get(key) or "").strip()
+        usual = {"storage.data_root": dp.root, "storage.downloads": dp.downloads, "storage.recordings": dp.recordings,
+                 "storage.chatlogs": dp.chatlogs, "capture.folder": dp.screenshots}.get(key)
+        return typed or (str(usual) if usual else "")
+    except Exception:  # noqa: BLE001 - a hint only
+        return ""
 
 
 class SettingsPage(Page):
@@ -446,7 +466,9 @@ class SettingsPage(Page):
     def _test_toast(self):
         try:
             self.engine.notifier.toast("TT HostKit", "Windows notifications are working.",
-                                       buttons=[("Open app", "show"), ("Mute", "mute")])
+                                       buttons=[("Open app", "show"), ("Mute", "mute")],
+                                       silent=not self.settings.get("notify.toast_sound"),
+                                       sound=str(self.settings.get("notify.sound")), sound_file=str(self.settings.get("notify.sound_file")), wait=8)
             self.win.toast("Toast sent", "success")
         except Exception as e:
             self.win.toast(f"Toast failed: {e}", "danger")

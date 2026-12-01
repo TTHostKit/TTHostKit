@@ -116,12 +116,35 @@ class Database:
         return self.x("INSERT INTO accounts(handle, added_ts, sort_order) VALUES(?,?,?)", (handle, time.time(), n))
 
     def remove_account(self, account_id: int) -> None:
+        """Remove an account and everything the database holds about it: its history, posts, lives,
+        follower lists, activity entries, and the guests and viewers recorded in its lives."""
         with self._wlock:
             c = self.conn()
-            for t in ("profile_history", "posts", "live_sessions", "relations", "post_samples"):
+            row = c.execute("SELECT handle FROM accounts WHERE id=?", (account_id,)).fetchone()
+            for t in ("profile_history", "posts", "live_sessions", "relations", "post_samples", "events"):
                 c.execute(f"DELETE FROM {t} WHERE account_id=?", (account_id,))
+            if row is not None:
+                for t in ("guests", "sightings"):
+                    c.execute(f"DELETE FROM {t} WHERE host_handle=?", (row[0],))
+                # activity written with the handle but no account id (recordings, in earlier versions)
+                c.execute("DELETE FROM events WHERE account_id IS NULL AND lower(handle)=lower(?)", (row[0],))
             c.execute("DELETE FROM accounts WHERE id=?", (account_id,))
             c.commit()
+
+    def purge_orphans(self) -> int:
+        """Delete rows left behind by accounts that are no longer in the app (an account removed by an
+        earlier version, or a list that was still being read when its account went). Returns how many."""
+        n = 0
+        with self._wlock:
+            c = self.conn()
+            for t in ("profile_history", "posts", "live_sessions", "relations", "post_samples", "events"):
+                n += c.execute(f"DELETE FROM {t} WHERE account_id IS NOT NULL AND account_id NOT IN (SELECT id FROM accounts)").rowcount
+            for t in ("guests", "sightings"):
+                n += c.execute(f"DELETE FROM {t} WHERE host_handle NOT IN (SELECT handle FROM accounts)").rowcount
+            n += c.execute("DELETE FROM events WHERE account_id IS NULL AND handle IS NOT NULL AND handle != '' "
+                           "AND lower(handle) NOT IN (SELECT lower(handle) FROM accounts)").rowcount
+            c.commit()
+        return n
 
     def accounts(self, enabled_only: bool = False) -> list[dict]:
         sql = "SELECT * FROM accounts" + (" WHERE enabled=1" if enabled_only else "") + " ORDER BY sort_order, handle"
