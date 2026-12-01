@@ -182,7 +182,7 @@ class SettingsPage(Page):
         t = theme.current()
         for s in SCHEMA:
             it = QListWidgetItem(icons.icon(s.icon, t.text2, 18), "  " + s.title)
-            it.setSizeHint(QSize(190, 40))
+            it.setSizeHint(QSize(190, 30))
             self.nav.addItem(it)
         h.addWidget(self.nav)
         self.stack = QStackedWidget()

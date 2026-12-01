@@ -22,7 +22,7 @@ log = logging.getLogger("tiktokwatch.ui")
 
 NAV = [("dashboard", "Dashboard", "dashboard"), ("live", "Live", "radio"), ("browse", "Browse", "compass"),
        ("accounts", "Accounts", "users"),
-       ("activity", "Activity", "activity"), ("insights", "Insights", "chart"), ("search", "Search", "search"),
+       ("activity", "Activity", "activity"), ("insights", "Analytics", "chart"), ("search", "Search", "search"),
        None,
        ("settings", "Settings", "settings"), ("logs", "Logs", "logs"), ("about", "About", "info")]
 
@@ -64,7 +64,7 @@ NAV_TIPS = {
     "browse": "TikTok inside the app - profiles and videos of the people you watch",
     "accounts": "The people you watch: profile, posts, recordings, chat logs and followers",
     "activity": "Everything the app noticed, newest first - searchable",
-    "insights": "Reports for each live: viewers, gifts, highlights, clips and exports",
+    "insights": "Analytics: how the lives are going, gifters, audience, what to repeat, and reports",
     "search": "Find any comment, gift, follow, guest or battle in any saved live",
     "settings": "Change how TikTok Watch works - every option is explained",
     "logs": "What the app is doing behind the scenes - useful for problems",
@@ -324,6 +324,10 @@ class MainWindow(QMainWindow):
         sc.addLayout(row)
         self.status_sub = label("", "small", wrap=True)
         sc.addWidget(self.status_sub)
+        from .widgets import Doing
+        self.doing = Doing()  # what the app is doing in the background right now
+        self.doing.hide()
+        sc.addWidget(self.doing)
         brow = QHBoxLayout()
         brow.setSpacing(6)
         from .widgets import button
@@ -654,6 +658,9 @@ class MainWindow(QMainWindow):
             if last:
                 sub += f" · checked {human_ago(time.time() - last)}"
         self.status_sub.setText(sub)
+        act = e.activity()
+        self.doing.say(act[0] + (f"  (+{len(act) - 1} more)" if len(act) > 1 else "") if act else "", bool(act))
+        self.doing.setToolTip(chr(10).join(act))
         from .widgets import set_icon
         self.pause_btn.setText(" Resume" if e.paused else " Pause")
         set_icon(self.pause_btn, "play" if e.paused else "pause")

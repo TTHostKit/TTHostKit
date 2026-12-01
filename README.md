@@ -117,6 +117,13 @@ Thank-you cards with your gifters' profile pictures, battle results, milestones 
 
 ## For hosts and editors
 
+**Analytics that answer questions.** Five lenses (Overview, Host, Gifters, Audience, Reports) over any period, compared with the period before: who to win back, when gifts come, what battles are worth, whether people come back, what to repeat, how long to go live, what the chat is about, a monthly goal with your pace, and a one-page report to send.
+
+<div align="center">
+<img src="docs/images/dark_analytics_overview.png" width="92%" alt="Analytics overview">
+</div>
+
+
 Watch your own account and the app turns every live into answers.
 
 <table>
@@ -174,7 +181,7 @@ Watch your own account and the app turns every live into answers.
 </tr>
 <tr>
 <td><img src="docs/images/light_dashboard.png" alt="Dashboard, light theme"></td>
-<td><img src="docs/images/light_insights.png" alt="Insights, light theme"></td>
+<td><img src="docs/images/light_insights.png" alt="Analytics, light theme"></td>
 </tr>
 </table>
 

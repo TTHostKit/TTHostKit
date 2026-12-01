@@ -37,7 +37,8 @@ class ActivityPage(Page):
         self.search.textChanged.connect(lambda _t: self.refresh(reset=True))
 
         card = Card(pad=8)
-        self.list = AutoList()
+        self.list = QListWidget()  # fills the window; older entries load as you ask
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.list.itemDoubleClicked.connect(self._open)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -45,7 +46,7 @@ class ActivityPage(Page):
         self.list.setProperty("exportName", "activity")
         self.list.export_rows = self._export_rows
         self.list.setToolTip("Double-click to open. Right-click to replay the moment, see the person or the account.")
-        card.add(self.list)
+        card.add(self.list, 1)
         self.empty = EmptyState("activity", "Nothing here yet",
                                 "Posts, lives, guests, profile changes and alerts will show up in this timeline.")
         card.add(self.empty)
@@ -54,8 +55,7 @@ class ActivityPage(Page):
         card.add(self.more)
         self.count = label("", "small")
         card.add(self.count)
-        self.body.addWidget(card)
-        self.body.addStretch(1)
+        self.body.addWidget(card, 1)
         self.limit = self.PAGE
         self._sig = None
 
@@ -70,7 +70,7 @@ class ActivityPage(Page):
             w = self.list.itemWidget(it)
             if w is not None:
                 h = w.layout().totalHeightForWidth(width) if w.layout().hasHeightForWidth() else w.sizeHint().height()
-                it.setSizeHint(QSize(width, max(52, h)))
+                it.setSizeHint(QSize(width, w.height()))  # two lines when there is a message, one when not
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

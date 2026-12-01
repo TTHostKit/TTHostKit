@@ -11,7 +11,7 @@ from ...logic import human_ago, human_count, parse_handles
 from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
 from .. import theme
-from ..widgets import (Split, AutoList, AreaChart, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented, Toggle, button,
+from ..widgets import (Doing, Split, AutoList, AreaChart, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented, Toggle, button,
                        flatten, hsep, label)
 from ... import paths
 from .base import Page
@@ -175,7 +175,7 @@ class OverridesDialog(QDialog):
             if not keys:
                 continue
             it = QListWidgetItem(icons.icon(gicon, t.text2, 18), "  " + gtitle)
-            it.setSizeHint(QSize(200, 42))
+            it.setSizeHint(QSize(200, 30))
             it.setData(Qt.UserRole, (gtitle, keys))
             self.nav.addItem(it)
             sa = QScrollArea()
@@ -381,6 +381,10 @@ class AccountsPage(Page):
         hero.add(acts)
         self.d_status = label("", "small", wrap=True)
         hero.add(self.d_status)
+        self.d_doing = Doing()  # a spinner and a line while this account is being checked or its lists read
+        self.d_doing.hide()
+        hero.add(self.d_doing)
+        self.engine.state_changed.connect(self._show_doing)
         self.dv.addWidget(hero)
 
         self.b_check.clicked.connect(lambda: self.selected and (self.engine.check_now(self.selected),
@@ -552,6 +556,11 @@ class AccountsPage(Page):
         from ..drill import lives_of
         return lives_of(self.win, self.selected) if self.selected else None
 
+    def _show_doing(self) -> None:
+        """What is being checked or read for the account on show, right now."""
+        doing = self.engine.doing_for(self.selected) if self.selected else []
+        self.d_doing.say(" · ".join(doing), bool(doing))
+
     def _list_menu(self, pos) -> None:
         it = self.list.itemAt(pos)
         if it is not None:
@@ -654,6 +663,7 @@ class AccountsPage(Page):
             parts.append(f"{len(ov)} override{'s' if len(ov) != 1 else ''}")
         if a.get("last_error"):
             parts.append("last issue: " + a["last_error"][:160])
+        self._show_doing()
         self.d_status.setText(" · ".join(parts) or "Queued for the first check.")
         self._fill_chart()
         while self.posts_box.count():

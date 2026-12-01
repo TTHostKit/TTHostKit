@@ -22,9 +22,9 @@ class LiveTile(QWidget):
     def __init__(self, page, a: dict):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(4, 6, 4, 6)
-        h.setSpacing(12)
-        av = Avatar(42)
+        h.setContentsMargins(4, 2, 4, 2)
+        h.setSpacing(10)
+        av = Avatar(30)
         av.set(a.get("avatar_path"), a["handle"], True, a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()
@@ -55,15 +55,15 @@ class DashboardPage(Page):
     def __init__(self, win):
         self.check_btn = button("Check all", "refresh-cw", "primary", "Check every account now (F5)")
         add = button("Add account", "user-plus", "", "Watch a new public TikTok account")
-        super().__init__(win, greeting(), "", [add, self.check_btn])
+        super().__init__(win, greeting(), "", [add, self.check_btn], scroll=False)  # everything fits the window: no page scroll
         self.check_btn.clicked.connect(lambda: (self.engine.check_now(), self.win.toast("Checking all accounts…")))
         add.clicked.connect(lambda: (self.win.go("accounts"), self.win.page("accounts").add_dialog()))
 
         grid = TileLayout(min_width=170, spacing=10, max_cols=4)  # 4 across, 2 x 2 when narrow
-        self.s_acc = StatCard("users", "Accounts watched", "accent")
-        self.s_live = StatCard("radio", "Live right now", "live")
-        self.s_posts = StatCard("film", "New posts · 7 days", "info")
-        self.s_events = StatCard("activity", "Events · 24 hours", "success")
+        self.s_acc = StatCard("users", "Accounts watched", "accent", inline=True)
+        self.s_live = StatCard("radio", "Live right now", "live", inline=True)
+        self.s_posts = StatCard("film", "New posts · 7 days", "info", inline=True)
+        self.s_events = StatCard("activity", "Events · 24 hours", "success", inline=True)
         for i, c in enumerate((self.s_acc, self.s_live, self.s_posts, self.s_events)):
             grid.addWidget(c)
         self.body.addLayout(grid)
@@ -90,7 +90,7 @@ class DashboardPage(Page):
         self.chart_delta = label("", "muted")
         self.chart_card.add(self.chart_delta)
         self.chart = AreaChart()
-        self.chart.setMinimumHeight(180)
+        self.chart.setMinimumHeight(110)  # it takes the height that is left, however short the window
         self.chart_card.add(self.chart, 1)
         left.addWidget(self.chart_card, 1)
         cols.addWidget(left_host)
@@ -99,10 +99,17 @@ class DashboardPage(Page):
         allb = button("View all", "chevron-right", "ghost", "Open the full Activity timeline")
         allb.clicked.connect(lambda: self.win.go("activity"))
         self.act_card.add(CardHeader("Recent activity", "activity", "", [allb]))
-        self.act_box = QVBoxLayout()
+        from PySide6.QtWidgets import QScrollArea
+        inner = QWidget()
+        self.act_box = QVBoxLayout(inner)
+        self.act_box.setContentsMargins(0, 0, 0, 0)
         self.act_box.setSpacing(0)
-        self.act_card.add(self.act_box)
-        self.act_card.lay.addStretch(1)
+        sa = QScrollArea()  # the list scrolls inside its card, so the page itself never does
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QScrollArea.NoFrame)
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sa.setWidget(inner)
+        self.act_card.add(sa, 1)
         cols.addWidget(self.act_card)
         cols.setStretchFactor(0, 3)
         cols.setStretchFactor(1, 2)
@@ -169,7 +176,7 @@ class DashboardPage(Page):
         self._chart()
 
         self._clear(self.act_box)
-        evs = self.db.events(limit=9)
+        evs = self.db.events(limit=60)
         if not evs:
             if not accs:
                 b = button("Add your first account", "user-plus", "primary", "Paste an @username or profile link to start")
@@ -179,12 +186,11 @@ class DashboardPage(Page):
             else:
                 self.act_box.addWidget(EmptyState("activity", "No activity yet", "Changes, posts and lives appear here.",
                                                   compact=True))
-        for i, e in enumerate(evs):
-            if i:
-                self.act_box.addWidget(hsep())
+        for e in evs:
             row = EventRow(dict(e), compact=True)
             on_right_click(row, lambda gp, row=row: event_menu(self.win, row, row.ev, gp))
             self.act_box.addWidget(row)
+        self.act_box.addStretch(1)
 
     def _chart(self):
         aid = self.acc_combo.currentData()

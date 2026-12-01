@@ -411,7 +411,7 @@ class LiveViewer(QWidget):
         self._rec_pending = False
         self._rec_blink = False
         hh.addWidget(self.rec_btn)
-        mk = button("Mark", "pin", "", "Mark this moment (Ctrl+M). It shows up under Insights → Highlights, ready to clip.")
+        mk = button("Mark", "pin", "", "Mark this moment (Ctrl+M). It shows up under Analytics → Host → Broadcasts → Highlights, ready to clip.")
         mk.setShortcut("Ctrl+M")
         mk.clicked.connect(self._mark)
         hh.addWidget(mk)
@@ -438,6 +438,13 @@ class LiveViewer(QWidget):
         self.scoreboard = Scoreboard()
         self.scoreboard.hide()  # appears when the host is in a battle
         vl.addWidget(self.scoreboard)
+        self.gap_lbl = QLabel("")  # the battle gap and scoring rates; its last seconds are highlighted
+        self.gap_lbl.setAlignment(Qt.AlignCenter)
+        self.gap_lbl.setWordWrap(True)
+        self.gap_lbl.hide()
+        vl.addWidget(self.gap_lbl)
+        self._gap_series: list[tuple[float, int, int]] = []
+        self._gap_id = None
         self.matchboard = MatchBoard()
         self.matchboard.hide()  # appears in a multi-guest game, when the people on screen have points
         vl.addWidget(self.matchboard)
@@ -799,6 +806,33 @@ class LiveViewer(QWidget):
         return {"lives": 1, "jump": None,
                 "load": lambda: one_live(b, hostdata.load_broadcast(b)[1], None)["load"]()}
 
+    def _show_gap(self, st: dict | None) -> None:
+        """Under the battle bar: how far ahead or behind, how fast each side is scoring, and what it
+        takes to draw level. The closing seconds (a setting) are highlighted."""
+        from .. import hostintel as hi
+        s = self.engine.settings
+        if not st or st.get("status") != "running" or not s.get("battle.gap_tracker") or len(st.get("sides") or []) < 2:
+            self.gap_lbl.hide()
+            return
+        if st.get("id") != self._gap_id:
+            self._gap_id, self._gap_series = st.get("id"), []
+        mine = max((x["score"] for x in st["sides"] if x.get("mine")), default=0)
+        theirs = max((x["score"] for x in st["sides"] if not x.get("mine")), default=0)
+        now = time.time()
+        self._gap_series.append((now, int(mine), int(theirs)))
+        del self._gap_series[:-600]
+        g = hi.battle_gap(self._gap_series, now, st.get("ends") or 0, float(s.get("battle.final_window")), float(s.get("battle.rate_window")))
+        t = theme.current()
+        text = hi.gap_text(g)
+        if g["final"]:
+            text = f"LAST {int(g['left'])} SECONDS  ·  " + text
+            self.gap_lbl.setStyleSheet(f"background: {t.live}; color: white; border-radius: 6px; padding: 3px 8px; font-weight: 600;")
+        else:
+            col = t.success if g["leading"] else (t.warning if g["leading"] is False else t.text2)
+            self.gap_lbl.setStyleSheet(f"color: {col}; padding: 1px 8px;")
+        self.gap_lbl.setText(text)
+        self.gap_lbl.show()
+
     def _chat_menu(self, pos) -> None:
         u = self._chat_person(self.chat.anchorAt(pos))
         if u is not None:
@@ -853,6 +887,7 @@ class LiveViewer(QWidget):
             self._stats(p)
         elif kind == "battle":
             self.scoreboard.set_state(p)
+            self._show_gap(p)
             if p.get("status") == "running":
                 self.matchboard.hide()  # a battle has its own score bar; two boards would only confuse
         elif kind == "scores":

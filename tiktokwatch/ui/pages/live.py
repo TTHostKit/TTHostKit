@@ -29,9 +29,9 @@ class LiveRow(QWidget):
     def __init__(self, a: dict, connected: bool, recording: bool, viewers: int | None):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 3, 8, 3)
-        h.setSpacing(10)
-        av = Avatar(32)
+        h.setContentsMargins(6, 1, 8, 1)
+        h.setSpacing(8)
+        av = Avatar(24, dense=True)
         av.set(a.get("avatar_path"), a["handle"], True, a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()
@@ -52,9 +52,9 @@ class OfflineRow(QWidget):
     def __init__(self, a: dict, info: dict | None):
         super().__init__()
         h = QHBoxLayout(self)
-        h.setContentsMargins(6, 3, 8, 3)
-        h.setSpacing(10)
-        av = Avatar(32)
+        h.setContentsMargins(6, 1, 8, 1)
+        h.setSpacing(8)
+        av = Avatar(24, dense=True)
         av.set(a.get("avatar_path"), a["handle"], False, a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()
@@ -149,7 +149,8 @@ class AccountPane(QWidget):
                          human_duration(end - b["start"]), f"{b['peak_viewers']:,}" if b["peak_viewers"] else "–",
                          f"{b['comments']:,}", f"{b['diamonds']:,}",
                          (f"{len(recs)} file{'s' if len(recs) != 1 else ''}" if recs else "chat only")])
-        fill(self.table, rows, max_rows=16)
+        from .insights import rows_that_fit
+        fill(self.table, rows, max_rows=rows_that_fit(self, 300))  # as many as the window has room for
         self.table.setVisible(bool(rows))
         self.past_empty.setVisible(not rows)
         n = len(self.blist)
@@ -337,7 +338,7 @@ class LivePage(Page):
         f.setPointSizeF(max(7.5, f.pointSizeF() - 1.5))
         it.setFont(f)
         it.setForeground(QColor(theme.current().muted))
-        it.setSizeHint(QSize(100, 30))
+        it.setSizeHint(QSize(100, 22))
         self.people.addItem(it)
 
     def refresh(self, force: bool = False) -> None:
@@ -372,7 +373,7 @@ class LivePage(Page):
                                     s.stats.viewers if s and s.connected else None)
                     else:
                         w = OfflineRow(a, info.get(a["id"]))
-                    it.setSizeHint(QSize(100, w.sizeHint().height() + 4))
+                    it.setSizeHint(QSize(100, w.sizeHint().height()))
                     self.people.addItem(it)
                     self.people.setItemWidget(it, w)
                     if a["id"] == self.selected:

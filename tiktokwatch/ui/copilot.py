@@ -33,7 +33,48 @@ def to_record(kind: str, p: dict) -> dict | None:
                 "diamonds": p.get("diamonds", 0), "ts": ts}
     if kind == "social" and "follow" in (p.get("action") or ""):
         return {"t": "follow", "user": p.get("user"), "ts": ts}
+    if kind == "join":
+        return {"t": "join", "user": p.get("user"), "ts": ts}
+    if kind == "stats":
+        return {"t": "stats", "viewers": p.get("viewers") or 0, "ts": ts}
     return None
+
+
+PANELS = [("alerts", "ALERTS", "Viewers or chat falling, a top supporter arriving, a warn word, the goal"),
+          ("questions", "UNANSWERED QUESTIONS", "Click a question once you have answered it"),
+          ("returning", "SUPPORTERS BACK", "People who gifted in your earlier lives"),
+          ("first", "NEW IN CHAT", "Chatting in your live for the first time")]
+
+
+def build_pilot(win, handle: str) -> CoPilot:
+    """A co-pilot set up from the settings: every helper is a switch with its own thresholds."""
+    from .. import hostintel as hi
+    s, eng = win.settings, win.engine
+    acc = win.db.account(handle=handle)
+    a = dict(acc) if acc else {}
+    known, vip = {}, {}
+    if acc:
+        try:
+            bl = hostdata.broadcasts(win.db, acc["id"], 60)
+            known = hostdata.known_supporters(bl)
+            if s.get("copilot.entry_alert"):
+                from .. import analytics
+                from .. import gifters
+                from ..logic import items
+                want = {x.lower() for x in items(s.get("copilot.entry_segments"))}  # by the name shown in Analytics, or its key
+                vip = {str(r["id"] or r["handle"]): gifters.SEGMENT_NAME.get(r["segment"], r["segment"])
+                       for r in analytics.gifter_board(bl)["rows"]
+                       if str(r.get("segment") or "").lower() in want or gifters.SEGMENT_NAME.get(r["segment"], "").lower() in want}
+        except Exception:  # noqa: BLE001 - history is a bonus; the overlay must still open
+            known, vip = {}, {}
+    measures = {"both": ("viewers", "chat"), "viewers": ("viewers",), "chat": ("chat",)}[str(s.get("copilot.drop_measures"))]
+    drop = hi.DropWatch(float(s.get("copilot.drop_share")), float(s.get("copilot.drop_window")), float(s.get("copilot.drop_cooldown")),
+                        measures) if s.get("copilot.drop_alerts") else None
+    spam = hi.RepeatFilter(int(s.get("copilot.spam_repeats")), float(s.get("copilot.spam_window"))) if s.get("copilot.spam_filter") else None
+    auto = (float(eng.acc_get(a, "goals.raise_step")), int(eng.acc_get(a, "goals.raise_cap"))) if eng.acc_get(a, "goals.auto_raise") else None
+    return CoPilot(known=known, goal_kind=str(s.get("copilot.goal_kind")), goal_target=int(s.get("copilot.goal_target")),
+                   question_window_s=int(s.get("copilot.question_window")), host_handle=handle, vip=vip, drop=drop, spam=spam,
+                   warn_words=__import__("tiktokwatch.logic", fromlist=["items"]).items(s.get("copilot.warn_words")), auto_goal=auto)
 
 
 class GoalBar(QWidget):
@@ -73,6 +114,10 @@ class CoPilotWindow(QWidget):
         self.handle = handle
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setWindowTitle("TikTok Watch co-pilot")
+        self.moderator = bool(self.settings.get("copilot.moderator"))  # no money figures on screen
+        from ..logic import items
+        shown = [x.lower() for x in items(self.settings.get("copilot.panels"))] or [k for k, _t, _x in PANELS] + ["goal"]
+        self._sounded: set = set()
         self.setMinimumSize(300, 360)
         self.resize(340, 560)
         self._drag: QPoint | None = None
@@ -87,16 +132,7 @@ class CoPilotWindow(QWidget):
             f"QListWidget::item:hover {{ background: #232838; }}"
             f"QPushButton {{ background: transparent; border: none; padding: 4px; }}"
             f"QPushButton:hover {{ background: #232838; border-radius: 6px; }}")
-        acc = self.db.account(handle=handle)
-        known = {}
-        if acc:
-            try:
-                known = hostdata.known_supporters(hostdata.broadcasts(self.db, acc["id"], 60))
-            except Exception:  # noqa: BLE001 - history is a bonus; the overlay must still open
-                known = {}
-        self.pilot = CoPilot(known=known, goal_kind=str(self.settings.get("copilot.goal_kind")),
-                             goal_target=int(self.settings.get("copilot.goal_target")),
-                             question_window_s=int(self.settings.get("copilot.question_window")), host_handle=handle)
+        self.pilot = build_pilot(win, handle)
 
         v = QVBoxLayout(self)
         v.setContentsMargins(12, 10, 12, 12)
@@ -114,10 +150,13 @@ class CoPilotWindow(QWidget):
         v.addLayout(top)
         self.goal = GoalBar()
         v.addWidget(self.goal)
+        # a moderator does not see money, so a diamond goal is hidden for them; a follower goal stays
+        self._goal_on = "goal" in shown and not (self.moderator and self.pilot.goal_kind == "diamonds")
+        self.goal.setVisible(self._goal_on)
         self.lists: dict[str, QListWidget] = {}
-        for key, title, tip in (("questions", "UNANSWERED QUESTIONS", "Click a question once you have answered it"),
-                                ("returning", "SUPPORTERS BACK", "People who gifted in your earlier lives"),
-                                ("first", "NEW IN CHAT", "Chatting in your live for the first time")):
+        for key, title, tip in PANELS:
+            if key not in shown:
+                continue
             h = QLabel(title)
             h.setProperty("role", "h")
             v.addWidget(h)
@@ -128,7 +167,8 @@ class CoPilotWindow(QWidget):
             lw.setFocusPolicy(Qt.NoFocus)
             v.addWidget(lw, 3 if key == "questions" else 2)
             self.lists[key] = lw
-        self.lists["questions"].itemClicked.connect(self._answered)
+        if "questions" in self.lists:
+            self.lists["questions"].itemClicked.connect(self._answered)
         self.setWindowOpacity(int(self.settings.get("copilot.opacity")) / 100)
         self._restore()
         self.engine.live_event.connect(self._on_event)
@@ -149,9 +189,26 @@ class CoPilotWindow(QWidget):
             self.feed(rec)
 
     def feed(self, rec: dict):
-        self.pilot.feed(rec)
+        for a in self.pilot.feed(rec):
+            if a["type"] == "vip_join":
+                self._sound()
         self._last_ts = max(getattr(self, "_last_ts", 0.0), float(rec.get("ts") or 0))
         self._dirty = True
+
+    def _sound(self) -> None:
+        """The sound chosen for a top supporter arriving. Played on this PC only."""
+        kind = str(self.settings.get("copilot.entry_sound"))
+        if kind == "none":
+            return
+        try:
+            if kind == "chime":
+                import winsound
+                winsound.MessageBeep(winsound.MB_ICONASTERISK)
+            else:
+                from PySide6.QtWidgets import QApplication
+                QApplication.beep()
+        except Exception:  # noqa: BLE001 - a sound must never break the co-pilot
+            pass
 
     def _now(self) -> float:
         """Wall clock during a live; the log's own clock when replaying a saved chat."""
@@ -171,7 +228,9 @@ class CoPilotWindow(QWidget):
         return u.get("nickname") or u.get("handle") or "someone"
 
     def _fill(self, key: str, rows: list[tuple[str, object]], colour: str):
-        lw = self.lists[key]
+        lw = self.lists.get(key)
+        if lw is None:  # this panel is switched off
+            return
         if [lw.item(i).text() for i in range(lw.count())] == [t for t, _d in rows]:
             return
         lw.setUpdatesEnabled(False)
@@ -196,15 +255,25 @@ class CoPilotWindow(QWidget):
         self._dirty = False
         st = self.pilot.state(self._now())
         c = st.get("counts", {})
-        self.counts.setText(f"{human_duration(time.time() - self.started)} · {c.get('comments', 0)} 💬 · "
-                            f"{human_count(c.get('diamonds', 0))} 💎")
+        self.counts.setText(f"{human_duration(time.time() - self.started)} · {c.get('comments', 0)} 💬"
+                            + ("" if self.moderator else f" · {human_count(c.get('diamonds', 0))} 💎")
+                            + (f" · {st.get('spam_hidden')} hidden" if st.get("spam_hidden") else ""))
+        self.counts.setToolTip(f"{st.get('spam_hidden')} repeated messages were kept out of the lists" if st.get("spam_hidden") else "")
+        marks = {"drop": "▼", "vip_join": "★", "warn_word": "⚠", "goal_reached": "✓", "goal_raised": "▲"}
+        self._fill("alerts", [(f"{marks.get(a['type'], '•')}  {time.strftime('%H:%M', time.localtime(a['ts']))}  "
+                               f"{a.get('plain') if self.moderator and a.get('plain') else a['text']}", None)
+                              for a in st.get("alerts", []) if not (self.moderator and a["type"] in ("goal_reached", "goal_raised")
+                                                                    and self.pilot.goal_kind == "diamonds")][:40], LIVE)
         g = st.get("goal", {})
         self.goal.set(int(g.get("value") or 0), int(g.get("target") or 0), str(g.get("kind") or ""))
+        if not self._goal_on:
+            self.goal.hide()  # switched off, or a diamond goal in moderator view
         self._fill("questions", [(f"{self._who(q.get('user'))}:  {q.get('text', '')}", q.get("id"))
                                  for q in st.get("questions", [])][-30:], TEXT)
         # both lists arrive newest first
-        self._fill("returning", [(f"{self._who(r.get('user'))}  ·  {human_count(int(r.get('diamonds_before') or 0))} 💎 "
-                                  f"in {int(r.get('lives_before') or 0)} earlier live(s)", None)
+        self._fill("returning", [(f"{self._who(r.get('user'))}  ·  "
+                                  + ("" if self.moderator else f"{human_count(int(r.get('diamonds_before') or 0))} 💎 in ")
+                                  + f"{int(r.get('lives_before') or 0)} earlier live(s)", None)
                                  for r in st.get("returning_gifters", [])][:100], GOLD)
         self._fill("first", [(self._who(r.get("user")) + (f"  ·  {r.get('text')}" if r.get("text") else ""), None)
                              for r in st.get("first_timers", [])][:100], GREEN)

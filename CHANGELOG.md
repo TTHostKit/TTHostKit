@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.10.0 - 2026-12-01
+
+- **Insights is now Analytics.** Five lenses (Overview, Host, Gifters, Audience, Reports) with one bar every view obeys: the period, a comparison with the period before, and the account. Every view has the same shape: the question, the answer in sentences, the numbers, a chart, then the tables.
+- **Overview and Goals.** Headline numbers with their change, what stands out, and a monthly diamond and follower goal with your pace against it.
+- **Gifters.** Lifecycle (how long gifters stay), a win-back list of regular gifters gone quiet, and gift timing: the best part of a live and how much comes in battles or with a guest.
+- **Host.** What battles are worth, what to repeat (day, time, length, battle, guest), how long a live keeps paying, and chat topics with the questions asked.
+- **Audience.** Loyalty by the week people were first seen, the funnel from seen to gifted, whether new followers come back, and the audience you share with other watched hosts.
+- **Reports.** A one-page report as a web page or PDF, hosts side by side, year-in-review share cards, and a monthly report made by itself.
+- **Alerts on numbers.** After a live: a record, a live far below your usual, or a top gifter back after a gap.
+- **Denser, and nothing wasted.** The dashboard fits the window without scrolling, with slim count tiles, a chart that takes the height left and a one-line activity list. Account lists on Live, Browse and Accounts are tighter, Activity is one line an entry, and Search, Activity and the last table on a page now grow to fill the window.
+- **Saved posts as small tiles.** A grid of small square tiles, or a list with one line a post; the choice is remembered.
+- **You can see what the app is doing.** The followers area says when it is reading (with a spinner, a running count and a bar), when the next read is due, or why it is waiting. The sidebar and the account header show any check as it runs.
+- **Fix: an empty list read no longer waits a day.** When TikTok hands over nothing for a list, the app tries again in half an hour.
+- **Co-pilot helpers.** Warnings when viewers or chat fall, a note when a top supporter arrives, repeated messages hidden, your own warn words flagged, a goal that raises itself, a moderator view without money, and a choice of panels.
+- **Battle gap.** Under the battle bar: the gap, each side's scoring rate and what you need to draw level, with the closing seconds highlighted.
+- **Digest after every live.** Top moments, biggest drop-offs, new top gifters and a few suggestions.
+- **Overlays for OBS and gift-tier triggers.** A goal bar, leaderboard and recent gifts as browser sources, served on this PC only and off by default; a local event when a gift reaches a tier.
+- **More analytics.** Take-home after the platform and agency, a forecast for planned hours, posts and the live that follows, a rival comparison, diamonds per viewer hour on Best times, and a supporter's usual hours.
+- **Copy a message for a supporter.** Your template, filled in and copied to the clipboard.
+- **Every one of these is a setting.** Each has its own switch and thresholds under Settings → Goals & reports and Settings → Live helpers.
+- **Diamond value per account.** What a diamond is worth and the currency can be set for each account, from the Analytics bar.
+
 ## 1.9.0 - 2026-12-01
 
 - **Capture menu.** A camera in the sidebar: Screenshot (Ctrl+Shift+S), Record with the PC's sound (Ctrl+Shift+R), Save the last 30 seconds of a live being recorded (Ctrl+Shift+L) and Presentation mode (Ctrl+Shift+P). The shortcuts work in every window.

@@ -83,8 +83,8 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
-| Value of one diamond | 0.005 | Roughly what one gift diamond earns, used for the earnings estimate. Real payouts vary. |
-| Currency symbol | $ | The money symbol shown next to earnings estimates. |
+| Value of one diamond | 0.005 | Roughly what one gift diamond earns, used for the earnings estimate. Real payouts vary. _(per-account)_ |
+| Currency symbol | $ | The money symbol shown next to earnings estimates. _(per-account)_ |
 | Clip lead-in | 15 s | How much video to keep before a highlight when you make a clip. |
 | Clip lead-out | 20 s | How much video to keep after a highlight when you make a clip. |
 | Clip export | Instant, lossless | Instant is fast and keeps full quality but may start a second early. Frame-accurate is exact but slower. |
@@ -94,6 +94,66 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Highlight reel length | 60 s | Roughly how long the automatic highlight reel should be. |
 | Captions on reel moments | On | Shows a short caption on each moment in the reel, such as 'Gift burst'. |
 | Vertical reel (9:16) | On | Makes the reel tall (9:16) for TikTok, Reels and Shorts. Off keeps the recording's shape. |
+
+## Goals & reports
+
+| Setting | Default | Notes |
+|---|---|---|
+| Monthly diamond goal | 0 | Analytics shows your pace against it. 0 = no goal. Each account can have its own. _(per-account)_ |
+| Monthly follower goal | 0 | New followers to gain in a month. 0 = no goal. Each account can have its own. _(per-account)_ |
+| Make a monthly report | On | Early each month, a one-page report of the month before is saved for every host that went live. |
+| Tell me about unusual lives | On | After a live: a record, a top gifter back after a gap, or a live far below your usual. |
+| Raise the live goal when it is reached | Off | The co-pilot's goal moves up by the step below each time you reach it. _(per-account)_ |
+| Raise it by | 25 % | How much higher the next goal is. _(per-account)_ |
+| Never raise it past | 0 | 0 = no limit. _(per-account)_ |
+| Show take-home money | Off | Adds what you keep after the platform's share and your agency's fee, beside estimated value. _(per-account)_ |
+| Platform's share | 0.0 % | The part of a diamond's value the platform keeps. 0 if your diamond value is already what you receive. _(per-account)_ |
+| Agency's fee | 0.0 % | Taken from what is left after the platform's share. _(per-account)_ |
+| Show the forecast | On | An estimate of diamonds for the hours you plan, on Analytics → Overview. |
+| Hours I plan to go live | 10.0 h | The forecast is for this many hours. _(per-account)_ |
+| Base it on my last | 12 lives | How many recent lives the estimate uses. |
+| Ideal length: lives needed | 2 lives | A stretch of a live is judged once at least this many lives lasted that long. |
+| Ideal length: tailing off means | 40 % | The rate has tailed off when it stays under this share of your best stretch. |
+| Hosts side by side: measures | auto | Leave empty for all. Choose from: lives, hours, diamonds, value, rate, gifters, peak, viewers, comments, follows. |
+| Rival to compare with | auto | The @username of another host this app watches. Empty = the watched host you share most viewers with. _(per-account)_ |
+| Posts: a live counts as following if within | 24 h | Hours between a post and the start of the next live. |
+| Posts: compare with my last | 10 lives | Your usual is the middle rate of this many lives before. |
+| Posts: a gap needs at least | 2 posts | A gap between posting and going live is only called best with this many posts. |
+| Best times: diamonds per viewer hour | On | Adds this measure to the Best times heatmap. |
+| Message for a supporter gone quiet | Hi {name}, we have missed you in {host}'s lives. Hope to see you again soon! | Copied to the clipboard for you to send yourself. You can use {name}, {username}, {host} and {days}. _(per-account)_ |
+
+## Live helpers
+
+| Setting | Default | Notes |
+|---|---|---|
+| Warn when the room is emptying | On | The co-pilot warns when viewers or chat fall quickly. |
+| Warn at a fall of | 30 % | How big a fall in viewers or chat counts as a drop. |
+| Measured over | 120 s | The stretch of time the fall is measured over. |
+| Then stay quiet for | 300 s | So one slump does not warn again and again. |
+| Watch | Viewers and chat | Whether to watch the viewer count, the chat rate, or both. |
+| Tell me when a top supporter arrives | On | Shown on the co-pilot when someone in the segments below joins your live. |
+| Which supporters | Whale, Regular | Segments from Analytics → Gifters: Whale, Regular, New, Lapsed, One-time, Occasional. |
+| Sound | No sound | A sound when a top supporter arrives, played on this PC. |
+| Show the battle gap | On | Under the battle bar: the gap, how fast each side is scoring, and what you need to draw level. |
+| Highlight the last | 30 s | The closing seconds of a battle are highlighted. |
+| Scoring rate measured over | 30 s | The scoring rates under the battle bar are averaged over this long. |
+| Hide repeated messages | On | A message repeated too often is kept out of the co-pilot's lists. |
+| Repeated at least | 3 times | How many times the same message must appear before it is hidden. |
+| Within | 60 s | The repeats must happen within this long. |
+| My warn words | auto | Your own list. The co-pilot flags a comment that contains one. It says nothing about TikTok's rules. |
+| Moderator view | Off | The co-pilot without money figures, for someone helping in the room. |
+| Panels to show | alerts, questions, returning, first, goal | Any of: alerts, questions, returning, first, goal. |
+| Digest after every live | On | Top moments, biggest drop-offs, new top gifters and a few suggestions, saved when a live ends. |
+| Top moments to list | 5 | How many of the live's best moments the digest lists. |
+| Drop-offs to list | 3 | How many of the biggest falls in viewers the digest lists. |
+| A drop-off is a fall of | 20 % | Viewers falling by this share from one minute to the next. |
+| Top gifters to check for new faces | 5 | The digest names anyone new among this many top gifters. |
+| Overlays for OBS | Off | Serves a goal bar, a leaderboard and recent gifts as browser-source pages, on this PC only. _(restart)_ |
+| Port | 8765 | The pages are at http://127.0.0.1:<port>/ on this PC. _(restart)_ |
+| Leaderboard rows | 5 | How many gifters the leaderboard overlay shows. |
+| Recent gifts shown | 6 | How many of the latest gifts the recent-gifts overlay shows. |
+| Gift-tier triggers | Off | Writes a line to Triggers/events.jsonl and to the overlay server when a gift reaches a tier, for other tools. |
+| Tiers (diamonds) | 100, 1000, 5000 | A gift fires the highest tier it reaches. |
 
 ## Live co-pilot
 
@@ -174,6 +234,33 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Repeated errors / account unreachable | On | Off | 3 |
 | TikTok Watch update available | On | Off | 2 |
 | Weekly digest ready | On | On | 3 |
+| A record live (most diamonds or viewers yet) | On | On | 3 |
+| A top gifter is back after a gap | On | Off | 3 |
+| A live far below your usual | Off | Off | 2 |
+| Monthly report ready | On | Off | 2 |
+| Digest after a live ready | On | Off | 2 |
+
+## Capture
+
+| Setting | Default | Notes |
+|---|---|---|
+| Screenshot shortcut | Ctrl+Shift+S | Works in every window of the app. Empty = no shortcut. |
+| Copy each screenshot to the clipboard | On | Ready to paste into a chat or an editor. |
+| Screenshots folder | auto | Empty = <data>/Screenshots. One folder per account inside it. |
+| Record shortcut | Ctrl+Shift+R | Starts and stops a recording of the window in front. Empty = no shortcut. |
+| Record sound | On | What the PC is playing (the live or the replay as you hear it) goes into the recording. |
+| Recording shape | As the window | A fixed shape fits the window inside that frame. |
+| Save the last | 30 s | How much of a live the 'Save the last seconds' shortcut cuts out of the recording that is running. |
+| Save the last seconds shortcut | Ctrl+Shift+L | Empty = no shortcut. |
+| Card size | 9:16 vertical, 1080x1920 (TikTok, Reels, Shorts) | The shape of share cards and animated cards. |
+| Show the TikTok safe-zone guide | Off | Marks where TikTok's own buttons and caption sit, in presentation mode and on card previews. Never in a saved file. |
+| Presentation mode shortcut | Ctrl+Shift+P | Empty = no shortcut. Esc always leaves presentation mode. |
+| Text size in presentation mode | 125 % | Bigger text reads better on a phone. 100 % is the normal size. |
+| Stamp captures with the brand | On | Adds a slim strip with the host's picture, handle and your credit under screenshots, panel pictures and recordings of that host. _(per-account)_ |
+| Brand colour | #7C6CFF | A colour as #RRGGBB. Used on cards and the stamp. _(per-account)_ |
+| Second brand colour | #22D3EE | A colour as #RRGGBB. _(per-account)_ |
+| Editor's credit | auto | For example: Edit by @yourname. Shown small on cards and the stamp. _(per-account)_ |
+| Hashtags for captions | #tiktoklive #live | Added to every drafted caption. _(per-account)_ |
 
 ## TikTok account
 
@@ -208,6 +295,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Keep chat and gifts of lives for | 0 days | Older lives lose their chat and gifts, so they leave Replay, Search and Insights. 0 keeps them for ever. |
 | Keep clips for | 0 days | Clips and highlight reels older than this go to the Recycle Bin. 0 keeps them for ever. |
 | Keep exports for | 0 days | Exported files older than this go to the Recycle Bin. 0 keeps them for ever. |
+| Keep screenshots and app recordings for | 0 days | Screenshots, app recordings and cards older than this go to the Recycle Bin. 0 keeps them for ever. |
 | Keep follower history for | 0 days | Follower chart points older than this are removed. 0 keeps the whole history. |
 | Keep post view samples for | 0 days | Post view readings older than this are removed. 0 keeps them all. |
 | Keep "no longer listed" followers for | 0 days | People who left a follower list are forgotten after this long. 0 keeps them for ever. |

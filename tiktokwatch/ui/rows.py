@@ -13,7 +13,8 @@ from .widgets import ElideLabel, Avatar, Pill, Sparkline, button, flatten, label
 
 # kind -> (icon, tone, category)
 EVENT_STYLE = {
-    "digest": ("chart", "accent", "system"),
+    "digest": ("chart", "accent", "system"), "report": ("chart", "accent", "system"), "postlive": ("chart", "accent", "live"),
+    "record_live": ("trending-up", "success", "live"), "gifter_back": ("heart", "live", "people"), "low_live": ("alert", "warning", "live"),
     "live_start": ("radio", "live", "live"), "live_end": ("radio", "neutral", "live"),
     "recording_start": ("record", "live", "live"), "recording_done": ("film", "success", "live"),
     "new_post": ("film", "accent", "posts"), "new_story": ("clock", "accent", "posts"), "download_done": ("download", "success", "posts"),
@@ -54,41 +55,45 @@ class IconChip(QLabel):
 
 
 class EventRow(QWidget):
+    """One thing that happened, on two tight lines: what happened, and under it the message or
+    detail, so it can be read without opening anything. Text too long for the row shortens with …
+    and is in the tooltip in full."""
+
+    HEIGHT = 40        # with a message under the headline
+    HEIGHT_ONE = 26    # a headline alone
+
     def __init__(self, ev: dict, show_handle: bool = True, compact: bool = False):
         super().__init__()
         self.ev = ev
         ic, tone, _cat = EVENT_STYLE.get(ev["kind"], ("bell", "neutral", "system"))
-        h = QHBoxLayout(self)
-        h.setContentsMargins(6, 5 if compact else 7, 6, 5 if compact else 7)
-        h.setSpacing(12)
-        h.addWidget(IconChip(ic, tone, 30 if compact else 36), 0, Qt.AlignTop)
-        v = QVBoxLayout()
-        v.setSpacing(2)
-        title = label(flatten(ev.get("title") or ""), "h3", wrap=True)
-        title.setTextFormat(Qt.PlainText)
-        title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        v.addWidget(title)
+        text = flatten(ev.get("title") or "")
         body = flatten(ev.get("body") or "")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(6, 2, 8, 2)
+        h.setSpacing(9)
+        h.addWidget(IconChip(ic, tone, 24 if body else 20), 0, Qt.AlignVCenter)
+        v = QVBoxLayout()
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        title = ElideLabel(text, "h3", Qt.ElideRight)
+        title.setTextFormat(Qt.PlainText)
+        v.addWidget(title)
         if body:
-            b = label(body[:220], "muted", wrap=True)
+            b = ElideLabel(body[:300], "muted", Qt.ElideRight)
             b.setTextFormat(Qt.PlainText)
-            b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-            if compact:
-                b.setMaximumHeight(b.fontMetrics().lineSpacing() * 2 + 2)
             v.addWidget(b)
         h.addLayout(v, 1)
-        right = QVBoxLayout()
-        right.setSpacing(4)
-        tl = label(human_ago(time.time() - ev["ts"]), "small")
-        tl.setToolTip(time.strftime("%d %b %Y %H:%M:%S", time.localtime(ev["ts"])))
-        tl.setAlignment(Qt.AlignRight)
-        right.addWidget(tl)
         if not compact and ev.get("notified"):
-            n = label("notified · " + ev["notified"], "small")
-            n.setAlignment(Qt.AlignRight)
-            right.addWidget(n)
-        right.addStretch(1)
-        h.addLayout(right)
+            n = label("notified", "small")
+            n.setToolTip("Sent as: " + ev["notified"])
+            h.addWidget(n, 0, Qt.AlignTop)
+        tl = label(human_ago(time.time() - ev["ts"]), "small")
+        tl.setMinimumWidth(64)
+        tl.setAlignment(Qt.AlignRight | Qt.AlignTop)
+        h.addWidget(tl, 0, Qt.AlignTop)
+        when = time.strftime("%d %b %Y %H:%M:%S", time.localtime(ev["ts"]))
+        self.setToolTip(text + (chr(10) + body if body else "") + chr(10) + when)
+        self.setFixedHeight(self.HEIGHT if body else self.HEIGHT_ONE)
 
 
 class AccountRow(QWidget):
@@ -96,9 +101,9 @@ class AccountRow(QWidget):
         super().__init__()
         self.account_id = a["id"]
         h = QHBoxLayout(self)
-        h.setContentsMargins(8, 3, 10, 3)
-        h.setSpacing(12)
-        av = Avatar(32)
+        h.setContentsMargins(6, 1, 8, 1)
+        h.setSpacing(8)
+        av = Avatar(24, dense=True)
         av.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])
         h.addWidget(av)
         v = QVBoxLayout()

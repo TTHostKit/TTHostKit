@@ -16,100 +16,141 @@ from .. import icons, theme
 from ..widgets import Split, FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
 from ...recorder import safe_name
 
-TW, TH = 168, 300
+TW, TH = 124, 162   # a grid tile: a square picture with two short lines under it
+ROW = 40             # a row in list view
 
 
 class PostDelegate(QStyledItemDelegate):
+    """Draws a saved post two ways: a small square tile for the grid, or one line for the list."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._cache: dict[str, QPixmap] = {}
+        self.mode = "grid"
 
     def sizeHint(self, _o, _i):
-        return QSize(TW + 12, TH + 12)
+        return QSize(TW + 8, TH + 8) if self.mode == "grid" else QSize(200, ROW)
 
     def _thumb(self, path: str) -> QPixmap:
         if path not in self._cache:
             pm = QPixmap(path) if path and Path(path).exists() else QPixmap()
             if not pm.isNull():
-                pm = pm.scaled(TW * 2, (TH - 70) * 2, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+                pm = pm.scaled(TW * 2, TW * 2, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
             self._cache[path] = pm
         return self._cache[path]
+
+    @staticmethod
+    def _badges(d: dict, t) -> list[tuple[str, str]]:
+        out = []
+        if d.get("downloaded"):
+            out.append(("SAVED", t.success))
+        elif d.get("error"):
+            out.append(("FAILED", t.warning))
+        if d.get("kind") == "story":
+            out.append(("STORY", t.accent))
+        elif d.get("kind") == "photo":
+            out.append(("PHOTO", "#000000"))
+        return out
+
+    @staticmethod
+    def _badge(p: QPainter, x: float, y: float, text: str, bg: str, right: bool = False) -> float:
+        w = p.fontMetrics().horizontalAdvance(text) + 10
+        br = QRectF(x - w if right else x, y, w, 16)
+        c = QColor(bg)
+        c.setAlpha(225)
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        p.drawRoundedRect(br, 5, 5)
+        p.setPen(QColor("white"))
+        p.drawText(br, Qt.AlignCenter, text)
+        return w
+
+    def _picture(self, p: QPainter, img: QRectF, d: dict, t, radius: float) -> None:
+        clip = QPainterPath()
+        clip.addRoundedRect(img, radius, radius)
+        p.setClipPath(clip)
+        pm = self._thumb(d.get("thumb_path") or "")
+        if not pm.isNull():
+            k = min(pm.width() / img.width(), pm.height() / img.height())  # the middle of the picture, cropped to the tile
+            sw, sh = img.width() * k, img.height() * k
+            p.drawPixmap(img, pm, QRectF((pm.width() - sw) / 2, (pm.height() - sh) / 2, sw, sh))
+        else:
+            p.fillRect(img, QColor(t.surface2))
+            n = int(min(26, img.height() * 0.5))
+            ic = icons.pixmap("image" if d.get("kind") == "photo" else "film", t.muted, n)
+            p.drawPixmap(int(img.center().x() - n / 2), int(img.center().y() - n / 2), ic)
+        p.setClipping(False)
 
     def paint(self, p: QPainter, opt, idx):
         t = theme.current()
         d = idx.data(Qt.UserRole) or {}
-        r = QRectF(opt.rect.adjusted(6, 6, -6, -6))
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         hover = opt.state & QStyle.State_MouseOver
         sel = opt.state & QStyle.State_Selected
-        p.setPen(QColor(t.accent if sel else (t.border_strong if hover else t.border)))
-        p.setBrush(QColor(t.surface))
-        p.drawRoundedRect(r, 12, 12)
-        img = QRectF(r.left() + 1, r.top() + 1, r.width() - 2, TH - 70)
-        clip = QPainterPath()
-        clip.addRoundedRect(img, 11, 11)
-        p.setClipPath(clip)
-        pm = self._thumb(d.get("thumb_path") or "")
-        if not pm.isNull():
-            src = QRectF((pm.width() - img.width() * 2) / 2, (pm.height() - img.height() * 2) / 2, img.width() * 2, img.height() * 2)
-            p.drawPixmap(img, pm, src)
-        else:
-            p.fillRect(img, QColor(t.surface2))
-            ic = icons.pixmap("image" if d.get("kind") == "photo" else "film", t.muted, 30)
-            p.drawPixmap(int(img.center().x() - 15), int(img.center().y() - 15), ic)
-        p.setClipping(False)
-        # badges
-        f = QFont(opt.font)
-        f.setPixelSize(10)
-        f.setBold(True)
-        p.setFont(f)
-
-        def badge(x, y, text, bg, fg="white"):
-            fm = p.fontMetrics()
-            w = fm.horizontalAdvance(text) + 12
-            br = QRectF(x, y, w, 18)
-            c = QColor(bg)
-            c.setAlpha(225)
-            p.setPen(Qt.NoPen)
-            p.setBrush(c)
-            p.drawRoundedRect(br, 6, 6)
-            p.setPen(QColor(fg))
-            p.drawText(br, Qt.AlignCenter, text)
-            return w
-        x = img.left() + 8
-        if d.get("downloaded"):
-            x += badge(x, img.top() + 8, "SAVED", t.success) + 4
-        elif d.get("error"):
-            x += badge(x, img.top() + 8, "FAILED", t.warning) + 4
-        if d.get("kind") == "story":
-            badge(x, img.top() + 8, "STORY", t.accent)
-        elif d.get("kind") == "photo":
-            badge(x, img.top() + 8, "PHOTO", "#000000")
-        if d.get("duration"):
-            s = int(d["duration"])
-            badge(img.right() - 44, img.bottom() - 26, f"{s // 60}:{s % 60:02d}", "#000000")
-        # text
-        f2 = QFont(opt.font)
-        f2.setPixelSize(12)
-        f2.setBold(True)
-        p.setFont(f2)
-        p.setPen(QColor(t.text))
-        tr = QRectF(r.left() + 10, img.bottom() + 8, r.width() - 20, 34)
+        small = QFont(opt.font)
+        small.setPixelSize(9)
+        small.setBold(True)
         title = flatten(d.get("title") or "(no caption)")
-        p.drawText(tr, Qt.TextWordWrap | Qt.AlignLeft | Qt.AlignTop,
-                   p.fontMetrics().elidedText(title, Qt.ElideRight, int(tr.width() * 2 - 10)))
-        f3 = QFont(opt.font)
-        f3.setPixelSize(11)
-        p.setFont(f3)
-        p.setPen(QColor(t.muted))
         when = time.strftime("%d %b %Y", time.localtime(d.get("created_ts") or d.get("seen_ts") or 0))
-        meta = f"@{d.get('handle', '')} · {when}"
-        if d.get("views"):
-            meta += f" · {human_count(d['views'])}"
-        p.drawText(QRectF(r.left() + 10, r.bottom() - 22, r.width() - 20, 16), Qt.AlignLeft | Qt.AlignVCenter,
-                   p.fontMetrics().elidedText(meta, Qt.ElideRight, int(r.width() - 20)))
+        length = ""
+        if d.get("duration"):
+            sec = int(d["duration"])
+            length = f"{sec // 60}:{sec % 60:02d}"
+        if self.mode == "grid":
+            r = QRectF(opt.rect.adjusted(4, 4, -4, -4))
+            p.setPen(QColor(t.accent if sel else (t.border_strong if hover else t.border)))
+            p.setBrush(QColor(t.surface))
+            p.drawRoundedRect(r, 9, 9)
+            img = QRectF(r.left() + 1, r.top() + 1, r.width() - 2, TW - 2)
+            self._picture(p, img, d, t, 8)
+            p.setFont(small)
+            x = img.left() + 5
+            for text, bg in self._badges(d, t):
+                x += self._badge(p, x, img.top() + 5, text, bg) + 3
+            if length:
+                self._badge(p, img.right() - 5, img.bottom() - 21, length, "#000000", right=True)
+            f2 = QFont(opt.font)
+            f2.setPixelSize(11)
+            f2.setWeight(QFont.DemiBold)
+            p.setFont(f2)
+            p.setPen(QColor(t.text))
+            tr = QRectF(r.left() + 7, img.bottom() + 4, r.width() - 14, 16)
+            p.drawText(tr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(title, Qt.ElideRight, int(tr.width())))
+            f3 = QFont(opt.font)
+            f3.setPixelSize(10)
+            p.setFont(f3)
+            p.setPen(QColor(t.muted))
+            meta = when + (f" · {human_count(d['views'])}" if d.get("views") else "")
+            mr = QRectF(tr.left(), tr.bottom() + 1, tr.width(), 14)
+            p.drawText(mr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(meta, Qt.ElideRight, int(mr.width())))
+        else:  # one line: picture, caption, when, length, views, badges
+            r = QRectF(opt.rect.adjusted(2, 1, -2, -1))
+            if sel or hover:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(t.accent_soft if sel else t.hover))
+                p.drawRoundedRect(r, 6, 6)
+            img = QRectF(r.left() + 4, r.top() + 3, r.height() - 6, r.height() - 6)
+            self._picture(p, img, d, t, 5)
+            p.setFont(small)
+            x = r.right() - 8
+            for text, bg in reversed(self._badges(d, t)):
+                x -= self._badge(p, x, r.center().y() - 8, text, bg, right=True) + 4
+            f3 = QFont(opt.font)
+            f3.setPixelSize(11)
+            p.setFont(f3)
+            p.setPen(QColor(t.muted))
+            cols = [(human_count(d["views"]) + " views") if d.get("views") else "", length, when]
+            for text, wd in zip(cols, (86, 44, 84)):
+                x -= wd
+                p.drawText(QRectF(x, r.top(), wd - 6, r.height()), Qt.AlignRight | Qt.AlignVCenter, text)
+            f2 = QFont(opt.font)
+            f2.setPixelSize(12)
+            p.setFont(f2)
+            p.setPen(QColor(t.text))
+            tr = QRectF(img.right() + 10, r.top(), max(40.0, x - img.right() - 18), r.height())
+            p.drawText(tr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(title, Qt.ElideRight, int(tr.width())))
         p.restore()
 
 
@@ -197,6 +238,11 @@ class LibraryPanel(QWidget):
         self.show_all.addItem("Stories", "stories")
         self.show_all.currentIndexChanged.connect(lambda _i: self.refresh())
         bar.addWidget(self.show_all)
+        from ..widgets import ui_state
+        self.view_mode = Segmented([("grid", "Grid"), ("list", "List")], ui_state().get("posts.view", "grid"))
+        self.view_mode.setToolTip("Small tiles, or one line a post")
+        self.view_mode.changed.connect(self._set_view)
+        bar.addWidget(self.view_mode)
         bar.addWidget(self.folder_btn)
         self.body.addLayout(bar)
         self.search.textChanged.connect(lambda _t: self.refresh())
@@ -212,7 +258,8 @@ class LibraryPanel(QWidget):
         self.grid.setUniformItemSizes(True)
         self.grid.setSpacing(4)
         self.grid.setMouseTracking(True)
-        self.grid.setItemDelegate(PostDelegate(self.grid))
+        self.post_delegate = PostDelegate(self.grid)
+        self.grid.setItemDelegate(self.post_delegate)
         self.grid.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.grid.itemDoubleClicked.connect(lambda it: self.win.open_post(it.data(Qt.UserRole)))
         self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -220,6 +267,7 @@ class LibraryPanel(QWidget):
         self.grid.setProperty("exportName", "posts")
         self.grid.export_rows = self._export_posts
         pc.add(self.grid, 1)
+        self._set_view(self.view_mode.value(), save=False)
         self.posts_empty = EmptyState("film", "No saved posts yet",
                                       "New posts from watched accounts are downloaded here automatically. "
                                       "Switch to 'All tracked posts' to see the baseline.")
@@ -290,6 +338,7 @@ class LibraryPanel(QWidget):
         self.account_id = account_id
         self.stack.setCurrentIndex({"posts": 0, "recordings": 1, "chat": 2}[key])
         self.show_all.setVisible(key == "posts")
+        self.view_mode.setVisible(key == "posts")
         self.refresh()
 
     def _handle(self) -> str:
@@ -301,6 +350,23 @@ class LibraryPanel(QWidget):
         root = {"posts": dp.downloads, "recordings": dp.recordings, "chat": dp.chatlogs}[self.key]
         mine = root / safe_name(self._handle())
         self.win.open_path(mine if self._handle() and mine.exists() else root)
+
+    def _set_view(self, mode: str, save: bool = True) -> None:
+        """Small tiles in a grid, or one line a post. The choice is remembered."""
+        from ..widgets import save_ui_state, ui_state
+        mode = "list" if mode == "list" else "grid"
+        self.post_delegate.mode = mode
+        self.grid.setViewMode(QListView.IconMode if mode == "grid" else QListView.ListMode)
+        self.grid.setResizeMode(QListView.Adjust)
+        self.grid.setMovement(QListView.Static)
+        self.grid.setSpacing(2 if mode == "grid" else 0)
+        self.grid.setWrapping(mode == "grid")
+        self.grid.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.view_mode.setVisible(self.key == "posts" if hasattr(self, "key") else True)
+        self.grid.doItemsLayout()
+        if save:
+            ui_state()["posts.view"] = mode
+            save_ui_state()
 
     def _export_posts(self) -> tuple[list[str], list[list]]:
         def when(ts) -> str:

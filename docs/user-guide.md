@@ -10,7 +10,7 @@ Every page of TikTok Watch, top to bottom of the sidebar. For task-by-task answe
 4. [Browse](#browse)
 5. [Accounts](#accounts)
 6. [Activity](#activity)
-7. [Insights](#insights)
+7. [Analytics](#analytics)
 8. [Search](#search)
 9. [Capture and share](#capture-and-share)
 10. [Settings](#settings)
@@ -148,7 +148,33 @@ For the selected account:
 ## Activity
 The timeline of everything the app noticed. Filter by type (Live, Posts, Profile, Guests & audience, System), by account, by period, or by text. Double-click an entry to open it. Right-click for **Replay this moment of the live**, the live's gifts and people, the post or file, and sub-menus for the person and the account involved.
 
-## Insights
+## Analytics
+
+The page has one bar that every view obeys: the **period**, whether to **compare with the period before**, what **a diamond is worth**, and the account's monthly **Goal**. Under it are five lenses.
+
+| Lens | Views |
+|---|---|
+| **Overview** | Overview, Goals |
+| **Host** | Broadcasts, Scorecard, What to repeat, Length, Best times, Battles, Chat topics, Posts |
+| **Gifters** | Gifters, Gifts, Gift timing, Lifecycle, Win back, Supporters |
+| **Audience** | Funnel, Loyalty, Followers, New followers, Guests, Shared audience |
+| **Reports** | Reports (one-page report, PDF, year in review), Hosts side by side |
+
+Every view answers one question and has the same shape: the answer in a sentence or two, the headline numbers, one chart, then the tables. Tables sort, export and open Details like any other.
+
+![Analytics overview](images/dark_analytics_overview.png)
+
+<table>
+<tr>
+<td><img src="images/dark_analytics_winback.png" alt="Win-back list"></td>
+<td><img src="images/dark_analytics_cohorts.png" alt="Loyalty by week"></td>
+</tr>
+<tr>
+<td><img src="images/dark_analytics_repeat.png" alt="What to repeat"></td>
+<td><img src="images/dark_analytics_timing.png" alt="Gift timing"></td>
+</tr>
+</table>
+
 
 For hosts and editors. Everything here is worked out from lives the app was connected to, so watch your own account to get your own numbers. Pick the account at the top right.
 
@@ -173,7 +199,7 @@ For hosts and editors. Everything here is worked out from lives the app was conn
 
 Right-click any gifter and choose **Gifter profile**. One window shows a viewer's giving to one host: segment, trend, diamonds, value, rank and share, lives given in, biggest gift, when in a live they usually give, giving during battles or with a guest on screen, favourite gifts, and a live-by-live table. Switch between **All time**, 90, 30 or 7 days and **One live**; inside one live you get every gift with a jump to that moment.
 
-### Tools at the top of Insights
+### Tools at the top of Analytics
 1. **Weekly digest** makes this week's one-page summary now. It is also made on the day and time in Settings → Weekly digest.
 2. **Co-pilot** opens a small always-on-top window for your own live: unanswered questions, returning supporters, first-time chatters and your goal.
 
@@ -210,7 +236,7 @@ Captures are saved in `Screenshots/<account>` under the data folder; clips in `C
 
 ![Presentation mode](images/dark_presentation.png)
 
-**Share cards.** Insights → Broadcasts → **Export** → **Share card** makes a picture from the live's numbers: top gifters with their profile pictures, a battle result, a milestone, or the live recap. **Animated card** makes a short video of the leaderboard race, the diamond count-up or the battle score. **End-of-live pack** puts the recap card, the top gifters card, the captions and the highlight reel in one folder. Each card opens in a preview and is copied to the clipboard with a drafted caption.
+**Share cards.** Analytics → Host → Broadcasts → **Export** → **Share card** makes a picture from the live's numbers: top gifters with their profile pictures, a battle result, a milestone, or the live recap. **Animated card** makes a short video of the leaderboard race, the diamond count-up or the battle score. **End-of-live pack** puts the recap card, the top gifters card, the captions and the highlight reel in one folder. Each card opens in a preview and is copied to the clipboard with a drafted caption.
 
 <table>
 <tr>
@@ -263,7 +289,7 @@ By default, closing the window quits the app. To keep it running in the tray, sw
 | Keys | Action |
 |---|---|
 | `Ctrl+K` | Jump to any account, viewer, follower, page or action |
-| `Ctrl+1` … `Ctrl+9` | Dashboard, Live, Browse, Accounts, Activity, Insights, Settings, Logs, About |
+| `Ctrl+1` … `Ctrl+9` | Dashboard, Live, Browse, Accounts, Activity, Analytics, Settings, Logs, About |
 | `F5` | Check all accounts now |
 | `Ctrl+M` | Mark this moment in a live |
 | `Space`, `Left`, `Right` | In Replay: play or pause, back or forward 10 seconds |

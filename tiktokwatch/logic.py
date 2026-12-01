@@ -116,3 +116,12 @@ def is_network_error(e: BaseException) -> bool:
             return True
         e = e.__cause__ or e.__context__
     return False
+
+
+def items(value) -> list[str]:
+    """A list setting as its items: 'a, b; c' (or a real list) -> ['a', 'b', 'c'], blanks dropped."""
+    if isinstance(value, (list, tuple, set)):
+        parts = [str(x) for x in value]
+    else:
+        parts = str(value or "").replace(";", ",").replace(chr(10), ",").split(",")
+    return [x.strip() for x in parts if x.strip()]

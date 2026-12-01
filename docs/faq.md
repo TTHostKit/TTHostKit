@@ -28,6 +28,8 @@ Three things work almost everywhere and are worth learning first:
 16. [When something is wrong](#16-when-something-is-wrong)
 17. [About the app](#17-about-the-app)
 18. [Capturing and sharing](#18-capturing-and-sharing)
+19. [Analytics and reports](#19-analytics-and-reports)
+20. [Live helpers and host tools](#20-live-helpers-and-host-tools)
 
 ---
 
@@ -252,16 +254,16 @@ Right-click them in any list and choose **Gifter profile**. It shows:
 Choose **All time**, 90, 30 or 7 days, or **One live** at the top; every number follows.
 
 ### How do I see who my biggest supporters are?
-Insights → **Gifters** lists every gifter with segment and trend; filter by segment or search by name. Insights → **Supporters** lists everyone who gifted or chatted.
+Analytics → **Gifters** lists every gifter with segment and trend; filter by segment or search by name. Analytics → **Supporters** lists everyone who gifted or chatted.
 
 ### How do I see who is giving more, and who is slipping away?
-Insights → Gifters has **Rising**, **Slipping away** and **New gifters** lists, and **Who comes back**: of each live's first-time gifters, how many gave again.
+Analytics → Gifters → Gifters has **Rising**, **Slipping away** and **New gifters** lists, and **Who comes back**: of each live's first-time gifters, how many gave again.
 
 ### How do I find supporters who stopped coming?
-Insights → Supporters → **Gone quiet** lists top supporters who missed your recent lives. Set how many in Settings → Insights & clips → **Gone quiet after**.
+Analytics → Gifters → Supporters → **Gone quiet** lists top supporters who missed your recent lives. Set how many in Settings → Insights & clips → **Gone quiet after**.
 
 ### How do I keep a private note about a viewer?
-Insights → Supporters → double-click the viewer and type in the note box. Notes stay on your PC.
+Analytics → Gifters → Supporters → double-click the viewer and type in the note box. Notes stay on your PC.
 
 ### How do I see an account's followers and following?
 Open the account and choose **Followers** or **Following**. The list shows 100 at a time with **Show more**, and **Search** reaches the whole list. **No longer listed** shows people who left.
@@ -285,34 +287,34 @@ Right-click them and choose **Find their comments and gifts**. Search opens on t
 Everything here is worked out from lives the app was connected to. Watch your own account to get your own numbers.
 
 ### How do I see how my lives are going overall?
-Insights → **Scorecard**. It gives the takeaways in plain sentences, eight key numbers with recent-against-earlier change, a live-by-live chart you can switch between nine measures, every live in one table, audience loyalty and your battle record.
+Analytics → **Scorecard**. It gives the takeaways in plain sentences, eight key numbers with recent-against-earlier change, a live-by-live chart you can switch between nine measures, every live in one table, audience loyalty and your battle record.
 
 ### How do I see one live's report?
-Insights → **Broadcasts** → click the live. Or open it from Live → Past lives.
+Analytics → **Broadcasts** → click the live. Or open it from Live → Past lives.
 
 ### How do I see what gifts I receive?
-Insights → **Gifts**: totals and value, top gifters, gift types, biggest gifts, gift sizes, when gifts arrive, streaks and gifter segments.
+Analytics → **Gifts**: totals and value, top gifters, gift types, biggest gifts, gift sizes, when gifts arrive, streaks and gifter segments.
 
 ### How do I set what a diamond is worth?
 Settings → Insights & clips → **Value of one diamond** and **Currency symbol**. Earnings shown are estimates.
 
 ### How do I see which live or post brought followers?
-Insights → **Followers**. Each gain or loss is credited to the last live or post before it. The follower list is re-read about once a day, so a change is known only to within that time.
+Analytics → **Followers**. Each gain or loss is credited to the last live or post before it. The follower list is re-read about once a day, so a change is known only to within that time.
 
 ### How do I see how a post is doing?
-Insights → **Posts**. Views and likes are sampled over time, so the curves build up from the day you start.
+Analytics → **Posts**. Views and likes are sampled over time, so the curves build up from the day you start.
 
 ### How do I see which guests help?
-Insights → **Guests** compares each guest's time on screen with the rest of the same live, and shows the audience shared between hosts you watch.
+Analytics → **Guests** compares each guest's time on screen with the rest of the same live, and shows the audience shared between hosts you watch.
 
 ### How do I find my best time to go live?
-Insights → **Best times**: a week-by-hour heatmap. An hour needs at least 10 minutes of live time to count.
+Analytics → **Best times**: a week-by-hour heatmap. An hour needs at least 10 minutes of live time to count.
 
 ### How do I use the co-pilot during my own live?
-Press **Co-pilot** in Insights, or the eye button in the viewer. A small window stays on top showing unanswered questions, returning supporters, first-time chatters and your goal. Click a question once you have answered it. Set your goal in Settings → **Live co-pilot**.
+Press **Co-pilot** in Analytics, or the eye button in the viewer. A small window stays on top showing unanswered questions, returning supporters, first-time chatters and your goal. Click a question once you have answered it. Set your goal in Settings → **Live co-pilot**.
 
 ### How do I get the weekly digest?
-Press **Weekly digest** in Insights to make it now. It is also made on the day and time in Settings → **Weekly digest**, and the headline can go to your phone.
+Press **Weekly digest** in Analytics to make it now. It is also made on the day and time in Settings → **Weekly digest**, and the headline can go to your phone.
 
 ---
 
@@ -361,13 +363,13 @@ Open **Browse**, pick the account and click a video. It plays in the panel on th
 ## 12. Clips, reels and exports
 
 ### How do I cut a clip from a live?
-Insights → Broadcasts → pick the live → press **Clip** beside a highlight. The live must have been recorded. Set the lead-in and lead-out in Settings → Insights & clips.
+Analytics → Host → Broadcasts → pick the live → press **Clip** beside a highlight. The live must have been recorded. Set the lead-in and lead-out in Settings → Insights & clips.
 
 ### How do I make a highlight reel?
-Insights → Broadcasts → pick the live → **Highlight reel**. It cuts the best moments into one vertical video. Set its length and captions in Settings → Insights & clips.
+Analytics → Host → Broadcasts → pick the live → **Highlight reel**. It cuts the best moments into one vertical video. Set its length and captions in Settings → Insights & clips.
 
 ### What can I export from a live?
-Insights → Broadcasts → **Export**: the broadcast report (HTML), a chapter list, highlight markers (CSV), DaVinci Resolve markers (EDL), the chat as subtitles (SRT) and the chat and gifts (CSV).
+Analytics → Host → Broadcasts → **Export**: the broadcast report (HTML), a chapter list, highlight markers (CSV), DaVinci Resolve markers (EDL), the chat as subtitles (SRT) and the chat and gifts (CSV).
 
 ### How do I export a list?
 Right-click any list or table in the app and choose **Export this list (CSV)**. The whole list is saved, including rows behind "Show more". **Copy this list** puts it on the clipboard, ready to paste into a spreadsheet. Top gifters, Ranking, People and the Whole live tables also have an **Export** button.
@@ -395,7 +397,7 @@ The `Exports` folder in your data folder. The app opens the folder when an expor
 | Keys | Does |
 |---|---|
 | Ctrl+K | Jump to anything |
-| Ctrl+1 to Ctrl+9 | Dashboard, Live, Browse, Accounts, Activity, Insights, Settings, Logs, About |
+| Ctrl+1 to Ctrl+9 | Dashboard, Live, Browse, Accounts, Activity, Analytics, Settings, Logs, About |
 | F5 | Check every account now |
 | Ctrl+M | Mark this moment in a live |
 | Space, Left, Right | In Replay: play or pause, back or forward 10 seconds |
@@ -438,7 +440,7 @@ In **Manage data**, set the rules, press **Save these rules** and switch on **Au
 In Manage data, choose the account under **Apply to**.
 
 ### How do I delete saved chats?
-Open the account → **Chat logs**, select one or more and press Delete, or use the menu to remove old ones or all of them. They go to the Recycle Bin. Removing a live's chat removes it from Replay, Search and Insights.
+Open the account → **Chat logs**, select one or more and press Delete, or use the menu to remove old ones or all of them. They go to the Recycle Bin. Removing a live's chat removes it from Replay, Search and Analytics.
 
 ### What is saved for each live?
 Every comment, gift, follow and share; likes per person; guest changes; battle and game scores; TikTok's ranking; the viewer count over time; and everyone seen in the room. People joining one by one are not saved unless you switch on Settings → Live → **Log viewer joins**.
@@ -524,7 +526,7 @@ Camera → **Presentation mode**, or **Ctrl+Shift+P**. The sidebar goes, the tex
 Right-click any board (Top gifters, a chart, the scorecard) → **Save as image** or **Record this**. Nothing else on the screen is in the result.
 
 ### How do I make a thank-you card for my top gifters?
-Insights → Broadcasts → pick the live → **Export** → **Share card** → **Top gifters card**. The picture is saved, shown in a preview, and copied to the clipboard together with a drafted caption. Gifters appear with their profile pictures.
+Analytics → Host → Broadcasts → pick the live → **Export** → **Share card** → **Top gifters card**. The picture is saved, shown in a preview, and copied to the clipboard together with a drafted caption. Gifters appear with their profile pictures.
 
 ### What other cards are there?
 **Battle result**, **Live recap** and **Milestone** (a follower milestone, or a new peak-viewer record). **Animated card** makes short videos: a leaderboard race, a diamond count-up and a battle score replay.
@@ -546,3 +548,91 @@ Press **Ctrl+Shift+L** (camera → **Save the last 30 seconds**). It cuts the la
 
 ### Where are gifters' pictures from?
 The app saves each gifter's picture as their gift arrives. For lives saved before version 1.9.0 it tries TikTok's link from that time; those links expire after a few days, so older gifters may show an initial instead.
+
+## 19. Analytics and reports
+
+### How is the Analytics page laid out?
+Five lenses along the top: **Overview**, **Host**, **Gifters**, **Audience** and **Reports**, each with its own views underneath. Every view has the same shape: the question, the answer in a sentence or two, the headline numbers, one chart, then the tables.
+
+### How do I look at one period, or compare two?
+Pick the period beside the lenses (all time, the last 7, 30 or 90 days, this month, last month, this year). **Compared with the period before** adds each number's change against the period just before it. Every view on the page follows both.
+
+### How do I change what a diamond is worth?
+Click the **$0.005 a diamond** button on the Analytics bar. Set the value and the currency symbol, for every account or only for the one on show. Every money figure in the app uses it. It is an estimate: TikTok's real payout varies.
+
+### How do I set a monthly goal?
+Analytics → **Goal**. Set diamonds and new followers for the month. Overview → **Goals** then shows where you are, where the month will end at this rate, and how many more lives it takes.
+
+### Who should I try to win back?
+Analytics → Gifters → **Win back**: regular gifters who have missed the last three lives or more, ranked by what they used to give. **Lifecycle** shows how long gifters stay and when they tend to stop.
+
+### When do gifts come, and what are battles worth?
+Gifters → **Gift timing** shows the best part of a live and how much came during battles or with a guest on screen. Host → **Battles** compares diamonds a minute in and out of battles, by opponent, and lists gifters who give only in battles.
+
+### Is my audience building or churning?
+Audience → **Loyalty**: of the people first seen in a week, how many were back the weeks after. **Funnel** shows how many viewers chat, follow and gift. **New followers** shows how many people who followed came back.
+
+### What should I repeat, and how long should I go live?
+Host → **What to repeat** ranks your lives by day, time of day, length, and whether there was a battle or a guest. **Length** shows where diamonds a minute fall away.
+
+### What do people talk about in chat?
+Host → **Chat topics**: the words used most (by at least two people) and the questions asked, with what is rising against the period before.
+
+### How do I compare several hosts?
+Reports → **Hosts side by side**: one row per watched host on the same measures, each with its own diamond value.
+
+### How do I get a report to send?
+Reports → **Make the report** opens a one-page report for the account and period on the bar; **Save as PDF** saves it as a PDF. A monthly report is also made by itself early each month (Settings → Goals & reports).
+
+### What are the alerts about unusual lives?
+After a live the app tells you if it was a record, far below your usual, or brought a top gifter back after a gap. Choose which you get in Settings → Notifications.
+
+### How far back do these go, and what do they miss?
+They cover every saved live in the period. Numbers cover only what the app saw while connected. Loyalty and New followers need lives in at least two different weeks before they say anything.
+
+## 20. Live helpers and host tools
+
+### Why are an account's followers not syncing, and how do I see what it is doing?
+Open the account → Followers. The line under the count says what is happening: reading now (with a spinner, a running count and a progress bar), when the next read is due, or why it is waiting (TikTok cannot be reached, TikTok is limiting list reads, monitoring is paused, the list is switched off or private). Lists are re-read once a day by default; **Sync** reads now. The sidebar and the account header show the same while any check is running.
+
+### How do I get warned when the room is emptying?
+The co-pilot's **Alerts** panel warns when viewers or the chat rate fall by a set share within a set time. Settings → Live helpers → Drop alerts sets the share, the time, the quiet period after a warning, and whether to watch viewers, chat or both.
+
+### How do I know when a top supporter arrives?
+The co-pilot says so once when someone in the segments you chose joins or first speaks, with an optional sound. Settings → Live helpers → Supporter arrives. TikTok does not send every join in a large room, so an arrival can show at their first comment or gift instead.
+
+### What is the line under the battle bar?
+The gap, how fast each side is scoring, and what you need a minute to draw level. The closing seconds are highlighted. Settings → Live helpers → Battles sets the length of that window.
+
+### What do I get after every live?
+A digest: the top moments, the biggest drops in viewers, anyone new among your top gifters and up to five suggestions. It is saved in Exports and appears on Activity. Settings → Live helpers → After a live.
+
+### How do I put a goal bar, leaderboard or recent gifts in OBS?
+Settings → Live helpers → **Overlays for OBS**, then restart the app. Open `http://127.0.0.1:8765/` for the three addresses and add one as a Browser source. They work on this PC only and use your brand colours.
+
+### How do I see what I keep after the platform and my agency?
+Settings → Goals & reports → Take-home: set the platform's share and the agency's fee. Analytics → Overview then shows take-home beside estimated value.
+
+### Can the live goal move up by itself?
+Yes. Settings → Goals & reports → "Raise the live goal when it is reached", with the step and an optional limit.
+
+### How do I message a supporter who has gone quiet?
+Right-click them → **Copy a message for them**. Your own template is filled in and copied; paste it where you want to send it. The app does not send anything.
+
+### Do posts lift the next live, and what gap works best?
+Analytics → Host → **Posts and lives** compares the live after each post with your usual, and shows which gap between posting and going live has gone best, with how many posts that rests on.
+
+### How do I compare myself with one other host?
+Analytics → Reports → **Rival**. Choose the rival in Settings → Goals & reports, or leave it empty for the watched host you share most viewers with. It also lists their gifters who have never been seen in your lives.
+
+### What is the forecast?
+Analytics → Overview → **Forecast** estimates diamonds for the hours you plan to go live, from your recent lives, with a likely range. It is an estimate, not a promise.
+
+### How do I hide spam and flag words in the co-pilot?
+Settings → Live helpers → Spam and warn words. A message repeated too often is kept out of the lists. "My warn words" is your own list; it says nothing about TikTok's rules.
+
+### What is moderator view?
+The co-pilot without money figures, for someone helping in the room. You can also choose which panels it shows.
+
+### Can other tools react to big gifts?
+Settings → Live helpers → Gift-tier triggers. A line is written to `Triggers/events.jsonl` in the data folder when a gift reaches a tier, and sent to `/api/events` when overlays are on. This PC only.

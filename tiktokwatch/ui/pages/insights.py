@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QGridLa
 from ... import insights as ins
 from ... import paths
 from ...logic import human_count, human_duration
+from ...logic import items as _items
 from ...recorder import safe_name
 from ...tiktok import run_proc
 from .. import theme
@@ -25,6 +26,7 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 METRICS = [("comments", "Comments"), ("diamonds", "Diamonds"), ("viewers", "Viewers")]
 HEAT = [("diamonds_per_hour", "Diamonds / hour"), ("comments_per_min", "Comments / min"), ("avg_viewers", "Viewers"),
         ("minutes", "Minutes live")]
+HEAT_VIEWER_HOUR = ("diamonds_per_viewer_hour", "Diamonds / viewer hour")  # shown when its setting is on
 
 
 def person(r: dict) -> str:
@@ -194,6 +196,16 @@ class FitTable(QTableWidget):
             self.fit_columns()  # start again from full-width columns: a wider card gives the room back
 
 
+def rows_that_fit(widget, used: int, least: int = 8, row_h: int = 25) -> int:
+    """How many table rows fit under `used` pixels of other content in the widget's window, so
+    a list grows with the window instead of stopping short and leaving empty space."""
+    try:
+        h = widget.window().height()
+    except RuntimeError:
+        return least
+    return max(least, (h - used) // row_h)
+
+
 def make_table(headers: list[str], stretch: int = 0, row_h: int = 30) -> QTableWidget:
     row_h = max(24, row_h - 5)  # dense rows everywhere
     t = FitTable(0, len(headers))
@@ -275,6 +287,8 @@ def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12
     for r, row in enumerate(rows):
         for c, v in enumerate(row):
             it = QTableWidgetItem(str(v))
+            if isinstance(v, str) and len(v) > 28:
+                it.setToolTip(v)  # a long message can always be read in full by pointing at it
             if isinstance(v, (int, float)) or (isinstance(v, str) and v[:1].isdigit() and c > 0):
                 it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             t.setItem(r, c, it)
@@ -351,6 +365,87 @@ class Heatmap(QWidget):
                 p.drawRoundedRect(r, 4, 4)
 
 
+# The lenses of the Analytics page and the views under each. A view is either one of the page's
+# own panels or one of views.py's, drawn by the shared ViewPanel.
+LENSES = [
+    ("overview", "Overview", [("overview", "Overview"), ("goals", "Goals"), ("forecast", "Forecast")]),
+    ("host", "Host", [("broadcasts", "Broadcasts"), ("scorecard", "Scorecard"), ("repeat", "What to repeat"), ("length", "Length"),
+                      ("times", "Best times"), ("battles", "Battles"), ("topics", "Chat topics"), ("posts", "Posts"), ("postlive", "Posts and lives")]),
+    ("gifterlens", "Gifters", [("gifters", "Gifters"), ("gifts", "Gifts"), ("timing", "Gift timing"), ("lifecycle", "Lifecycle"),
+                               ("winback", "Win back"), ("supporters", "Supporters")]),
+    ("audience", "Audience", [("funnel", "Funnel"), ("cohorts", "Loyalty"), ("followers", "Followers"), ("followers_back", "New followers"),
+                              ("guests", "Guests"), ("shared", "Shared audience")]),
+    ("reports", "Reports", [("reports", "Reports"), ("hosts", "Hosts side by side"), ("rival", "Rival")]),
+]
+VIEW_TABS = {"overview", "goals", "repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts",
+             "followers_back", "shared", "hosts", "forecast", "postlive", "rival"}
+NO_LIVE_NEEDED = {"posts", "followers", "reports", "hosts", "goals", "overview", "forecast", "postlive", "rival"}
+
+
+class LensTabs(QWidget):
+    """Two rows that stand in for one tab bar: the lens (whose question is this?) and the views
+    under it. It answers value() and set() like a single tab bar, so the page need not know."""
+
+    changed = Signal(str)
+
+    def __init__(self, current: str = "overview"):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
+        self.top = FlowBox(spacing=8)
+        self.lens = Segmented([(k, n) for k, n, _t in LENSES], LENSES[0][0])
+        self.lens.setToolTip("Whose question is it? Each lens has its own views underneath.")
+        self.lens.changed.connect(self._lens_changed)
+        self.top.add(self.lens)
+        v.addWidget(self.top)
+        self.rows: dict[str, Segmented] = {}
+        self.buttons: dict[str, object] = {}
+        for k, _n, tabs in LENSES:
+            seg = Segmented(tabs, tabs[0][0])
+            seg.changed.connect(lambda tab, lens=k: self._picked(lens, tab))
+            seg.setVisible(False)
+            self.rows[k] = seg
+            self.buttons.update(seg.buttons)
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.addWidget(seg)
+            row.addStretch(1)
+            v.addLayout(row)
+        self.set(current)
+
+    def _picked(self, lens: str, tab: str) -> None:
+        """A view was chosen: make sure its lens is the one on show, then say so."""
+        if self.lens.value() != lens:
+            self.lens.set(lens)
+            for k, seg in self.rows.items():
+                seg.setVisible(k == lens)
+        self.changed.emit(tab)
+
+    def _lens_changed(self, key: str) -> None:
+        for k, seg in self.rows.items():
+            seg.setVisible(k == key)
+        self.changed.emit(self.value())
+
+    def value(self) -> str:
+        return self.rows[self.lens.value()].value()
+
+    def lens_of(self, tab: str) -> str:
+        return next((k for k, _n, tabs in LENSES if any(t == tab for t, _x in tabs)), LENSES[0][0])
+
+    def set(self, tab: str) -> None:
+        """Show this view (and the lens it belongs to) without announcing a change."""
+        k = self.lens_of(tab)
+        self.lens.set(k)
+        for kk, seg in self.rows.items():
+            seg.setVisible(kk == k)
+        self.rows[k].set(tab)
+
+    def go(self, tab: str) -> None:
+        self.set(tab)
+        self.changed.emit(self.value())
+
+
 class InsightsPage(Page):
     job_done = Signal(str, str)  # (output path or "", error text)
     reel_done = Signal(str, str)  # (output path or "", message)
@@ -358,21 +453,33 @@ class InsightsPage(Page):
     def __init__(self, win):
         self.acc = QComboBox()
         self.acc.setMinimumWidth(200)
-        self.tab = Segmented([("broadcasts", "Broadcasts"), ("scorecard", "Scorecard"), ("supporters", "Supporters"),
-                              ("gifters", "Gifters"), ("gifts", "Gifts"),
-                              ("followers", "Followers"), ("posts", "Posts"), ("guests", "Guests"),
-                              ("times", "Best times")], "broadcasts")
+        self.tab = LensTabs("overview")
         self.digest_btn = button("Weekly digest", "chart", "", "Make this week's one-page summary now and open it")
         self.copilot_btn = button("Co-pilot", "eye", "", "Open the always-on-top helper for your own live: new chatters, "
                                   "returning supporters, unanswered questions and your goal")
-        super().__init__(win, "Insights", "Broadcast reports, clip tools, supporters and your best hours",
+        super().__init__(win, "Analytics", "How the lives are going, who gives, who comes back, and what to do next",
                          [self.acc, self.digest_btn, self.copilot_btn])
         self.digest_btn.clicked.connect(self._digest_now)
         self.copilot_btn.clicked.connect(self._open_copilot)
-        tabrow = QHBoxLayout()
-        tabrow.addWidget(self.tab)
-        tabrow.addStretch(1)
-        self.body.addLayout(tabrow)
+        # one bar every view obeys: when, and compared with what; and what a diamond is worth
+        from ... import views as _views
+        self.period = QComboBox()
+        for k, n in _views.PERIODS:
+            self.period.addItem(n, k)
+        self.period.setToolTip("The period every view on this page covers")
+        self.period.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
+        self.compare = QComboBox()
+        self.compare.addItem("Compared with the period before", True)
+        self.compare.addItem("No comparison", False)
+        self.compare.setToolTip("Show each number's change against the period just before, of the same length")
+        self.compare.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
+        self.rate_btn = button("", "sparkles", "ghost", "What one diamond is worth, used for every money figure. Click to change it.")
+        self.rate_btn.clicked.connect(self._edit_rate)
+        self.goal_btn = button("Goal", "star", "ghost", "Set a monthly diamond or follower goal for this account")
+        self.goal_btn.clicked.connect(self._edit_goal)
+        for w_ in (self.period, self.compare, self.rate_btn, self.goal_btn):
+            self.tab.top.add(w_)
+        self.body.addWidget(self.tab)
         self._cache: dict[str, tuple] = {}
         self._sig = None
         self.cur: dict | None = None      # selected broadcast
@@ -397,6 +504,12 @@ class InsightsPage(Page):
                        "posts": hosttools.PostPerfPanel(), "guests": hosttools.GuestPanel()}
         for w in self.panels.values():
             self.stack.addWidget(w)
+        from ..viewpanel import ViewPanel
+        self.viewpanel = ViewPanel(self)
+        self.stack.addWidget(self.viewpanel)
+        self.reports_panel = self._build_reports()
+        self.stack.addWidget(self.reports_panel)
+        self._view_cache: dict[tuple, object] = {}
         self.empty = Card()
         self.empty.add(EmptyState("chart", "No broadcasts recorded yet",
                                   "A report appears here after TikTok Watch has been connected to a live with "
@@ -548,8 +661,11 @@ class InsightsPage(Page):
 
     def _build_times(self) -> QWidget:
         c = Card()
-        self.heat_metric = Segmented(HEAT, "diamonds_per_hour")
-        self.heat_metric.changed.connect(lambda _k: self._fill_times())
+        self.heat_metric = QComboBox()  # a drop-down: five measures do not fit a narrow window side by side
+        for k_, n_ in HEAT + ([HEAT_VIEWER_HOUR] if self.settings.get("analytics.viewer_hour") else []):
+            self.heat_metric.addItem(n_, k_)
+        self.heat_metric.setToolTip("What the colour of each hour shows")
+        self.heat_metric.currentIndexChanged.connect(lambda _i: self._fill_times())
         c.add(CardHeader("Best times to go live", "clock", "Built from your own broadcasts, in your local time",
                          [self.heat_metric]))
         self.best_lbl = label("", "h3", wrap=True)
@@ -575,13 +691,14 @@ class InsightsPage(Page):
         return a, ev
 
     def _rate(self) -> tuple[float, str]:
-        return float(self.settings.get("insights.diamond_value")), str(self.settings.get("insights.currency") or "$")
+        aid = self.acc.currentData()
+        return self.engine.money(self.db.account(aid) if aid else None)
 
     def refresh(self, force: bool = False):
         rows = self.db.sessions(5000)
         with_data = {r["account_id"] for r in rows}
         # Posts and Followers work from stored posts and the follower list, so they need no recorded live
-        no_live_needed = self.tab.value() in ("posts", "followers")
+        no_live_needed = self.tab.value() in NO_LIVE_NEEDED
         accs = [a for a in self.db.accounts() if a["id"] in with_data or no_live_needed]
         ids = [a["id"] for a in accs]
         if [self.acc.itemData(i) for i in range(self.acc.count())] != ids:
@@ -596,17 +713,30 @@ class InsightsPage(Page):
         aid = self.acc.currentData()
         self.acc.setVisible(len(ids) > 1)
         bl = ins.group_broadcasts([r for r in rows if r["account_id"] == aid]) if aid else []
+        start, end = self._scope()
+        bl = [b for b in bl if start <= b["start"] < end]  # every view obeys the period
         tab = self.tab.value()
-        sig = (aid, tab, tuple((b["key"], int(b["end"]), b["open"], b["comments"]) for b in bl), int(time.time() // 60))
+        rate, sym = self._rate()
+        text = f" {sym}{rate:g} a diamond"
+        if self.rate_btn.text() != text:
+            self.rate_btn.setText(text)
+        sig = (aid, tab, tuple((b["key"], int(b["end"]), b["open"], b["comments"]) for b in bl), int(time.time() // 60),
+               self.period.currentData(), self.compare.currentData(), rate, sym)
         if sig == self._sig and not force:
             return
         self._sig = sig
         self.blist = bl
+        if tab == "reports":
+            self.stack.setCurrentWidget(self.reports_panel)
+            return
+        if tab in VIEW_TABS:
+            self.stack.setCurrentWidget(self.viewpanel)
+            self._show_view(tab, aid, sig)
+            return
         if tab in self.panels and (bl or no_live_needed) and aid:
-            from ... import hostdata
             acc = self.db.account(aid) or {}
             self.stack.setCurrentWidget(self.panels[tab])
-            self.panels[tab].load(self, acc, hostdata.broadcasts(self.db, aid))
+            self.panels[tab].load(self, acc, self._hb(aid))
             return
         if not bl:
             self.stack.setCurrentWidget(self.empty)
@@ -623,7 +753,7 @@ class InsightsPage(Page):
                 txt = (time.strftime("%a %d %b %Y · %H:%M", time.localtime(b["start"])) + ("   LIVE" if b["open"] else "")
                        + f"\n{dur} · {a['comments']:,} comments · {a['diamonds']:,} diamonds")
                 it = QListWidgetItem(txt)
-                it.setSizeHint(QSize(100, 52))
+                it.setSizeHint(QSize(100, 40))
                 self.list.addItem(it)
                 if b["key"] == keep:
                     sel = i
@@ -636,6 +766,8 @@ class InsightsPage(Page):
             self._fill_quiet(aid)
         else:
             self.times = ins.best_times([self._load(b)[0] for b in bl[:200]])
+            from ... import hostintel
+            hostintel.add_per_viewer_hour(self.times["grid"])  # what an hour of one viewer's attention brought
             self._fill_times()
 
     def _pick(self, row: int):
@@ -719,7 +851,7 @@ class InsightsPage(Page):
     def _fill_times(self):
         if not self.times:
             return
-        self.heat.set(self.times["grid"], self.heat_metric.value())
+        self.heat.set(self.times["grid"], self.heat_metric.currentData())
         best = self.times["best"]
         mins = sum(c["minutes"] for row in self.times["grid"] for c in row)
         self.best_lbl.setText(f"Strongest hour so far: {DAYS[best[0]]} {best[1]:02d}:00" if best
@@ -784,9 +916,297 @@ class InsightsPage(Page):
         from ..drill import lives_of
         return lives_of(self.win, aid) if aid else None
 
-    def _hb(self, aid: int) -> list[dict]:
+    def _scope(self) -> tuple[float, float]:
+        """(start, end) of the period picked on the bar."""
+        from ... import views
+        return views.period_range(self.period.currentData() or "all", time.time())
+
+    def _hb_all(self, aid: int) -> list[dict]:
         from ... import hostdata
-        return hostdata.broadcasts(self.db, aid)
+        return hostdata.broadcasts(self.db, aid, 400)
+
+    def _hb(self, aid: int) -> list[dict]:
+        """The account's saved lives in the period picked on the bar, oldest first, with their events."""
+        from ... import views
+        return views.within(self._hb_all(aid), *self._scope())
+
+    def _hb_prev(self, aid: int) -> list[dict] | None:
+        """The lives of the period before, when the bar asks for a comparison and there is one."""
+        from ... import views
+        if not self.compare.currentData():
+            return None
+        pr = views.previous_range(self.period.currentData() or "all", time.time())
+        return views.within(self._hb_all(aid), *pr) if pr else None
+
+    def _show_view(self, tab: str, aid: int | None, sig: tuple) -> None:
+        """Build one of views.py's views for the account and period on the bar, and draw it."""
+        from PySide6.QtWidgets import QApplication
+        from ... import hostkit, views
+        from ..drill import jump_any
+        key = (tab, sig)
+        v = self._view_cache.get(key)
+        if v is None:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                acc = self.db.account(aid) if aid else None
+                rate, sym = self._rate()
+                hb = self._hb(aid) if aid else []
+                prev = self._hb_prev(aid) if aid else None
+                from ... import hostintel as hi
+                a_ = dict(acc) if acc else {}
+                get = lambda k: self.engine.acc_get(a_, k)  # noqa: E731 - this account's value, else the app's
+                cut_p, cut_a = float(get("money.platform_pct")), float(get("money.agency_pct"))
+                if tab == "overview":
+                    v = views.overview(hb, prev, rate, sym)
+                    if get("money.take_home") and v.tiles:
+                        d_ = views.headline(hb)["diamonds"]
+                        th = hi.take_home(d_, rate, sym, cut_p, cut_a)
+                        v.tiles.insert(3, views.Tile("Take-home", views.money(1, th["net"], sym),
+                                                     f"after {cut_p:g}% and {cut_a:g}%", "trending-up", "success"))
+                        v.answer.append(f"Take-home: {views.money(1, th['net'], sym)} of {views.money(1, th['gross'], sym)} "
+                                        f"(platform {views.money(1, th['platform'], sym)}, agency {views.money(1, th['agency'], sym)}).")
+                elif tab == "forecast":
+                    if not self.settings.get("forecast.on"):
+                        v = views.View("forecast", "What can I expect from the hours I plan?",
+                                       ["The forecast is switched off (Settings → Goals & reports → Forecast)."])
+                    else:
+                        v = hi.forecast(self._hb_all(aid) if aid else [], float(get("forecast.hours")), rate, sym,
+                                        int(self.settings.get("forecast.lookback")), cut_p if get("money.take_home") else 0.0,
+                                        cut_a if get("money.take_home") else 0.0)
+                elif tab == "postlive":
+                    posts = [dict(r) for r in self.db.posts(aid, limit=2000)] if aid else []
+                    v = hi.posts_to_lives(posts, self._hb_all(aid) if aid else [], float(self.settings.get("analytics.post_window_h")),
+                                          int(self.settings.get("analytics.post_norm_lives")), int(self.settings.get("analytics.post_min_sample")))
+                elif tab == "rival":
+                    start, end = self._scope()
+                    me = (acc or {}).get("handle", "")
+                    others = {a["handle"]: a for a in self.db.accounts() if a["handle"] != me}
+                    them = str(get("analytics.rival") or "").lstrip("@").strip().lower()
+                    picked = "set in Settings → Goals & reports"
+                    if them not in others:  # none chosen: the watched host this one shares most viewers with
+                        mine_ev = [e for b in hb for e in b["events"]]
+                        best = hostkit.audience_overlap({me: mine_ev, **{h: [e for b in views.within(self._hb_all(a["id"]), start, end)
+                                                                             for e in b["events"]] for h, a in others.items()}}) if mine_ev else []
+                        best = [r for r in best if me in (r["a"], r["b"])]
+                        them = (best[0]["b"] if best[0]["a"] == me else best[0]["a"]) if best else next(iter(others), "")
+                        picked = "chosen because you share the most viewers; set another in Settings → Goals & reports"
+                    if not them:
+                        v = views.View("rival", "How do I compare with a rival?", ["This needs a second watched host with saved lives."])
+                    else:
+                        accs = {a["handle"]: a for a in self.db.accounts()}
+                        v = hi.rival(me, hb, them, views.within(self._hb_all(others[them]["id"]), start, end),
+                                     lambda h: self.engine.money(accs.get(h)), [x.lower() for x in _items(self.settings.get("analytics.host_measures"))] or None)
+                        v.note = f"Rival: @{them} ({picked}). " + v.note
+                elif tab == "goals":
+                    now = time.time()
+                    ms = views.month_start(now)
+                    hist = [r["followers"] for r in self.db.history(aid, ms) if r["followers"]] if aid else []
+                    gained = hist[-1] - hist[0] if len(hist) >= 2 else None
+                    a = dict(acc) if acc else {}
+                    v = views.goals(views.within(self._hb_all(aid), ms, now) if aid else [],
+                                    int(self.engine.acc_get(a, "goals.diamonds_month")), int(self.engine.acc_get(a, "goals.followers_month")),
+                                    gained, now, rate, sym)
+                elif tab == "shared":
+                    start, end = self._scope()
+                    by = {}
+                    for a in self.db.accounts():
+                        ev = [e for b in views.within(self._hb_all(a["id"]), start, end) for e in b["events"]]
+                        if ev:
+                            by[a["handle"]] = ev
+                    v = views.shared_audience(hostkit.audience_overlap(by), (acc or {}).get("handle", ""))
+                elif tab == "hosts":
+                    start, end = self._scope()
+                    pr = views.previous_range(self.period.currentData() or "all", time.time()) if self.compare.currentData() else None
+                    accs = {a["handle"]: a for a in self.db.accounts()}
+                    by = {h: views.within(self._hb_all(a["id"]), start, end) for h, a in accs.items()}
+                    before = {h: views.within(self._hb_all(a["id"]), *pr) for h, a in accs.items()} if pr else None
+                    v = views.compare_hosts(by, lambda h: self.engine.money(accs.get(h)), before,
+                                            [x.lower() for x in _items(self.settings.get("analytics.host_measures"))] or None)
+                else:
+                    fn = {"repeat": views.repeat, "battles": views.battle_economics,
+                          "length": lambda b_: views.length_curve(b_, 10, int(self.settings.get("analytics.length_min_lives")),
+                                                                  float(self.settings.get("analytics.length_tail_pct"))),
+                          "timing": views.gift_timing, "lifecycle": views.lifecycle, "winback": views.win_back, "funnel": views.funnel,
+                          "cohorts": views.cohorts, "followers_back": views.follower_quality}.get(tab)
+                    v = views.chat_topics(hb, prev) if tab == "topics" else fn(hb)
+            finally:
+                QApplication.restoreOverrideCursor()
+            if len(self._view_cache) > 40:
+                self._view_cache.clear()
+            self._view_cache[key] = v
+        self.viewpanel.show_view(v, jump_any(self.win, aid) if aid else None)
+
+    def _edit_rate(self) -> None:
+        """What one diamond is worth and the currency symbol: for this account, or for every account."""
+        from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLineEdit
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        rate, sym = self._rate()
+        d = QDialog(self)
+        d.setWindowTitle("Value of one diamond")
+        f = QFormLayout(d)
+        f.addRow(label("Every money figure is the diamonds multiplied by this. It is an estimate: TikTok's real payout "
+                       "varies by region and programme.", "small", wrap=True))
+        sp = QDoubleSpinBox()
+        sp.setDecimals(4)
+        sp.setRange(0.0, 100.0)
+        sp.setSingleStep(0.0005)
+        sp.setValue(rate)
+        f.addRow("One diamond is worth", sp)
+        cur = QLineEdit(sym)
+        cur.setMaxLength(6)
+        f.addRow("Currency symbol", cur)
+        only = QCheckBox(f"Only for @{acc['handle']}" if acc else "Only for this account")
+        only.setEnabled(bool(acc))
+        only.setChecked(bool(acc) and "insights.diamond_value" in (acc.get("overrides") or {}))
+        only.setToolTip("Off: the value applies to every account that has no value of its own")
+        f.addRow(only)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        f.addRow(bb)
+        if d.exec() != QDialog.Accepted:
+            return
+        vals = {"insights.diamond_value": float(sp.value()), "insights.currency": cur.text().strip() or "$"}
+        if acc:
+            ov = dict(acc.get("overrides") or {})
+            for k in vals:
+                ov.pop(k, None)
+            if only.isChecked():
+                ov.update(vals)
+            self.db.update_account(acc["id"], overrides=ov)
+        if not (acc and only.isChecked()):
+            self.settings.set_many(vals)
+        self._view_cache.clear()
+        self.refresh(force=True)
+
+    def _edit_goal(self) -> None:
+        """This account's monthly goals."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QSpinBox
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        if not acc:
+            self.win.toast("Pick an account first")
+            return
+        d = QDialog(self)
+        d.setWindowTitle(f"Monthly goals for @{acc['handle']}")
+        f = QFormLayout(d)
+        f.addRow(label("Analytics → Overview → Goals shows your pace against these through the month. 0 means no goal.", "small", wrap=True))
+        boxes = {}
+        for key, text, step in (("goals.diamonds_month", "Diamonds in a month", 1000), ("goals.followers_month", "New followers in a month", 100)):
+            sp = QSpinBox()
+            sp.setRange(0, 100000000)
+            sp.setSingleStep(step)
+            sp.setGroupSeparatorShown(True)
+            sp.setValue(int(self.engine.acc_get(dict(acc), key)))
+            f.addRow(text, sp)
+            boxes[key] = sp
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        f.addRow(bb)
+        if d.exec() != QDialog.Accepted:
+            return
+        ov = dict(acc.get("overrides") or {})
+        ov.update({k: int(sp.value()) for k, sp in boxes.items()})
+        self.db.update_account(acc["id"], overrides=ov)
+        self._view_cache.clear()
+        self.tab.go("goals")
+
+    # -- reports -----------------------------------------------------------------------------
+    def _build_reports(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(10)
+        c = Card()
+        c.add(CardHeader("Reports", "download", "Something to send, keep or post, for the account and period on the bar above"))
+        for title, text, btn, fn in (
+                ("One-page report", "The period's numbers against the period before, who to win back, when gifts come, how many viewers "
+                 "take part, what to repeat and what people talked about. Opens in your browser; print it there to save a PDF.",
+                 "Make the report", lambda: self._report("html")),
+                ("Report as PDF", "The same report as a PDF file, ready to attach.", "Save as PDF", lambda: self._report("pdf")),
+                ("Year in review", "Share cards for the year: the numbers, the top gifters with their pictures, and the biggest live.",
+                 "Make the cards", self._year_cards)):
+            row = QHBoxLayout()
+            row.setSpacing(12)
+            tv = QVBoxLayout()
+            tv.setSpacing(1)
+            tv.addWidget(label(title, "h3"))
+            tv.addWidget(label(text, "small", wrap=True))
+            row.addLayout(tv, 1)
+            b = button(btn, "download", "")
+            b.clicked.connect(fn)
+            row.addWidget(b, 0, Qt.AlignVCenter)
+            c.add(row)
+        v.addWidget(c)
+        c2 = Card()
+        c2.add(CardHeader("Made for you", "clock", "What the app makes without being asked"))
+        c2.add(label("•  A monthly report for every host that went live, early in the next month (Settings → Goals & reports).\n"
+                     "•  A weekly digest on the day and time you chose (Settings → Weekly digest).\n"
+                     "•  A note after a live that was a record, far below your usual, or brought a top gifter back.\n"
+                     "Each appears on the Activity page; the files are in the Exports folder.", "", wrap=True))
+        v.addWidget(c2)
+        v.addStretch(1)
+        return w
+
+    def _report(self, kind: str) -> None:
+        from ... import hostjobs, views
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        if not acc:
+            self.win.toast("Pick an account first")
+            return
+        start, end = self._scope()
+        pr = views.previous_range(self.period.currentData() or "all", time.time()) if self.compare.currentData() else None
+        name = self.period.currentText()
+        f = hostjobs.build_monthly(self.engine, acc, start, end, pr[0] if pr else None, f"{name} to {time.strftime('%d %b %Y')}")
+        if not f:
+            self.win.toast("No lives were saved in this period, so there is nothing to report")
+            return
+        if kind == "pdf":
+            from PySide6.QtGui import QPageSize, QPdfWriter, QTextDocument
+            pdf = Path(f).with_suffix(".pdf")
+            wr = QPdfWriter(str(pdf))
+            wr.setPageSize(QPageSize(QPageSize.A4))
+            doc = QTextDocument()
+            doc.setHtml(Path(f).read_text(encoding="utf-8"))
+            doc.print_(wr)
+            self.win.toast(f"Saved {pdf.name} to Exports", "success")
+            self.win.reveal(pdf)
+        else:
+            self.win.toast(f"Saved {Path(f).name} to Exports", "success")
+            self.win.open_path(f)
+
+    def _year_cards(self) -> None:
+        from ... import cards, views
+        from .. import cards as draw
+        from .. import share
+        aid = self.acc.currentData()
+        acc = self.db.account(aid) if aid else None
+        if not acc:
+            self.win.toast("Pick an account first")
+            return
+        year = time.localtime().tm_year
+        cs = views.year_cards(self._hb_all(aid), year)
+        if not cs:
+            self.win.toast(f"No lives were saved in {year}")
+            return
+        br = share.brand_for(self.win, acc)
+        size = share.size_of(self.win)
+        folder = share.folder_for(self.win, acc) / f"year_{year}"
+        folder.mkdir(parents=True, exist_ok=True)
+        dp = self.engine.dp
+        caps = []
+        for c in cs:
+            for r in c.get("rows") or []:
+                pth = dp.viewer_pic(r["id"]) if r.get("id") else None
+                r["avatar_path"] = str(pth) if pth is not None and pth.exists() else ""
+            draw.render(c, br, size).save(str(folder / f"{c['kind']}_{year}_{size}.png"), "PNG")
+            caps.append(cards.caption(c, br))
+        (folder / "captions.txt").write_text("\n\n\n".join(caps) + "\n", encoding="utf-8")
+        self.win.toast(f"{len(cs)} year-in-review cards saved", "success")
+        self.win.open_path(folder)
 
     def _fill_quiet(self, aid: int):
         while self.quiet_holder.count():
@@ -866,10 +1286,14 @@ class InsightsPage(Page):
         """A share card, an animated card or the end-of-live pack for the broadcast on show."""
         from .. import share
         acc = self.db.account(self.acc.currentData()) if self.acc.currentData() else None
-        if not (self.cur and self.cur_a and acc):
+        cur, cur_a, cur_ev = self.cur, self.cur_a, self.cur_ev
+        if not (cur and cur_a) and self.blist:  # no broadcast picked on this visit: use the newest in the period
+            cur = self.blist[0]
+            cur_a, cur_ev = self._load(cur)
+        if not (cur and cur_a and acc):
             self.win.toast("Pick a broadcast first")
             return
-        data = share.LiveData(self.win, acc, self.cur, self.cur_a, self.cur_ev)
+        data = share.LiveData(self.win, acc, cur, cur_a, cur_ev)
         if what == "card":
             share.make_card(self.win, data, kind)
         elif what == "video":

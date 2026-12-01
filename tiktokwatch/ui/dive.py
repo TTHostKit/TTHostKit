@@ -54,7 +54,7 @@ def goto_insights(win, account_id: int, tab: str = "broadcasts") -> None:
     if i >= 0:
         page.acc.setCurrentIndex(i)
     if tab in page.tab.buttons:
-        page.tab.buttons[tab].click()
+        page.tab.go(tab)
 
 
 def account_build(win, parent, acc: dict | None) -> QMenu | None:
@@ -74,7 +74,7 @@ def account_build(win, parent, acc: dict | None) -> QMenu | None:
     _act(m, "users", "Account details", lambda: goto_account(win, aid, "overview"))
     _act(m, "film", "Posts and stories", lambda: goto_account(win, aid, "posts"))
     _act(m, "user-plus", "Followers", lambda: goto_account(win, aid, "followers"))
-    _act(m, "trending-up", "Insights", lambda: goto_insights(win, aid))
+    _act(m, "trending-up", "Analytics", lambda: goto_insights(win, aid, "overview"))
     _act(m, "gift", "Gift analysis", lambda: goto_insights(win, aid, "gifts"))
     m.addSeparator()
     _act(m, "user", "View profile", lambda: win.browse(handle))
@@ -118,7 +118,7 @@ def broadcast_build(win, parent, b: dict | None) -> QMenu | None:
         open_replay(win, b)
 
     _act(m, "external-link", "Replay in its own window", popout)
-    _act(m, "download", "Report, clips and exports (Insights)", lambda: goto_insights(win, aid, "broadcasts"))
+    _act(m, "download", "Report, clips and exports (Analytics)", lambda: goto_insights(win, aid, "broadcasts"))
     from .. import replay as rp
     from ..recorder import safe_name
     end = time.time() if b.get("open") else b.get("end") or b["start"]
@@ -237,7 +237,7 @@ def on_right_click(widget: QWidget, show: Callable[[QPoint], None]) -> None:
 
 # -- Ctrl+K: jump to anything ------------------------------------------------------------------
 PAGES = [("dashboard", "Dashboard", "dashboard"), ("live", "Live and past lives", "radio"), ("browse", "Browse TikTok", "compass"),
-         ("accounts", "Accounts", "users"), ("activity", "Activity", "activity"), ("insights", "Insights", "trending-up"),
+         ("accounts", "Accounts", "users"), ("activity", "Activity", "activity"), ("insights", "Analytics", "trending-up"),
          ("search", "Search comments, gifts and people", "search"),
          ("settings", "Settings", "settings"), ("logs", "Logs", "list"), ("about", "About and updates", "info")]
 

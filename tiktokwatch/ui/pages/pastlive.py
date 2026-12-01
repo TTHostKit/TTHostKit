@@ -89,8 +89,7 @@ class BroadcastView(QWidget):
 
     def _build_stats(self) -> QWidget:
         a, b = self.a, self.b
-        rate = float(self.page.settings.get("insights.diamond_value"))
-        sym = str(self.page.settings.get("insights.currency") or "$")
+        rate, sym = self.page.engine.money(self.acc)
         w, v = column()
         tiles = TileLayout(min_width=165, spacing=10, max_cols=3)
         peak = a.get("peak_viewers") or b.get("peak_viewers") or 0
@@ -184,7 +183,7 @@ class BroadcastView(QWidget):
         end = time.time() if b["open"] else b["end"]
         one = {"start": b["start"], "end": end, "title": b.get("title") or "", "key": b["key"], "open": b["open"],
                "events": self.events, "a": self.a, "recordings": b.get("recordings", []), "handle": b.get("handle") or ""}
-        g = hostkit.gift_analysis([one], float(self.page.settings.get("insights.diamond_value")), 5000)
+        g = hostkit.gift_analysis([one], self.page.engine.money(self.acc)[0], 5000)
         w, v = column()
         tg = g.get("top_gifters") or []
         if not tg:

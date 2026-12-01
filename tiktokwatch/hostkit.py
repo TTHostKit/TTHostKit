@@ -611,9 +611,21 @@ class CoPilot:
 
     KEEP = 20
     MAX_QUESTIONS = 300
+    FEED = ("drop", "vip_join", "warn_word", "goal_reached", "goal_raised")  # what the alerts panel lists
 
     def __init__(self, known: dict | None = None, goal_kind: str = "diamonds", goal_target: int = 0,
-                 question_window_s: int = 180, host_handle: str = "") -> None:
+                 question_window_s: int = 180, host_handle: str = "", vip: dict | None = None, drop=None, spam=None,
+                 warn_words: list[str] | None = None, auto_goal: tuple[float, int] | None = None) -> None:
+        """vip: user id -> segment, for 'a top supporter has arrived'. drop: a hostintel.DropWatch.
+        spam: a hostintel.RepeatFilter. warn_words: the user's own list. auto_goal: (step %, cap) to
+        raise the goal each time it is reached. Each is optional; leave it out to switch that helper off."""
+        self.vip = {str(k): v for k, v in (vip or {}).items()}
+        self.drop, self.spam = drop, spam
+        self.warn_words = [w for w in (warn_words or []) if str(w).strip()]
+        self.auto_goal = auto_goal
+        self._vip_seen: set[str] = set()
+        self._alerts: deque = deque(maxlen=40)   # drops, arrivals, warn words, goal raised: newest last
+        self.spam_hidden = 0
         self.known = {str(k): v for k, v in (known or {}).items()}
         self.goal_kind = goal_kind
         self.goal_target = int(goal_target or 0)
@@ -644,15 +656,32 @@ class CoPilot:
         Returns the alerts it caused: [{"type": "first_time_chatter"|"returning_gifter"|"question"|"goal_reached",
         "user": {id, handle, nickname}, "text", "ts"}]; a question alert also carries "id"."""
         t, ts = record.get("t"), record.get("ts")
-        if t not in ("comment", "gift", "follow") or not _num(ts):
+        if t not in ("comment", "gift", "follow", "join", "stats") or not _num(ts):
             return []
         self._now = max(self._now, ts)
+        alerts: list[dict] = []
+        if t == "stats":  # the viewer count: only the drop watch uses it
+            if self.drop is not None:
+                for a in (self.drop.viewers(ts, int(record.get("viewers") or 0)), self.drop.tick(ts)):
+                    if a:
+                        alerts.append({"type": "drop", "user": {}, "ts": ts, "text": a["text"]})
+            self._alerts.extend(alerts)
+            return alerts
         u = record.get("user") or {}
         uid = _uid(u)
         user = _person(uid, u)
         name = user["nickname"] or (("@" + user["handle"]) if user["handle"] else "Someone")
         is_host = bool(self.host) and _key(u.get("handle")) == self.host
-        alerts: list[dict] = []
+        if uid and not is_host and uid in self.vip and uid not in self._vip_seen:
+            # a top supporter is in the room: said once, at their join or at their first sign of life
+            self._vip_seen.add(uid)
+            before = self.known.get(uid) or {}
+            alerts.append({"type": "vip_join", "user": user, "ts": ts, "segment": self.vip[uid],
+                           "text": f"{name} is here ({self.vip[uid]}" + (f", {int(before.get('diamonds') or 0):,} diamonds before" if before.get("diamonds") else "") + ")",
+                           "plain": f"{name} is here ({self.vip[uid]})"})
+        if t == "join":
+            self._alerts.extend(a for a in alerts if a["type"] in self.FEED)
+            return alerts
         if t == "follow":
             self.counts["follows"] += 1
         elif t == "gift":
@@ -675,6 +704,20 @@ class CoPilot:
                     entry["diamonds_now"] += int(record.get("diamonds") or 0)
         if t == "comment":
             text = " ".join(str(record.get("text") or "").split())
+            if self.drop is not None:
+                a = self.drop.comment(ts)
+                if a:
+                    alerts.append({"type": "drop", "user": {}, "ts": ts, "text": a["text"]})
+            if not is_host and self.warn_words:
+                from .hostintel import warn_hit
+                w = warn_hit(text, self.warn_words)
+                if w:
+                    alerts.append({"type": "warn_word", "user": user, "ts": ts, "word": w, "text": f"\"{w}\" from {name}: {text[:80]}"})
+            if not is_host and self.spam is not None and self.spam.is_repeat(ts, uid, text):
+                self.spam_hidden += 1  # counted as a comment, kept out of the lists
+                self._alerts.extend(a for a in alerts if a["type"] in self.FEED)
+                self._expire(self._now)
+                return alerts
             if is_host:
                 low = text.lower()
                 for qid, q in list(self._questions.items()):
@@ -697,9 +740,19 @@ class CoPilot:
                     self._questions[qid] = {"id": qid, "ts": ts, "user": user, "text": text}
                     alerts.append({"type": "question", "id": qid, "user": user, "ts": ts, "text": text})
         if self.goal_target > 0 and not self._goal_done and self._goal_value() >= self.goal_target:
-            self._goal_done = True
+            reached = self.goal_target
             alerts.append({"type": "goal_reached", "user": user, "ts": ts,
-                           "text": f"Goal reached: {self.goal_target:,} {self.goal_kind}"})
+                           "text": f"Goal reached: {reached:,} {self.goal_kind}"})
+            new = reached
+            if self.auto_goal:
+                from .hostintel import next_goal
+                new = next_goal(reached, self._goal_value(), self.auto_goal[0], int(self.auto_goal[1] or 0))
+            if new > reached:  # the goal raises itself and the bar starts again
+                self.goal_target = new
+                alerts.append({"type": "goal_raised", "user": {}, "ts": ts, "text": f"New goal: {new:,} {self.goal_kind}"})
+            else:
+                self._goal_done = True
+        self._alerts.extend(a for a in alerts if a["type"] in self.FEED)
         self._expire(self._now)
         return alerts
 
@@ -722,7 +775,8 @@ class CoPilot:
                 "returning_gifters": [dict(x) for x in list(self._returning.values())[-self.KEEP:][::-1]],
                 "questions": [dict(q) for q in self._questions.values()],
                 "goal": {"kind": self.goal_kind, "target": self.goal_target, "value": value, "pct": pct},
-                "counts": dict(self.counts)}
+                "counts": dict(self.counts), "alerts": [dict(a) for a in reversed(self._alerts)],
+                "spam_hidden": self.spam_hidden}
 
 
 def replay(records: Iterable[dict], **kwargs: Any) -> dict:

@@ -86,7 +86,10 @@ class Engine(QObject):
         self.dp = dp
         self.notifier = Notifier(settings, paths.APP_PNG, self._on_toast_action)
         self.loop = asyncio.new_event_loop()
+        self.doing: dict[tuple[int, str], dict] = {}  # what is being done right now: (account, kind) -> {text, read, of, since}
         self._pic_seen: set[str] = set()   # viewers whose picture has been asked for
+        self._recent_gifts: dict[str, collections.deque] = {}  # handle -> the latest gifts, for the overlays
+        self.overlay = None
         self._pic_lock = threading.Lock()
         self._pic_gate: asyncio.Semaphore | None = None
         self.thread = threading.Thread(target=self._run_loop, name="engine-loop", daemon=True)
@@ -127,6 +130,68 @@ class Engine(QObject):
         if not self._started:
             self._started = True
             self.thread.start()
+            self._start_overlay()
+
+    # -- overlays and triggers for other tools (this PC only) -------------------------------------------
+    def _start_overlay(self) -> None:
+        self.overlay = None
+        if not self.settings.get("overlay.enabled"):
+            return
+        from . import cards
+        from .overlay import OverlayServer
+
+        def colours() -> tuple[str, str]:
+            acc = self._overlay_account()
+            a = dict(acc) if acc else {}
+            return (cards.colour(self.acc_get(a, "brand.accent"), cards.DEFAULT_ACCENT),
+                    cards.colour(self.acc_get(a, "brand.accent2"), cards.DEFAULT_ACCENT2))
+        srv = OverlayServer(int(self.settings.get("overlay.port")), self.overlay_state, colours)
+        if srv.start():
+            self.overlay = srv
+
+    def _overlay_account(self) -> dict | None:
+        """The live the overlays show: your own account when it is connected, else any connected live."""
+        from .db import normalize_handle
+        mine = normalize_handle(self.settings.get("copilot.my_handle") or "")
+        handle = mine if mine in self.sessions else next((h for h, x in self.sessions.items() if x.connected), mine)
+        return self.db.account(handle=handle) if handle else None
+
+    def overlay_state(self) -> dict:
+        from .overlay import state_of
+        acc = self._overlay_account()
+        handle = acc["handle"] if acc else ""
+        sess = self.sessions.get(handle)
+        people = sess.stats.people_rows() if sess is not None else []
+        a = dict(acc) if acc else {}
+        target = int(self.settings.get("copilot.goal_target"))
+        return state_of(people, list(self._recent_gifts.get(handle, [])), str(self.settings.get("copilot.goal_kind")), target,
+                        int(sess.stats.follows) if sess is not None else 0, handle, int(self.settings.get("overlay.rows")),
+                        int(self.settings.get("overlay.gifts"))) | {"live": sess is not None and sess.connected, "host": a.get("nickname") or handle}
+
+    def _gift_seen(self, handle: str, p: dict) -> None:
+        """Remember the latest gifts for the overlays, and fire a trigger when a gift reaches a tier."""
+        q = self._recent_gifts.get(handle)
+        if q is None:
+            q = self._recent_gifts[handle] = collections.deque(maxlen=40)
+        q.append({"user": p.get("user"), "gift": p.get("gift"), "count": p.get("count", 1), "diamonds": p.get("diamonds", 0)})
+        if not self.settings.get("trigger.enabled"):
+            return
+        from . import hostintel
+        from .overlay import trigger_line
+        tier = hostintel.tier_of(int(p.get("diamonds") or 0), hostintel.tiers(self.settings.get("trigger.tiers")))
+        if not tier:
+            return
+        line = trigger_line(handle, p.get("user"), p.get("gift"), p.get("count", 1), p.get("diamonds", 0), tier)
+        try:
+            import json
+            folder = self.dp.root / "Triggers"
+            folder.mkdir(parents=True, exist_ok=True)
+            with open(folder / "events.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(line, ensure_ascii=False) + "\n")
+        except OSError as e:
+            log.debug("trigger not written: %s", e)
+        if getattr(self, "overlay", None) is not None:
+            self.overlay.publish(line)
 
     def submit(self, coro: Coroutine) -> concurrent.futures.Future:
         return asyncio.run_coroutine_threadsafe(coro, self.loop)
@@ -196,6 +261,9 @@ class Engine(QObject):
         if not self._started:
             return
         self._stopping = True
+        if getattr(self, "overlay", None) is not None:
+            self.overlay.stop()
+            self.overlay = None
         futs = [f for f in (self._stop_worker(w) for w in list(self.workers.values())) if f]
         try:
             futs.append(self.submit(self._shutdown()))
@@ -233,6 +301,66 @@ class Engine(QObject):
 
     def acc_get(self, acc: dict, key: str) -> Any:
         return self.settings.get(key, acc.get("overrides"))
+
+    # -- what is happening right now, for the screen ---------------------------------------------------
+    def _busy_set(self, acc: dict, kind: str, text: str, read: int = 0, of: int | None = None) -> None:
+        cur = self.doing.get((acc["id"], kind))
+        self.doing[(acc["id"], kind)] = {"text": text, "read": read, "of": of, "handle": acc["handle"],
+                                       "since": cur["since"] if cur else time.time()}
+        self.account_updated.emit(acc["id"])
+        self.state_changed.emit()
+
+    def _busy_clear(self, acc: dict, kind: str) -> None:
+        if self.doing.pop((acc["id"], kind), None) is not None:
+            self.account_updated.emit(acc["id"])
+            self.state_changed.emit()
+
+    def activity(self) -> list[str]:
+        """Plain lines saying what is being done at this moment (longest-running first)."""
+        return self.doing_for(None)
+
+    def doing_for(self, account_id: int | None) -> list[str]:
+        """What is being done for one account (or for all, with None), one line per job. While a
+        list is being read, its own line with the running count stands in for the general one."""
+        items = [(k, b) for k, b in sorted(list(self.doing.items()), key=lambda kv: kv[1]["since"])
+                 if account_id is None or k[0] == account_id]
+        detailed = {k[0] for k, _b in items if k[1].startswith("relations:")}
+        return [b["text"] for k, b in items if not (k[1] == "relations" and k[0] in detailed)]
+
+    def relations_state(self, acc: dict, kind: str) -> dict:
+        """Where one follower or following list stands:
+        {state: reading | off | hidden | offline | limited | waiting, read, of, next (when it is due), last}."""
+        aid = acc["id"]
+        b = self.doing.get((aid, "relations:" + kind))
+        row = self.db.one("SELECT value FROM meta WHERE key=?", (f"relations_done:{aid}",))
+        try:
+            last = float(row["value"]) if row else 0.0
+        except (TypeError, ValueError):
+            last = 0.0
+        out = {"read": b["read"] if b else 0, "of": acc.get(kind) if isinstance(acc.get(kind), int) else None, "last": last,
+               "next": last + float(self.acc_get(acc, "monitor.relations_interval")) if last else 0.0}
+        if b:
+            out["state"] = "reading"
+        elif not self.settings.get("relations.enabled") or not self.acc_get(acc, f"relations.{kind}"):
+            out["state"] = "off"
+        elif self.db.one("SELECT 1 FROM meta WHERE key=?", (f"relations_hidden:{aid}:{kind}",)):
+            out["state"] = "hidden"
+        elif self.paused:
+            out["state"] = "paused"
+        elif self.offline:
+            out["state"] = "offline"
+        elif time.time() < self.rel_pause_until:
+            out["state"], out["next"] = "limited", self.rel_pause_until
+        elif (aid, "relations") in self.doing:
+            out["state"] = "queued"   # the other list of this account is being read first
+        else:
+            out["state"] = "waiting"
+        return out
+
+    def money(self, acc: dict | None) -> tuple[float, str]:
+        """(what one diamond is worth, currency symbol) for this account: its own values if set, else the app's."""
+        a = dict(acc) if acc else {}
+        return float(self.acc_get(a, "insights.diamond_value")), str(self.acc_get(a, "insights.currency") or "$")
 
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
@@ -348,9 +476,19 @@ class Engine(QObject):
                             wait = self.rel_pause_until - time.time()
                             if wait > 0:
                                 raise Throttled("waiting")
-                            await fn(acc)
+                            self._busy_set(acc, "relations", f"Reading @{acc['handle']}'s follower lists")
+                            try:
+                                got = await fn(acc)
+                            finally:
+                                self._busy_clear(acc, "relations")
                             await asyncio.sleep(float(self.settings.get("relations.page_delay")) * 2)
                         self._rel_backoff = 0
+                        if got is False:
+                            # TikTok handed over nothing although the profile counts followers: try again in
+                            # half an hour instead of calling the list read and waiting a whole day
+                            log.info("@%s lists: nothing came back; trying again in 30 minutes", acc["handle"])
+                            await self._wait(w, kind, 1800.0 + 20 * (w.account_id % 9))
+                            continue
                         self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (f"relations_done:{acc['id']}", str(time.time())))
                     else:
                         if kind == "profile" and time.time() < self.limit_until:
@@ -358,7 +496,12 @@ class Engine(QObject):
                         async with self._sem:
                             if self.offline and kind != "live":
                                 raise Blocked("offline")
-                            await fn(acc)
+                            if kind != "live":  # the live check runs every few seconds: saying so would only flicker
+                                self._busy_set(acc, kind, f"Checking @{acc['handle']}'s {kind}")
+                            try:
+                                await fn(acc)
+                            finally:
+                                self._busy_clear(acc, kind)
                         if kind == "profile":
                             self._limit_backoff = 0  # profile pages are being served again
                     w.fails[kind] = 0
@@ -593,17 +736,19 @@ class Engine(QObject):
             if self.acc_get(acc, "posts.auto_download"):
                 self._spawn(self._download(acc, p))
 
-    async def check_relations(self, acc: dict) -> None:
-        """Cache the follower and following lists locally, up to the configured cap."""
+    async def check_relations(self, acc: dict) -> bool:
+        """Cache the follower and following lists locally, up to the configured cap.
+        Returns False when TikTok handed over nothing for a list the profile says is not empty."""
         for _ in range(24):  # a new account has no ids until its first profile check
             if acc.get("sec_uid"):
                 break
             await asyncio.sleep(5)
             acc = self.db.account(acc["id"]) or acc
         if not acc.get("sec_uid"):
-            return
+            return False
         cap = int(self.acc_get(acc, "relations.cap"))
         delay = float(self.settings.get("relations.page_delay"))
+        empty = False
         for kind in ("followers", "following"):
             if not self.acc_get(acc, f"relations.{kind}"):
                 continue
@@ -611,10 +756,16 @@ class Engine(QObject):
             flag = f"relations_hidden:{acc['id']}:{kind}"
             got = {"new": 0}
 
-            def keep(page: list[dict], aid=acc["id"], kind=kind, got=got) -> None:
+            want = min(cap, acc[kind]) if isinstance(acc.get(kind), int) else None
+            word = "followers" if kind == "followers" else "following list"
+            self._busy_set(acc, "relations:" + kind, f"Reading @{acc['handle']}'s {word}", 0, want)
+
+            def keep(page: list[dict], aid=acc["id"], kind=kind, got=got, acc=acc, want=want, word=word) -> None:
                 # saved page by page, so a long read that is interrupted keeps what it reached
                 got["new"] += self.db.merge_relations(aid, kind, page, complete=False)[0]
-                self.account_updated.emit(aid)  # the list on screen grows page by page
+                got["read"] = got.get("read", 0) + len(page)
+                self._busy_set(acc, "relations:" + kind, f"Reading @{acc['handle']}'s {word} · {got['read']:,}"
+                               + (f" of {want:,}" if want else ""), got["read"], want)  # also redraws the list as it grows
             try:
                 users, complete = await self.client().list_relations(acc["handle"], acc["sec_uid"], kind, cap, delay,
                                                                      self._sem, keep)
@@ -622,6 +773,10 @@ class Engine(QObject):
                 self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (flag, str(time.time())))
                 log.info("@%s keeps their %s list private", acc["handle"], kind)
                 continue
+            finally:
+                self._busy_clear(acc, "relations:" + kind)
+            if not users and isinstance(acc.get(kind), int) and acc[kind] > 0:
+                empty = True
             self.db.x("DELETE FROM meta WHERE key=?", (flag,))
             # TikTok often hands out only part of a big list, and a different part each time. Unless
             # the read covers (nearly) everyone the profile counts, nobody can be called "gone".
@@ -642,6 +797,7 @@ class Engine(QObject):
                 self.emit_event("relations_change", f"{self.who(acc)}: {word} changed", ", ".join(bits), acc,
                                 data={"kind": kind, "added": added, "removed": removed}, notify=False)
         self.account_updated.emit(acc["id"])
+        return not empty
 
     async def check_stories(self, acc: dict) -> None:
         """Stories vanish after 24 hours, so every story found is saved (when auto-download is on).
@@ -768,6 +924,40 @@ class Engine(QObject):
         await self._stop_recording(handle)
         self.emit_event("live_end", f"{self.who(acc)}'s live ended", f"Lasted {logic.human_duration(dur)}", acc,
                    f"https://www.tiktok.com/@{handle}")
+        if self.settings.get("reports.number_alerts"):
+            self.loop.run_in_executor(None, self._number_alerts, dict(acc))
+        if self.settings.get("postlive.digest"):
+            self.loop.run_in_executor(None, self._post_live_digest, dict(acc))
+
+    def _post_live_digest(self, acc: dict) -> None:
+        """After a live: its top moments, drop-offs, new top gifters and a few suggestions, as a file and a note."""
+        try:
+            from . import hostdata, hostintel
+            from .recorder import safe_name
+            s = self.settings
+            bl = hostdata.broadcasts(self.db, acc["id"], 60)
+            if not bl:
+                return
+            d = hostintel.live_digest(bl[-1], bl[:-1], int(s.get("postlive.moments")), int(s.get("postlive.drops")),
+                                      int(s.get("postlive.supporters")), float(s.get("postlive.drop_pct")))
+            folder = self.dp.exports / safe_name(acc["handle"])
+            folder.mkdir(parents=True, exist_ok=True)
+            f = folder / f"{safe_name(acc['handle'])}_after_live_{time.strftime('%Y-%m-%d_%H-%M', time.localtime(d['start']))}.txt"
+            f.write_text(hostintel.digest_text(d, self.who(acc)), encoding="utf-8")
+            body = d["headline"] + (" · " + d["actions"][0] if d["actions"] else "")
+            self.emit_event("postlive", f"After the live · {self.who(acc)}", body[:300], acc, data={"file": str(f)},
+                            buttons=[("Open", f"openfile:{f}")])
+        except Exception:  # noqa: BLE001 - a digest must never disturb monitoring
+            log.exception("digest after the live of %s", acc.get("handle"))
+
+    def _number_alerts(self, acc: dict) -> None:
+        """After a live: say so if it was a record, far below usual, or brought a top gifter back."""
+        try:
+            from . import hostdata, views
+            for n in views.notable(hostdata.broadcasts(self.db, acc["id"], 40)):
+                self.emit_event(n["kind"], f"{self.who(acc)}: {n['title']}", n["body"], acc)
+        except Exception:  # noqa: BLE001 - an alert must never disturb monitoring
+            log.exception("number alerts for %s", acc.get("handle"))
 
     def connect_live(self, handle: str) -> concurrent.futures.Future:
         async def _go():
@@ -879,6 +1069,7 @@ class Engine(QObject):
                 self._keyword_check(acc, p)
             elif kind == "gift":
                 self.want_viewer_pic(p.get("user"))  # gifters' pictures go on the thank-you cards
+                self._gift_seen(handle, p)
         elif kind == "stats" and sess.session_id:
             st = sess.stats
             self.db.update_session(sess.session_id, peak_viewers=st.peak, total_viewers=st.total_viewers,
@@ -1093,6 +1284,9 @@ class Engine(QObject):
                     log.info("weekly digest: %d file(s)", len(files))
                     if files and self.settings.get("digest.open"):
                         self.toast_action.emit(f"openfile:{files[0]}")
+                if self.settings.get("reports.monthly_auto") and hostjobs.monthly_due(self):
+                    files = await self.loop.run_in_executor(None, hostjobs.run_monthly, self)
+                    log.info("monthly report: %d file(s)", len(files))
             except Exception:
                 log.exception("digest")
             await asyncio.sleep(300)

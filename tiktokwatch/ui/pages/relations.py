@@ -7,7 +7,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QTableView, QVBoxLayout, QWidget
 
 from ...logic import human_ago, human_count
-from ..widgets import Card, FlowLayout, SearchBox, Segmented, button, flatten, label
+from ..widgets import Doing, Card, FlowLayout, SearchBox, Segmented, button, flatten, label
 
 SHOWN = 100  # people shown at first; "Show more" adds the next 100, search reaches the whole cache
 ROW_H = 25
@@ -100,6 +100,8 @@ class RelationsPanel(QWidget):
         v.setSpacing(12)
         self.summary = label("", "small", wrap=True)
         v.addWidget(self.summary)
+        self.doing = Doing()  # what is happening to this list right now, or when it will next be read
+        v.addWidget(self.doing)
         bar = FlowLayout(spacing=10)
         self._bar = bar
         self.view = Segmented([("current", "Current"), ("gone", "No longer listed")], "current")
@@ -111,6 +113,7 @@ class RelationsPanel(QWidget):
         bar.addWidget(self.search)
         self.sync = button("Sync", "refresh-cw", "", "Read the list from TikTok again now")
         self.sync.clicked.connect(self._sync)
+        self.engine.state_changed.connect(lambda: self.isVisible() and self.refresh())
         bar.addWidget(self.sync)
         self.export_btn = button("Export CSV", "download", "",
                                  "Save the whole list (current and no longer listed) as a spreadsheet file")
@@ -250,9 +253,25 @@ class RelationsPanel(QWidget):
             text += f" · read {human_ago(time.time() - c['synced'])}"
         else:
             text = f"Not read yet · cap {cap:,}"
-        until = getattr(self.engine, "rel_pause_until", 0.0)
-        if until > time.time():
-            text += f" · TikTok is limiting list reads, next try {time.strftime('%H:%M', time.localtime(until))}"
+        st = self.engine.relations_state(acc, self.kind) if acc else {"state": "waiting", "read": 0, "of": None, "next": 0, "last": 0}
+        word = "followers" if self.kind == "followers" else "following list"
+        if st["state"] == "reading":
+            self.doing.say(f"Reading the {word} from TikTok now · {st['read']:,}" + (f" of {min(cap, st['of']):,}" if st["of"] else "")
+                           + " so far. The list below grows as pages arrive.", True, st["read"], min(cap, st["of"]) if st["of"] else None)
+        else:
+            nxt = st.get("next") or 0
+            due = ("is due now and will start shortly" if nxt and nxt <= time.time() else
+                   f"next read {human_ago(time.time() - nxt).replace(' ago', '')} from now, at {time.strftime('%a %H:%M', time.localtime(nxt))}"
+                   if nxt else "will be read shortly")
+            self.doing.say({
+                "off": "This list is not being read: it is switched off in Settings → Followers & following.",
+                "hidden": "This account keeps this list private, so it cannot be read.",
+                "paused": "Not syncing: monitoring is paused. Press Resume in the sidebar.",
+                "offline": "Not syncing: TikTok cannot be reached. Check that the VPN is connected; it starts again by itself.",
+                "limited": f"Waiting: TikTok is limiting list reads. Next try at {time.strftime('%H:%M', time.localtime(nxt))}.",
+                "queued": "Next in line: the account's other list is being read first.",
+                "waiting": f"Up to date as far as TikTok gives it · {due}. Press Sync to read it now.",
+            }[st["state"]], False)
         if self.summary.text() != text:
             self.summary.setText(text)
             self.summary.setToolTip(f"{text} · keeps at most {cap:,} per list (Settings → Followers & following)")

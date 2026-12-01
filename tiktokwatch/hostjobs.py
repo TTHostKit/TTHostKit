@@ -82,8 +82,8 @@ def build_digest(engine, acc: dict, now: float | None = None, days: int = 7) -> 
     d = hostkit.digest([{"start": b["start"], "end": b["end"], "title": b["title"], "a": b["a"]} for b in hb],
                        points, sup, now, days)
     s = engine.settings
-    html = hostkit.digest_html(d, title=f"Weekly digest · {engine.who(acc)}", symbol=str(s.get("insights.currency") or "$"),
-                               rate=float(s.get("insights.diamond_value")))
+    html = hostkit.digest_html(d, title=f"Weekly digest · {engine.who(acc)}", symbol=engine.money(acc)[1],
+                               rate=engine.money(acc)[0])
     return d, html
 
 
@@ -138,3 +138,62 @@ def digest_due(engine, now: float | None = None) -> bool:
         engine.db.x("INSERT OR REPLACE INTO meta VALUES('last_digest', ?)", (str(now - 1),))
         return False
     return scheduled <= now and last < scheduled
+
+
+# -- the monthly report -------------------------------------------------------------------------
+def month_views(engine, acc: dict, start: float, end: float, prev_start: float | None = None) -> list:
+    """The views that make up a host's report for one period."""
+    from . import hostdata, views
+    rate, sym = engine.money(acc)
+    every = hostdata.broadcasts(engine.db, acc["id"], 400)
+    bl = views.within(every, start, end)
+    prev = views.within(every, prev_start, start) if prev_start is not None else None
+    if not bl:
+        return []
+    return [views.overview(bl, prev, rate, sym), views.win_back(every), views.gift_timing(bl), views.funnel(bl), views.repeat(bl),
+            views.chat_topics(bl, prev)]
+
+
+def build_monthly(engine, acc: dict, start: float, end: float, prev_start: float | None, label: str) -> str | None:
+    """Write one host's report for a period. Returns the file, or None when there were no lives in it."""
+    from . import views
+    vs = month_views(engine, acc, start, end, prev_start)
+    if not vs:
+        return None
+    folder = engine.dp.exports / safe_name(acc["handle"])
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / f"{safe_name(acc['handle'])}_report_{safe_name(label)}.html"
+    f.write_text(views.report_html(f"{engine.who(acc)} · {label}", f"@{acc['handle']} · made {time.strftime('%d %b %Y')}", vs,
+                                   engine.money(acc)[1]), encoding="utf-8")
+    return str(f)
+
+
+def monthly_due(engine, now: float | None = None) -> bool:
+    """True once in each month, until last month's reports have been made."""
+    from . import views
+    now = now or time.time()
+    key = time.strftime("%Y-%m", time.localtime(views.month_start(now, -1)))
+    row = engine.db.one("SELECT value FROM meta WHERE key='last_monthly'")
+    return not row or row["value"] != key
+
+
+def run_monthly(engine, now: float | None = None) -> list[str]:
+    """Last month's report for every host that went live in it."""
+    from . import views
+    now = now or time.time()
+    start, end, before = views.month_start(now, -1), views.month_start(now), views.month_start(now, -2)
+    label = time.strftime("%B %Y", time.localtime(start))
+    written: list[str] = []
+    for acc in engine.db.accounts():
+        try:
+            f = build_monthly(engine, acc, start, end, before, label)
+        except Exception:  # noqa: BLE001 - one bad account must not stop the others
+            log.exception("monthly report for %s", acc["handle"])
+            continue
+        if not f:
+            continue
+        written.append(f)
+        engine.emit_event("report", f"Monthly report · {engine.who(acc)}", f"{label} is ready", acc, data={"file": f},
+                          buttons=[("Open", f"openfile:{f}")])
+    engine.db.x("INSERT OR REPLACE INTO meta VALUES('last_monthly', ?)", (time.strftime("%Y-%m", time.localtime(start)),))
+    return written

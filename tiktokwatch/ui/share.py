@@ -53,7 +53,7 @@ class LiveData:
 
     def __init__(self, win, acc: dict, b: dict, a: dict, events: list[dict]):
         self.win, self.acc, self.b, self.events = win, dict(acc), b, events
-        rate = float(win.settings.get("insights.diamond_value"))
+        rate = win.engine.money(acc)[0]
         self.summary = analytics.live_summary({"start": b["start"], "end": a["end"], "key": b.get("key") or "",
                                                "events": events, "a": a}, rate)
         self.brand = brand_for(win, acc)

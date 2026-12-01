@@ -16,6 +16,14 @@ from .. import APP_NAME, drill
 from . import theme
 
 
+def person_col(sec) -> int:
+    """The column of a table that names the person its rows are about."""
+    for name in ("From", "Gifter", "Viewer", "Supporter", "Who", "First asked by", "Side"):
+        if name in sec.headers:
+            return sec.headers.index(name)
+    return 0
+
+
 def scope_of(widget) -> dict | None:
     """The lives the widget's screen is showing:
     {"lives": how many, "load": fn() -> the broadcasts with their events, "jump": fn(ts) or None}.
@@ -154,10 +162,7 @@ class DetailWindow(QWidget):
 
     @staticmethod
     def _person_col(sec: drill.Section) -> int:
-        for name in ("From", "Viewer", "Supporter", "Who", "Side"):
-            if name in sec.headers:
-                return sec.headers.index(name)
-        return 0
+        return person_col(sec)
 
     def _play(self, sec: drill.Section, tb, row: int) -> None:
         st = next(s for s_, t_, s in self._parts if t_ is tb)

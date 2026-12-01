@@ -67,6 +67,7 @@ def build_menu(win, parent, user: dict | None, history: Callable[[dict], None] |
             m.addAction(icons.icon("list", t.text2, 16), what, lambda: _drill.open_person(win, parent, u))
         if gifter is not None:
             m.addAction(icons.icon("gift", t.text2, 16), "Gifter profile", lambda: gifter(u))
+            m.addAction(icons.icon("message", t.text2, 16), "Copy a message for them", lambda: _copy_message(win, parent, u))
         if history is not None:
             m.addAction(icons.icon("heart", t.text2, 16), "Supporter history", lambda: history(u))
         if hasattr(win, "search_for"):
@@ -86,6 +87,19 @@ def build_menu(win, parent, user: dict | None, history: Callable[[dict], None] |
             note = m.addAction("Username not known yet")
             note.setEnabled(False)
     return m
+
+
+def _copy_message(win, parent, user: dict) -> None:
+    """Put a ready message for this supporter on the clipboard, from the host's own template.
+    Nothing is sent: the app has no sign-in, so the user pastes it where they choose."""
+    from .. import hostintel
+    from .capture import account_of
+    handle = account_of(parent.window()) or account_of(win)
+    acc = win.db.account(handle=handle.lower()) if handle else None
+    a = dict(acc) if acc else {}
+    text = hostintel.winback_message(str(win.engine.acc_get(a, "winback.template")), user, a.get("nickname") or a.get("handle") or "my")
+    QGuiApplication.clipboard().setText(text)
+    win.toast("Message copied. Paste it where you want to send it.")
 
 
 def _watch(win, handle: str) -> None:

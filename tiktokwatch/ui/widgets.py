@@ -12,7 +12,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QLinearGr
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QAbstractSlider, QAbstractSpinBox, QApplication,
                                QBoxLayout, QComboBox, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QLayout, QLineEdit, QListWidget, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
+                               QLayout, QLineEdit, QListWidget, QProgressBar, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
 
 from . import icons, theme
 from ..logic import human_count
@@ -298,13 +298,14 @@ def add_account(combo, acc, text: str | None = None) -> None:
 
 
 class Avatar(QWidget):
-    def __init__(self, size: int = 40, parent=None):
+    def __init__(self, size: int = 40, parent=None, dense: bool = False):
         super().__init__(parent)
         self._size = size
         self._pm = QPixmap()
         self._live = False
         self._pulse = 0.0
-        self._pad = max(7, round(size * 0.2))  # room for the ring, the pulse and the LIVE tag
+        self._dense = dense  # in a list row: a red ring says live, with no tag and little room around it
+        self._pad = 4 if dense else max(7, round(size * 0.2))  # room for the ring, the pulse and the LIVE tag
         self.setFixedSize(size + 2 * self._pad, size + 2 * self._pad)
         self._anim = QTimer(self)
         self._anim.timeout.connect(self._tick)
@@ -349,14 +350,16 @@ class Avatar(QWidget):
             halo.setAlphaF(0.55 * (1 - self._pulse))
             p.setPen(QPen(halo, 2.4))
             p.setBrush(Qt.NoBrush)
-            rad = s / 2 + 3 + 5.5 * ease
+            rad = s / 2 + (2 + 2 * ease if self._dense else 3 + 5.5 * ease)
             p.drawEllipse(center, rad, rad)
         p.drawPixmap(o, o, self._pm)
         if self._live:
             # solid ring with a gap between it and the photo
             p.setPen(QPen(c, 2.4))
             p.setBrush(Qt.NoBrush)
-            p.drawEllipse(center, s / 2 + 2.5, s / 2 + 2.5)
+            p.drawEllipse(center, s / 2 + (1.5 if self._dense else 2.5), s / 2 + (1.5 if self._dense else 2.5))
+            if self._dense:
+                return
             # LIVE tag, fully inside the widget
             tw, th = max(28.0, s * 0.62), max(13.0, min(17.0, s * 0.27))
             r = QRectF(center.x() - tw / 2, o + s - th / 2 + 1, tw, th)
@@ -373,8 +376,11 @@ class Avatar(QWidget):
 
 
 class StatCard(Card):
-    def __init__(self, icon: str, title: str, tone: str = "accent"):
+    def __init__(self, icon: str, title: str, tone: str = "accent", inline: bool = False):
+        """inline=True puts the number on the same line as its caption: half the height, for a
+        row of plain counts."""
         super().__init__(pad=14, spacing=4)
+        self._inline = inline
         t = T()
         col = {"accent": t.accent, "live": t.live, "success": t.success, "warning": t.warning, "info": t.info}[tone]
         # dense: icon and caption on one line, the number and its note on the next
@@ -391,6 +397,14 @@ class StatCard(Card):
         self.caption = label(title, "statlabel")
         top.addWidget(self.caption, 1)
         self.add(top)
+        if inline:
+            self.trend = ElideLabel("", "small", Qt.ElideRight)
+            self.trend.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            top.addWidget(self.trend, 1)
+            self.value = label("–", "stat")
+            top.addWidget(self.value)
+            self.setMinimumHeight(34)
+            return
         row = QHBoxLayout()
         row.setSpacing(8)
         self.value = label("–", "stat")
@@ -562,6 +576,10 @@ SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
     "gifts": "gift", "guests": "user-plus",
     "replay": "play", "stats": "trending-up", "watch": "radio", "past": "clock", "chat": "message",
     "scorecard": "trending-up", "gifters": "crown",
+    "host": "radio", "gifterlens": "crown", "audience": "users", "reports": "download", "goals": "star", "repeat": "rotate-ccw",
+    "length": "clock", "battles": "sparkles", "topics": "message", "timing": "clock", "lifecycle": "trending-up", "winback": "heart",
+    "funnel": "filter", "cohorts": "users", "followers_back": "user-plus", "shared": "eye", "hosts": "users",
+    "grid": "grid", "list": "list", "forecast": "trending-up", "postlive": "film", "rival": "users",
 }
 
 
@@ -1166,6 +1184,81 @@ def top_box(w: QWidget) -> QWidget:
     v.addWidget(w)
     v.addStretch(1)
     return host
+
+
+class Spinner(QWidget):
+    """A small turning arc: something is being done right now. It only runs while it is on show."""
+
+    def __init__(self, size: int = 14):
+        super().__init__()
+        self.setFixedSize(size, size)
+        self._a = 0
+        self._t = QTimer(self)
+        self._t.setInterval(60)
+        self._t.timeout.connect(self._step)
+
+    def _step(self) -> None:
+        self._a = (self._a + 24) % 360
+        self.update()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._t.start()
+
+    def hideEvent(self, e) -> None:
+        self._t.stop()
+        super().hideEvent(e)
+
+    def paintEvent(self, _e) -> None:
+        t = T()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(2, 2, self.width() - 4, self.height() - 4)
+        p.setPen(QPen(QColor(t.border_strong), 2))
+        p.drawEllipse(r)
+        pen = QPen(QColor(t.accent), 2)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        p.drawArc(r, -self._a * 16, 100 * 16)
+
+
+class Doing(QWidget):
+    """One line saying what is being done right now, with a spinner while it is going on and, when
+    the size of the job is known, a thin bar of how far it has got. Hidden text means nothing is
+    happening; say(text) with busy=False shows a plain status line with no spinner."""
+
+    def __init__(self, role: str = "small"):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(3)
+        h = QHBoxLayout()
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(6)
+        self.spin = Spinner()
+        self.spin.hide()
+        h.addWidget(self.spin, 0, Qt.AlignTop)
+        self.text = label("", role, wrap=True)
+        h.addWidget(self.text, 1)
+        v.addLayout(h)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(4)
+        self.bar.hide()
+        v.addWidget(self.bar)
+
+    def say(self, text: str, busy: bool = False, done: int = 0, of: int | None = None) -> None:
+        if self.text.text() != text:
+            self.text.setText(text)
+        self.spin.setVisible(busy)
+        show_bar = busy and bool(of) and of > 0
+        if show_bar:
+            self.bar.setRange(0, int(of))
+            self.bar.setValue(min(int(done), int(of)))
+        elif busy:
+            self.bar.setRange(0, 0)  # the size of the job is not known: a moving bar
+        self.bar.setVisible(busy)
+        self.setVisible(bool(text))
 
 
 class FitStack(QStackedWidget):

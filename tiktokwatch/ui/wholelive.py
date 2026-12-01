@@ -30,8 +30,7 @@ class WholeLive(QScrollArea):
         self.setWidgetResizable(True)
         self.setFrameShape(QScrollArea.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        rate = float(self.win.settings.get("insights.diamond_value"))
-        sym = str(self.win.settings.get("insights.currency") or "$")
+        rate, sym = self.win.engine.money(self.win.db.account(b["account_id"]) if b.get("account_id") else None)
         s = analytics.live_summary({"start": b["start"], "end": a["end"], "key": b.get("key") or "", "events": events, "a": a},
                                    rate)
         self.summary = s

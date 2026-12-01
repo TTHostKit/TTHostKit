@@ -41,8 +41,7 @@ class GifterWindow(QWidget):
         self.resize(1040, 760)
         self.setMinimumSize(640, 480)
         self.bl = hostdata.broadcasts(win.db, acc["id"], 400)  # oldest first
-        self.rate = float(win.settings.get("insights.diamond_value"))
-        self.sym = str(win.settings.get("insights.currency") or "$")
+        self.rate, self.sym = win.engine.money(acc)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -173,7 +172,13 @@ class GifterWindow(QWidget):
                        "first " + time.strftime("%d %b %Y", time.localtime(p["first_seen"])) if p["first_seen"] else "")
         tl["avg"].setVisible(not one)
         tl["lives"].setVisible(not one)
-        self.patterns.setText("\n".join("•  " + s for s in p["patterns"]))
+        from .. import hostintel
+        lines = list(p["patterns"])
+        lives = gifters.in_scope(self.bl, days=days, key=key)
+        when = hostintel.hours_text(hostintel.usual_hours(lives, self.user))  # the hours they usually give at
+        if when:
+            lines.append(when)
+        self.patterns.setText("\n".join("•  " + s for s in lines))
         self.chart_head.title.setText("Running total inside this live" if one else "Diamonds per live")
         pts = p["series"]
         self.chart.empty_text = "No gifts here" if not pts else "One point only: nothing to draw yet"

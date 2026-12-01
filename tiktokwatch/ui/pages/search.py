@@ -27,7 +27,7 @@ class SearchPage(Page):
         self.q = SearchBox("Words in a comment, a gift name or a person…")
         self.q.setMinimumWidth(320)
         self.export_btn = button("Export CSV", "download", "", "Save these results as a spreadsheet file")
-        super().__init__(win, "Search", "Find anything said or sent in any saved live", [self.q, self.export_btn])
+        super().__init__(win, "Search", "Find anything said or sent in any saved live", [self.q, self.export_btn], scroll=False)
         self.export_btn.clicked.connect(self._export)
         self._req = 0
         self.rows: list[dict] = []
@@ -80,13 +80,12 @@ class SearchPage(Page):
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.setToolTip("Double-click to watch the moment in Replay. Right-click for the person.")
-        card.add(self.table)
+        card.add(self.table, 1)
         self.empty = EmptyState("search", "Search your saved lives",
                                 "Type a word, pick a kind or a person. Every comment, gift, follow, guest and battle the "
                                 "app saved can be found here, then replayed at the exact moment.", compact=True)
         card.add(self.empty)
-        self.body.addWidget(card)
-        self.body.addStretch(1)
+        self.body.addWidget(card, 1)
         self.q.textChanged.connect(lambda _t: self._soon())
         self._accs_sig = None
 
@@ -181,7 +180,7 @@ class SearchPage(Page):
         fill(self.table, [[time.strftime("%d %b %Y %H:%M:%S", time.localtime(r["ts"])), "@" + r["host"],
                            flatten(r["user"].get("nickname") or ("@" + r["user"]["handle"] if r["user"].get("handle") else "–")),
                            flatten(search.what(r)), f"{r['diamonds']:,}" if r["diamonds"] else ""] for r in self.rows],
-             max_rows=16, people=[r["user"] for r in self.rows], page=self, person_col=2)
+             fit=False, people=[r["user"] for r in self.rows], page=self, person_col=2)  # fit=False: it grows with the window
         self.table.setVisible(bool(self.rows))
         self.empty.setVisible(not self.rows and res.get("idle", False))
         self.export_btn.setEnabled(bool(self.rows))
