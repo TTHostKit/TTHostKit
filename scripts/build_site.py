@@ -121,11 +121,14 @@ a.card{transition:border-color .15s,box-shadow .15s,transform .15s}
 .frame{border-radius:10px;border:1px solid var(--line);overflow:hidden;background:#0a0322;box-shadow:0 30px 60px -36px rgba(21,8,75,.6);margin:0}
 .frame.narrow{max-width:340px;margin:0 auto}
 
-.vids{display:grid;grid-template-columns:3.16fr 1fr;gap:24px;margin-top:40px;align-items:start}
+.vids{display:grid;grid-template-columns:minmax(0,640px) minmax(0,300px);gap:28px;margin-top:36px;align-items:center}
 .vids video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0c0429}
-.vids figcaption{margin-top:12px;font-size:15px;color:#cdcbd8}.vids figcaption a{color:#fff;font-weight:650}
 .vids figure{margin:0;min-width:0}
-@media (max-width:760px){.vids{grid-template-columns:1fr}.vids figure.tall{max-width:300px;margin:0 auto}}
+.vids .get{display:grid;grid-template-columns:104px 1fr;gap:18px;align-items:center}
+.vids .get img{display:block;width:104px;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.18)}
+.vids .get h3{margin:0 0 6px;font-size:18px}.vids .get p{margin:0 0 12px;font-size:15px;color:#cdcbd8}
+.vids .get a{display:block;color:#fff;font-weight:650;font-size:15px;margin-top:8px}
+@media (max-width:860px){.vids{grid-template-columns:1fr}}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
 .shield{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px}
 .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:0}
@@ -436,15 +439,15 @@ def home() -> str:
            '<figure class="frame">' + pic("dark_live.png", "A live being watched and recorded, with its chat beside it") + '</figure></div></div></section>')
     rows = rows.replace('<section class="cream">', '<section>', 1)
 
-    def film(shape: str, w: int, h: int, label: str) -> str:
-        f = f"video/tthostkit_promo_{shape}"
-        return (f'<figure class="{"tall" if h > w else "wide"}"><video controls playsinline preload="none" width="{w}" height="{h}" poster="{f}.jpg">'
-                f'<source src="{f}.mp4" type="video/mp4"></video>'
-                f'<figcaption>{label} · <a href="{f}.mp4" download>Download MP4</a></figcaption></figure>')
+    v = "video/tthostkit_promo_"
     watch = ('<section class="dark" id="video"><div class="wrap"><span class="eyebrow">See it in 30 seconds</span>'
              f'<h2 style="margin-top:14px">What {NAME} does, with the sound on</h2>'
-             '<p class="lead">Free to download and post. The tall one is made for TikTok, Reels and Shorts.</p>'
-             '<div class="vids">' + film("wide", 1920, 1080, "Wide, 1920 × 1080") + film("tiktok", 1080, 1920, "For TikTok, 1080 × 1920") + '</div></div></section>')
+             '<div class="vids">'
+             f'<figure><video controls playsinline preload="none" width="1920" height="1080" poster="{v}wide.jpg"><source src="{v}wide.mp4" type="video/mp4"></video></figure>'
+             f'<div class="get"><a href="{v}tiktok.mp4" download style="margin:0"><img src="{v}tiktok.jpg" width="1080" height="1920" loading="lazy" alt="The tall version of the film, for TikTok"></a>'
+             '<div><h3>Free to post</h3><p>Take the tall one for TikTok, Reels and Shorts.</p>'
+             f'<a href="{v}tiktok.mp4" download>↓ TikTok version (tall)</a><a href="{v}wide.mp4" download>↓ Wide version</a></div></div>'
+             '</div></div></section>')
     return hero + strip + key + watch + bento + rows + how + who + priv + note + final()
 
 

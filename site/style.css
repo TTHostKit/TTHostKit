@@ -89,11 +89,14 @@ a.card{transition:border-color .15s,box-shadow .15s,transform .15s}
 .frame{border-radius:10px;border:1px solid var(--line);overflow:hidden;background:#0a0322;box-shadow:0 30px 60px -36px rgba(21,8,75,.6);margin:0}
 .frame.narrow{max-width:340px;margin:0 auto}
 
-.vids{display:grid;grid-template-columns:3.16fr 1fr;gap:24px;margin-top:40px;align-items:start}
+.vids{display:grid;grid-template-columns:minmax(0,640px) minmax(0,300px);gap:28px;margin-top:36px;align-items:center}
 .vids video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0c0429}
-.vids figcaption{margin-top:12px;font-size:15px;color:#cdcbd8}.vids figcaption a{color:#fff;font-weight:650}
 .vids figure{margin:0;min-width:0}
-@media (max-width:760px){.vids{grid-template-columns:1fr}.vids figure.tall{max-width:300px;margin:0 auto}}
+.vids .get{display:grid;grid-template-columns:104px 1fr;gap:18px;align-items:center}
+.vids .get img{display:block;width:104px;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.18)}
+.vids .get h3{margin:0 0 6px;font-size:18px}.vids .get p{margin:0 0 12px;font-size:15px;color:#cdcbd8}
+.vids .get a{display:block;color:#fff;font-weight:650;font-size:15px;margin-top:8px}
+@media (max-width:860px){.vids{grid-template-columns:1fr}}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
 .shield{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px}
 .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:0}
