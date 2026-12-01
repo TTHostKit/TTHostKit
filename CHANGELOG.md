@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.3 - 2026-12-01
+
+- **Fix: no flash the first time you open Browse.** The window used to be taken down and put back the first time a web page was shown in it.
+- **People have their pictures everywhere.** Jump to (Ctrl+K), every table that names a person and the followers and following lists show the person's picture, or their initial on their own colour when no picture has been saved.
+- **A new website.** tthostkit.github.io has been redesigned for PC and phone.
+
 ## 2.0.2 - 2026-12-01
 
 - **A home of its own.** The project now lives at `github.com/tthostkit/tthostkit` and the website at `tthostkit.github.io`. Old links are redirected, and the app checks the new place for updates.

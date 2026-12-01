@@ -8,7 +8,7 @@ import time
 import webbrowser
 from typing import Callable
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QMenu, QVBoxLayout, QWidget
 
@@ -266,6 +266,7 @@ class Palette(QDialog):
         self.list = QListWidget()
         self.list.setProperty("noExport", True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setIconSize(QSize(24, 24))
         self.list.itemActivated.connect(self._run)
         self.list.itemClicked.connect(self._run)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -328,8 +329,12 @@ class Palette(QDialog):
         self.rows = self.entries(q)
         self.list.clear()
         for e in self.rows:
-            it = QListWidgetItem(icons.icon(e["icon"], t.accent if e["rank"] == 0 else t.text2, 18),
-                                 f"{e['text']}    ·    {e['hint']}")
+            if e["kind"] in ("account", "person"):  # people are shown by their picture, not a symbol
+                from .widgets import person_icon
+                ic = person_icon(dict(e["acc"]) if e["kind"] == "account" else e["user"], 44)
+            else:
+                ic = icons.icon(e["icon"], t.accent if e["rank"] == 0 else t.text2, 18)
+            it = QListWidgetItem(ic, f"{e['text']}    ·    {e['hint']}")
             self.list.addItem(it)
         if self.rows:
             self.list.setCurrentRow(0)

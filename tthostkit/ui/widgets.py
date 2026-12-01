@@ -285,6 +285,34 @@ def _round_pixmap(path: str | None, size: int, seed: str, text: str, _stamp: int
     return pm
 
 
+_PICTURES = None   # the data folders, so any list can find a person's saved picture
+
+
+def set_people_pictures(dp) -> None:
+    """Tell the picture helpers where viewers' pictures are kept (called once, by the main window)."""
+    global _PICTURES
+    _PICTURES = dp
+
+
+def person_pixmap(user: dict | None, size: int = 36) -> QPixmap:
+    """A person's round picture: the one saved for them if there is one, else their initial on a
+    colour of their own. Every list of people uses this, so a person looks the same everywhere."""
+    u = user or {}
+    path = u.get("avatar_path") or ""
+    if not path and _PICTURES is not None and u.get("id"):
+        try:
+            cand = _PICTURES.viewer_pic(str(u["id"]))
+            path = str(cand) if cand.exists() else ""
+        except (OSError, AttributeError):
+            path = ""
+    seed = str(u.get("handle") or u.get("nickname") or u.get("id") or "?")
+    return round_pixmap(path or None, size, seed, str(u.get("nickname") or u.get("handle") or "?"))
+
+
+def person_icon(user: dict | None, size: int = 36) -> QIcon:
+    return QIcon(person_pixmap(user, size))
+
+
 def add_account(combo, acc, text: str | None = None) -> None:
     """Add an account to a drop-down with its picture. acc=None adds the 'All accounts' entry."""
     if combo.iconSize().width() != 20:

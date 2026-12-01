@@ -293,8 +293,12 @@ def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12
                 it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             t.setItem(r, c, it)
         if people is not None and r < len(people) and t.item(r, person_col) is not None:
-            from ..people import tag
+            from ..people import as_person, tag
             tag(t.item(r, person_col), people[r])
+            who_ = as_person(people[r])
+            if who_ is not None:  # their picture beside their name
+                from ..widgets import person_icon
+                t.item(r, person_col).setIcon(person_icon(who_))
             if person_col:
                 tag(t.item(r, 0), people[r])
     if isinstance(t, FitTable):

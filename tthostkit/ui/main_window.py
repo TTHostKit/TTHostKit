@@ -124,6 +124,8 @@ class MainWindow(QMainWindow):
         self.settings = settings
         self.db = db
         self.engine = engine
+        from .widgets import set_people_pictures
+        set_people_pictures(engine.dp)  # lists of people draw their saved pictures
         self._quitting = False
         self._hint_shown = False
         self.setWindowTitle(f"{APP_NAME} — {BYLINE}")
@@ -355,6 +357,18 @@ class MainWindow(QMainWindow):
         h.addWidget(self.stack, 1)
         self.pages: dict = {}
         self.setCentralWidget(root)
+        # A window that gets its first web view after it is on screen has to be torn down and made again
+        # for the graphics the web view needs, which shows as a flash the first time Browse opens. One
+        # empty, one-pixel web view from the start means the window is made the right way once.
+        try:
+            from PySide6.QtWebEngineWidgets import QWebEngineView
+            self._surface_keeper = QWebEngineView(root)
+            self._surface_keeper.setGeometry(0, 0, 1, 1)
+            self._surface_keeper.setFocusPolicy(Qt.NoFocus)
+            self._surface_keeper.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+            self._surface_keeper.lower()
+        except Exception:  # noqa: BLE001 - without it the app still works, with the old flash
+            self._surface_keeper = None
         self._toast = Toast(self.stack)
         self.root = root
         side.raise_()

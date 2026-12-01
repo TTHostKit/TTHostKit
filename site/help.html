@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How do I…? Every TT HostKit task, answered</title>
 <meta name="description" content="Short answers for TT HostKit: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.">
+<meta name="theme-color" content="#07080d">
 <link rel="canonical" href="https://tthostkit.github.io/help.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TT HostKit">
@@ -19,10 +20,10 @@
 <body>
 <header class="top"><div class="wrap">
 <a class="brand" href="index.html"><img src="img/icon.png" alt="" width="34" height="34">TT HostKit</a>
-<nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="privacy.html">Privacy</a><a href="help.html">How do I…?</a></nav>
+<nav><a href="index.html#features">Features</a><a href="help.html" class="keep">How do I…?</a><a href="privacy.html">Privacy</a><a href="download.html" class="dl">Download</a></nav>
 </div></header>
-<main class="wrap">
-<div class="doc"><h1 class="doc">FAQ: how do I…?</h1>
+<main>
+<section class="page"><div class="wrap"><div class="doc"><span class="eyebrow">Help</span><h1 style="margin-top:14px">How do I…?</h1>
 <p>Short answers, grouped by what you are trying to do. Each one says where to click.</p>
 <p>Three things work almost everywhere and are worth learning first:</p>
 <ol class="steps">
@@ -455,12 +456,17 @@
 <h3 id="what-is-moderator-view">What is moderator view?</h3>
 <p>The co-pilot without money figures, for someone helping in the room. You can also choose which panels it shows.</p>
 <h3 id="can-other-tools-react-to-big-gifts">Can other tools react to big gifts?</h3>
-<p>Settings → Live helpers → Gift-tier triggers. A line is written to <code>Triggers/events.jsonl</code> in the data folder when a gift reaches a tier, and sent to <code>/api/events</code> when overlays are on. This PC only.</p></div><h2>Get it</h2><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe">Download for Windows</a><a class="btn ghost" href="download.html">Other ways to install</a></div><p class="small">Free. Windows 10 and 11. No TikTok login needed. </p>
+<p>Settings → Live helpers → Gift-tier triggers. A line is written to <code>Triggers/events.jsonl</code> in the data folder when a gift reaches a tier, and sent to <code>/api/events</code> when overlays are on. This PC only.</p></div></div></section><section class="final reveal" style="padding-bottom:0"><div class="box"><h2>Your next live, saved and understood.</h2><p class="lead" style="margin:16px auto 0;color:#e9e6ff">Install it once. It does the rest from the tray.</p><div class="cta" style="justify-content:center"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Download for Windows</a></div><div class="small" style="color:#dcd8f5">Free and open source. What it saves stays on your PC.</div></div></section>
 </main>
 <footer><div class="wrap">
-<div class="links"><a href="record-tiktok-live-on-pc.html">Record your TikTok live on your PC, automatically</a><a href="tiktok-live-replay-with-chat.html">Replay any saved live, with its chat</a><a href="top-gifters-tracker.html">Know your top gifters, live by live</a><a href="tiktok-live-analytics.html">Live analytics a host can act on</a><a href="share-cards-and-clips.html">Share cards and clips, ready to post</a><a href="obs-overlays.html">Overlays for OBS, fed by your live</a></div>
-<div class="links"><a href="download.html">Download</a><a href="help.html">How do I…?</a><a href="privacy.html">Privacy</a><a href="https://github.com/tthostkit/tthostkit">Source code on GitHub</a><a href="https://github.com/tthostkit/tthostkit/issues">Report a problem</a></div>
-<div>TT HostKit is free and open source (MIT), made by KIT (@kit.surii). Not affiliated with, endorsed by or sponsored by TikTok. TikTok is a trademark of its owner.</div>
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
+<div><h4>What it does</h4><a href="record-tiktok-live-on-pc.html">Automatic recording</a><a href="tiktok-live-replay-with-chat.html">Replay with chat</a><a href="top-gifters-tracker.html">Top gifters</a><a href="tiktok-live-analytics.html">Live analytics</a><a href="share-cards-and-clips.html">Share cards and clips</a><a href="obs-overlays.html">Overlays for OBS</a></div>
+<div><h4>Get started</h4><a href="download.html">Download</a><a href="help.html">How do I…?</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Project</h4><a href="https://github.com/tthostkit/tthostkit">Source code</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Latest release</a><a href="https://github.com/tthostkit/tthostkit/issues">Report a problem</a></div>
+</div>
+<div class="legal">TT HostKit is free and open source (MIT), made by KIT (@kit.surii). Not affiliated with, endorsed by or sponsored by TikTok. TikTok is a trademark of its owner.</div>
 </div></footer>
 </body>
 </html>

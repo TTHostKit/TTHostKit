@@ -18,7 +18,7 @@ from . import theme
 
 def person_col(sec) -> int:
     """The column of a table that names the person its rows are about."""
-    for name in ("From", "Gifter", "Viewer", "Supporter", "Who", "First asked by", "Side"):
+    for name in ("From", "Gifter", "Viewer", "Supporter", "Who", "First asked by", "Side", "Top gifter", "Person", "Name", "Follower", "Guest", "Host"):
         if name in sec.headers:
             return sec.headers.index(name)
     return 0

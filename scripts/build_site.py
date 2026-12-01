@@ -1,11 +1,13 @@
-"""Build the website into site/ (published at tthostkit.github.io by the workflow in the tthostkit/tthostkit.github.io repository, which copies this folder).
+"""Build the website into site/ (published at tthostkit.github.io by the workflow in the
+tthostkit/tthostkit.github.io repository, which copies this folder).
 
-Plain pages: no scripts, no trackers, no fonts or files from other sites. Every link inside the
-site is relative, so it keeps working if a domain is added later; only the sitemap, the canonical
-address and the link-preview image need the full address (BASE below). Pictures come from
-docs/images, which are made from demo data (scripts/demo_seed.py).
+Plain pages: no scripts, no trackers, no fonts or files from other sites; every effect is CSS, and
+it is switched off for people who ask their device for less motion. Every link inside the site is
+relative, so it keeps working if a domain is added later; only the sitemap, the canonical address
+and the link-preview image need the full address (BASE below). Pictures come from docs/images,
+which are made from demo data (scripts/demo_seed.py).
 
-    .venv\\Scripts\\python scripts\\build_site.py
+    python scripts/build_site.py
 """
 from __future__ import annotations
 
@@ -27,45 +29,160 @@ NAME = "TT HostKit"
 NOT_AFFILIATED = "Not affiliated with, endorsed by or sponsored by TikTok."
 
 CSS = """
-:root{--bg:#0d0f15;--card:#161924;--line:#262b3a;--text:#e9ebf3;--muted:#a3a9bd;--accent:#7c6cff;--accent2:#22d3ee;--ok:#2bd48a}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
-a{color:#a99cff}a:hover{color:#fff}img{max-width:100%;height:auto;display:block}
-.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-header.top{border-bottom:1px solid var(--line);background:#0b0d12}
-header.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--text);text-decoration:none}
-.brand img{width:34px;height:34px;border-radius:9px}
-nav{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto;font-size:15px}nav a{color:var(--muted);text-decoration:none}nav a:hover{color:#fff}
-h1{font-size:clamp(30px,5.2vw,50px);line-height:1.12;margin:38px 0 12px;letter-spacing:-.5px}
-h2{font-size:clamp(22px,3vw,28px);margin:44px 0 10px;line-height:1.25}h3{font-size:18px;margin:22px 0 6px}
-.lead{font-size:clamp(17px,2.2vw,20px);color:#cdd1e0;max-width:760px}
-.grad{background:linear-gradient(90deg,#ff5c8a,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
-.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:12px;font-size:17px}
-.btn:hover{background:#8f81ff;color:#fff}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:600}
-.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:22px 0 8px}.small{font-size:14px;color:var(--muted)}
-.shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:22px 0;background:#000}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:18px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-.card h3{margin-top:0}.card p{margin:6px 0 0;color:#c5c9d8;font-size:15px}.card a.more{display:inline-block;margin-top:8px;font-size:15px}
-ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
-ol.steps{padding-left:22px}ol.steps li{margin:8px 0}
-.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:10px;padding:12px 16px;margin:18px 0;color:#cfd3e2}
-code,pre{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px}pre{background:#090b10;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-.warn{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0}
-.dialog{background:#1f6fd0;color:#fff;border-radius:6px;padding:16px 18px;font-size:14px;min-height:150px;display:flex;flex-direction:column}
-.dialog b{font-size:17px;font-weight:600}.dialog u{margin-top:8px}.dialog .row{margin-top:auto;display:flex;gap:8px;justify-content:flex-end}
+:root{--bg:#07080d;--bg2:#0c0e16;--card:#11141f;--card2:#161a28;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);
+--text:#f2f3f8;--muted:#a4abc2;--soft:#cdd2e3;--accent:#7c6cff;--accent2:#22d3ee;--pink:#ff5c8a;--ok:#2bd48a;--r:18px;
+--grad:linear-gradient(100deg,#ff5c8a 0%,#b06cff 45%,#22d3ee 100%)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:#b3a8ff;text-decoration:none}a:hover{color:#fff}img{max-width:100%;height:auto;display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(38px,6.6vw,76px);line-height:1.03;font-weight:800}
+h2{font-size:clamp(28px,4vw,46px);line-height:1.1;font-weight:750}
+h3{font-size:20px;line-height:1.25;font-weight:650}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:shine 9s ease-in-out infinite}
+@keyframes shine{0%,100%{background-position:0 0}50%{background-position:100% 0}}
+.lead{font-size:clamp(17px,2vw,21px);color:var(--soft);max-width:680px;margin:20px 0 0}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2)}
+.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
+section{padding:clamp(56px,9vw,112px) 0;position:relative}
+
+header.top{position:sticky;top:0;z-index:50;background:rgba(7,8,13,.72);backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:18px;height:64px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:19px;color:var(--text);letter-spacing:-.01em}
+.brand img{width:34px;height:34px;border-radius:10px;box-shadow:0 0 0 1px var(--line2);flex:none}.brand,nav a{white-space:nowrap}
+.cols>*,.grid3>*,.shield>*,.bento>*,.row>*{min-width:0}pre{max-width:100%}
+nav{display:flex;gap:4px;margin-left:auto;align-items:center}
+nav a{color:var(--muted);font-size:15px;padding:8px 12px;border-radius:10px}nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
+nav a.dl{color:#fff;background:var(--accent);font-weight:650;margin-left:8px;box-shadow:0 6px 22px -8px var(--accent)}nav a.dl:hover{background:#9183ff}
+
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:#fff;font-weight:700;padding:15px 26px;border-radius:14px;font-size:17px;
+box-shadow:0 14px 40px -12px rgba(124,108,255,.9),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .18s,box-shadow .18s,background .18s}
+.btn:hover{transform:translateY(-2px);background:#8f81ff;color:#fff;box-shadow:0 20px 50px -12px rgba(124,108,255,1),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.ghost{background:rgba(255,255,255,.05);border:1px solid var(--line2);box-shadow:none;font-weight:600}.btn.ghost:hover{background:rgba(255,255,255,.1)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:30px 0 14px}.center .cta{justify-content:center}
+.small{font-size:14px;color:var(--muted)}
+.ticks{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:14.5px;color:var(--soft);padding:0;margin:0;list-style:none}.center .ticks{justify-content:center}
+.ticks li{display:flex;align-items:center;gap:7px}.ticks li::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.2 8.3l2.4 2.4 5-5.2' fill='none' stroke='%2307080d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;flex:none}
+
+.hero{padding:clamp(48px,7vw,92px) 0 0;overflow:hidden}
+.aurora{position:absolute;inset:-20% -10% auto -10%;height:900px;pointer-events:none;z-index:0;filter:blur(70px);opacity:.75}
+.aurora i{position:absolute;border-radius:50%;animation:drift 18s ease-in-out infinite alternate}
+.aurora i:nth-child(1){width:520px;height:520px;left:4%;top:6%;background:#7c6cff}
+.aurora i:nth-child(2){width:460px;height:460px;right:6%;top:0;background:#ff5c8a;animation-duration:22s;animation-delay:-6s;opacity:.7}
+.aurora i:nth-child(3){width:420px;height:420px;left:38%;top:34%;background:#22d3ee;animation-duration:26s;animation-delay:-11s;opacity:.45}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}100%{transform:translate(60px,40px) scale(1.18)}}
+.hero .wrap{position:relative;z-index:1}
+.pill{display:inline-flex;align-items:center;gap:9px;padding:7px 14px 7px 9px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.05);font-size:14px;color:var(--soft);margin-bottom:24px}
+.pill b{background:var(--grad);color:#0b0c12;border-radius:999px;padding:2px 9px;font-size:12px;letter-spacing:.04em}
+.stage{position:relative;margin:clamp(40px,6vw,72px) auto 0;max-width:1120px;perspective:1800px}
+.window{border-radius:16px 16px 0 0;border:1px solid var(--line2);border-bottom:0;background:#0b0d14;overflow:hidden;
+box-shadow:0 -30px 120px -20px rgba(124,108,255,.55),0 0 0 1px rgba(255,255,255,.04);transform:rotateX(9deg);transform-origin:50% 100%;animation:rise 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:rotateX(22deg) translateY(60px)}to{opacity:1;transform:rotateX(9deg)}}
+.window .bar{height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#10131c;border-bottom:1px solid var(--line)}
+.window .bar i{width:11px;height:11px;border-radius:50%;background:#2a2f42}.window .bar span{margin-left:10px;font-size:12.5px;color:var(--muted)}
+.float{position:absolute;border-radius:16px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 30px 70px -18px rgba(0,0,0,.85);animation:bob 7s ease-in-out infinite}
+.float.a{width:19%;right:-2.5%;bottom:9%;animation-delay:-2s}.float.b{width:27%;left:-3%;bottom:16%}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.fade{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(transparent,var(--bg));z-index:2;pointer-events:none}
+
+.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2);padding:26px 0}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;text-align:center}
+.nums b{display:block;font-size:clamp(24px,3.2vw,38px);font-weight:800;letter-spacing:-.02em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nums span{color:var(--muted);font-size:14.5px}
+
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:44px}
+.tile{position:relative;grid-column:span 2;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:24px 24px 0;overflow:hidden;
+display:flex;flex-direction:column;color:var(--text);transition:transform .25s,border-color .25s,box-shadow .25s;min-height:330px}
+.tile.w3{grid-column:span 3}.tile.w4{grid-column:span 4}
+.tile:hover{transform:translateY(-4px);border-color:rgba(124,108,255,.55);box-shadow:0 26px 60px -24px rgba(124,108,255,.55);color:var(--text)}
+.tile::before{content:"";position:absolute;inset:0;background:radial-gradient(600px circle at 20% -10%,rgba(124,108,255,.16),transparent 55%);pointer-events:none}
+.tile p{color:var(--muted);margin:8px 0 0;font-size:15.5px;max-width:460px}
+.tile .go{margin-top:12px;font-size:15px;font-weight:600;color:#b3a8ff}.tile:hover .go{color:#fff}
+.tile .pic{border-radius:12px 12px 0 0;border:1px solid var(--line2);border-bottom:0;overflow:hidden;margin-top:auto;box-shadow:0 -18px 50px -20px rgba(0,0,0,.8);transform:translateY(8px);transition:transform .35s}
+.tile .go+.pic{margin-top:22px}.tile{justify-content:space-between}
+.tile:hover .pic{transform:translateY(0)}.tile .pic img{width:100%;height:210px;object-fit:cover;object-position:0 0}
+.tile.tall .pic img{height:250px}.tile .pic.portrait{max-width:230px;margin-left:auto;margin-right:auto}.tile .pic.portrait img{height:250px;object-position:50% 0}
+.icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(124,108,255,.16);border:1px solid rgba(124,108,255,.35);margin-bottom:16px}
+.icon svg{width:22px;height:22px;stroke:#c9c1ff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.row{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(28px,5vw,72px);align-items:center;margin-top:clamp(48px,7vw,96px)}
+.row.flip .txt{order:2}
+.row .txt p{color:var(--soft);font-size:17px;margin:14px 0 0}
+.row ul{padding:0;margin:18px 0 0;list-style:none}.row li{position:relative;padding-left:28px;margin:10px 0;color:var(--soft)}
+.row li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:14px;border-radius:50%;background:var(--grad)}
+.frame{border-radius:16px;border:1px solid var(--line2);overflow:hidden;background:#0b0d14;box-shadow:0 40px 90px -30px rgba(124,108,255,.5),0 0 0 1px rgba(255,255,255,.03)}
+.frame.glow2{box-shadow:0 40px 90px -30px rgba(34,211,238,.45)}.frame.glow3{box-shadow:0 40px 90px -30px rgba(255,92,138,.45)}
+.frame.narrow{max-width:340px;margin:0 auto}
+
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:24px;display:block}
+.card p{margin:8px 0 0;color:var(--muted);font-size:15.5px}
+a.card{transition:transform .2s,border-color .2s}a.card:hover{transform:translateY(-3px);border-color:rgba(124,108,255,.55)}
+.step b{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--grad);color:#0b0c12;font-weight:800;margin-bottom:16px}
+.band{background:radial-gradient(900px 420px at 50% 0,rgba(124,108,255,.22),transparent 70%),var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.shield{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
+.final{margin:0 22px}.final .box{max-width:1136px;margin:0 auto;border-radius:28px;padding:clamp(40px,6vw,76px) 24px;text-align:center;position:relative;overflow:hidden;
+background:linear-gradient(120deg,#3b2a8f,#7b2f6b 55%,#0f6f86);border:1px solid var(--line2)}
+.final .box::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(255,255,255,.14),transparent 30%);animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}.final .box>*{position:relative}
+.final .btn{background:#fff;color:#191a2c;box-shadow:0 18px 50px -14px rgba(0,0,0,.6)}.final .btn:hover{background:#f0eeff;color:#191a2c}
+.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent2);border-radius:12px;padding:14px 18px;margin:22px 0;color:var(--soft)}
+
+.page{padding-top:clamp(40px,6vw,76px)}.page h1{font-size:clamp(34px,5.4vw,60px)}
+.cols{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:36px}
+ul.plain,ol.steps{padding-left:22px;color:var(--soft)}ul.plain li,ol.steps li{margin:8px 0}
+code,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:14px}pre{background:#05060a;border:1px solid var(--line2);border-radius:12px;padding:14px 16px;overflow-x:auto;color:#d9dcf0}
+.warn{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:18px 0}
+.dialog{background:#1f6fd0;color:#fff;border-radius:8px;padding:18px 20px;font-size:14px;min-height:160px;display:flex;flex-direction:column}
+.dialog b{font-size:18px;font-weight:600}.dialog u{margin-top:8px}.dialog .r{margin-top:auto;display:flex;gap:8px;justify-content:flex-end}
 .dialog .k{border:2px solid #fff;padding:4px 14px}.dialog .hit{background:#fff;color:#1f6fd0;font-weight:700}
-.doc h1{font-size:clamp(28px,4.4vw,40px)}.doc h2{border-top:1px solid var(--line);padding-top:26px}.doc h3{font-size:17px;margin:20px 0 4px;color:#fff}
-.doc p{margin:6px 0 10px;color:#cfd3e2;max-width:820px}.doc code{background:#090b10;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
-footer{border-top:1px solid var(--line);margin-top:56px;padding:22px 0 40px;color:var(--muted);font-size:14px}
-footer a{color:var(--muted)}footer .links{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.doc{max-width:860px}.doc h1{font-size:clamp(32px,5vw,52px)}.doc h2{font-size:clamp(22px,3vw,30px);border-top:1px solid var(--line);padding-top:30px;margin-top:44px}
+.doc h3{font-size:17.5px;margin:24px 0 4px;color:#fff}.doc p{margin:6px 0 10px;color:var(--soft)}
+.doc code{background:#05060a;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.doc h2#contents+ol.steps{columns:2;column-gap:36px}.doc h1+p{font-size:19px}
+
+footer{border-top:1px solid var(--line);margin-top:clamp(56px,8vw,96px);padding:44px 0 46px;color:var(--muted);font-size:14.5px;background:var(--bg2)}
+.fcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px}footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+footer a{display:block;color:var(--muted);padding:4px 0}footer a:hover{color:#fff}footer a.brand{display:flex}.legal{margin-top:30px;padding-top:20px;border-top:1px solid var(--line);font-size:13.5px}
+
+@supports (animation-timeline:view()){.reveal{animation:appear linear both;animation-timeline:view();animation-range:entry 0% entry 38%}
+@keyframes appear{from{opacity:0;transform:translateY(34px) scale(.985)}to{opacity:1;transform:none}}}
+
+@media (max-width:900px){
+ .bento{grid-template-columns:1fr 1fr}.tile,.tile.w3,.tile.w4{grid-column:span 1;min-height:0}.tile.w4{grid-column:span 2}
+ .row,.row.flip{grid-template-columns:1fr}.row.flip .txt{order:0}.grid3,.shield{grid-template-columns:1fr 1fr}.fcols{grid-template-columns:1fr 1fr}
+ .float.b{display:none}.float.a{width:26%;right:1%}.doc h2#contents+ol.steps{columns:1}
+}
+@media (max-width:620px){
+ header.top .wrap{height:58px;gap:8px}nav a{display:none}nav a.dl,nav a.keep{display:inline-block}nav a.keep{padding:8px 8px}.brand{font-size:17px}
+ .bento,.grid3,.shield,.cols,.warn{grid-template-columns:1fr}.tile.w4{grid-column:span 1}.nums{grid-template-columns:1fr 1fr;gap:22px 10px}
+ .btn{width:100%;justify-content:center}.cta{gap:10px}.window{transform:none;animation:none;border-radius:12px 12px 0 0}.window .bar{height:26px}
+ .float{display:none}.fade{height:60px}.tile .pic img{height:180px}.final{margin:0 14px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.window{transform:none}}
 """
 
-NAV = [("index.html", "Home"), ("download.html", "Download"), ("privacy.html", "Privacy"), ("help.html", "How do I…?")]
+ICONS = {  # simple line drawings, one per feature
+    "record": "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3' fill='currentColor' stroke='none'/>",
+    "replay": "<path d='M4 12a8 8 0 1 0 2.6-5.9'/><path d='M4 4v4h4'/><path d='M10.5 9.2v5.6l4.6-2.8z'/>",
+    "gift": "<rect x='4' y='10' width='16' height='10' rx='2'/><path d='M3 7h18v3H3zM12 7v13'/><path d='M12 7C10.800 3.600 6.800 3.800 7.400 6.400 7.800 8 12 7 12 7zM12 7c1.200-3.400 5.200-3.200 4.600-.6C16.200 8 12 7 12 7z'/>",
+    "chart": "<path d='M4 20V5M4 20h16'/><path d='M8 16v-4M12 16V8M16 16v-6'/>",
+    "share": "<rect x='5' y='3' width='14' height='18' rx='3'/><path d='M9 9h6M9 13h6M9 17h3'/>",
+    "layers": "<path d='M12 3l9 5-9 5-9-5z'/><path d='M3 13l9 5 9-5'/>",
+    "lock": "<rect x='5' y='11' width='14' height='9' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/>",
+    "user": "<circle cx='12' cy='8' r='4'/><path d='M4 20c1.500-4 4.500-5 8-5s6.500 1 8 5'/>",
+    "eye": "<path d='M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/>",
+    "code": "<path d='M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14'/>",
+}
+DOWN = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>"
 
-# One page per thing a host searches for: (file, title, description, h1, lead, picture, alt, sections)
+NAV = [("index.html#features", "Features", ""), ("help.html", "How do I…?", "keep"), ("privacy.html", "Privacy", ""), ("download.html", "Download", "dl")]
+
+# One page per thing a host searches for:
+# (file, title, description, h1, lead, picture, alt, sections, icon, short name, one line for the front page)
 FEATURES = [
     ("record-tiktok-live-on-pc.html", "How to record your TikTok live on a PC, automatically",
      "Record your own TikTok lives on a Windows PC without pressing anything: TT HostKit starts when you go live and saves the video with its chat.",
@@ -79,7 +196,8 @@ FEATURES = [
       ("Good to know", ["Recording uses ffmpeg, a free tool the installer fetches for you.",
                         "The video is the public stream TikTok sends to viewers, at the quality TikTok offers.",
                         "The app checks on a timer, so a very short live can be missed and the first seconds may not be caught.",
-                        "It is made for your own lives and the ones you work on as an editor or moderator. Respect other creators' rights."])]),
+                        "It is made for your own lives and the ones you work on as an editor or moderator. Respect other creators' rights."])],
+     "record", "Automatic recording", "Go live and it records by itself, with the chat, gifts and battle scores saved beside the video."),
     ("tiktok-live-replay-with-chat.html", "TikTok live replay with chat, gifts and battle scores",
      "Watch a past TikTok live again on your PC with the chat, gifts and battle scores playing back in time with the video.",
      "Replay any saved live, with its chat",
@@ -90,7 +208,8 @@ FEATURES = [
                            "Search every saved chat for a name or a word and open the live at that second.",
                            "Mark the moments worth clipping and export them for your editor."]),
       ("Good to know", ["Replay needs the live to have been saved by the app while it was running. It cannot fetch lives from before you installed it.",
-                        "Chat, gifts and scores are saved even when video recording is off."])]),
+                        "Chat, gifts and scores are saved even when video recording is off."])],
+     "replay", "Replay with chat", "Watch any saved live again with its chat, gifts and battle bar moving in step with the video."),
     ("top-gifters-tracker.html", "Top gifters tracker for TikTok lives",
      "See who your top gifters are across every live, who is new, who is fading and who to win back. A free tracker for TikTok hosts on Windows.",
      "Know your top gifters, live by live",
@@ -102,7 +221,8 @@ FEATURES = [
                          "A win-back list of regular gifters who have missed your recent lives.",
                          "Diamonds as money, at a value you set yourself."]),
       ("Good to know", ["It counts the gifts sent while the app was connected to the live. Gifts from before that are not known.",
-                        "The money figure is an estimate: what TikTok pays varies by region and programme."])]),
+                        "The money figure is an estimate: what TikTok pays varies by region and programme."])],
+     "gift", "Top gifters", "Who gives most, who is new, who is fading and who to win back, over any period you pick."),
     ("tiktok-live-analytics.html", "TikTok live analytics for hosts",
      "Free TikTok live analytics on your PC: what each live earned, your best times and length, what battles are worth, follower growth and monthly goals.",
      "Live analytics a host can act on",
@@ -113,7 +233,8 @@ FEATURES = [
                                 "Am I on pace for my monthly diamond or follower goal?", "How do my accounts compare side by side?"]),
       ("Good to know", ["Pick any period, including your own dates, and compare it with the period before.",
                         "Every list sorts, exports to a spreadsheet file, and opens the detail behind a number.",
-                        "The numbers cover lives the app was connected to. It does not read your TikTok Studio figures."])]),
+                        "The numbers cover lives the app was connected to. It does not read your TikTok Studio figures."])],
+     "chart", "Live analytics", "Best times and length, what battles are worth, follower growth and your pace against the month's goal."),
     ("share-cards-and-clips.html", "Share cards and clips from your TikTok live, for editors",
      "Turn a saved TikTok live into thank-you cards for top gifters, battle results, recaps and highlight clips, sized for TikTok.",
      "Share cards and clips, ready to post",
@@ -124,7 +245,8 @@ FEATURES = [
                         "Highlights found from the chat, gifts and viewer peaks, cut into clips or one reel.",
                         "Screenshot, screen recording with sound, and a phone-shaped presentation mode for filming the app itself."]),
       ("Good to know", ["Clips are cut from lives the app recorded. Cards only need the saved chat and gifts.",
-                        "Nothing is posted for you: files are saved to your PC and you post them yourself."])]),
+                        "Nothing is posted for you: files are saved to your PC and you post them yourself."])],
+     "share", "Share cards and clips", "Thank-you cards with your gifters' pictures, battle results, recaps and highlight reels, sized for TikTok."),
     ("obs-overlays.html", "Free OBS overlays for TikTok live: goal bar, gifter leaderboard, recent gifts",
      "Add a live goal bar, a top gifters leaderboard and a recent gifts feed to OBS as browser sources, driven by your TikTok live. Free, on your own PC.",
      "Overlays for OBS, fed by your live",
@@ -136,16 +258,20 @@ FEATURES = [
                            "Other tools can read the same numbers, and get a signal when a gift reaches a size you choose."]),
       ("Good to know", ["The overlays are served on your own PC only. Nothing outside it can reach them.",
                         "They use your brand colours from the app.",
-                        "The picture above shows the three overlays with made-up names, over a plain colour where your live would be."])]),
+                        "The picture above shows the three overlays with made-up names, over a plain colour where your live would be."])],
+     "layers", "Overlays for OBS", "A goal bar, a gifter leaderboard and a gift feed as browser sources that follow your live."),
 ]
+EXTRA_IMAGES = ["dark_dashboard.png", "dark_replay_whole.png", "dark_gifter_profile.png", "card_recap_square.png", "card_battle_wide.png", "dark_scorecard.png"]
 
-HOME_CARDS = [(f[0], f[3], f[4]) for f in FEATURES]
+
+def svg(name: str) -> str:
+    return f"<span class='icon'><svg viewBox='0 0 24 24'>{ICONS[name]}</svg></span>"
 
 
 def page(file: str, title: str, desc: str, body: str) -> str:
     e = html.escape
-    nav = "".join(f'<a href="{e(h)}">{e(t)}</a>' for h, t in NAV)
-    feat = "".join(f'<a href="{e(f[0])}">{e(f[3])}</a>' for f in FEATURES)
+    nav = "".join(f'<a href="{e(h)}"' + (f' class="{c}"' if c else "") + f">{e(t)}</a>" for h, t, c in NAV)
+    feat = "".join(f'<a href="{e(f[0])}">{e(f[9])}</a>' for f in FEATURES)
     canon = BASE + ("" if file == "index.html" else file)
     return f"""<!doctype html>
 <html lang="en">
@@ -154,6 +280,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
+<meta name="theme-color" content="#07080d">
 <link rel="canonical" href="{e(canon)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{NAME}">
@@ -170,115 +297,190 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <a class="brand" href="index.html"><img src="img/icon.png" alt="" width="34" height="34">{NAME}</a>
 <nav>{nav}</nav>
 </div></header>
-<main class="wrap">
+<main>
 {body}
 </main>
 <footer><div class="wrap">
-<div class="links">{feat}</div>
-<div class="links"><a href="download.html">Download</a><a href="help.html">How do I…?</a><a href="privacy.html">Privacy</a><a href="{REPO}">Source code on GitHub</a><a href="{REPO}/issues">Report a problem</a></div>
-<div>{NAME} is free and open source (MIT), made by KIT (@kit.surii). {NOT_AFFILIATED} TikTok is a trademark of its owner.</div>
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">{NAME}</a>
+<div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
+<div><h4>What it does</h4>{feat}</div>
+<div><h4>Get started</h4><a href="download.html">Download</a><a href="help.html">How do I…?</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Project</h4><a href="{REPO}">Source code</a><a href="{REPO}/releases/latest">Latest release</a><a href="{REPO}/issues">Report a problem</a></div>
+</div>
+<div class="legal">{NAME} is free and open source (MIT), made by KIT (@kit.surii). {NOT_AFFILIATED} TikTok is a trademark of its owner.</div>
 </div></footer>
 </body>
 </html>
 """
 
 
-def cta(extra: str = "") -> str:
-    return (f'<div class="cta"><a class="btn" href="{SETUP}">Download for Windows</a>'
-            f'<a class="btn ghost" href="download.html">Other ways to install</a></div>'
-            f'<p class="small">Free. Windows 10 and 11. No TikTok login needed. {extra}</p>')
+def cta(ticks: bool = True) -> str:
+    t = ('<ul class="ticks"><li>Free, no account</li><li>Windows 10 and 11</li><li>No TikTok login needed</li><li>Stays on your PC</li></ul>' if ticks else "")
+    return (f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
+            f'<a class="btn ghost" href="download.html">Other ways to install</a></div>{t}')
 
 
-def shot(name: str, alt: str) -> str:
-    w, h = SIZES[name]
-    return f'<div class="shot"><img src="img/{name}" alt="{html.escape(alt)}" width="{w}" height="{h}" loading="lazy"></div>'
+def pic(name: str, alt: str, lazy: bool = True) -> str:
+    out = name.replace(".png", ".webp")
+    w, h = SIZES[out]
+    return f'<img src="img/{out}" alt="{html.escape(alt)}" width="{w}" height="{h}"' + (' loading="lazy"' if lazy else "") + ">"
 
 
 def ul(items: list[str], cls: str = "plain", tag: str = "ul") -> str:
     return f'<{tag} class="{cls}">' + "".join(f"<li>{html.escape(i)}</li>" for i in items) + f"</{tag}>"
 
 
+def final() -> str:
+    return ('<section class="final reveal" style="padding-bottom:0"><div class="box"><h2>Your next live, saved and understood.</h2>'
+            '<p class="lead" style="margin:16px auto 0;color:#e9e6ff">Install it once. It does the rest from the tray.</p>'
+            f'<div class="cta" style="justify-content:center"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a></div>'
+            '<div class="small" style="color:#dcd8f5">Free and open source. What it saves stays on your PC.</div></div></section>')
+
+
 def home() -> str:
-    cards = "".join(f'<div class="card"><h3>{html.escape(h)}</h3><p>{html.escape(lead)}</p><a class="more" href="{f}">See how</a></div>'
-                    for f, h, lead in HOME_CARDS)
-    return (f'<h1>The live host\'s toolkit.<br><span class="grad">Record, replay and grow.</span></h1>'
-            f'<p class="lead">{NAME} is a free Windows app for TikTok live hosts and their editors. It saves every live with its chat, gifts and battle '
-            f'scores, replays them, and shows who gives, when to go live and what to repeat.</p>'
-            + cta() + shot("dark_dashboard.webp", f"The {NAME} dashboard: who is live, follower growth and recent activity")
-            + "<h2>Who it is for</h2>"
-            + '<div class="grid"><div class="card"><h3>Hosts</h3><p>Never lose a live. Know your top gifters, your best times and whether you are on pace for the month.</p></div>'
-              '<div class="card"><h3>Editors</h3><p>Get the recording, the moments worth clipping and ready-made share cards without asking the host for anything.</p></div>'
-              '<div class="card"><h3>Moderators and managers</h3><p>Follow several accounts from one place, with a view that leaves the money out.</p></div></div>'
-            + "<h2>What it does</h2>" + f'<div class="grid">{cards}</div>'
-            + "<h2>Yours, on your PC</h2>"
-            + ul(["Free, with the source code open for anyone to read.", "No account to create and no TikTok login needed.",
-                  "Your recordings, chats and numbers are saved on your own PC and are not uploaded anywhere by the app.",
-                  "No adverts, no tracking, no telemetry."])
-            + '<p><a href="privacy.html">Read exactly what the app connects to</a>.</p>'
-            + "<h2>Get it</h2>" + cta()
-            + f'<div class="note">{NAME} was called TikTok Watch before version 2.0. If you have the old one, uninstall it and install {NAME}: '
-              f'your recordings and data stay where they are.</div>')
+    f = {x[8]: x for x in FEATURES}
+
+    def tile(key: str, cls: str, image: str, alt: str, portrait: bool = False) -> str:
+        x = f[key]
+        return (f'<a class="tile {cls} reveal" href="{x[0]}"><div>{svg(key)}<h3>{html.escape(x[9])}</h3><p>{html.escape(x[10])}</p>'
+                f'<div class="go">See how →</div></div><div class="pic{" portrait" if portrait else ""}" style="margin-top:22px">{pic(image, alt)}</div></a>')
+
+    def row(key: str, image: str, alt: str, points: list[str], flip: bool, glow: str, narrow: bool = False) -> str:
+        x = f[key]
+        return (f'<div class="row{" flip" if flip else ""} reveal"><div class="txt"><span class="eyebrow">{html.escape(x[9])}</span>'
+                f'<h2 style="margin-top:10px">{html.escape(x[3])}</h2><p>{html.escape(x[4])}</p>' + "<ul>" + "".join(f"<li>{html.escape(p)}</li>" for p in points) + "</ul>"
+                f'<p><a href="{x[0]}" style="font-weight:650">More about this →</a></p></div>'
+                f'<div class="frame {glow}{" narrow" if narrow else ""}">{pic(image, alt)}</div></div>')
+
+    hero = ('<section class="hero"><div class="aurora"><i></i><i></i><i></i></div><div class="wrap center">'
+            '<div class="pill"><b>FREE</b> For TikTok live hosts and editors, on Windows</div>'
+            '<h1>The live host\'s toolkit.<br><span class="grad">Record, replay and grow.</span></h1>'
+            f'<p class="lead">{NAME} saves every live with its chat, gifts and battle scores, plays it back, and shows who gives, when to go live and what to repeat.</p>'
+            + cta()
+            + '<div class="stage"><div class="window"><div class="bar"><i></i><i></i><i></i><span>TT HostKit</span></div>'
+            + pic("dark_dashboard.png", f"The {NAME} dashboard: who is live, follower growth and recent activity", lazy=False)
+            + '</div><div class="float b">' + pic("card_battle_wide.png", "A battle result share card", lazy=False) + '</div>'
+              '<div class="float a">' + pic("card_gifters.png", "A top gifters share card", lazy=False) + '</div><div class="fade"></div></div></div></section>')
+    strip = ('<div class="strip"><div class="wrap nums"><div><b>Every live</b><span>recorded by itself</span></div><div><b>Every gift</b><span>counted and credited</span></div>'
+             '<div><b>No account</b><span>nothing to sign up for</span></div><div><b>All yours</b><span>saved on your own PC</span></div></div></div>')
+    bento = ('<section id="features"><div class="wrap"><div class="center reveal"><span class="eyebrow">Everything in one app</span>'
+             '<h2 style="margin-top:12px">Built for the way hosts <span class="grad">actually work</span></h2>'
+             '<p class="lead">From the moment you go live to the clip you post the next morning.</p></div><div class="bento">'
+             + tile("record", "w4 tall", "dark_live.png", "A live playing with its chat beside it")
+             + tile("share", "", "card_gifters.png", "A top gifters card", portrait=True)
+             + tile("replay", "w3", "dark_replay.png", "Replay with chat")
+             + tile("gift", "w3", "dark_analytics_giving.png", "Gifting over time")
+             + tile("chart", "w3", "dark_analytics_overview.png", "Analytics overview")
+             + tile("layers", "w3", "overlays.png", "OBS overlays")
+             + "</div></div></section>")
+    rows = ('<section style="padding-top:0"><div class="wrap">'
+            + row("replay", "dark_replay_whole.png", "The whole-live summary in Replay", ["Click a comment, a gift or a peak to jump there.",
+                                                                                         "Who gave most across the whole live.", "Search every saved chat for a name or a word."], False, "")
+            + row("gift", "dark_gifter_profile.png", "A gifter's profile", ["A profile for every gifter, with their usual hours.",
+                                                                           "A win-back list of regulars gone quiet.", "Diamonds as money, at your own rate."], True, "glow2")
+            + row("chart", "dark_scorecard.png", "The host scorecard", ["One sentence first, numbers behind it.", "Compare any period with the one before.",
+                                                                       "Monthly diamond and follower goals with your pace."], False, "glow3")
+            + row("share", "card_recap_square.png", "A live recap card", ["9:16, square or wide, clear of TikTok's buttons.", "Your colours, your name, a drafted caption.",
+                                                                         "Highlights cut into clips or one reel."], True, "", narrow=True)
+            + "</div></section>")
+    how = ('<section class="band"><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:12px">Set it up once</h2></div>'
+           '<div class="grid3">'
+           '<div class="card step reveal"><b>1</b><h3>Install</h3><p>Download the installer and press Install. No administrator rights, no account.</p></div>'
+           '<div class="card step reveal"><b>2</b><h3>Add your @username</h3><p>No TikTok login is needed. Add the accounts you host, edit or moderate.</p></div>'
+           '<div class="card step reveal"><b>3</b><h3>Go live</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
+           '</div></div></section>')
+    who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:12px">One app for the whole team</h2></div><div class="grid3">'
+           f'<div class="card reveal">{svg("user")}<h3>Hosts</h3><p>Never lose a live. Know your top gifters, your best times and whether you are on pace for the month.</p></div>'
+           f'<div class="card reveal">{svg("share")}<h3>Editors</h3><p>Get the recording, the moments worth clipping and ready-made share cards without asking the host for anything.</p></div>'
+           f'<div class="card reveal">{svg("eye")}<h3>Moderators and managers</h3><p>Follow several accounts from one place, with a view that leaves the money out.</p></div>'
+           '</div></div></section>')
+    priv = ('<section class="band"><div class="wrap"><div class="center reveal"><span class="eyebrow">Yours, on your PC</span>'
+            '<h2 style="margin-top:12px">Private by design</h2><p class="lead">There is no TT HostKit account and no server of ours. What the app saves stays with you.</p></div>'
+            '<div class="shield">'
+            f'<div class="card reveal">{svg("lock")}<h3>Stays on your PC</h3><p>Recordings, chats and numbers are not uploaded anywhere by the app.</p></div>'
+            f'<div class="card reveal">{svg("user")}<h3>No account</h3><p>Nothing to sign up for, and no TikTok login needed.</p></div>'
+            f'<div class="card reveal">{svg("eye")}<h3>No tracking</h3><p>No adverts, no telemetry, no crash reports sent to anyone.</p></div>'
+            f'<div class="card reveal">{svg("code")}<h3>Open source</h3><p>Free under the MIT licence, with the code open for anyone to read.</p></div>'
+            '</div><p class="center" style="margin-top:26px"><a href="privacy.html" style="font-weight:650">Read exactly what the app connects to →</a></p></div></section>')
+    note = (f'<div class="wrap"><div class="note" style="margin-top:44px">{NAME} was called TikTok Watch before version 2.0. If you have the old one, install {NAME}: '
+            'the installer removes the old program, and your recordings and data stay where they are.</div></div>')
+    return hero + strip + bento + rows + how + who + priv + note + final()
 
 
 def feature(f: tuple) -> str:
-    _file, _t, _d, h1, lead, pic, alt, sections = f
-    body = f"<h1>{html.escape(h1)}</h1><p class=\"lead\">{html.escape(lead)}</p>" + cta() + shot(pic.replace(".png", ".webp"), alt)
-    for i, (head, items) in enumerate(sections):
-        body += f"<h2>{html.escape(head)}</h2>" + ul(items, "steps" if head.startswith("How") else "plain", "ol" if head.startswith("How") else "ul")
-    others = "".join(f'<div class="card"><h3>{html.escape(o[3])}</h3><a class="more" href="{o[0]}">See how</a></div>' for o in FEATURES if o[0] != f[0])
-    return body + "<h2>Get it</h2>" + cta() + f'<h2>More in {NAME}</h2><div class="grid">{others}</div>'
+    _file, _t, _d, h1, lead, image, alt, sections, icon, short, _one = f
+    width = "380px" if image.startswith("card_") else "1080px"
+    body = ('<section class="page" style="padding-bottom:0;overflow:hidden"><div class="aurora" style="opacity:.4"><i></i><i></i><i></i></div>'
+            '<div class="wrap center" style="position:relative;z-index:1">'
+            f'<span class="eyebrow">{html.escape(short)}</span><h1 style="margin-top:14px">{html.escape(h1)}</h1><p class="lead">{html.escape(lead)}</p>' + cta()
+            + f'<div class="frame" style="margin:44px auto 0;max-width:{width}">{pic(image, alt, lazy=False)}</div></div></section>')
+    cards = "".join(f'<div class="card reveal">{svg(icon if i == 0 else "eye")}<h3>{html.escape(head)}</h3>'
+                    + ul(items, "steps" if head.startswith("How") else "plain", "ol" if head.startswith("How") else "ul") + "</div>" for i, (head, items) in enumerate(sections))
+    others = "".join(f'<a class="card reveal" href="{o[0]}" style="color:var(--text)">{svg(o[8])}<h3>{html.escape(o[9])}</h3><p>{html.escape(o[10])}</p></a>'
+                     for o in FEATURES if o[0] != f[0])
+    return (body + f'<section style="padding-bottom:0"><div class="wrap"><div class="cols">{cards}</div></div></section>'
+            + f'<section><div class="wrap"><div class="center reveal"><h2>More in {NAME}</h2></div><div class="grid3">{others}</div></div></section>' + final())
+
+
+def inner(eyebrow: str, h1: str, lead: str, body: str) -> str:
+    return (f'<section class="page"><div class="wrap"><span class="eyebrow">{html.escape(eyebrow)}</span><h1 style="margin-top:14px">{h1}</h1>'
+            f'<p class="lead">{lead}</p>{body}</div></section>')
 
 
 def download() -> str:
-    return (f"<h1>Download {NAME}</h1><p class=\"lead\">Two ways to install. Both end with the same app; pick the one you are comfortable with.</p>"
-            "<h2>1. The installer (easiest)</h2>"
-            f'<div class="cta"><a class="btn" href="{SETUP}">Download TTHostKit-Setup.exe</a></div>'
+    body = ('<div class="cols"><div class="card">' + svg("record") + '<h3>1. The installer (easiest)</h3>'
+            f'<div class="cta" style="margin:18px 0 12px"><a class="btn" href="{SETUP}">{DOWN}Download TTHostKit-Setup.exe</a></div>'
             + ul(["Open the file you downloaded and press Install.",
                   "It installs for you only, with no administrator rights, and adds Start menu and Desktop shortcuts.",
                   "The first install needs the internet and a few minutes: it fetches the parts the app runs on (Python packages, plus Python and ffmpeg if your PC has none).",
                   "To update later, run the newest installer again or use the update button inside the app. Your settings and data are kept.",
                   "To remove it, use Windows Settings, Apps, TT HostKit, Uninstall. Your recordings, data and settings are kept."], "steps", "ol")
-            + "<h3>Windows will warn you. Here is why, and the two clicks</h3>"
-            "<p>The installer is not signed with a paid certificate, so Windows shows a blue “Windows protected your PC” box the first time. "
-            "That box appears for any new program from a small developer. Check the file against the checksum below if you want to be sure it is ours, then:</p>"
+            + '</div><div class="card">' + svg("code") + '<h3>2. One line in PowerShell</h3>'
+              "<p>Open PowerShell (press the Windows key, type PowerShell, press Enter), paste this line and press Enter:</p>"
+              "<pre>irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex</pre>"
+              "<p>It downloads the newest release and sets it up the same way as the installer. Run the same line again to update.</p>"
+              "<h3 style='margin-top:26px'>What you need</h3>"
+            + ul(["Windows 10 or 11.", "An internet connection that can reach TikTok.", "About 1.5 GB of disk space for the app, plus room for your recordings."])
+            + "</div></div>"
+            '<h2 style="margin-top:64px;font-size:clamp(24px,3vw,34px)">Windows will warn you. Here is why, and the two clicks</h2>'
+            '<p class="lead">The installer is not signed with a paid certificate, so Windows shows a blue “Windows protected your PC” box the first time. '
+            "That box appears for any new program from a small developer.</p>"
             '<div class="warn"><div class="dialog"><b>Windows protected your PC</b><span>Microsoft Defender SmartScreen prevented an unrecognised app from starting.</span>'
-            '<u>More info</u><div class="row"><span class="k">Don\'t run</span></div></div>'
+            '<u>More info</u><div class="r"><span class="k">Don\'t run</span></div></div>'
             '<div class="dialog"><b>Windows protected your PC</b><span>App: TTHostKit-Setup.exe<br>Publisher: Unknown publisher</span>'
-            '<div class="row"><span class="k hit">Run anyway</span><span class="k">Don\'t run</span></div></div></div>'
+            '<div class="r"><span class="k hit">Run anyway</span><span class="k">Don\'t run</span></div></div></div>'
             '<p class="small">A drawing of the two steps, not a screenshot: click <b>More info</b>, then <b>Run anyway</b>.</p>'
-            "<h2>2. One line in PowerShell</h2>"
-            "<p>Open PowerShell (press the Windows key, type PowerShell, press Enter), paste this line and press Enter:</p>"
-            "<pre>irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex</pre>"
-            "<p>It downloads the newest release and sets it up the same way as the installer. Run the same line again to update.</p>"
-            "<h2>Check your download</h2>"
+            '<div class="cols"><div class="card">' + svg("lock") + "<h3>Check your download</h3>"
             f'<p>Every release lists a SHA-256 checksum for each file in <code>SHA256SUMS.txt</code> on the <a href="{REPO}/releases/latest">release page</a>. '
-            "To check the installer, run this in PowerShell in the folder you saved it to and compare the result with that file:</p>"
-            "<pre>Get-FileHash .\\TTHostKit-Setup.exe -Algorithm SHA256</pre>"
-            "<h2>Coming from TikTok Watch?</h2>"
+            "Run this in PowerShell in the folder you saved the installer to, and compare the result with that file:</p>"
+            "<pre>Get-FileHash .\\TTHostKit-Setup.exe -Algorithm SHA256</pre></div>"
+            '<div class="card">' + svg("replay") + "<h3>Coming from TikTok Watch?</h3>"
             f"<p>{NAME} is the new name of TikTok Watch, and the old versions have been withdrawn. Install {NAME}; the installer offers to remove the old program for you. "
-            "Your recordings and data stay where they are, and your settings are carried over the first time the new app starts.</p>"
-            "<h2>What you need</h2>" + ul(["Windows 10 or 11.", "An internet connection that can reach TikTok.", "About 1.5 GB of disk space for the app, plus room for your recordings."]))
+            "Your recordings and data stay where they are, and your settings are carried over the first time the new app starts.</p></div></div>")
+    return inner("Free for Windows 10 and 11", f"Download {NAME}", "Two ways to install. Both end with the same app; pick the one you are comfortable with.", body) + final()
 
 
 def privacy() -> str:
-    return (f"<h1>Privacy</h1><p class=\"lead\">{NAME} runs on your PC and keeps what it saves there. There is no {NAME} account, no server of ours, and nothing that reports back to us.</p>"
-            "<h2>What stays on your PC</h2>"
+    body = ('<div class="cols"><div class="card">' + svg("lock") + "<h3>What stays on your PC</h3>"
             + ul(["Recordings, saved chats, gifts, follower history and every number in Analytics.", "Your settings and notes.",
                   "If you choose to sign in to TikTok inside the app's browser, that sign-in is kept on your PC like in any browser. The app never sees or stores your password. Signing in is optional."])
-            + "<h2>What the app connects to</h2>"
+            + '</div><div class="card">' + svg("eye") + "<h3>What it does not do</h3>"
+            + ul(["No telemetry, analytics or crash reports are sent to anyone.", "No adverts.", "Nothing is posted to TikTok on your behalf.",
+                  "This website has no trackers, cookies or scripts."]) + "</div></div>"
+            '<div class="card" style="margin-top:16px">' + svg("layers") + "<h3>What the app connects to</h3>"
             + ul(["TikTok, to check the accounts you added, play and record lives, and read live chat. This is the same public information a viewer sees.",
                   "A signing service (Euler Stream) used by the open-source TikTokLive library to open the live chat connection. It receives the username of the live being connected to.",
                   "GitHub, to see whether a newer version exists and to download it, and the Python package index when you update the download tools.",
                   "ntfy.sh, only if you switch on phone notifications. Alerts then pass through that free service to your phone. It is off unless you turn it on.",
                   "Your own PC only, for the OBS overlays, if you switch them on."])
-            + "<h2>What it does not do</h2>"
-            + ul(["No telemetry, analytics or crash reports are sent to anyone.", "No adverts.", "Nothing is posted to TikTok on your behalf.",
-                  "This website has no trackers, cookies or scripts."])
-            + f'<p>The app is open source, so every claim here can be checked in <a href="{REPO}">the code</a>.</p>'
-            f"<h2>Use it fairly</h2><p>{NAME} is meant for your own lives and for people who work on them with you. Recordings of other people belong to them: "
-            "respect creators' rights and privacy, and your local law.</p>")
+            + f'<p>The app is open source, so every claim here can be checked in <a href="{REPO}">the code</a>.</p></div>'
+            f'<div class="note"><b>Use it fairly.</b> {NAME} is meant for your own lives and for people who work on them with you. Recordings of other people belong to them: '
+            "respect creators' rights and privacy, and your local law.</div>")
+    return inner("Privacy", "Yours, on your PC", f"{NAME} runs on your PC and keeps what it saves there. There is no {NAME} account, no server of ours, and nothing that reports back to us.", body) + final()
 
 
+# -- the help page, from docs/faq.md ----------------------------------------------------------
 # Where the help's links to other documents go on the site (the documents themselves live in the repo).
 DOC_LINKS = {"getting-started.md": "download.html", "troubleshooting.md": "help.html#16-when-something-is-wrong", "updating.md": "help.html#15-updates",
              "user-guide.md": "index.html", "settings.md": REPO + "/blob/main/docs/settings.md", "../CHANGELOG.md": REPO + "/blob/main/CHANGELOG.md",
@@ -361,8 +563,8 @@ def markdown(text: str) -> str:
 
 def help_page() -> str:
     body = markdown((ROOT / "docs" / "faq.md").read_text(encoding="utf-8"))
-    body = body.replace("<h1>", '<h1 class="doc">', 1)
-    return '<div class="doc">' + body + "</div>" + "<h2>Get it</h2>" + cta()
+    body = body.replace("<h1>FAQ: how do I…?</h1>", '<span class="eyebrow">Help</span><h1 style="margin-top:14px">How do I…?</h1>', 1)
+    return f'<section class="page"><div class="wrap"><div class="doc">{body}</div></div></section>' + final()
 
 
 SIZES: dict[str, tuple[int, int]] = {}
@@ -370,11 +572,11 @@ SIZES: dict[str, tuple[int, int]] = {}
 
 def images() -> None:
     (OUT / "img").mkdir(parents=True, exist_ok=True)
-    need = {"dark_dashboard.png"} | {f[5] for f in FEATURES}
+    need = set(EXTRA_IMAGES) | {f[5] for f in FEATURES}
     for n in sorted(need):
         im = Image.open(IMG / n).convert("RGB")
-        if im.width > 1400:
-            im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
+        if im.width > 1500:
+            im = im.resize((1500, round(im.height * 1500 / im.width)), Image.LANCZOS)
         out = n.replace(".png", ".webp")
         im.save(OUT / "img" / out, "WEBP", quality=84, method=6)
         SIZES[out] = im.size

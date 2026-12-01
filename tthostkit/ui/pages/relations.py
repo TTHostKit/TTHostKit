@@ -34,6 +34,10 @@ class RelationsModel(QAbstractTableModel):
             return None
         if role == Qt.DisplayRole:
             return self.rows[index.row()][1][index.column()]
+        if role == Qt.DecorationRole and index.column() == 0:  # their picture, or their initial on their own colour
+            from ..widgets import person_icon
+            uid, cells = self.rows[index.row()]
+            return person_icon({"id": uid, "handle": cells[1].lstrip("@"), "nickname": cells[0]})
         if role == Qt.TextAlignmentRole and index.column() == 2:
             return int(Qt.AlignRight | Qt.AlignVCenter)
         return None
