@@ -89,7 +89,7 @@ class WholeLive(QScrollArea):
                        (f"{r['biggest_gift']['gift']} · {int(r['biggest_gift']['diamonds']):,}" if r.get("biggest_gift") else "–"),
                        ins.clock(r["first"])] for r in gs],
                  people=gs, page=page, person_col=1, max_rows=14)
-            tb.cellDoubleClicked.connect(lambda r, _c: jump(gs[r]["first"]) if r < len(gs) else None)
+            tb.on_double(lambda r, _c: jump(gs[r]["first"]) if r < len(gs) else None)
         else:
             c.add(CardHeader("Top gifters, whole live", "crown"))
             c.add(EmptyState("gift", "No gifts in this live", "Gifts sent while the app was connected are listed here.",
@@ -111,6 +111,9 @@ class WholeLive(QScrollArea):
                 bits.append(f"during battles: {_pct(tm['battle_share'])}")
             c.add(label(" · ".join(bits) + ".", "small", wrap=True))
             c.add(sz)
+            from ..hostkit import SIZE_BUCKETS
+            from . import drill as dr
+            dr.rows_are_gift_sizes(sz, SIZE_BUCKETS)
             fill(sz, [[x["label"], x["gifts"], f"{int(x['diamonds']):,}", _pct(x["share"])] for x in s["size_buckets"]])
             v.addWidget(c)
 
@@ -123,7 +126,7 @@ class WholeLive(QScrollArea):
             fill(bt, [[ins.clock(x["pos"]), flatten(x.get("nickname") or "@" + (x.get("handle") or "")),
                        f"{x.get('gift')} ×{x.get('count', 1)}", f"{int(x['diamonds']):,}"] for x in big],
                  people=big, page=page, person_col=1, max_rows=10)
-            bt.cellDoubleClicked.connect(lambda r, _c: jump(big[r]["pos"]) if r < len(big) else None)
+            bt.on_double(lambda r, _c: jump(big[r]["pos"]) if r < len(big) else None)
             v.addWidget(c)
 
             c = Card()
@@ -131,6 +134,7 @@ class WholeLive(QScrollArea):
             gt.setProperty("exportName", "whole_live_gift_types")
             c.add(CardHeader("Gift types", "gift", f"{len(s['by_gift'])} different gifts", [export_button(self.win, gt)]))
             c.add(gt)
+            dr.rows_are_gift_types(gt, [x["gift"] for x in s["by_gift"]])
             fill(gt, [[x["gift"], x["count"], f"{int(x['diamonds']):,}", _pct(x["share"]), x["senders"]] for x in s["by_gift"]],
                  max_rows=10)
             v.addWidget(c)
@@ -161,9 +165,11 @@ class WholeLive(QScrollArea):
                 tp = (mine[0].get("top") or []) if mine else []
                 return f"{tp[0].get('nickname') or 'viewer'} · {tp[0]['score']:,}" if tp else "–"
 
+            from . import drill as dr2
+            dr2.rows_are_battles(tb2, bts)
             fill(tb2, [[ins.clock(x["start"] - b["start"]), flatten(x["opponent"] or "another host"),
                         f"{x['mine']:,} to {x['theirs']:,}", x["result"] or "–", top(x)] for x in bts], max_rows=8)
-            tb2.cellDoubleClicked.connect(lambda r, _c: jump(bts[r]["start"] - b["start"] + 5) if r < len(bts) else None)
+            tb2.on_double(lambda r, _c: jump(bts[r]["start"] - b["start"] + 5) if r < len(bts) else None)
             v.addWidget(c)
 
         games = s["games"]
@@ -185,7 +191,7 @@ class WholeLive(QScrollArea):
                         f"{rows[0].get('score', 0):,}" if rows else "", " | ".join(f"{nm(r)} {r.get('score', 0):,}" for r in rows)]
 
             fill(gm, [standing(x) for x in games], max_rows=8)
-            gm.cellDoubleClicked.connect(lambda r, _c: jump(games[r]["start"] - b["start"] + 5) if r < len(games) else None)
+            gm.on_double(lambda r, _c: jump(games[r]["start"] - b["start"] + 5) if r < len(games) else None)
             v.addWidget(c)
 
         tc = s["chatters"]
@@ -207,8 +213,10 @@ class WholeLive(QScrollArea):
             ht.setProperty("exportName", "whole_live_highlights")
             c.add(CardHeader("Highlights", "sparkles", "Double-click one to play it", [export_button(self.win, ht)]))
             c.add(ht)
+            from . import drill as dr3
+            dr3.rows_are_moments(ht, hl)
             fill(ht, [[ins.clock(h["ts"] - a["start"]), h["label"], h["detail"]] for h in hl], max_rows=10)
-            ht.cellDoubleClicked.connect(lambda r, _c: jump(hl[r]["ts"] - b["start"]) if r < len(hl) else None)
+            ht.on_double(lambda r, _c: jump(hl[r]["ts"] - b["start"]) if r < len(hl) else None)
             v.addWidget(c)
         v.addStretch(1)
         self.setWidget(inner)

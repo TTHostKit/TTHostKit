@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QMess
 
 from .. import cleanup
 from ..logic import human_ago, who
-from .widgets import Card, CardHeader, FlowLayout, Toggle, button, label
+from .widgets import add_account, Card, CardHeader, FlowLayout, Toggle, button, label
 
 
 class DataDialog(QDialog):
@@ -40,9 +40,9 @@ class DataDialog(QDialog):
         top.addWidget(label("Apply to", "h3"))
         self.acc = QComboBox()
         self.acc.setMinimumWidth(220)
-        self.acc.addItem("All accounts", None)
+        add_account(self.acc, None)
         for a in self.db.accounts():
-            self.acc.addItem(who(a.get("nickname"), a["handle"]), a["id"])
+            add_account(self.acc, a, who(a.get("nickname"), a["handle"]))
         self.acc.setToolTip("Clean up everything, or only one account's data")
         self.acc.currentIndexChanged.connect(lambda _i: self._soon(0))
         top.addWidget(self.acc)

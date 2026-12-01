@@ -61,6 +61,10 @@ def build_menu(win, parent, user: dict | None, history: Callable[[dict], None] |
                         lambda: webbrowser.open(profile_url(handle)))
         c = m.addAction(icons.icon("copy", t.text2, 16), "Copy @username",
                         lambda: (QGuiApplication.clipboard().setText("@" + handle), win.toast("Username copied")))
+        from . import drill as _drill
+        what = _drill.person_label(parent)
+        if what:  # this screen knows which lives it is showing: the detail behind this person's numbers
+            m.addAction(icons.icon("list", t.text2, 16), what, lambda: _drill.open_person(win, parent, u))
         if gifter is not None:
             m.addAction(icons.icon("gift", t.text2, 16), "Gifter profile", lambda: gifter(u))
         if history is not None:

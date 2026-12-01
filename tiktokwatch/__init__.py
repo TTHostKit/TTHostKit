@@ -1,6 +1,6 @@
 """TikTok Watch - a Windows tray app that watches public TikTok accounts."""
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 APP_NAME = "TikTok Watch"
 APP_ID = "TikTokWatch"
 AUMID = "Local.TikTokWatch.App"

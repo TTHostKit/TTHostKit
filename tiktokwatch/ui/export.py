@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QPoint, Qt, QTimer
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QHeaderView, QLabel, QListWidget, QMenu, QTableView, QTableWidget,
                                QWidget)
 
@@ -118,6 +118,19 @@ def attach(menu: QMenu, win, view: QAbstractItemView) -> None:
         return
     menu.setProperty("exportAdded", True)
     t = theme.current()
+    if callable(getattr(view, "drill", None)):  # this table's rows have detail behind them
+        from PySide6.QtGui import QCursor
+        ix = view.indexAt(view.viewport().mapFromGlobal(QCursor.pos()))
+        row = ix.row() if ix.isValid() else -1
+        if row >= 0:
+            src = view.src(row) if hasattr(view, "src") else row
+            from . import drill as _drill
+            first = menu.actions()[0] if menu.actions() else None
+            act = QAction(icons.icon("list", t.text2, 16), getattr(view, "drill_label", "") or "Details of this row", menu)
+            act.triggered.connect(lambda: _drill.open_row(win, view, src))
+            menu.insertAction(first, act)
+            if first is not None:
+                menu.insertSeparator(first)
     if menu.actions():
         menu.addSeparator()
     menu.addAction(icons.icon("download", t.text2, 16), "Export this list (CSV)", lambda: export_view(win, view))
@@ -160,26 +173,38 @@ class ExportHook(QObject):
             return False
         kind = ev.type()
         if kind == QEvent.Show and isinstance(obj, QMenu):
-            view = _view_of(obj.parentWidget())
+            parent = obj.parentWidget()
+            view = _view_of(parent)
             if view is not None:
                 attach(obj, self.win, view)
+            from .capture import add_panel_actions, panel_of
+            panel = panel_of(parent)
+            if panel is not None and (view is not None or parent is panel):
+                add_panel_actions(obj, self.win, panel)
         elif kind == QEvent.ContextMenu and isinstance(obj, QWidget):
+            from .capture import panel_of
             view = _view_of(obj)
-            if view is not None and time.time() - self._last > 0.3:
+            panel = panel_of(obj)
+            if (view is not None or panel is not None) and time.time() - self._last > 0.3:
                 self._last = time.time()
                 gpos = QPoint(ev.globalPos())
-                # after the list has had its turn: if it opened no menu of its own, open ours
-                QTimer.singleShot(0, lambda: self._fallback(view, gpos))
+                # after the list or board has had its turn: if it opened no menu of its own, open ours
+                QTimer.singleShot(0, lambda: self._fallback(view, panel, gpos))
         return False
 
-    def _fallback(self, view: QAbstractItemView, gpos: QPoint) -> None:
+    def _fallback(self, view: QAbstractItemView | None, panel: QWidget | None, gpos: QPoint) -> None:
         if QApplication.activePopupWidget() is not None:
             return
+        host = view if view is not None else panel
         try:
-            if not view.isVisible():
+            if host is None or not host.isVisible():
                 return
-        except RuntimeError:  # the list went away meanwhile
+        except RuntimeError:  # it went away meanwhile
             return
-        m = QMenu(view)
-        attach(m, self.win, view)
+        m = QMenu(host)  # the Show hook adds the list's and the board's entries
+        if view is None and panel is not None:
+            from .capture import add_panel_actions
+            add_panel_actions(m, self.win, panel)
+        else:
+            attach(m, self.win, view)
         m.exec(gpos)

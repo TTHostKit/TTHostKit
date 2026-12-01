@@ -73,6 +73,10 @@ class BroadcastView(QWidget):
         self.show_tab("replay")
         self.replay.seek(max(0.0, pos - 5))
 
+    def drill_scope(self) -> dict:
+        from ..drill import one_live
+        return one_live(self.b, self.events, lambda ts: self.jump(ts - self.b["start"]))
+
     def shutdown(self) -> None:
         if "replay" in self.built:
             self.replay.shutdown()
@@ -127,9 +131,11 @@ class BroadcastView(QWidget):
                 tp = (mine[0].get("top") or []) if mine else []
                 return f"{tp[0].get('nickname') or 'viewer'} · {tp[0]['score']:,}" if tp else "–"
 
+            from .. import drill as dr
+            dr.rows_are_battles(bt, bts)
             fill(bt, [[ins.clock(x["start"] - a["start"]), x["opponent"] or "another host", f"{x['mine']:,} to {x['theirs']:,}",
                        x["result"] or "–", top(x)] for x in bts], max_rows=8)
-            bt.cellDoubleClicked.connect(lambda r, _c: self.jump(bts[r]["start"] - b["start"] + 5))
+            bt.on_double(lambda r, _c: self.jump(bts[r]["start"] - b["start"] + 5))
             bc.add(bt)
             v.addWidget(bc)
         from ...battle import final_scores
@@ -149,7 +155,7 @@ class BroadcastView(QWidget):
                         f"{rows[0].get('score', 0):,}" if rows else "", ",  ".join(f"{nm(r)} {r.get('score', 0):,}" for r in rows)]
 
             fill(gt, [standing(x) for x in games], max_rows=8)
-            gt.cellDoubleClicked.connect(lambda r, _c: self.jump(games[r]["start"] - b["start"] + 5))
+            gt.on_double(lambda r, _c: self.jump(games[r]["start"] - b["start"] + 5))
             gc.add(gt)
             v.addWidget(gc)
         hl = a.get("highlights") or []
@@ -157,8 +163,10 @@ class BroadcastView(QWidget):
             hc = Card()
             hc.add(CardHeader("Highlights", "sparkles", "Double-click one to watch it in Replay"))
             t = make_table(["Time", "Moment", "Detail"], stretch=2)
+            from .. import drill as dr2
+            dr2.rows_are_moments(t, hl)
             fill(t, [[ins.clock(h["ts"] - a["start"]), h["label"], h["detail"]] for h in hl], max_rows=10)
-            t.cellDoubleClicked.connect(lambda r, _c: self.jump(hl[r]["ts"] - b["start"]))
+            t.on_double(lambda r, _c: self.jump(hl[r]["ts"] - b["start"]))
             hc.add(t)
             v.addWidget(hc)
         v.addStretch(1)
@@ -206,12 +214,14 @@ class BroadcastView(QWidget):
             fill(t2, [[ins.clock(r["ts"] - b["start"]), r.get("nickname") or "@" + (r.get("handle") or ""),
                        f"{r.get('gift')} ×{r.get('count', 1)}", f"{int(r['diamonds']):,}"] for r in big],
                  people=big, page=self.page, person_col=1, max_rows=10)
-            t2.cellDoubleClicked.connect(lambda r, _c: self.jump(big[r]["ts"] - b["start"]))
+            t2.on_double(lambda r, _c: self.jump(big[r]["ts"] - b["start"]))
             c2.add(t2)
             v.addWidget(c2)
         c3 = Card()
         c3.add(CardHeader("Gift types", "list"))
         t3 = make_table(["Gift", "Sent", "Diamonds", "Share", "People"])
+        from .. import drill as dr3
+        dr3.rows_are_gift_types(t3, [r["gift"] for r in (g.get("by_gift") or [])[:40]])
         fill(t3, [[r["gift"], r["count"], f"{int(r['diamonds']):,}", pct(r.get("share")), r.get("senders", 0)]
                   for r in (g.get("by_gift") or [])[:40]], max_rows=10)
         c3.add(t3)
@@ -252,7 +262,7 @@ class BroadcastView(QWidget):
                 t = make_table(["Time", "Viewer"], stretch=1)
                 fill(t, [[replay.clock(it["pos"]), person(it["user"])] for it in rows],
                      people=[it["user"] for it in rows], page=self.page, person_col=1, max_rows=8)
-                t.cellDoubleClicked.connect(lambda r, _c, rows=rows: self.jump(rows[r]["pos"]))
+                t.on_double(lambda r, _c, rows=rows: self.jump(rows[r]["pos"]))
                 c.add(t)
             else:
                 c.add(label(empty, "muted"))

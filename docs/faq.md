@@ -27,6 +27,7 @@ Three things work almost everywhere and are worth learning first:
 15. [Updates](#15-updates)
 16. [When something is wrong](#16-when-something-is-wrong)
 17. [About the app](#17-about-the-app)
+18. [Capturing and sharing](#18-capturing-and-sharing)
 
 ---
 
@@ -409,6 +410,15 @@ Press **Show more** under the list for the next 100.
 
 ---
 
+### How do I sort a list?
+Click a column heading. Click again to reverse, and a third time for the original order. The whole list is sorted, including rows behind "Show more".
+
+### How do I make a column or a panel wider?
+Drag the edge of a column heading; double-click it to fit. Drag the gap between two panels (the list and what it opens) to resize them; the app remembers where you left it.
+
+### How do I see what is behind a number?
+Right-click the row → **Details**. On a person: every gift, comment and follow of theirs in the live or lives on show. On a gift type: who sent it. On a gift size band, a highlight or a battle: everything inside it. Double-click a row in Details to play that moment.
+
 ## 14. Storage, clean-up and privacy
 
 ### Where are my files?
@@ -495,3 +505,44 @@ They cover what the app saw while it was connected. Anything before it joined, o
 
 ### Is this affiliated with TikTok?
 No. It is an independent tool. Use it responsibly, and respect creators' rights and privacy.
+
+## 18. Capturing and sharing
+
+### How do I take a screenshot of the app?
+Press **Ctrl+Shift+S** in any window of the app, or click the camera at the bottom of the sidebar → **Screenshot**. The window in front is saved as a PNG in `Screenshots/<account>` and copied to the clipboard.
+
+### How do I record the app with sound?
+Press **Ctrl+Shift+R**, or camera → **Record**. A small red badge with a timer and a stop button appears over the title bar; it is not in the recording. Press the shortcut again or the stop button to finish. The MP4 is saved beside the screenshots. Sound is whatever the PC is playing; switch it off with camera → **Record sound**.
+
+### How do I record in TikTok's shape?
+Camera → **Recording shape** → 9:16. For a picture that fills the frame, turn on **Presentation mode** first.
+
+### What is presentation mode?
+Camera → **Presentation mode**, or **Ctrl+Shift+P**. The sidebar goes, the text gets bigger and the window becomes 9:16, so a recording is already TikTok-shaped and readable on a phone. **Esc** leaves it.
+
+### How do I capture just one panel?
+Right-click any board (Top gifters, a chart, the scorecard) → **Save as image** or **Record this**. Nothing else on the screen is in the result.
+
+### How do I make a thank-you card for my top gifters?
+Insights → Broadcasts → pick the live → **Export** → **Share card** → **Top gifters card**. The picture is saved, shown in a preview, and copied to the clipboard together with a drafted caption. Gifters appear with their profile pictures.
+
+### What other cards are there?
+**Battle result**, **Live recap** and **Milestone** (a follower milestone, or a new peak-viewer record). **Animated card** makes short videos: a leaderboard race, a diamond count-up and a battle score replay.
+
+### How do I get everything for a post in one go?
+Export → **End-of-live pack**. One folder with the recap card, the top gifters card, the captions and, when the live was recorded, the highlight reel.
+
+### How do I change the size of cards?
+Settings → Capture → **Card size**: 9:16 for TikTok, Reels and Shorts, 1:1 for a feed post, 16:9 for YouTube.
+
+### How do I put my colours and credit on everything?
+Settings → Capture → **Brand kit**: two colours, your editor's credit and the hashtags for captions. Each account can have its own (Accounts → the account → its own settings). Screenshots, panel pictures and recordings of that host get a slim strip with the host's picture, handle and your credit.
+
+### What is the TikTok safe-zone guide?
+It marks where TikTok's own buttons and caption sit on a vertical video. Turn it on from the camera menu or on a card preview. It is a guide only and is never in a saved file. The zones are approximate: TikTok publishes no exact figures.
+
+### How do I save the moment that just happened in a live?
+Press **Ctrl+Shift+L** (camera → **Save the last 30 seconds**). It cuts the last 30 seconds out of the recording that is already running into `Clips/<account>`. The live must be being recorded; the app says so when it is not. The length is in Settings → Capture.
+
+### Where are gifters' pictures from?
+The app saves each gifter's picture as their gift arrives. For lives saved before version 1.9.0 it tries TikTok's link from that time; those links expire after a few days, so older gifters may show an initial instead.

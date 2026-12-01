@@ -87,17 +87,24 @@ class DataPaths:
         self.chatlogs = Path(chatlogs) if chatlogs else self.root / "ChatLogs"
         self.clips = self.root / "Clips"
         self.exports = self.root / "Exports"
+        self.screenshots = self.root / "Screenshots"
         self.cache = self.root / "Cache"
         self.avatars = self.cache / "avatars"
+        self.viewer_pics = self.avatars / "viewers"  # gifters' pictures, for share cards
         self.logs = self.root / "Logs"
         self.log_file = self.logs / "tiktokwatch.log"
+
+    def viewer_pic(self, user_id: str) -> Path:
+        """Where the picture of one viewer is kept (it may not have been fetched)."""
+        name = "".join(ch for ch in str(user_id) if ch.isalnum())[:40] or "unknown"
+        return self.viewer_pics / f"{name}.jpg"
 
     def account_folders(self, handle: str) -> list[Path]:
         """Folders that hold one account's library (those that exist)."""
         name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in handle).strip("._")[:80]
         if not name:
             return []
-        roots = (self.downloads, self.recordings, self.chatlogs, self.clips, self.exports)
+        roots = (self.downloads, self.recordings, self.chatlogs, self.clips, self.exports, self.screenshots)
         return [r / name for r in roots if (r / name).is_dir()]
 
     def ensure(self) -> "DataPaths":

@@ -11,7 +11,7 @@ from ...logic import human_ago, human_count, parse_handles
 from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
 from .. import theme
-from ..widgets import (AutoList, AreaChart, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented, Toggle, button,
+from ..widgets import (Split, AutoList, AreaChart, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented, Toggle, button,
                        flatten, hsep, label)
 from ... import paths
 from .base import Page
@@ -288,10 +288,7 @@ class AccountsPage(Page):
         self.search.textChanged.connect(self.refresh)
         self.selected: int | None = None
 
-        split = QSplitter(Qt.Horizontal)
-        split.setHandleWidth(16)
-        split.setChildrenCollapsible(False)
-        split.setStyleSheet("QSplitter::handle { background: transparent; }")
+        split = Split("accounts", need=700, stacked_first=190)  # the list moves above the account when the window is narrow
         lc = Card(pad=10, spacing=6)
         self.list = AutoList()
         self.list.setSpacing(1)
@@ -308,8 +305,8 @@ class AccountsPage(Page):
         lcv.setContentsMargins(0, 0, 0, 0)
         lcv.addWidget(lc)
         lcv.addStretch(1)
-        lcw.setMinimumWidth(300)
-        lcw.setMaximumWidth(420)
+        lcw.setMinimumWidth(220)
+        lcw.setMaximumWidth(600)
         split.addWidget(lcw)
 
         self.detail_scroll = QScrollArea()
@@ -550,6 +547,11 @@ class AccountsPage(Page):
             self._data_sig = None
             self.refresh()
 
+    def drill_scope(self) -> dict | None:
+        """The saved lives of the account on show (so a follower's Details are what they did in its lives)."""
+        from ..drill import lives_of
+        return lives_of(self.win, self.selected) if self.selected else None
+
     def _list_menu(self, pos) -> None:
         it = self.list.itemAt(pos)
         if it is not None:
@@ -695,7 +697,7 @@ class AccountsPage(Page):
         meta = [when, p.get("kind") or "video"]
         if p.get("views"):
             meta.append(f"{human_count(p['views'])} views")
-        v.addWidget(label(" · ".join(meta), "small"))
+        v.addWidget(ElideLabel(" · ".join(meta), "small", Qt.ElideRight))
         h.addLayout(v, 1)
         if p.get("downloaded"):
             h.addWidget(Pill("Saved", "success"))

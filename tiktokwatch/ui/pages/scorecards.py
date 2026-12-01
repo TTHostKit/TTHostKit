@@ -51,13 +51,13 @@ class ScorecardPanel(Panel):
             tiles.addWidget(c)
         self.v.addLayout(tiles)
         cc = Card()
-        self.metric = QComboBox()  # nine measures: a drop-down fits any window width
+        self.metric_pick = QComboBox()  # nine measures: a drop-down fits any window width
         for k, n in HOST_METRICS:
-            self.metric.addItem(n, k)
-        self.metric.setMinimumWidth(190)
-        self.metric.setToolTip("What to chart, live by live")
-        self.metric.currentIndexChanged.connect(lambda _i: self._draw())
-        cc.add(CardHeader("Live by live", "trending-up", "", [self.metric]))
+            self.metric_pick.addItem(n, k)
+        self.metric_pick.setMinimumWidth(190)
+        self.metric_pick.setToolTip("What to chart, live by live")
+        self.metric_pick.currentIndexChanged.connect(lambda _i: self._draw())
+        cc.add(CardHeader("Live by live", "trending-up", "", [self.metric_pick]))
         self.chart = AreaChart()
         self.chart.setMinimumHeight(180)
         self.chart.floor = 0
@@ -67,7 +67,7 @@ class ScorecardPanel(Panel):
         lc.add(CardHeader("Every live", "list", "Double-click a live to open it with Replay, Stats, Gifts and People"))
         self.table = make_table(["Live", "Length", "Peak", "Avg viewers", "People", "New", "Comments", "Diamonds",
                                  "Per hour", "Followers", "Gift share", "Battles"])
-        self.table.cellDoubleClicked.connect(self._open)
+        self.table.on_double(self._open)
         lc.add(self.table)
         self.v.addWidget(lc)
         host, row = reflow_row(need=700, spacing=10)
@@ -125,7 +125,7 @@ class ScorecardPanel(Panel):
     def _draw(self) -> None:
         if not self.sc:
             return
-        key = self.metric.currentData()
+        key = self.metric_pick.currentData()
         pts = [(x["start"], x[key] * (100 if key == "gift_conversion" else 1)) for x in self.sc["lives"]]
         self.chart.empty_text = "Needs at least two saved lives"
         self.chart.set_points(pts if len(pts) > 1 else [], dict(HOST_METRICS)[key])
@@ -160,7 +160,7 @@ class GifterBoardPanel(Panel):
         bc.add(bar)
         self.table = make_table(["Viewer", "Segment", "Trend", "Diamonds", "Share", "Lives", "Per live", "Latest lives",
                                  "Last gift"])
-        self.table.cellDoubleClicked.connect(self._profile)
+        self.table.on_double(self._profile)
         bc.add(self.table)
         self.v.addWidget(bc)
         host, row = reflow_row(need=760, spacing=10)

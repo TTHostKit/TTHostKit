@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QVBoxLayout, 
 
 from ...logic import human_ago, human_count, human_duration
 from ..rows import EventRow
-from ..widgets import (TileLayout, reflow_row, AreaChart, Avatar, Card, CardHeader, EmptyState, Segmented, StatCard, button, flatten, hsep,
+from ..widgets import (Split, add_account, TileLayout, reflow_row, AreaChart, Avatar, Card, CardHeader, EmptyState, Segmented, StatCard, button, flatten, hsep,
                        label)
 from ..dive import account_menu, event_menu, on_right_click
 from .base import Page
@@ -68,8 +68,10 @@ class DashboardPage(Page):
             grid.addWidget(c)
         self.body.addLayout(grid)
 
-        cols_host, cols = reflow_row(need=820, spacing=10)  # side by side, stacked when narrow
-        left = QVBoxLayout()
+        cols_host = cols = Split("dashboard", need=820)  # side by side, stacked when narrow
+        left_host = QWidget()
+        left = QVBoxLayout(left_host)
+        left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(10)
         self.live_card = Card()
         self.live_card.add(CardHeader("Live now", "radio"))
@@ -91,7 +93,7 @@ class DashboardPage(Page):
         self.chart.setMinimumHeight(180)
         self.chart_card.add(self.chart, 1)
         left.addWidget(self.chart_card, 1)
-        cols.addLayout(left, 3)
+        cols.addWidget(left_host)
 
         self.act_card = Card()
         allb = button("View all", "chevron-right", "ghost", "Open the full Activity timeline")
@@ -101,7 +103,10 @@ class DashboardPage(Page):
         self.act_box.setSpacing(0)
         self.act_card.add(self.act_box)
         self.act_card.lay.addStretch(1)
-        cols.addWidget(self.act_card, 2)
+        cols.addWidget(self.act_card)
+        cols.setStretchFactor(0, 3)
+        cols.setStretchFactor(1, 2)
+        cols.setSizes([600, 400])
         self.body.addWidget(cols_host, 1)
         self._acc_ids: list[int] = []
 
@@ -155,7 +160,7 @@ class DashboardPage(Page):
             self.acc_combo.blockSignals(True)
             self.acc_combo.clear()
             for a in accs:
-                self.acc_combo.addItem(f"@{a['handle']}", a["id"])
+                add_account(self.acc_combo, a)
             if cur in ids:
                 self.acc_combo.setCurrentIndex(ids.index(cur))
             self.acc_combo.blockSignals(False)

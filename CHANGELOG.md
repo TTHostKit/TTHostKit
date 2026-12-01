@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.9.0 - 2026-12-01
+
+- **Capture menu.** A camera in the sidebar: Screenshot (Ctrl+Shift+S), Record with the PC's sound (Ctrl+Shift+R), Save the last 30 seconds of a live being recorded (Ctrl+Shift+L) and Presentation mode (Ctrl+Shift+P). The shortcuts work in every window.
+- **Presentation mode.** No sidebar, bigger text and a 9:16 window, so a recording is already TikTok-shaped. Every page fits that width.
+- **Capture one panel.** Right-click any board for "Save as image" or "Record this".
+- **Share cards.** Top gifters with their profile pictures, battle result, milestone and live recap, from Insights → Export. Each is copied to the clipboard with a drafted caption.
+- **Animated cards.** A leaderboard race, a diamond count-up and a battle score replay as short videos.
+- **End-of-live pack.** One folder with the recap card, the top gifters card, the captions and the highlight reel.
+- **Brand kit and sizes.** Two colours, an editor's credit and hashtags, app-wide or per account; 9:16, 1:1 and 16:9. A TikTok safe-zone guide shows on previews and in presentation mode, never in a saved file.
+- **Details behind every number.** Right-click a row for what is behind it: a person's gifts and comments, who sent a gift, what happened in a highlight, how a battle went.
+- **Sort and size.** Click a heading to sort the whole list; drag a heading's edge to size a column; drag between panels to resize them, and the app remembers.
+- **Small things.** Account pictures in every account drop-down, a clear arrow on every drop-down, screenshots and app recordings in Manage data.
+- **Fix: quitting during a recording of the app** now finishes the file first.
+
+Recording sound needs the PyAudioWPatch package, which the installer and the updater add.
+
 ## 1.8.0 - 2026-12-01
 
 - **Whole live in Replay.** A new last tab covers the live from start to finish and does not move with the video: ten headline numbers, what stands out in plain sentences, the full gifter ranking, how gifting was spread, biggest gifts, gift types, a minute-by-minute chart, battles, games, most active chatters and highlights. Double-click a row to play that moment.

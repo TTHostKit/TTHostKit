@@ -19,6 +19,7 @@ KINDS = [
     ("chatlogs", "Chat, gifts and battles of lives", "Removing these removes those lives from Replay, Search and Insights.", "storage.keep_chatlogs_days", "files"),
     ("clips", "Clips and highlight reels", "Videos you cut from recordings.", "storage.keep_clips_days", "files"),
     ("exports", "Exports and reports", "CSV files, reports and digests you exported.", "storage.keep_exports_days", "files"),
+    ("captures", "Screenshots, app recordings and cards", "Pictures and videos of the app you captured to post.", "storage.keep_captures_days", "files"),
     ("activity", "Activity entries", "The timeline on the Activity page.", "storage.activity_keep_days", "db"),
     ("history", "Follower history", "The points behind the follower charts.", "storage.keep_history_days", "db"),
     ("samples", "Post view samples", "The readings behind post performance.", "storage.keep_samples_days", "db"),
@@ -52,7 +53,7 @@ def _files(root: Path, account: str | None, suffixes: tuple[str, ...] | None = N
 
 def _roots(dp) -> dict[str, Path]:
     return {"recordings": dp.recordings, "downloads": dp.downloads, "chatlogs": dp.chatlogs, "clips": dp.clips,
-            "exports": dp.exports, "cache": dp.cache, "logs": dp.logs}
+            "exports": dp.exports, "captures": dp.screenshots, "cache": dp.cache, "logs": dp.logs}
 
 
 def _size(files: list[Path]) -> int:
@@ -221,7 +222,7 @@ def apply(pl: dict[str, dict], db, trash: Callable[[str], bool]) -> dict:
     for i in range(0, len(gone.get("downloads", [])), 400):
         part = gone["downloads"][i:i + 400]
         db.x(f"UPDATE posts SET downloaded=0, file_path=NULL WHERE file_path IN ({','.join('?' * len(part))})", tuple(part))
-    for kind in ("recordings", "downloads", "chatlogs", "clips", "exports"):
+    for kind in ("recordings", "downloads", "chatlogs", "clips", "exports", "captures"):
         for p in {str(Path(f).parent) for f in gone.get(kind, [])}:
             try:
                 Path(p).rmdir()  # only succeeds when the folder is now empty

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayo
 
 from ..logic import human_count, human_duration
 from . import icons, theme
-from .widgets import Avatar, Card, EmptyState, Pill, button, flatten, label, set_icon
+from .widgets import Split, Avatar, Card, EmptyState, Pill, button, flatten, label, set_icon
 
 
 class VideoSurface(QWidget):
@@ -427,9 +427,7 @@ class LiveViewer(QWidget):
         hdr.add(hh)
         root.addWidget(hdr)
 
-        split = QSplitter(Qt.Horizontal)
-        split.setHandleWidth(14)
-        split.setChildrenCollapsible(False)
+        split = Split("viewer", handle=12)
         # video
         self.video = VideoSurface()
         self.video.setMinimumSize(230, 300)
@@ -586,6 +584,8 @@ class LiveViewer(QWidget):
         if self.split.orientation() != want:
             self.split.setOrientation(want)
             self.split.setSizes([440, 560] if want == Qt.Horizontal else [380, 420])
+            if want == Qt.Horizontal:
+                self.split.restore()  # where the user left the divider
             self.video.setMinimumSize(230, 300 if want == Qt.Horizontal else 200)
 
     def _stats_tab(self):
@@ -785,6 +785,19 @@ class LiveViewer(QWidget):
 
     def _chat_person(self, href: str) -> dict | None:
         return self._chat_people.get(href[2:]) if href.startswith("u:") else None
+
+    def drill_scope(self) -> dict | None:
+        """The live being watched, as saved so far, for Details on any list here."""
+        from .. import hostdata
+        from .drill import one_live
+        acc = self.engine.db.account(handle=self.handle)
+        if not acc:
+            return None
+        b = next((x for x in hostdata.grouped(self.engine.db, acc["id"]) if x["open"]), None)
+        if b is None:
+            return None
+        return {"lives": 1, "jump": None,
+                "load": lambda: one_live(b, hostdata.load_broadcast(b)[1], None)["load"]()}
 
     def _chat_menu(self, pos) -> None:
         u = self._chat_person(self.chat.anchorAt(pos))

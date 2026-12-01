@@ -114,3 +114,35 @@ def test_live_summary_without_gifts():
     s = analytics.live_summary(live(0, [chat(10, 1)]))
     assert s["gifters"] == [] and s["totals"]["diamonds"] == 0
     assert s["takeaways"][0] == "No gifts were seen in this live."
+
+
+def test_drill_down_behind_the_numbers():
+    from tiktokwatch import drill
+    b = live(0, [chat(10, 1), chat(20, 1), chat(25, 2), gift(30, 1, 600), gift(65, 1, 5, n=5), gift(700, 2, 300),
+                 {"t": "gift", "ts": 705, "user": U[3], "gift": "Galaxy", "count": 1, "diamonds": 1000},
+                 {"t": "follow", "ts": 40, "user": U[1]}])
+    b2 = live(1, [gift(30, 1, 50), chat(31, 1)])
+    # one person, one live: "3 gifts" -> which gifts
+    d = drill.person([b], U[1])
+    types, every, comments, other = d.sections
+    assert d.title == "V1  @v1.demo" and "6 gifts worth 605 diamonds" in d.summary and "in this live" in d.summary
+    assert types.rows == [["Rose", 2, 6, "605", "100%"]]
+    assert [r[1:] for r in every.rows] == [["Rose ×1", "600"], ["Rose ×5", "5"]] and every.rows[0][0] == "0:30"
+    assert every.when[0] == b["start"] + 30 and len(comments.rows) == 2 and other.rows == [["0:40", "followed"]]
+    # the same person across two lives: dated, and counted per live
+    d2 = drill.person([b, b2], U[1])
+    assert "across 2 lives" in d2.summary and "seen in 2 of 2 lives" in d2.summary and len(d2.sections[1].rows) == 3
+    # one kind of gift -> who sent it
+    g = drill.gift_type([b], "Rose")
+    assert [r[1] for r in g.sections[0].rows] == ["V1  @v1.demo", "V2  @v2.demo"] and g.sections[0].rows[0][4] == "605"
+    assert len(g.sections[1].rows) == 3 and "by 2 people" in g.summary
+    # a size band -> the gifts in it
+    s = drill.gift_size([b], 100, 1000, "100-999")
+    assert [r[3] for r in s.sections[0].rows] == ["600", "300"] and s.title == "Gifts of 100-999 diamonds"
+    assert len(drill.gift_size([b], 1000, None).sections[0].rows) == 1
+    # a minute -> everything in it
+    m = drill.moment([b], b["start"], 60)
+    assert [r[1] for r in m.sections[0].rows] == ["comment", "comment", "comment", "gift", "follow"]
+    assert "3 comments, 1 gifts worth 600 diamonds, 1 follows" in m.summary and m.sections[2].rows[0][1:] == ["V1  @v1.demo", 2]
+    # someone who did nothing
+    assert drill.person([b], U[8]).empty

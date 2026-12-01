@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QComboBox, QLineEdit, QSpinBox
 from ... import hostdata, search
 from ...logic import who
 from ..people import as_person, person_menu
-from ..widgets import Card, EmptyState, FlowLayout, SearchBox, Segmented, button, flatten, label
+from ..widgets import add_account, Card, EmptyState, FlowLayout, SearchBox, Segmented, button, flatten, label
 from .base import Page
 from .insights import fill, make_table
 
@@ -76,7 +76,7 @@ class SearchPage(Page):
         self.summary = label("", "small", wrap=True)
         card.add(self.summary)
         self.table = make_table(["When", "Host", "Who", "What", "Diamonds"], stretch=3)
-        self.table.cellDoubleClicked.connect(lambda r, _c: self._replay(r))
+        self.table.on_double(lambda r, _c: self._replay(r))
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.setToolTip("Double-click to watch the moment in Replay. Right-click for the person.")
@@ -115,9 +115,9 @@ class SearchPage(Page):
             cur = self.acc.currentData()
             self.acc.blockSignals(True)
             self.acc.clear()
-            self.acc.addItem("All accounts", None)
+            add_account(self.acc, None)
             for a in accs:
-                self.acc.addItem(who(a.get("nickname"), a["handle"]), a["id"])
+                add_account(self.acc, a, who(a.get("nickname"), a["handle"]))
             i = self.acc.findData(cur)
             self.acc.setCurrentIndex(max(0, i))
             self.acc.blockSignals(False)
@@ -216,8 +216,13 @@ class SearchPage(Page):
         if pane is not None and pane.view is not None:
             pane.view.jump(r["pos"])
 
+    def drill_scope(self) -> dict | None:
+        """The account picked in the filter, or every watched account."""
+        from ..drill import lives_of
+        return lives_of(self.win, self.acc.currentData())
+
     def _menu(self, pos) -> None:
-        row = self.table.rowAt(pos.y())
+        row = self.table.src(self.table.rowAt(pos.y()))
         if not (0 <= row < len(self.rows)):
             return
         r = self.rows[row]

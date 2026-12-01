@@ -96,3 +96,45 @@ def test_hook_adds_export_to_a_lists_menu_but_not_to_navigation(tmp_path):
             assert texts.count("Export this list (CSV)") <= 1
     finally:
         a.removeEventFilter(hook)
+
+
+def test_sorting_covers_the_whole_list_and_keeps_row_actions_right():
+    app()
+    from tiktokwatch.ui.pages.insights import fill, make_table, sort_key
+    assert sort_key("1,234") < sort_key("4.2K") and sort_key("12%") < sort_key("50%")
+    assert sort_key("59:59") < sort_key("1:00:00") and sort_key("$3.50") < sort_key("$20.00")
+    assert sort_key("") == sort_key("–") and sort_key("5")[0] < sort_key("abc")[0] < sort_key("")[0]
+    host = QWidget()
+    lay = QVBoxLayout(host)
+    t = make_table(["Viewer", "Diamonds"])
+    lay.addWidget(t)
+    data = [[f"V{i:03d}", f"{(i * 37) % 251:,}"] for i in range(250)]
+    people = [{"id": str(i), "handle": f"v{i}.demo", "nickname": f"V{i}"} for i in range(250)]
+    fill(t, data, people=people)
+    got = []
+    t.on_double(lambda r, _c: got.append(r))
+    t._header_clicked(1)  # numbers: biggest first, across all 250 rows, not only the 100 on show
+    best = max(range(250), key=lambda i: (i * 37) % 251)
+    assert t.item(0, 1).text() == "250" and t.src(0) == best and t.rowCount() == 100
+    t.cellDoubleClicked.emit(0, 0)
+    assert got == [best]  # the action gets the row in the data, not the row on screen
+    t._header_clicked(1)
+    assert t.item(0, 1).text() == "0"
+    t._header_clicked(1)  # third click: back to the order it was given in
+    assert t.item(0, 0).text() == "V000" and t.src(5) == 5
+    heads, rows = export.table_of(t)
+    assert len(rows) == 250
+
+
+def test_a_dragged_column_width_is_kept():
+    app()
+    from tiktokwatch.ui.pages.insights import fill, make_table
+    t = make_table(["Viewer", "Diamonds", "Share"])
+    t.resize(600, 300)
+    fill(t, [["A", "10", "5%"], ["B", "20", "9%"]])
+    hh = t.horizontalHeader()
+    hh.resizeSection(1, 173)  # as if the user dragged the edge
+    fill(t, [["A", "10", "5%"], ["B", "20", "9%"], ["C", "30", "1%"]])
+    assert hh.sectionSize(1) == 173
+    t.reset_columns()
+    assert hh.sectionSize(1) != 173

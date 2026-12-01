@@ -16,7 +16,7 @@ from ...logic import human_ago, human_count, human_duration, who
 from ...recorder import safe_name
 from .. import theme
 from ..viewer import LiveViewer
-from ..widgets import (Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented,
+from ..widgets import (Split, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented,
                        button, flatten, label)
 from .base import Page
 from .insights import fill, make_table
@@ -116,7 +116,7 @@ class AccountPane(QWidget):
         c.add(self.past_head)
         self.table = make_table(["When", "Length", "Peak viewers", "Comments", "Diamonds", "Recording"])
         self.table.setCursor(Qt.PointingHandCursor)
-        self.table.cellClicked.connect(lambda r, _c: self.open_broadcast(r))
+        self.table.on_click(lambda r, _c: self.open_broadcast(r))
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._past_menu)
         self.table.setToolTip("Click to replay. Right-click for numbers, gifts, people, exports and the recording.")
@@ -132,7 +132,7 @@ class AccountPane(QWidget):
         return scrolling(w)
 
     def _past_menu(self, pos) -> None:
-        r = self.table.rowAt(pos.y())
+        r = self.table.src(self.table.rowAt(pos.y()))
         if 0 <= r < len(self.blist):
             from ..dive import broadcast_menu
             broadcast_menu(self.win, self.table, self.blist[r], self.table.viewport().mapToGlobal(pos))
@@ -216,8 +216,7 @@ class LivePage(Page):
         super().__init__(win, "Live", "Watch who is on now, and replay past lives with chat, gifts and numbers",
                          [self.search], scroll=False)
         self.search.textChanged.connect(lambda _t: self.refresh(force=True))
-        h = QHBoxLayout()
-        h.setSpacing(10)
+        h = Split("live", need=640, stacked_first=170)  # the list moves above the live when the window is narrow
         lc = Card(pad=10, spacing=6)
         self.people = QListWidget()
         self.people.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
@@ -231,7 +230,8 @@ class LivePage(Page):
         self.none = EmptyState("users", "No accounts yet", "Add an account on the Accounts page to see it here.",
                                compact=True)
         lc.add(self.none)
-        lc.setFixedWidth(320)
+        lc.setMinimumWidth(200)
+        lc.setMaximumWidth(560)
         h.addWidget(lc)
         self.stack = QStackedWidget()
         card = Card()
@@ -245,8 +245,10 @@ class LivePage(Page):
         pv.addWidget(card)
         pv.addStretch(1)
         self.stack.addWidget(self.placeholder)
-        h.addWidget(self.stack, 1)
-        self.body.addLayout(h, 1)
+        h.addWidget(self.stack)
+        h.setStretchFactor(1, 1)
+        h.setSizes([300, 1000])
+        self.body.addWidget(h, 1)
         self.pane: AccountPane | None = None
         self.selected: int | None = None
         self._filling = False

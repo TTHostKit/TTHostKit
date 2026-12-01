@@ -8,7 +8,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
@@ -333,7 +333,10 @@ class MainWindow(QMainWindow):
         self.dnd_btn.clicked.connect(self.toggle_dnd)
         self.theme_btn = button("", "sun", "ghost", "Switch light / dark theme")
         self.theme_btn.clicked.connect(self.flip_theme)
+        self.capture_btn = button("", "camera", "ghost", "Capture: screenshot the app (the shortcut works in every window)")
+        self.capture_btn.clicked.connect(self._capture_menu)
         brow.addWidget(self.pause_btn, 1)
+        brow.addWidget(self.capture_btn)
         brow.addWidget(self.dnd_btn)
         brow.addWidget(self.theme_btn)
         sc.addLayout(brow)
@@ -358,6 +361,8 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("F5"), self, activated=lambda: (self.engine.check_now(), self.toast("Checking all accounts…")))
         QShortcut(QKeySequence("Ctrl+W"), self, activated=self.hide)
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
+        from .capture import Hotkeys
+        self._capture_keys = Hotkeys(self)
 
     # -- sidebar: pinned open, or auto-hide to an icon rail ---------------------
     def toggle_sidebar_pin(self):
@@ -537,7 +542,19 @@ class MainWindow(QMainWindow):
         cur = theme.current().name
         self.settings.set("general.theme", "light" if cur == "dark" else "dark")
 
+    def drill_scope(self) -> dict | None:
+        """The fallback for any list in this window whose page does not narrow it: every saved live."""
+        from .drill import lives_of
+        return lives_of(self, None)
+
+    def _capture_menu(self) -> None:
+        from . import capture as cap
+        m = cap.build_menu(self, self.capture_btn)
+        m.exec(self.capture_btn.mapToGlobal(self.capture_btn.rect().topLeft()) - QPoint(0, m.sizeHint().height() + 4))
+
     def _settings_changed(self, keys: set[str]):
+        if any(k.startswith("capture.") and k.endswith("hotkey") for k in keys):
+            self._capture_keys.apply()
         if "general.sidebar" in keys:
             self.sidebar_mode = self.settings.get("general.sidebar")
             self._apply_sidebar_mode()
@@ -576,6 +593,7 @@ class MainWindow(QMainWindow):
             b.retint()
         from .widgets import set_icon
         for b, n in ((self.pause_btn, "play" if self.engine.paused else "pause"), (self.dnd_btn, "bell-off"),
+                     (self.capture_btn, "camera"),
                      (self.theme_btn, "sun" if theme.current().dark else "moon")):
             set_icon(b, n)
         self._toast.deleteLater()
@@ -660,6 +678,8 @@ class MainWindow(QMainWindow):
         from .. import updater
         updater.spawn_restart()
         self._quitting = True
+        from .capture import finish_before_exit
+        finish_before_exit(self)  # a recording of the app in progress is saved first
         self.tray.icon.hide()
         self.hide()
         for p in self.pages.values():
@@ -676,6 +696,8 @@ class MainWindow(QMainWindow):
             if r != QMessageBox.Yes:
                 return
         self._quitting = True
+        from .capture import finish_before_exit
+        finish_before_exit(self)  # a recording of the app in progress is saved first
         self.tray.icon.hide()
         self.hide()
         for p in self.pages.values():

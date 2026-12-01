@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayo
 
 from ...settings_schema import EVENT_KINDS, SCHEMA, Field
 from .. import icons, theme
-from ..widgets import ElideLabel, FlowLayout, frozen, Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, label
+from ..widgets import Split, ElideLabel, FlowLayout, frozen, Card, CardHeader, Pill, SearchBox, Toggle, button, hsep, label
 from .base import Page
 
 
@@ -173,11 +173,11 @@ class SettingsPage(Page):
         self._save_timer.setSingleShot(True)
         self._save_timer.timeout.connect(self._save)
 
-        h = QHBoxLayout()
-        h.setSpacing(12)
+        h = Split("settings", need=640, stacked_first=180)
         self.nav = QListWidget()
         self.nav.setProperty("noExport", True)
-        self.nav.setFixedWidth(210)
+        self.nav.setMinimumWidth(150)
+        self.nav.setMaximumWidth(380)
         self.nav.setIconSize(QSize(18, 18))
         t = theme.current()
         for s in SCHEMA:
@@ -189,10 +189,12 @@ class SettingsPage(Page):
         for i, s in enumerate(SCHEMA):
             self.stack.addWidget(QWidget())  # built the first time it is opened
         self._built: set[int] = set()
-        h.addWidget(self.stack, 1)
+        h.addWidget(self.stack)
+        h.setStretchFactor(1, 1)
+        h.setSizes([200, 1000])
         self.nav.currentRowChanged.connect(self._show_section)
         self.nav.setCurrentRow(0)
-        self.body.addLayout(h, 1)
+        self.body.addWidget(h, 1)
         self.search.textChanged.connect(self._filter)
 
     # -- building --------------------------------------------------------------

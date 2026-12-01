@@ -131,12 +131,16 @@ class RelationsPanel(QWidget):
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         hh = self.table.horizontalHeader()
         hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        hh.setSectionResizeMode(0, QHeaderView.Stretch)  # the two name columns share the room that is left
         hh.setSectionResizeMode(1, QHeaderView.Stretch)
-        hh.setSectionResizeMode(2, QHeaderView.Fixed)  # fixed widths: sizing to contents would read every row
-        hh.setSectionResizeMode(3, QHeaderView.Fixed)
+        hh.setSectionResizeMode(2, QHeaderView.Interactive)  # not sized to contents: that would read every row
+        hh.setSectionResizeMode(3, QHeaderView.Interactive)
         hh.resizeSection(2, 110)
         hh.resizeSection(3, 130)
+        hh.setSectionsClickable(True)
+        hh.setToolTip("Click a heading to sort the whole list. Drag the edge of a heading to size the column.")
+        hh.sectionClicked.connect(self._sort_by)
+        self._sort: tuple[int, bool] | None = None  # (column, ascending); None = newest first
         self.table.doubleClicked.connect(lambda ix: self._open(ix.row(), ix.column()))
         from ..people import enable_people
         enable_people(self.table, self.win, getter=self.model.person_at)
@@ -213,6 +217,21 @@ class RelationsPanel(QWidget):
         if self.table.height() != h:
             self.table.setFixedHeight(h)
 
+    def _sort_by(self, col: int) -> None:
+        """Sort the whole list (not only the rows on show): first click, second reverses, third clears."""
+        first_asc = col < 2  # names A to Z; followers and dates biggest or newest first
+        if self._sort is None or self._sort[0] != col:
+            self._sort = (col, first_asc)
+        elif self._sort[1] == first_asc:
+            self._sort = (col, not first_asc)
+        else:
+            self._sort = None
+        hh = self.table.horizontalHeader()
+        hh.setSortIndicatorShown(self._sort is not None)
+        if self._sort:
+            hh.setSortIndicator(self._sort[0], Qt.AscendingOrder if self._sort[1] else Qt.DescendingOrder)
+        self.refresh(force=True)
+
     def refresh(self, force: bool = False):
         if not self.account_id:
             return
@@ -238,7 +257,7 @@ class RelationsPanel(QWidget):
             self.summary.setText(text)
             self.summary.setToolTip(f"{text} · keeps at most {cap:,} per list (Settings → Followers & following)")
         # the rows only change when people were added or removed, not every time the list is re-read
-        sig = (self.account_id, self.kind, gone, q, c["total"], c["current"])
+        sig = (self.account_id, self.kind, gone, q, c["total"], c["current"], self._sort)
         if sig == self._sig and not force:
             return
         self._sig = sig
@@ -247,7 +266,8 @@ class RelationsPanel(QWidget):
         if sig[:4] != self._paged_for:  # a different list, view or search starts again at 100
             self._paged_for, self._limit = sig[:4], SHOWN
         have = c["gone"] if gone else c["current"]
-        for r in self.db.relations(self.account_id, self.kind, q, self._limit, gone):
+        sort = ("nickname", "handle", "followers", "when")[self._sort[0]] if self._sort else ""
+        for r in self.db.relations(self.account_id, self.kind, q, self._limit, gone, sort, bool(self._sort and self._sort[1])):
             when = r["gone_ts"] if gone else r["first_seen"]
             rows.append((str(r["user_id"]), (flatten(r["nickname"] or ""), "@" + r["handle"] if r["handle"] else "",
                                              human_count(r["followers"]) if r["followers"] is not None else "",

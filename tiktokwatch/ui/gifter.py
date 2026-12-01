@@ -23,6 +23,11 @@ TREND = {"rising": "Rising", "fading": "Fading", "steady": "Steady", "new": "New
 
 
 class GifterWindow(QWidget):
+    def drill_scope(self) -> dict:
+        """Every saved live of this host, for Details on any list here."""
+        from .drill import jump_any
+        return {"lives": len(self.bl), "load": lambda: self.bl, "jump": jump_any(self.win, self.acc["id"])}
+
     def __init__(self, win, acc: dict, user: dict, key: str | None = None):
         super().__init__(None, Qt.Window)
         self.win, self.acc = win, acc
@@ -116,14 +121,14 @@ class GifterWindow(QWidget):
         self.lives_card = Card()
         self.lives_card.add(CardHeader("Live by live", "radio", "Double-click a live to look inside it"))
         self.lives_t = make_table(["Live", "Diamonds", "Gifts", "Comments", "First gift", "Rank", "Share of that live"])
-        self.lives_t.cellDoubleClicked.connect(self._open_live)
+        self.lives_t.on_double(self._open_live)
         self.lives_card.add(self.lives_t)
         v.addWidget(self.lives_card)
 
         self.gifts_card = Card()
         self.gifts_card.add(CardHeader("Every gift in this live", "gift", "Double-click one to watch the moment in Replay"))
         self.gifts_t = make_table(["Time", "Gift", "Diamonds", "During"], stretch=1)
-        self.gifts_t.cellDoubleClicked.connect(self._replay)
+        self.gifts_t.on_double(self._replay)
         self.gifts_card.add(self.gifts_t)
         v.addWidget(self.gifts_card)
 

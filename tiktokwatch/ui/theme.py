@@ -81,6 +81,21 @@ def resolve(mode: str) -> Theme:
     return DARK if system_is_dark() else LIGHT
 
 
+_scale = 1.0  # text size, 1.0 normally; presentation mode makes it bigger
+
+
+def set_scale(scale: float) -> None:
+    global _scale
+    _scale = max(0.8, min(2.5, float(scale)))
+
+
+def _scaled(sheet: str) -> str:
+    if abs(_scale - 1.0) < 0.01:
+        return sheet
+    import re
+    return re.sub(r"font-size: (\d+)px", lambda m: f"font-size: {round(int(m.group(1)) * _scale)}px", sheet)
+
+
 def apply(app, mode: str) -> Theme:
     global _current
     t = resolve(mode)
@@ -88,7 +103,7 @@ def apply(app, mode: str) -> Theme:
     f = QFont("Segoe UI Variable Text")
     if not f.exactMatch():
         f = QFont("Segoe UI")
-    f.setPointSizeF(9.0)
+    f.setPointSizeF(9.0 * _scale)
     f.setHintingPreference(QFont.PreferNoHinting)
     app.setFont(f)
     pal = QPalette()
@@ -106,8 +121,37 @@ def apply(app, mode: str) -> Theme:
     pal.setColor(QPalette.PlaceholderText, QColor(t.muted))
     pal.setColor(QPalette.Link, QColor(t.accent))
     app.setPalette(pal)
-    app.setStyleSheet(qss(t))
+    app.setStyleSheet(_scaled(qss(t)) + _arrows(t))
     return t
+
+
+def _arrows(t: Theme) -> str:
+    """The small down arrow on every drop-down and menu button, so it is plain that they open.
+    (A style sheet can only take the arrow from a file, so it is written beside the settings.)"""
+    try:
+        from .. import paths
+        from . import icons
+        folder = paths.settings_dir() / "ui"
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / f"chevron_{t.name}.svg"
+        text = icons.svg("chevron-down", t.text2, 2.4)
+        if not f.exists() or f.read_text(encoding="utf-8") != text:
+            f.write_text(text, encoding="utf-8")
+        url = str(f).replace("\\", "/")
+        f2 = folder / f"chevron_{t.name}_on.svg"
+        text2 = icons.svg("chevron-down", t.on_accent, 2.4)
+        if not f2.exists() or f2.read_text(encoding="utf-8") != text2:
+            f2.write_text(text2, encoding="utf-8")
+        url2 = str(f2).replace("\\", "/")
+    except OSError:
+        return ""
+    return f"""
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; border: none; width: 22px; }}
+QComboBox::down-arrow {{ image: url("{url}"); width: 12px; height: 12px; }}
+QPushButton::menu-indicator {{ image: url("{url}"); width: 11px; height: 11px; subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}
+QPushButton[kind="primary"]::menu-indicator {{ image: url("{url2}"); }}
+QToolButton::menu-indicator {{ image: url("{url}"); width: 10px; height: 10px; }}
+"""
 
 
 def qss(t: Theme) -> str:

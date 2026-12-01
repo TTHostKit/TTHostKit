@@ -86,6 +86,9 @@ class Engine(QObject):
         self.dp = dp
         self.notifier = Notifier(settings, paths.APP_PNG, self._on_toast_action)
         self.loop = asyncio.new_event_loop()
+        self._pic_seen: set[str] = set()   # viewers whose picture has been asked for
+        self._pic_lock = threading.Lock()
+        self._pic_gate: asyncio.Semaphore | None = None
         self.thread = threading.Thread(target=self._run_loop, name="engine-loop", daemon=True)
         self.paused = False
         self.offline = False
@@ -489,6 +492,45 @@ class Engine(QObject):
         if not acc.get("user_id"):
             self.accounts_changed.emit()
 
+    def want_viewer_pic(self, user: dict | None) -> None:
+        """Save a gifter's picture while TikTok's link to it still works (the links expire in days).
+        Each person once, a few at a time; safe to call from any thread and for every gift."""
+        u = user if isinstance(user, dict) else {}
+        uid, url = str(u.get("id") or ""), str(u.get("avatar") or "")
+        if not uid or not url.startswith("http"):
+            return
+        with self._pic_lock:
+            if uid in self._pic_seen or len(self._pic_seen) > 20000:
+                return
+            self._pic_seen.add(uid)
+        dest = self.dp.viewer_pic(uid)
+        if dest.exists():
+            return
+        if self.loop.is_running():  # not in tests or screenshot runs
+            self.submit(self._fetch_viewer_pic(url, dest))
+
+    def fetch_viewer_pics(self, users: list[dict], wait: float = 5.0) -> None:
+        """Fetch the pictures of a few people now (the top gifters of a card being made) and wait
+        briefly for them. People whose link has expired simply stay without a picture."""
+        if not self.loop.is_running():
+            return
+        futs = []
+        for u in users:
+            uid, url = str(u.get("id") or ""), str(u.get("avatar") or "")
+            if uid and url.startswith("http") and not self.dp.viewer_pic(uid).exists():
+                futs.append(self.submit(self._fetch_viewer_pic(url, self.dp.viewer_pic(uid))))
+        if futs:
+            concurrent.futures.wait(futs, timeout=wait)
+
+    async def _fetch_viewer_pic(self, url: str, dest: Path) -> None:
+        if self._pic_gate is None:
+            self._pic_gate = asyncio.Semaphore(3)
+        async with self._pic_gate:
+            try:
+                await self.client().download_file(url, dest)
+            except Exception as e:  # noqa: BLE001 - a missing picture is drawn as an initial
+                log.debug("viewer picture: %s", e)
+
     async def _fetch_avatar(self, handle: str, url: str, key: str) -> str | None:
         if not url:
             return None
@@ -835,6 +877,8 @@ class Engine(QObject):
             buf.append((kind, p))
             if kind == "comment":
                 self._keyword_check(acc, p)
+            elif kind == "gift":
+                self.want_viewer_pic(p.get("user"))  # gifters' pictures go on the thank-you cards
         elif kind == "stats" and sess.session_id:
             st = sess.stats
             self.db.update_session(sess.session_id, peak_viewers=st.peak, total_viewers=st.total_viewers,

@@ -14,7 +14,7 @@ from ... import insights as ins
 from ...logic import human_ago, human_count, human_duration
 from ...recorder import safe_name
 from .. import theme
-from ..widgets import AreaChart, Card, CardHeader, EmptyState, Pill, button, flatten, label
+from ..widgets import TileLayout, AreaChart, Card, CardHeader, EmptyState, Pill, button, flatten, label
 from .insights import fill, make_table, person
 
 
@@ -97,8 +97,7 @@ class GiftPanel(Panel):
     def __init__(self):
         super().__init__()
         self.analysis: dict | None = None
-        tiles = QHBoxLayout()
-        tiles.setSpacing(12)
+        tiles = TileLayout(min_width=150, spacing=12)  # as many across as fit, never off the edge
         self.tiles = {k: Tile(c) for k, c in (("diamonds", "Diamonds"), ("value", "Estimated value"),
                                               ("gifts", "Gifts"), ("gifters", "People who gifted"),
                                               ("avg", "Average gift"), ("dph", "Diamonds per live hour"))}
@@ -202,6 +201,9 @@ class GiftPanel(Panel):
                          (f"{(r.get('biggest_gift') or {}).get('gift', '')} · {int((r.get('biggest_gift') or {}).get('diamonds') or 0):,}"
                           if r.get("biggest_gift") else "–"), human_ago(time.time() - r["last_ts"]) if r.get("last_ts") else "–"]
                         for r in a.get("top_gifters", [])], people=a.get("top_gifters", []), page=page)
+        from .. import drill as dr
+        dr.rows_are_gift_types(self.types, [r["gift"] for r in (a.get("by_gift") or [])])
+        dr.rows_are_gift_sizes(self.sizes, hostkit.SIZE_BUCKETS)
         fill(self.types, [[r["gift"], r["count"], f"{int(r['diamonds']):,}", pct(r.get("share")), r.get("senders", 0)]
                           for r in a.get("by_gift", [])[:40]])
         fill(self.big, [[day(r["ts"]), r.get("nickname") or "@" + (r.get("handle") or ""),
@@ -467,7 +469,7 @@ def quiet_card(page, hb: list[dict]) -> tuple[Card, int]:
         fill(t, [[person(r), r.get("why", ""), f"{int(r['diamonds']):,}", r["comments"], r["lives"],
                   human_ago(time.time() - r["last_seen"]) if r.get("last_seen") else "–", r.get("missed", n)] for r in rows],
              max_rows=8, people=rows, page=page)
-        t.cellDoubleClicked.connect(lambda r, _c: page.open_supporter(rows[r]))
+        t.on_double(lambda r, _c: page.open_supporter(rows[r]))
         c.add(t)
     else:
         c.add(label("Nobody. Your top supporters have all been in a recent live.", "muted"))

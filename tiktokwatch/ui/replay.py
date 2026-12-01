@@ -19,7 +19,7 @@ from . import icons, theme
 from .people import person_menu
 from .viewer import VideoSurface
 from .pages.accounts import StatBlock
-from .widgets import Card, FlowBox, FlowLayout, SearchBox, Segmented, StatCard, TileLayout, button, flatten, label, set_icon
+from .widgets import Split, Card, FlowBox, FlowLayout, SearchBox, Segmented, StatCard, TileLayout, button, flatten, label, set_icon
 
 FILTERS = [("all", "Everything"), ("chat", "Chat"), ("gifts", "Gifts"), ("people", "Follows, guests & battles")]
 KINDS = {"all": None, "chat": {"comment"}, "gifts": {"gift"}, "people": {"follow", "guest", "battle"}}
@@ -320,10 +320,7 @@ class ReplayPanel(QWidget):
         if self._header:  # inside the Live page the pane above already names the live, and the
             root.addLayout(head)  # numbers are on the Stats tab: no second header row there
 
-        split = QSplitter(Qt.Horizontal)
-        split.setHandleWidth(14)
-        split.setChildrenCollapsible(False)
-        split.setStyleSheet("QSplitter::handle { background: transparent; }")
+        split = Split("replay", handle=12)
         left = QWidget()
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
@@ -503,6 +500,11 @@ class ReplayPanel(QWidget):
         v.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         v.setSelectionMode(QAbstractItemView.NoSelection)
         v.setStyleSheet("QListView::item { padding: 2px 8px; border-radius: 6px; border: none; }")
+
+    def drill_scope(self) -> dict:
+        """The live this replay is showing, for Details on any list in it."""
+        from .drill import one_live
+        return one_live(self.b, self._events_all, lambda ts: self.seek(max(0.0, ts - self.b["start"] - 3)))
 
     def _export_items(self, items: list[dict]) -> tuple[list[str], list[list]]:
         """Moments of the live as spreadsheet rows (the whole list, whatever the video position)."""
@@ -798,6 +800,8 @@ class ReplayPanel(QWidget):
         if self.split.orientation() != want:
             self.split.setOrientation(want)
             self.split.setSizes([640, 500] if want == Qt.Horizontal else [460, 400])
+            if want == Qt.Horizontal:
+                self.split.restore()  # where the user left the divider
         self.video.setMinimumHeight(260 if want == Qt.Horizontal else 170)
         if want == Qt.Vertical:  # the buttons may wrap to two lines: give the video side the room it needs
             QTimer.singleShot(60, self._fit_stack)

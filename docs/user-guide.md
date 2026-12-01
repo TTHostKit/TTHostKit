@@ -12,13 +12,14 @@ Every page of TikTok Watch, top to bottom of the sidebar. For task-by-task answe
 6. [Activity](#activity)
 7. [Insights](#insights)
 8. [Search](#search)
-9. [Settings](#settings)
-10. [Logs and About](#logs-and-about)
-11. [Data management](#data-management)
-12. [Tray icon](#tray-icon)
-13. [Keyboard shortcuts](#keyboard-shortcuts)
-14. [Signing in to TikTok (optional)](#signing-in-to-tiktok-optional)
-15. [What the numbers do and do not cover](#what-the-numbers-do-and-do-not-cover)
+9. [Capture and share](#capture-and-share)
+10. [Settings](#settings)
+11. [Logs and About](#logs-and-about)
+12. [Data management](#data-management)
+13. [Tray icon](#tray-icon)
+14. [Keyboard shortcuts](#keyboard-shortcuts)
+15. [Signing in to TikTok (optional)](#signing-in-to-tiktok-optional)
+16. [What the numbers do and do not cover](#what-the-numbers-do-and-do-not-cover)
 
 ## Three habits that work everywhere
 
@@ -31,6 +32,12 @@ Every page of TikTok Watch, top to bottom of the sidebar. For task-by-task answe
 Long lists show 100 rows at a time with **Show more** underneath. Pages reflow to fit a small window: rows of buttons wrap and side-by-side panels stack.
 
 **Export any list.** Right-click any list or table and choose **Export this list (CSV)** or **Copy this list**. The whole list is saved, not only the rows on show, into the `Exports` folder. Many lists also have an **Export** button.
+
+**Sort and size.** Click a column heading to sort the whole list (again to reverse, a third time to undo). Drag a heading's edge to size a column, and the gap between two panels to resize them.
+
+**Details.** Right-click a row → **Details** for what is behind its numbers: a person's gifts and comments, who sent a gift, what happened in a highlight, how a battle went.
+
+![Details: one person's gifts in a live](images/dark_details.png)
 
 ## Dashboard
 ![Dashboard](images/dark_dashboard.png)
@@ -186,6 +193,36 @@ Find any comment, gift, follow, guest or battle in any saved live.
 3. The summary line counts results, people, lives and diamonds.
 4. Double-click a result to replay that exact moment. Right-click for the person's menu or **Only this person**.
 5. **Export CSV** saves the results.
+
+## Capture and share
+
+The camera at the bottom of the sidebar opens the Capture menu. Its shortcuts work in every window of the app.
+
+| Do this | How | Result |
+|---|---|---|
+| Screenshot | **Ctrl+Shift+S** | PNG of the window in front, copied to the clipboard |
+| Record | **Ctrl+Shift+R** to start and stop | MP4 with the PC's sound |
+| Save the last 30 seconds | **Ctrl+Shift+L** | A clip cut from the live recording that is running |
+| Presentation mode | **Ctrl+Shift+P**, **Esc** to leave | No sidebar, bigger text, a 9:16 window |
+| One panel | Right-click a board → **Save as image** or **Record this** | Only that board |
+
+Captures are saved in `Screenshots/<account>` under the data folder; clips in `Clips/<account>`.
+
+![Presentation mode](images/dark_presentation.png)
+
+**Share cards.** Insights → Broadcasts → **Export** → **Share card** makes a picture from the live's numbers: top gifters with their profile pictures, a battle result, a milestone, or the live recap. **Animated card** makes a short video of the leaderboard race, the diamond count-up or the battle score. **End-of-live pack** puts the recap card, the top gifters card, the captions and the highlight reel in one folder. Each card opens in a preview and is copied to the clipboard with a drafted caption.
+
+<table>
+<tr>
+<td width="34%"><img src="images/card_gifters.png" alt="Top gifters card"></td>
+<td width="34%"><img src="images/card_safe_zones.png" alt="The same card with the TikTok safe-zone guide"></td>
+<td><img src="images/card_recap_square.png" alt="Live recap card, square"><br><img src="images/card_battle_wide.png" alt="Battle result card, wide"></td>
+</tr>
+</table>
+
+**Brand kit.** Settings → Capture: two brand colours, your credit and hashtags, app-wide or per account. Sizes are 9:16, 1:1 and 16:9.
+
+**Safe-zone guide.** Shows where TikTok's buttons and caption sit. It is drawn on previews and in presentation mode only, never in a saved file.
 
 ## Settings
 ![Settings](images/dark_settings_notifications.png)

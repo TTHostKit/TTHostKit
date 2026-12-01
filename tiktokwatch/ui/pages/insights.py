@@ -6,7 +6,7 @@ import os
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QListWidget,
                                QListWidgetItem, QMenu, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
@@ -18,7 +18,7 @@ from ...logic import human_count, human_duration
 from ...recorder import safe_name
 from ...tiktok import run_proc
 from .. import theme
-from ..widgets import FitStack, Reflow, TileLayout, reflow_row, AutoList, AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
+from ..widgets import FlowBox, reflow_row, Split, top_box, add_account, FitStack, Reflow, TileLayout, reflow_row, AutoList, AreaChart, Card, CardHeader, EmptyState, SearchBox, Segmented, StatCard, button, flatten, label
 from .base import Page
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -33,14 +33,114 @@ def person(r: dict) -> str:
     return f"{nick}  @{h}" if nick and h else (nick or (f"@{h}" if h else "viewer"))
 
 
+def sort_key(text) -> tuple:
+    """Order cells the way a person reads them: numbers as numbers (1,234 · 12% · $3.50 · 4.2K),
+    times as times (1:02:03), everything else as text. Empty cells always go last."""
+    s = str(text if text is not None else "").strip()
+    if not s or s in ("–", "-"):
+        return (2, 0, "")
+    t = s.replace(",", "").replace("%", "").replace("×", "").strip()
+    while t and not (t[0].isdigit() or t[0] in "-+."):
+        t = t[1:]  # a currency sign in front
+    mult = 1.0
+    if t[-1:] in ("K", "M", "B") and len(t) > 1:
+        mult = {"K": 1e3, "M": 1e6, "B": 1e9}[t[-1]]
+        t = t[:-1]
+    try:
+        return (0, float(t) * mult, "")
+    except ValueError:
+        pass
+    parts = s.split(":")
+    if 2 <= len(parts) <= 3 and all(x.isdigit() for x in parts):
+        sec = 0
+        for x in parts:
+            sec = sec * 60 + int(x)
+        return (0, float(sec), "")
+    return (1, 0, s.lower())
+
+
 class FitTable(QTableWidget):
-    """A table whose columns always fit its width: when the content-sized columns add up to more
-    than the card, the widest ones give way (their text shortens with …) so no column is hidden."""
+    """The app's table. Its columns fit its width (the widest give way, their text shortening
+    with …, so none is hidden); drag a column edge to size it yourself; click a heading to sort
+    the whole list, click again to reverse, and a third time for the original order."""
 
     stretch_col = 0
     fixed_cols: dict[int, int] = {}  # column -> width, for columns that hold buttons (their size is not measured)
 
     STRETCH_MIN = 140  # room kept for the column that takes the rest (usually the name)
+
+    def __init__(self, rows: int, cols: int):
+        super().__init__(rows, cols)
+        self._user: dict[int, int] = {}   # widths the user dragged
+        self._fitting = False
+        self._sort: tuple[int, bool] | None = None  # (column, ascending)
+        self._order: list[int] | None = None        # row on show -> row in the data it was filled from
+        hh = self.horizontalHeader()
+        hh.setSectionsClickable(True)
+        hh.setStretchLastSection(False)
+        hh.sectionResized.connect(self._resized)
+        hh.sectionClicked.connect(self._header_clicked)
+        # a table filled cell by cell (not through fill()) still gets its columns sized once it is filled
+        self._refit = QTimer(self)
+        self._refit.setSingleShot(True)
+        self._refit.setInterval(0)
+        self._refit.timeout.connect(self.fit_columns)
+        self.model().rowsInserted.connect(lambda *_: self._refit.start())
+        self.model().dataChanged.connect(lambda *_: None if self._fitting else self._refit.start())
+        hh.setToolTip("Click a heading to sort. Drag the edge of a heading to size the column; double-click it to fit.")
+
+    # -- rows: what is on show against the data it came from ---------------------------------
+    def src(self, row: int) -> int:
+        """The position in the original data of the row on show (they differ once sorted)."""
+        if row < 0 or self._order is None or row >= len(self._order):
+            return row
+        return self._order[row]
+
+    def on_double(self, fn) -> None:
+        """Call fn(row in the data, column) on a double-click."""
+        self.cellDoubleClicked.connect(lambda r, c: fn(self.src(r), c))
+
+    def on_click(self, fn) -> None:
+        self.cellClicked.connect(lambda r, c: fn(self.src(r), c))
+
+    def _header_clicked(self, col: int) -> None:
+        if getattr(self, "_all", None) is None or col in self.fixed_cols:
+            return
+        rows = self._all[0]
+        if self._sort is None or self._sort[0] != col:
+            numeric = sum(1 for r in rows[:50] if col < len(r) and sort_key(r[col])[0] == 0) * 2 >= max(1, min(50, len(rows)))
+            self._sort = (col, not numeric)  # numbers start biggest first, text starts A to Z
+        elif self._sort[1] == (not self._first_asc(col)):
+            self._sort = None  # third click: back to the original order
+        else:
+            self._sort = (col, not self._sort[1])
+        rows, kw = self._all
+        fill(self, rows, _keep=True, **kw)
+
+    def _first_asc(self, col: int) -> bool:
+        rows = self._all[0]
+        numeric = sum(1 for r in rows[:50] if col < len(r) and sort_key(r[col])[0] == 0) * 2 >= max(1, min(50, len(rows)))
+        return not numeric
+
+    def order_for(self, rows: list[list]) -> list[int] | None:
+        """The order to show `rows` in, or None for as given."""
+        hh = self.horizontalHeader()
+        if self._sort is None:
+            hh.setSortIndicatorShown(False)
+            return None
+        col, asc = self._sort
+        keys = [sort_key(r[col]) if col < len(r) else (2, 0, "") for r in rows]
+        filled = [i for i in range(len(rows)) if keys[i][0] != 2]
+        empty = [i for i in range(len(rows)) if keys[i][0] == 2]
+        filled.sort(key=lambda i: keys[i], reverse=not asc)
+        hh.setSortIndicator(col, Qt.AscendingOrder if asc else Qt.DescendingOrder)
+        hh.setSortIndicatorShown(True)
+        return filled + empty
+
+    # -- columns ---------------------------------------------------------------------------
+    def _resized(self, col: int, _old: int, new: int) -> None:
+        if not self._fitting and col not in self.fixed_cols:
+            self._user[col] = max(30, new)  # the user dragged this edge: keep it
 
     def fit_columns(self) -> None:
         """Size every column from what it holds, measured now. (Leaving it to the header's own
@@ -48,30 +148,45 @@ class FitTable(QTableWidget):
         reported were stale, and columns with room to spare stayed cut short.)"""
         hh = self.horizontalHeader()
         want: dict[int, int] = {}
-        used, has_stretch = 0, False
-        for i in range(self.columnCount()):
-            if i in self.fixed_cols:
-                hh.setSectionResizeMode(i, QHeaderView.Fixed)
-                hh.resizeSection(i, self.fixed_cols[i])
-                used += self.fixed_cols[i]
-            elif i == self.stretch_col:
-                hh.setSectionResizeMode(i, QHeaderView.Stretch)
-                has_stretch = True
-            else:
+        used, stretch = 0, None
+        self._fitting = True
+        try:
+            for i in range(self.columnCount()):
+                if i in self.fixed_cols:
+                    hh.setSectionResizeMode(i, QHeaderView.Fixed)
+                    hh.resizeSection(i, self.fixed_cols[i])
+                    used += self.fixed_cols[i]
+                    continue
                 hh.setSectionResizeMode(i, QHeaderView.Interactive)
-                want[i] = max(self.sizeHintForColumn(i), hh.sectionSizeHint(i), 40)
-        width = self.viewport().width()
-        if width >= 50:  # too wide for the card: the widest columns give way, their text shortens with ...
-            room = width - used - (self.STRETCH_MIN if has_stretch else 0)
-            for _ in range(len(want) * 4):
-                over = sum(want.values()) - room
-                wide = [i for i in want if want[i] > 48]
-                if over <= 0 or not wide:
-                    break
-                i = max(wide, key=lambda k: want[k])
-                want[i] = max(48, want[i] - over)
-        for i, w in want.items():
-            hh.resizeSection(i, w)
+                if i in self._user:
+                    hh.resizeSection(i, self._user[i])
+                    used += self._user[i]
+                elif i == self.stretch_col:
+                    stretch = i
+                else:
+                    want[i] = max(self.sizeHintForColumn(i), hh.sectionSizeHint(i), 40)
+            width = self.viewport().width()
+            if width >= 50:  # too wide for the card: the widest columns give way, their text shortens with ...
+                room = width - used - (self.STRETCH_MIN if stretch is not None else 0)
+                for _ in range(len(want) * 4):
+                    over = sum(want.values()) - room
+                    wide = [i for i in want if want[i] > 48]
+                    if over <= 0 or not wide:
+                        break
+                    i = max(wide, key=lambda k: want[k])
+                    want[i] = max(48, want[i] - over)
+            for i, w in want.items():
+                hh.resizeSection(i, w)
+            if stretch is not None:  # the name column takes whatever is left
+                rest = (width - used - sum(want.values())) if width >= 50 else 0
+                hh.resizeSection(stretch, max(60, rest, 0) if width >= 50 else
+                                 max(self.sizeHintForColumn(stretch), hh.sectionSizeHint(stretch), self.STRETCH_MIN))
+        finally:
+            self._fitting = False
+
+    def reset_columns(self) -> None:
+        self._user.clear()
+        self.fit_columns()
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
@@ -95,8 +210,6 @@ def make_table(headers: list[str], stretch: int = 0, row_h: int = 30) -> QTableW
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     hh = t.horizontalHeader()
     hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-    for i in range(len(headers)):
-        hh.setSectionResizeMode(i, QHeaderView.Stretch if i == stretch else QHeaderView.ResizeToContents)
     return t
 
 
@@ -144,6 +257,13 @@ def fill(t: QTableWidget, rows: list[list], fit: bool = True, max_rows: int = 12
             left = total - shown
             b.setVisible(left > 0)
             b.setText(f" Show {min(PAGE, left)} more  ·  {left:,} not shown")
+    order = t.order_for(rows) if isinstance(t, FitTable) else None
+    if order is not None:
+        rows = [rows[i] for i in order]
+        if people is not None:
+            people = [people[i] if i < len(people) else None for i in order]
+    if isinstance(t, FitTable):
+        t._order = order
     rows = rows[:shown]
     if people is not None:
         people = people[:shown]
@@ -286,11 +406,7 @@ class InsightsPage(Page):
 
     # -- building ----------------------------------------------------------------
     def _build_broadcasts(self) -> QWidget:
-        w = QWidget()
-        h = QBoxLayout(QBoxLayout.LeftToRight, w)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(10)
-        Reflow(w, h, 860)  # the broadcast list moves above the report when the window is narrow
+        w = h = Split("insights.broadcasts", need=860)  # the list moves above the report when the window is narrow
         lc = Card(pad=12)
         lc.add(CardHeader("Broadcasts", "radio"))
         self.list = AutoList()
@@ -300,10 +416,12 @@ class InsightsPage(Page):
         self.list.customContextMenuRequested.connect(self._blist_menu)
         self.list.setToolTip("Right-click a broadcast to replay it or open its gifts and people")
         lc.add(self.list)
-        lc.setFixedWidth(290)
-        h.addWidget(lc, 0, Qt.AlignTop)
+        lc.setMinimumWidth(200)
+        h.addWidget(top_box(lc))
 
-        right = QVBoxLayout()
+        right_host = QWidget()
+        right = QVBoxLayout(right_host)
+        right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(10)
         head = QHBoxLayout()
         tv = QVBoxLayout()
@@ -322,6 +440,15 @@ class InsightsPage(Page):
             m.addAction(text, lambda k=key: self._export(k))
         m.addSeparator()
         m.addAction("Export everything", lambda: self._export("all"))
+        m.addSeparator()  # for posting: pictures and short videos made from this live's numbers
+        from .. import share
+        sm = m.addMenu("Share card")
+        for key, text in share.CARD_NAMES:
+            sm.addAction(text, lambda k=key: self._share("card", k))
+        am = m.addMenu("Animated card")
+        for key, text in share.VIDEO_NAMES:
+            am.addAction(text, lambda k=key: self._share("video", k))
+        m.addAction("End-of-live pack", lambda: self._share("pack", ""))
         self.export_btn.setMenu(m)
         self.reel_btn = button("Highlight reel", "film", "", "Cut this broadcast's best moments into one video. "
                                "Needs a recording of the broadcast.")
@@ -329,10 +456,13 @@ class InsightsPage(Page):
         self.replay_btn = button("Replay", "play", "", "Watch the recording with the chat and gifts moving in step. "
                                  "Without a recording it steps through the chat and gifts on their own.")
         self.replay_btn.clicked.connect(self._replay)
-        head.addWidget(self.replay_btn, 0, Qt.AlignTop)
-        head.addWidget(self.reel_btn, 0, Qt.AlignTop)
-        head.addWidget(self.export_btn, 0, Qt.AlignTop)
-        right.addLayout(head)
+        acts = FlowBox(spacing=8, right=True)  # the three buttons wrap under the title when the pane is narrow
+        for b_ in (self.replay_btn, self.reel_btn, self.export_btn):
+            acts.add(b_)
+        head_host, head_lay = reflow_row(need=600, spacing=8)
+        head_lay.addLayout(head, 1)
+        head_lay.addWidget(acts)
+        right.addWidget(head_host)
 
         g = TileLayout(min_width=165, spacing=10, max_cols=3)
         self.kpi: dict[str, StatCard] = {}
@@ -385,7 +515,9 @@ class InsightsPage(Page):
         two.addWidget(tc, 1, Qt.AlignTop)
         right.addWidget(two_host)
         right.addStretch(1)
-        h.addLayout(right, 1)
+        h.addWidget(right_host)
+        h.setStretchFactor(1, 1)
+        h.setSizes([280, 1000])
         return w
 
     def _build_supporters(self) -> QWidget:
@@ -401,7 +533,7 @@ class InsightsPage(Page):
         self.sup = make_table(["Viewer", "Diamonds", "Est. value", "Gifts", "Comments", "Lives", "Last seen"], row_h=32)
         self.sup.setMinimumHeight(360)
         self.sup.setToolTip("Double-click a viewer for their full history and your private note")
-        self.sup.cellDoubleClicked.connect(lambda r, _c: self._open_shown_supporter(r))
+        self.sup.on_double(lambda r, _c: self._open_shown_supporter(r))
         c.add(self.sup, 1)
         self.sup_rows: list[dict] = []
         self.sup_shown: list[dict] = []
@@ -457,7 +589,7 @@ class InsightsPage(Page):
             self.acc.blockSignals(True)
             self.acc.clear()
             for a in accs:
-                self.acc.addItem(f"@{a['handle']}", a["id"])
+                add_account(self.acc, a)
             if cur in ids:
                 self.acc.setCurrentIndex(ids.index(cur))
             self.acc.blockSignals(False)
@@ -551,7 +683,10 @@ class InsightsPage(Page):
             cb.setEnabled(self._rec_for(h) is not None)
             cb.clicked.connect(lambda _=False, hh=h: self._clip(hh))
             self.hl.setCellWidget(r, 3, cb)
-        self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * 38 + 6)
+        from .. import drill as dr
+        dr.rows_are_moments(self.hl, hl)
+        row_h = self.hl.rowHeight(0) if hl else 30  # the real row height, so no empty band is left under the table
+        self.hl.setFixedHeight(self.hl.horizontalHeader().sizeHint().height() + max(1, min(len(hl), 14)) * row_h + 6)
         self.hl.setVisible(bool(hl))
         self.hl_empty.setVisible(not hl)
         fill(self.gifters, [[person(r), f"{r['diamonds']:,}", r["gifts"]] for r in a["top_gifters"]],
@@ -599,7 +734,7 @@ class InsightsPage(Page):
         return ok[-1] if ok else None
 
     def _hl_menu(self, pos):
-        r = self.hl.rowAt(pos.y())
+        r = self.hl.src(self.hl.rowAt(pos.y()))
         if r < 0 or not self.cur_a:
             return
         h = self.cur_a["highlights"][r]
@@ -640,6 +775,15 @@ class InsightsPage(Page):
         self.engine.submit(go()).add_done_callback(done)
 
     # -- host tools -----------------------------------------------------------------
+    def drill_scope(self) -> dict | None:
+        """One live on the Broadcasts tab; every saved live of the account on the other tabs."""
+        from ..drill import jump_any, one_live
+        aid = self.acc.currentData()
+        if self.tab.value() == "broadcasts" and self.cur and self.cur_ev:
+            return one_live(self.cur, self.cur_ev, jump_any(self.win, aid))
+        from ..drill import lives_of
+        return lives_of(self.win, aid) if aid else None
+
     def _hb(self, aid: int) -> list[dict]:
         from ... import hostdata
         return hostdata.broadcasts(self.db, aid)
@@ -717,6 +861,21 @@ class InsightsPage(Page):
         f.write_text(res[1], encoding="utf-8")
         self.win.toast(res[0].get("headline") or "Digest ready", "success")
         self.win.open_path(f)
+
+    def _share(self, what: str, kind: str) -> None:
+        """A share card, an animated card or the end-of-live pack for the broadcast on show."""
+        from .. import share
+        acc = self.db.account(self.acc.currentData()) if self.acc.currentData() else None
+        if not (self.cur and self.cur_a and acc):
+            self.win.toast("Pick a broadcast first")
+            return
+        data = share.LiveData(self.win, acc, self.cur, self.cur_a, self.cur_ev)
+        if what == "card":
+            share.make_card(self.win, data, kind)
+        elif what == "video":
+            share.make_video(self.win, data, kind)
+        else:
+            share.make_pack(self.win, data)
 
     def _reel(self):
         b = self.cur

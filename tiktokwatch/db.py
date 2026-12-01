@@ -287,14 +287,20 @@ class Database:
             c.commit()
         return added, removed
 
+    RELATION_SORTS = {"nickname": "nickname COLLATE NOCASE", "handle": "handle COLLATE NOCASE",
+                      "followers": "followers", "when": None}  # "when": first seen, or gone since
+
     def relations(self, account_id: int, kind: str, search: str = "", limit: int = 2000,
-                  gone: bool = False) -> list[sqlite3.Row]:
+                  gone: bool = False, sort: str = "", ascending: bool = True) -> list[sqlite3.Row]:
         where = ["account_id=?", "kind=?", "gone_ts IS NOT NULL" if gone else "gone_ts IS NULL"]
         args: list[Any] = [account_id, kind]
         if search:
             where.append("(handle LIKE ? OR nickname LIKE ?)")
             args += [f"%{search}%"] * 2
         order = "gone_ts DESC" if gone else "first_seen DESC, rowid DESC"
+        if sort in self.RELATION_SORTS:  # only these fixed column names ever reach the query
+            col = self.RELATION_SORTS[sort] or ("gone_ts" if gone else "first_seen")
+            order = f"{col} IS NULL, {col} {'ASC' if ascending else 'DESC'}, rowid DESC"
         return self.q(f"SELECT * FROM relations WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ?", (*args, limit))
 
     def relation_counts(self, account_id: int, kind: str) -> dict:

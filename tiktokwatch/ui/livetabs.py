@@ -88,9 +88,13 @@ class QuickTable(QWidget):
         for col in range(len(headers)):
             if col == stretch:
                 hh.setSectionResizeMode(col, QHeaderView.Stretch)
-            else:
-                hh.setSectionResizeMode(col, QHeaderView.Fixed)
+            else:  # set widths, never measured (cheap), but the user can drag them
+                hh.setSectionResizeMode(col, QHeaderView.Interactive)
                 hh.resizeSection(col, widths.get(col, 80))
+        hh.setSectionsClickable(True)
+        hh.setToolTip("Click a heading to sort. Drag the edge of a heading to size the column.")
+        hh.sectionClicked.connect(self._sort_by)
+        self._sort: tuple[int, bool] | None = None  # (column, ascending); None = best first, as given
         self._stretch = stretch
         if tip:
             t.setToolTip(tip)
@@ -122,9 +126,30 @@ class QuickTable(QWidget):
         self.rows = rows
         self._draw()
 
+    def _sort_by(self, col: int) -> None:
+        first_asc = col == self._stretch  # names A to Z, numbers biggest first
+        if self._sort is None or self._sort[0] != col:
+            self._sort = (col, first_asc)
+        elif self._sort[1] == first_asc:
+            self._sort = (col, not first_asc)
+        else:
+            self._sort = None
+        hh = self.table.horizontalHeader()
+        hh.setSortIndicatorShown(self._sort is not None)
+        if self._sort:
+            hh.setSortIndicator(self._sort[0], Qt.AscendingOrder if self._sort[1] else Qt.DescendingOrder)
+        self._draw()
+
+    def _ordered(self) -> list[tuple[tuple, dict | None]]:
+        if self._sort is None:
+            return self.rows
+        from .pages.insights import sort_key
+        col, asc = self._sort
+        return sorted(self.rows, key=lambda r: sort_key(r[0][col]) if col < len(r[0]) else (2, 0, ""), reverse=not asc)
+
     def _draw(self) -> None:
         t = self.table
-        shown = self.rows[:self.shown]
+        shown = self._ordered()[:self.shown]
         if t.rowCount() != len(shown):
             t.setRowCount(len(shown))
         right = Qt.AlignRight | Qt.AlignVCenter

@@ -7,7 +7,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QListWidget, QListWidgetItem
 
 from ..rows import CATEGORIES, EventRow, kinds_for
-from ..widgets import AutoList, Card, EmptyState, SearchBox, Segmented, button, label
+from ..widgets import add_account, AutoList, Card, EmptyState, SearchBox, Segmented, button, label
 from .base import Page
 
 
@@ -85,6 +85,10 @@ class ActivityPage(Page):
         self.limit += self.PAGE
         self.refresh()
 
+    def drill_scope(self) -> dict | None:
+        from ..drill import lives_of
+        return lives_of(self.win, self.acc.currentData())
+
     def _export_rows(self) -> tuple[list[str], list[list]]:
         """Everything that matches the filters on show, not only the rows loaded so far."""
         d = self.days.currentData() or 0
@@ -126,9 +130,9 @@ class ActivityPage(Page):
             cur = self.acc.currentData()
             self.acc.blockSignals(True)
             self.acc.clear()
-            self.acc.addItem("All accounts", None)
+            add_account(self.acc, None)
             for a in accs:
-                self.acc.addItem(f"@{a['handle']}", a["id"])
+                add_account(self.acc, a)
             if cur in ids:
                 self.acc.setCurrentIndex(ids.index(cur))
             self.acc.blockSignals(False)

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, Q
 
 from ...logic import human_count
 from .. import icons, theme
-from ..widgets import FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
+from ..widgets import Split, FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
 from ...recorder import safe_name
 
 TW, TH = 168, 300
@@ -245,8 +245,7 @@ class LibraryPanel(QWidget):
         rc.add(self.rec_empty)
         self.stack.addWidget(top_aligned(rc))
         # chat logs
-        split = QSplitter(Qt.Horizontal)
-        split.setHandleWidth(14)
+        split = Split("library.logs", need=640)
         cl = Card(pad=8)
         tools = QHBoxLayout()
         tools.setSpacing(4)

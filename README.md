@@ -86,6 +86,18 @@ Every account, person, past live and event has a menu with every way into it. **
 <img src="docs/images/dark_jump.png" width="70%" alt="Jump to anything">
 </div>
 
+### Made to post
+
+Thank-you cards with your gifters' profile pictures, battle results, milestones and live recaps, in TikTok's shape, with your colours and a drafted caption. Animated versions too. Or record the app itself, with sound, in presentation mode.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/card_gifters.png" alt="Top gifters card"></td>
+<td width="33%"><img src="docs/images/dark_presentation.png" alt="Presentation mode"></td>
+<td><img src="docs/images/card_recap_square.png" alt="Live recap card"><br><img src="docs/images/card_battle_wide.png" alt="Battle result card"></td>
+</tr>
+</table>
+
 ## What it does
 
 | | |
@@ -99,6 +111,8 @@ Every account, person, past live and event has a menu with every way into it. **
 | 👀 **Know your people** | See who shows up, who gifts, who joins on screen, and who you look out for in other lives. |
 | 📈 **Track growth** | Follower charts, name, bio and picture changes, follower and following lists with CSV export. |
 | 🌐 **TikTok inside the app** | A built-in TikTok browser with your accounts one click away. |
+| 📸 **Capture and share** | Screenshots, recordings with sound, share cards, animated cards and an end-of-live pack, sized for TikTok, feed posts or YouTube. |
+| 🔬 **Details behind every number** | Right-click any row: which gifts, who sent them, what happened in that minute. Sort and size every table. |
 | 🧹 **Stays tidy** | See what is stored and clear old data by your own rules, by hand or on a timer. |
 
 ## For hosts and editors

@@ -8,11 +8,11 @@ from pathlib import Path
 
 from PySide6.QtCore import (QEasingCurve, QEvent, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer,
                             Property, Signal)
-from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QLinearGradient, QPainter, QPainterPath, QPen,
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QAbstractSlider, QAbstractSpinBox, QApplication,
                                QBoxLayout, QComboBox, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QLayout, QLineEdit, QListWidget, QPushButton, QSizePolicy, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
+                               QLayout, QLineEdit, QListWidget, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
 
 from . import icons, theme
 from ..logic import human_count
@@ -142,7 +142,7 @@ class CardHeader(QWidget):
 class PageHeader(QWidget):
     def __init__(self, title: str, subtitle: str = "", actions: list[QWidget] | None = None):
         super().__init__()
-        h = QHBoxLayout(self)
+        h = QBoxLayout(QBoxLayout.LeftToRight, self)
         h.setContentsMargins(0, 0, 0, 6)
         h.setSpacing(8)
         v = QVBoxLayout()
@@ -153,9 +153,23 @@ class PageHeader(QWidget):
         v.addWidget(self.subtitle)
         h.addLayout(v, 1)
         self.actions = FlowLayout(spacing=8, right=True)  # wraps onto more lines when the window is narrow
-        for a in actions or []:
+        self._acts = list(actions or [])
+        for a in self._acts:
             self.actions.addWidget(a)
         h.addLayout(self.actions)
+        self._lay = h
+
+    def resizeEvent(self, e) -> None:
+        """The buttons sit beside the title when there is room and under it when there is not."""
+        super().resizeEvent(e)
+        if not self._acts:
+            return
+        need = self.title.sizeHint().width() + 24 + sum(a.sizeHint().width() + 8 for a in self._acts if not a.isHidden())
+        want = QBoxLayout.LeftToRight if self.width() >= need else QBoxLayout.TopToBottom
+        if self._lay.direction() != want:
+            self._lay.setDirection(want)
+            self.actions._right = want == QBoxLayout.LeftToRight
+            self.actions.invalidate()
 
 
 class Pill(QWidget):
@@ -269,6 +283,18 @@ def _round_pixmap(path: str | None, size: int, seed: str, text: str, _stamp: int
     p.end()
     pm.setDevicePixelRatio(dpr)
     return pm
+
+
+def add_account(combo, acc, text: str | None = None) -> None:
+    """Add an account to a drop-down with its picture. acc=None adds the 'All accounts' entry."""
+    if combo.iconSize().width() != 20:
+        combo.setIconSize(QSize(20, 20))
+    if acc is None:
+        combo.addItem(icons.icon("users", T().text2, 18), text or "All accounts", None)
+        return
+    a = dict(acc)
+    pm = round_pixmap(a.get("avatar_path"), 40, a.get("handle") or "", a.get("nickname") or a.get("handle") or "")
+    combo.addItem(QIcon(pm), text if text is not None else f"@{a['handle']}", a["id"])
 
 
 class Avatar(QWidget):
@@ -583,7 +609,7 @@ class Segmented(QFrame):
             fm = b.fontMetrics()
             text = self._full[k] if (not compact or b.isChecked()) else ""
             icon = 0 if b.icon().isNull() else 22
-            total += 22 + icon + (fm.horizontalAdvance(text) + 8 if text else 0)
+            total += (22 + icon + fm.horizontalAdvance(text) + 8) if text else 34
         return total
 
     def sizeHint(self) -> QSize:
@@ -602,6 +628,11 @@ class Segmented(QFrame):
             if b.text() != want:
                 b.setText(want)
             b.setToolTip(self._tips[k] if short else "")
+            if short:
+                b.setFixedWidth(34)
+            else:
+                b.setMinimumWidth(0)
+                b.setMaximumWidth(16777215)
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
@@ -1036,6 +1067,105 @@ def reflow_row(need: int, spacing: int = 16) -> tuple[QWidget, QBoxLayout]:
     lay.setSpacing(spacing)
     Reflow(host, lay, need)
     return host, lay
+
+
+_UI_STATE: dict | None = None
+
+
+def ui_state() -> dict:
+    """Small things the window remembers between runs (where the user left each divider)."""
+    global _UI_STATE
+    if _UI_STATE is None:
+        import json
+        from .. import paths
+        try:
+            _UI_STATE = json.loads((paths.settings_dir() / "ui_state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _UI_STATE = {}
+        if not isinstance(_UI_STATE, dict):
+            _UI_STATE = {}
+    return _UI_STATE
+
+
+def save_ui_state() -> None:
+    import json
+    from .. import paths
+    try:
+        (paths.settings_dir() / "ui_state.json").write_text(json.dumps(ui_state(), indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+class Split(QSplitter):
+    """Two panels side by side with a divider the user can drag. Where they leave it is
+    remembered (by `key`). With `need`, the panels stack one above the other when the space is
+    narrower than that, and go back side by side when there is room."""
+
+    def __init__(self, key: str = "", need: int = 0, handle: int = 10, stacked_first: int = 0):
+        super().__init__(Qt.Horizontal)
+        self.key, self.need = key, need
+        self.stacked_first = stacked_first  # height of the first panel when the two are stacked (0 = let Qt share it)
+        self._restored = False
+        self.setHandleWidth(handle)
+        self.setChildrenCollapsible(False)
+        t = T()
+        self.setStyleSheet("QSplitter::handle { background: transparent; border-radius: 3px; }"
+                           f"QSplitter::handle:hover {{ background: {t.accent_soft}; }}"
+                           f"QSplitter::handle:pressed {{ background: {t.accent}; }}")
+        self.splitterMoved.connect(self._moved)
+        self._save = QTimer(self)
+        self._save.setSingleShot(True)
+        self._save.setInterval(600)
+        self._save.timeout.connect(save_ui_state)
+
+    def addWidget(self, w) -> None:
+        super().addWidget(w)
+        self.handle(self.count() - 1).setToolTip("Drag to resize the panels")
+
+    def _moved(self, *_a) -> None:
+        if self.key and self.orientation() == Qt.Horizontal:
+            ui_state()["split." + self.key] = self.sizes()
+            self._save.start()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        if not self._restored:
+            self._restored = True
+            self.restore()
+
+    def restore(self) -> None:
+        sizes = ui_state().get("split." + self.key) if self.key else None
+        ok = isinstance(sizes, list) and len(sizes) == self.count() and all(isinstance(x, int) and x > 0 for x in sizes)
+        if ok and self.orientation() == Qt.Horizontal:
+            self.setSizes(sizes)
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        if self.need:
+            want = Qt.Horizontal if self.width() >= self.need else Qt.Vertical
+            if self.orientation() != want:
+                first = self.widget(0)
+                if first is not None:  # a side panel's width limit must not apply once it sits on top
+                    if want == Qt.Vertical:
+                        self._first_max = first.maximumWidth()
+                        first.setMaximumWidth(16777215)
+                    elif getattr(self, "_first_max", None):
+                        first.setMaximumWidth(self._first_max)
+                self.setOrientation(want)
+                if want == Qt.Horizontal:
+                    self.restore()
+                elif self.stacked_first and self.count() == 2:  # the list stays short so what it opens has the room
+                    self.setSizes([self.stacked_first, max(100, self.height() - self.stacked_first)])
+
+
+def top_box(w: QWidget) -> QWidget:
+    """w at the top of its own column, so a short card does not stretch to the panel's height."""
+    host = QWidget()
+    v = QVBoxLayout(host)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.addWidget(w)
+    v.addStretch(1)
+    return host
 
 
 class FitStack(QStackedWidget):
