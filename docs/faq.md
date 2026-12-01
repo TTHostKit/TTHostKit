@@ -126,7 +126,7 @@ Guests of watched hosts are detected automatically. To be told about every guest
 Settings → **Monitoring**. By default lives are checked every 2 minutes, profiles every 15, posts every 20 and stories every 30. Shorter times across many accounts risk TikTok limiting you.
 
 ### I get no pop-ups on Windows. Why?
-Check Windows Settings → System → Notifications → TikTok Watch, and turn off Do Not Disturb or Focus. Then press **Test Windows toast** in Settings → Notifications.
+Check Windows Settings → System → Notifications → TT HostKit, and turn off Do Not Disturb or Focus. Then press **Test Windows toast** in Settings → Notifications.
 
 ---
 
@@ -424,7 +424,7 @@ Right-click the row → **Details**. On a person: every gift, comment and follow
 ## 14. Storage, clean-up and privacy
 
 ### Where are my files?
-About → Locations lists every folder. The default data folder is `%LOCALAPPDATA%\TikTokWatch\Data`; change it in Settings → Storage. Settings live in `%APPDATA%\TikTokWatch\settings.json`.
+About → Locations lists every folder. The default data folder is `%LOCALAPPDATA%\TTHostKit\Data`; change it in Settings → Storage. Settings live in `%APPDATA%\TTHostKit\settings.json`.
 
 ### How do I free up space?
 1. Open About → **Manage data** (or Ctrl+K and type "manage").
@@ -487,7 +487,7 @@ TikTok sends guests as user ids. The name fills in once they chat, like or rank,
 Open **Logs**. The files are in `Logs` in your data folder.
 
 ### How do I reset my settings?
-Close the app, rename `%APPDATA%\TikTokWatch\settings.json` and start the app again. Your data is not touched.
+Close the app, rename `%APPDATA%\TTHostKit\settings.json` and start the app again. Your data is not touched.
 
 ### Where do I report a problem?
 [Open an issue](https://github.com/tthostkit/tthostkit/issues/new/choose) with the version from About, what you did, what happened, and the last lines of the log. Remove any usernames you do not want public. More fixes are in [Troubleshooting](troubleshooting.md).
@@ -555,7 +555,10 @@ The app saves each gifter's picture as their gift arrives. For lives saved befor
 Five lenses along the top: **Overview**, **Host**, **Gifters**, **Audience** and **Reports**, each with its own views underneath. Every view has the same shape: the question, the answer in a sentence or two, the headline numbers, one chart, then the tables.
 
 ### How do I look at one period, or compare two?
-Pick the period beside the lenses (all time, the last 7, 30 or 90 days, this month, last month, this year). **Compared with the period before** adds each number's change against the period just before it. Every view on the page follows both.
+Pick the period beside the lenses (all time, the last 7, 30 or 90 days, this month, last month, this year, or **Custom dates…** for any two dates). **Compared with the period before** adds each number's change against the period just before it. Every view on the page follows both.
+
+### How do I see gifting over a period, for one account or all of them?
+Analytics → Gifters → **Over time**. Pick the period on the bar. You get diamonds, value, gifts and gifters by day, week or month (**Steps** changes the cut), the top gifter of each step, and who gave across the period. **All accounts together** adds every account up, and the two tables at the bottom put every account you have added side by side. It counts the gifts the app saw while connected to each live.
 
 ### How do I change what a diamond is worth?
 Click the **$0.005 a diamond** button on the Analytics bar. Set the value and the currency symbol, for every account or only for the one on show. Every money figure in the app uses it. It is an estimate: TikTok's real payout varies.

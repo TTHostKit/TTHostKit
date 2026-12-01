@@ -54,7 +54,7 @@ class View:
 
 # -- periods ----------------------------------------------------------------------------------
 PERIODS = [("all", "All time"), ("7", "Last 7 days"), ("30", "Last 30 days"), ("90", "Last 90 days"),
-           ("month", "This month"), ("last_month", "Last month"), ("year", "This year")]
+           ("month", "This month"), ("last_month", "Last month"), ("year", "This year"), ("custom", "Custom dates…")]
 
 
 def month_start(ts: float, shift: int = 0) -> float:
@@ -66,7 +66,14 @@ def month_start(ts: float, shift: int = 0) -> float:
 
 
 def period_range(key: str, now: float) -> tuple[float, float]:
-    """(start, end) of a period; start 0 means 'from the beginning'."""
+    """(start, end) of a period; start 0 means 'from the beginning'.
+    'custom:<start>:<end>' is a range of dates the user picked."""
+    if key.startswith("custom:"):
+        try:
+            _c, s, e = key.split(":")
+            return float(s), float(e)
+        except ValueError:
+            return 0.0, now
     if key in ("7", "30", "90"):
         return now - int(key) * DAY, now
     if key == "month":
@@ -910,6 +917,148 @@ def compare_hosts(by_host: dict[str, list[dict]], rate_of, previous: dict[str, l
     return v
 
 
+# -- gifting over a period, for one account and for all of them ---------------------------------
+STEPS = {"day": "Day", "week": "Week", "month": "Month"}
+
+
+def step_for(start: float, end: float) -> str:
+    """Days for up to five weeks, weeks for up to half a year, months beyond."""
+    days = (end - start) / DAY
+    return "day" if days <= 35 else ("week" if days <= 190 else "month")
+
+
+def bucket_of(ts: float, step: str) -> float:
+    """The start (local midnight) of the day, week (Monday) or month ts falls in."""
+    lt = time.localtime(ts)
+    if step == "month":
+        return time.mktime((lt.tm_year, lt.tm_mon, 1, 0, 0, 0, 0, 0, -1))
+    back = lt.tm_wday if step == "week" else 0
+    return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday - back, 0, 0, 0, 0, 0, -1))
+
+
+def bucket_name(ts: float, step: str) -> str:
+    lt = time.localtime(ts)
+    if step == "month":
+        return time.strftime("%b %Y", lt)
+    return ("Week of " if step == "week" else "") + time.strftime("%a %d %b %Y" if step == "day" else "%d %b %Y", lt)
+
+
+def _next_bucket(ts: float, step: str) -> float:
+    return month_start(ts, 1) if step == "month" else bucket_of(ts + (7 if step == "week" else 1) * DAY + 7200, step)
+
+
+def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, rate_of,
+            previous: dict[str, list[dict]] | None = None, step: str = "") -> View:
+    """Gifting over the period: step by step for the account on the bar (me, or '' for all accounts
+    together), the same steps with one column per account, each account's total, and who gave.
+    by_host: handle -> its lives in the period. rate_of(handle) -> (rate, symbol)."""
+    hosts = [h for h in by_host if by_host[h]]
+    mine = [me] if me else hosts
+    whose = "@" + me if me else "all accounts"
+    v = View("giving", f"How has gifting gone over the period, for {whose}?")
+    gifts = [(e["ts"], h, k, d, e) for h in hosts for b in by_host[h] for e, k, d in _gifts(b)]
+    if not any(d for _t, h, _k, d, _e in gifts if h in mine):
+        v.answer = ["No gifts were saved in this period."]
+        if not any(d for *_x, d, _e in gifts):
+            return v
+    first = start or min((t for t, *_x in gifts), default=end)
+    step = step if step in STEPS else step_for(first, end)
+    per: dict[float, dict] = {}
+    for ts, h, k, d, e in gifts:
+        r = per.setdefault(bucket_of(ts, step), {"host": Counter(), "gifts": 0, "who": Counter(), "users": {}})
+        r["host"][h] += d
+        if h in mine:
+            r["gifts"] += int(e.get("count") or 1)
+            if k:
+                r["who"][k] += d
+                r["users"][k] = _user(e)
+    lives: Counter = Counter(bucket_of(b["start"], step) for h in mine for b in by_host.get(h) or [])
+    keys, t_ = [], bucket_of(first, step)
+    while t_ < end and len(keys) < 400:  # every step of the period, the empty ones too
+        keys.append(t_)
+        t_ = _next_bucket(t_, step)
+    keys = sorted(set(keys) | set(per))
+    rate, sym = rate_of(me or (hosts[0] if hosts else ""))
+    val = lambda h, d: d * rate_of(h)[0]  # noqa: E731
+    total = sum(per[k]["host"][h] for k in per for h in mine)
+    if total:
+        value = sum(val(h, per[k]["host"][h]) for k in per for h in mine)
+        who: Counter = Counter()
+        users: dict[str, dict] = {}
+        for k in per:
+            who.update(per[k]["who"])
+            users.update(per[k]["users"])
+        mine_d = {k: sum(per[k]["host"][h] for h in mine) if k in per else 0 for k in keys}
+        active = [k for k in keys if mine_d[k]]
+        best = max(active, key=lambda k: mine_d[k])
+        prev_d = sum(d for h in mine for b in (previous or {}).get(h) or [] for _e, _k, d in _gifts(b)) if previous is not None else None
+        c = change(total, prev_d)
+        low = STEPS[step].lower()
+        v.tiles = [Tile("Diamonds", f"{total:,}", f"{c} on the period before" if c and c != "no change" else c, "sparkles", "warning"),
+                   Tile("Estimated value", f"{sym}{value:,.2f}" if value < 1000 else f"{sym}{value:,.0f}",
+                        f"{sum(per[k]['gifts'] for k in per):,} gifts from {len(who):,} gifters", "trending-up", "success"),
+                   Tile(f"Best {low}", time.strftime({"day": "%a %d %b", "week": "from %d %b", "month": "%b %Y"}[step], time.localtime(best)),
+                        f"{mine_d[best]:,} diamonds", "star", "warning"),
+                   Tile(f"A usual {low}", f"{statistics.median(mine_d[k] for k in active):,.0f}", f"{len(active)} of {len(keys)} had gifts", "clock", "info")]
+        said = bucket_name(best, step)
+        said = "the w" + said[1:] if step == "week" else said
+        v.answer = [f"{total:,} diamonds over {len(keys)} {low}s; the best was {said} with {mine_d[best]:,} ({_pct(mine_d[best], total)})."]
+        half = len(active) // 2
+        if half >= 2:
+            a_, b_ = sum(mine_d[k] for k in active[:half]) / half, sum(mine_d[k] for k in active[-half:]) / half
+            if a_ and abs(b_ - a_) / a_ >= 0.15:
+                v.answer.append(f"Gifting is {'rising' if b_ > a_ else 'falling'}: {b_:,.0f} diamonds a {low} lately against {a_:,.0f} earlier in the period.")
+        if who:
+            k0, d0 = who.most_common(1)[0]
+            v.answer.append(f"Top gifter: {name_of(users[k0])}, {d0:,} diamonds ({_pct(d0, total)} of the period).")
+        v.chart = Chart("bars", [(time.strftime("%b %y" if step == "month" else ("%d %b" if step == "week" or i == 0 or time.localtime(k).tm_mday == 1 else "%d"),
+                                        time.localtime(k)), mine_d[k]) for i, k in enumerate(keys[-60:])],
+                        f"Diamonds by {low}, {whose}")
+        t = Section(f"{STEPS[step]} by {low}, {whose}", [STEPS[step], "Lives", "Gifts", "Diamonds", "Estimated value", "Gifters", "Top gifter", "Their diamonds"])
+        for k in reversed(keys):
+            r = per.get(k)
+            top = r["who"].most_common(1)[0] if r and r["who"] else None
+            dv = sum(val(h, r["host"][h]) for h in mine) if r else 0.0
+            t.rows.append([bucket_name(k, step), lives.get(k, 0), f"{r['gifts']:,}" if r else "0", f"{mine_d[k]:,}", f"{sym}{dv:,.2f}",
+                           len(r["who"]) if r else 0, name_of(r["users"][top[0]]) if top else "–", f"{top[1]:,}" if top else "–"])
+            t.people.append(r["users"][top[0]] if top else None)
+            t.when.append(None)
+        v.tables.append(t)
+        g = Section(f"Who gave, {whose}", ["Gifter", "Diamonds", "Share", f"{STEPS[step]}s they gave in", "Best " + low, "Diamonds then"])
+        for k0, d0 in who.most_common(100):
+            mine_steps = [(per[k]["who"][k0], k) for k in per if per[k]["who"].get(k0)]
+            bd, bk = max(mine_steps)
+            g.rows.append([name_of(users[k0]), f"{d0:,}", _pct(d0, total), f"{len(mine_steps)} of {len(active)}", bucket_name(bk, step), f"{bd:,}"])
+            g.people.append(users[k0])
+            g.when.append(None)
+        v.tables.append(g)
+    if len(hosts) > 1 or not total:  # every configured account, step by step and in total
+        order = sorted(hosts, key=lambda h: -sum(per[k]["host"][h] for k in per))
+        a = Section(f"Every account, {STEPS[step].lower()} by {STEPS[step].lower()} (diamonds)", [STEPS[step]] + ["@" + h for h in order] + ["All accounts"])
+        for k in reversed(keys):
+            r = per.get(k)
+            a.rows.append([bucket_name(k, step)] + [f"{r['host'][h]:,}" if r else "0" for h in order] + [f"{sum(r['host'].values()):,}" if r else "0"])
+            a.people.append(None)
+            a.when.append(None)
+        v.tables.append(a)
+        every = sum(per[k]["host"][h] for k in per for h in hosts)
+        s = Section("Every account, the whole period", ["Account", "Diamonds", "Estimated value", "Share of all accounts", "Gifts", "Gifters",
+                                                        f"{STEPS[step]}s with gifts", "Against the period before"])
+        for h in order:
+            d = sum(per[k]["host"][h] for k in per)
+            hg = [(k_, e) for t0, hh, k_, _d, e in gifts if hh == h]
+            pd_ = sum(dd for b in (previous or {}).get(h) or [] for _e, _k, dd in _gifts(b)) if previous is not None else None
+            r_, s_ = rate_of(h)
+            s.rows.append(["@" + h, f"{d:,}", money(d, r_, s_), _pct(d, every), f"{sum(int(e.get('count') or 1) for _k, e in hg):,}",
+                           len({k_ for k_, _e in hg if k_}), sum(1 for k in per if per[k]["host"][h]), change(d, pd_)])
+            s.people.append(None)
+            s.when.append(None)
+        v.tables.append(s)
+    v.note = ("Counted from the gifts this app saw while it was connected to each live, at the time each gift arrived. "
+              "Money is the diamonds times each account's own value of a diamond.")
+    return v
+
+
 # -- reports ----------------------------------------------------------------------------------
 def report_html(title: str, subtitle: str, views: list[View], sym: str = "$") -> str:
     """A one-page report: the given views, one after another, as a self-contained HTML page."""
@@ -944,7 +1093,7 @@ def report_html(title: str, subtitle: str, views: list[View], sym: str = "$") ->
                 out += [f"<div class='note'>and {len(sec.rows) - 25:,} more rows in the app</div>"]
         if v.note:
             out += [f"<div class='note'>{e(v.note)}</div>"]
-    out += ["<p class='note'>Made by TikTok Watch. Numbers cover what the app saw while it was connected; money is an estimate from diamonds.</p>",
+    out += ["<p class='note'>Made by TT HostKit. Numbers cover what the app saw while it was connected; money is an estimate from diamonds.</p>",
             "</body></html>"]
     return "".join(out)
 

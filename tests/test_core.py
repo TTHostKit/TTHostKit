@@ -42,7 +42,7 @@ def test_coerce_clamps_and_falls_back():
 def test_settings_roundtrip_and_overrides(tmp_path):
     f = tmp_path / "s.json"
     s = Settings(f)
-    assert s.get("notify.ntfy_topic").startswith("tiktokwatch-")
+    assert s.get("notify.ntfy_topic").startswith("tthostkit-")
     topic = s.get("notify.ntfy_topic")
     seen = []
     s.on_change(seen.append)

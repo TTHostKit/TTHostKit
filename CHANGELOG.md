@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0 - 2026-12-01
+
+- **The app is now called TT HostKit.** It was TikTok Watch. Only the name changes: every feature, setting and recording is as it was. TT HostKit is not affiliated with, endorsed by or sponsored by TikTok.
+- **Your settings and data carry over.** On its first start the new version carries over what the old name left behind: your settings move to `%APPDATA%\TTHostKit`, start-with-Windows and the notification entry take the new name, and the Desktop and Start menu shortcuts are renamed (only shortcuts that start this app). Your data folder is not moved: if it was at the old default place, the app keeps using it there. Nothing of yours is deleted.
+- **New home on GitHub, and a clean start.** The project is at `github.com/tthostkit/tthostkit`. The versions called TikTok Watch are withdrawn and do not update themselves: install TT HostKit, which removes the old program for you and keeps your data.
+- **Kept as they were.** Your phone-notification topic (only new topics start with `tthostkit-`), the data folder with your TikTok sign-in, and the old `TIKTOKWATCH_*` environment variables, which still work beside the new `TTHOSTKIT_*` ones.
+- **A double-click installer.** `TTHostKit-Setup.exe` installs for you only, with no administrator rights: shortcuts, start-with-Windows, an entry in Windows Settings → Apps to uninstall, and updates in place keeping settings and data. It is not signed, so Windows asks for two clicks (More info, Run anyway); each release lists SHA-256 checksums. The PowerShell line still works and does the same.
+- **A website.** What the app does, a page for each main use, a download page and a plain privacy page. No trackers or scripts.
+- **Gifting over time.** Analytics → Gifters → Over time shows gifting across the period by day, week or month: diamonds, value, gifts, gifters and the top gifter of each step, who gave across the period, and every account you have added side by side, step by step and in total. Show one account or all accounts together.
+- **Custom dates.** The period on the Analytics bar now takes any two dates, and every view and report obeys them.
+- **Everything listed under 1.10.0 below** is released with this version; 1.10.0 was not published on its own.
+
 ## 1.10.0 - 2026-12-01
 
 - **Insights is now Analytics.** Five lenses (Overview, Host, Gifters, Audience, Reports) with one bar every view obeys: the period, a comparison with the period before, and the account. Every view has the same shape: the question, the answer in sentences, the numbers, a chart, then the tables.

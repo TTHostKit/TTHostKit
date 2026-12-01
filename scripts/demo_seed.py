@@ -3,7 +3,7 @@
     .venv\\Scripts\\python -X utf8 scripts\\demo_seed.py <demo_dir>
 
 Then render it with:
-    set TIKTOKWATCH_SETTINGS_DIR=<demo_dir>\\settings & set TIKTOKWATCH_DEMO=1
+    set TTHOSTKIT_SETTINGS_DIR=<demo_dir>\\settings & set TTHOSTKIT_DEMO=1
     .venv\\Scripts\\python -X utf8 -m tiktokwatch --no-engine --screenshots docs\\images
 """
 from __future__ import annotations
@@ -148,7 +148,7 @@ def main(root: Path) -> None:
     settings_dir = root / "settings"
     settings_dir.mkdir(exist_ok=True)
     (settings_dir / "settings.json").write_text(json.dumps({
-        "storage.data_root": str(data), "general.start_with_windows": False, "notify.ntfy_topic": "tiktokwatch-demo1234abcd",
+        "storage.data_root": str(data), "general.start_with_windows": False, "notify.ntfy_topic": "tthostkit-demo1234abcd",
         "notify.ntfy_enabled": True,
     }, indent=1), encoding="utf-8")
     dbf = data / "tiktokwatch.sqlite3"

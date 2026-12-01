@@ -1,4 +1,4 @@
-"""Settings store: flat dotted keys in %APPDATA%/TikTokWatch/settings.json,
+"""Settings store: flat dotted keys in %APPDATA%/TTHostKit/settings.json,
 validated against the schema. Per-account overrides live in the database
 (accounts.overrides) and are resolved by `get(key, overrides)`."""
 from __future__ import annotations
@@ -40,7 +40,7 @@ class Settings:
                 self._values[k] = coerce(k, v)
             changed = False
             if not self._values.get("notify.ntfy_topic"):
-                self._values["notify.ntfy_topic"] = "tiktokwatch-" + secrets.token_hex(8)
+                self._values["notify.ntfy_topic"] = "tthostkit-" + secrets.token_hex(8)
                 changed = True
             if changed or not self.file.exists():
                 self.save()

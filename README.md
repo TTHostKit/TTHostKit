@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/promo/tiktokwatch_banner.png" alt="TikTok Watch by KIT: never miss a live again" width="100%">
+<img src="docs/promo/tthostkit_banner.png" alt="TT HostKit by KIT: never miss a live again" width="100%">
 
-# TikTok Watch
+# TT HostKit
 
 ### by KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
 
@@ -14,13 +14,15 @@
 ![Free](https://img.shields.io/badge/price-free-2BD48A?style=for-the-badge)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-[Install](#install-in-one-line) · [See it](#see-it) · [For hosts](#for-hosts-and-editors) · [How do I…?](docs/faq.md) · [Help](docs/README.md) · [Share it](#share-it)
+[Install](#install) · [See it](#see-it) · [For hosts](#for-hosts-and-editors) · [How do I…?](docs/faq.md) · [Help](docs/README.md) · [Share it](#share-it)
 
-<img src="docs/images/dark_dashboard.png" width="94%" alt="TikTok Watch dashboard">
+<img src="docs/images/dark_dashboard.png" width="94%" alt="TT HostKit dashboard">
 
 </div>
 
-## Why TikTok Watch
+> **TT HostKit is the new name of TikTok Watch.** Same app, same author. The old versions are withdrawn: install TT HostKit (the installer removes the old program for you). Your recordings and data stay, and your settings are carried over. Not affiliated with, endorsed by or sponsored by TikTok.
+
+## Why TT HostKit
 
 1. **You stop missing things.** The moment someone you follow goes live or posts, you know, on your PC and on your phone.
 2. **Nothing disappears.** Lives are recorded, and every comment, gift, battle score and guest is saved with them. Stories and posts are saved before they are gone.
@@ -28,15 +30,19 @@
 4. **Hosts get real answers.** Who your gifters are, who is slipping away, what brought followers, and how each live compares with the last.
 5. **It is yours.** Free, no account, no cloud, no tracking. No TikTok login needed. Everything stays on your PC.
 
-## Install in one line
+## Install
 
-Open **PowerShell** and paste:
+Two ways; both end with the same app.
+
+**1. The installer.** Download **[TTHostKit-Setup.exe](https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe)**, open it and press Install. No administrator rights are needed. Windows shows a blue "Windows protected your PC" box because the file is not signed with a paid certificate: click **More info**, then **Run anyway**. Each release lists a SHA-256 checksum for the file in `SHA256SUMS.txt`.
+
+**2. One line.** Open **PowerShell** and paste:
 
 ```powershell
 irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex
 ```
 
-That's it. The installer sets up everything it needs, adds **Desktop** and **Start Menu** shortcuts, and opens the app. After that the app updates itself.
+Either way sets up everything the app needs (the first install downloads Python packages, so give it a few minutes), adds **Desktop** and **Start Menu** shortcuts, and opens the app. After that the app updates itself. To remove it: Windows Settings → Apps → TT HostKit → Uninstall; your recordings, data and settings are kept.
 
 No TikTok login is needed. Signing in is optional and happens on TikTok's own page; the app never sees your password.
 
@@ -206,10 +212,10 @@ Watch your own account and the app turns every live into answers.
 Like it? Star this page and post about it. Here is a ready-made vertical image for TikTok:
 
 <div align="center">
-<a href="docs/promo/tiktokwatch_promo_vertical.png"><img src="docs/promo/tiktokwatch_promo_vertical.png" width="300" alt="Promo image for TikTok"></a>
+<a href="docs/promo/tthostkit_promo_vertical.png"><img src="docs/promo/tthostkit_promo_vertical.png" width="300" alt="Promo image for TikTok"></a>
 </div>
 
-Download it: [tiktokwatch_promo_vertical.png](docs/promo/tiktokwatch_promo_vertical.png) (1080×1920). Tag **@kit.surii**.
+Download it: [tthostkit_promo_vertical.png](docs/promo/tthostkit_promo_vertical.png) (1080×1920). Tag **@kit.surii**.
 
 Found a problem or have an idea? [Open an issue](https://github.com/tthostkit/tthostkit/issues).
 
@@ -237,7 +243,7 @@ Found a problem or have an idea? [Open an issue](https://github.com/tthostkit/tt
 ## For developers
 
 ```powershell
-git clone https://github.com/tthostkit/tthostkit.git; cd TikTokWatch
+git clone https://github.com/tthostkit/tthostkit.git; cd tthostkit
 .\install.ps1 -NoLaunch
 .\run.ps1 -Console          # run with the log in the console
 .\run.ps1 -Tests            # unit tests
@@ -259,4 +265,4 @@ git clone https://github.com/tthostkit/tthostkit.git; cd TikTokWatch
 
 ## Disclaimer
 
-TikTok Watch is an independent project and is not affiliated with TikTok or ByteDance. Use it only for accounts you have a legitimate reason to follow. Respect creators' rights and privacy. Downloaded content belongs to its creators.
+TT HostKit is an independent project. It is not affiliated with, endorsed by or sponsored by TikTok or ByteDance. Until version 2.0.0 it was called TikTok Watch. Use it only for accounts you have a legitimate reason to follow. Respect creators' rights and privacy. Downloaded content belongs to its creators.

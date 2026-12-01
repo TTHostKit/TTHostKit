@@ -371,15 +371,15 @@ LENSES = [
     ("overview", "Overview", [("overview", "Overview"), ("goals", "Goals"), ("forecast", "Forecast")]),
     ("host", "Host", [("broadcasts", "Broadcasts"), ("scorecard", "Scorecard"), ("repeat", "What to repeat"), ("length", "Length"),
                       ("times", "Best times"), ("battles", "Battles"), ("topics", "Chat topics"), ("posts", "Posts"), ("postlive", "Posts and lives")]),
-    ("gifterlens", "Gifters", [("gifters", "Gifters"), ("gifts", "Gifts"), ("timing", "Gift timing"), ("lifecycle", "Lifecycle"),
+    ("gifterlens", "Gifters", [("giving", "Over time"), ("gifters", "Gifters"), ("gifts", "Gifts"), ("timing", "Gift timing"), ("lifecycle", "Lifecycle"),
                                ("winback", "Win back"), ("supporters", "Supporters")]),
     ("audience", "Audience", [("funnel", "Funnel"), ("cohorts", "Loyalty"), ("followers", "Followers"), ("followers_back", "New followers"),
                               ("guests", "Guests"), ("shared", "Shared audience")]),
     ("reports", "Reports", [("reports", "Reports"), ("hosts", "Hosts side by side"), ("rival", "Rival")]),
 ]
 VIEW_TABS = {"overview", "goals", "repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts",
-             "followers_back", "shared", "hosts", "forecast", "postlive", "rival"}
-NO_LIVE_NEEDED = {"posts", "followers", "reports", "hosts", "goals", "overview", "forecast", "postlive", "rival"}
+             "followers_back", "shared", "hosts", "forecast", "postlive", "rival", "giving"}
+NO_LIVE_NEEDED = {"posts", "followers", "reports", "hosts", "goals", "overview", "forecast", "postlive", "rival", "giving"}
 
 
 class LensTabs(QWidget):
@@ -468,6 +468,19 @@ class InsightsPage(Page):
             self.period.addItem(n, k)
         self.period.setToolTip("The period every view on this page covers")
         self.period.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
+        self.period.activated.connect(self._period_picked)
+        # Gifters > Over time only: whose gifting, and in what steps
+        self.span = QComboBox()
+        self.span.addItem("This account", False)
+        self.span.addItem("All accounts together", True)
+        self.span.setToolTip("Show the gifting of the account picked at the top, or of every account added to the app, added up")
+        self.step = QComboBox()
+        for k_, n_ in (("", "Steps: automatic"), ("day", "By day"), ("week", "By week"), ("month", "By month")):
+            self.step.addItem(n_, k_)
+        self.step.setToolTip("How the period is cut up. Automatic uses days for a few weeks, weeks for a few months, months beyond.")
+        for c_ in (self.span, self.step):
+            c_.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
+            c_.setVisible(False)
         self.compare = QComboBox()
         self.compare.addItem("Compared with the period before", True)
         self.compare.addItem("No comparison", False)
@@ -477,7 +490,7 @@ class InsightsPage(Page):
         self.rate_btn.clicked.connect(self._edit_rate)
         self.goal_btn = button("Goal", "star", "ghost", "Set a monthly diamond or follower goal for this account")
         self.goal_btn.clicked.connect(self._edit_goal)
-        for w_ in (self.period, self.compare, self.rate_btn, self.goal_btn):
+        for w_ in (self.period, self.compare, self.span, self.step, self.rate_btn, self.goal_btn):
             self.tab.top.add(w_)
         self.body.addWidget(self.tab)
         self._cache: dict[str, tuple] = {}
@@ -512,7 +525,7 @@ class InsightsPage(Page):
         self._view_cache: dict[tuple, object] = {}
         self.empty = Card()
         self.empty.add(EmptyState("chart", "No broadcasts recorded yet",
-                                  "A report appears here after TikTok Watch has been connected to a live with "
+                                  "A report appears here after TT HostKit has been connected to a live with "
                                   "\"Save chat logs\" on. Watch your own account to get your own numbers."), 1)
         self.stack.addWidget(self.empty)
         self.body.addWidget(self.stack, 1)
@@ -716,12 +729,15 @@ class InsightsPage(Page):
         start, end = self._scope()
         bl = [b for b in bl if start <= b["start"] < end]  # every view obeys the period
         tab = self.tab.value()
+        for c_ in (self.span, self.step):
+            if c_.isVisibleTo(self) != (tab == "giving"):
+                c_.setVisible(tab == "giving")
         rate, sym = self._rate()
         text = f" {sym}{rate:g} a diamond"
         if self.rate_btn.text() != text:
             self.rate_btn.setText(text)
         sig = (aid, tab, tuple((b["key"], int(b["end"]), b["open"], b["comments"]) for b in bl), int(time.time() // 60),
-               self.period.currentData(), self.compare.currentData(), rate, sym)
+               self.period.currentData(), self.compare.currentData(), rate, sym, self.span.currentData(), self.step.currentData())
         if sig == self._sig and not force:
             return
         self._sig = sig
@@ -921,6 +937,40 @@ class InsightsPage(Page):
         from ... import views
         return views.period_range(self.period.currentData() or "all", time.time())
 
+    def _period_picked(self, i: int) -> None:
+        """'Custom dates…' was chosen: ask for the two dates, then show them as the period."""
+        from PySide6.QtCore import QDate
+        from PySide6.QtWidgets import QDateEdit, QDialog, QDialogButtonBox, QFormLayout
+        if not str(self.period.itemData(i) or "").startswith("custom"):
+            return
+        s0, e0 = self._scope()
+        today = QDate.currentDate()
+        d = QDialog(self)
+        d.setWindowTitle("Custom dates")
+        f = QFormLayout(d)
+        a, b = QDateEdit(), QDateEdit()
+        for w_, ts, fallback in ((a, s0, today.addDays(-30)), (b, e0 - 1 if s0 else 0, today)):
+            w_.setCalendarPopup(True)
+            w_.setDisplayFormat("d MMM yyyy")
+            w_.setMaximumDate(today)
+            w_.setDate(QDate(*time.localtime(ts)[:3]) if s0 else fallback)
+        f.addRow("From", a)
+        f.addRow("To (included)", b)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        f.addRow(bb)
+        if d.exec() != QDialog.Accepted:
+            if self.period.itemData(i) == "custom":  # never set: go back to all time
+                self.period.setCurrentIndex(0)
+            return
+        lo, hi = sorted((a.date(), b.date()))
+        start = time.mktime((lo.year(), lo.month(), lo.day(), 0, 0, 0, 0, 0, -1))
+        end = time.mktime((hi.year(), hi.month(), hi.day() + 1, 0, 0, 0, 0, 0, -1))
+        self.period.setItemData(i, f"custom:{start:.0f}:{end:.0f}")
+        self.period.setItemText(i, f"{lo.toString('d MMM yyyy')} – {hi.toString('d MMM yyyy')}")
+        self.refresh(force=True)
+
     def _hb_all(self, aid: int) -> list[dict]:
         from ... import hostdata
         return hostdata.broadcasts(self.db, aid, 400)
@@ -1014,6 +1064,14 @@ class InsightsPage(Page):
                         if ev:
                             by[a["handle"]] = ev
                     v = views.shared_audience(hostkit.audience_overlap(by), (acc or {}).get("handle", ""))
+                elif tab == "giving":
+                    start, end = self._scope()
+                    pr = views.previous_range(self.period.currentData() or "all", time.time()) if self.compare.currentData() else None
+                    accs = {a["handle"]: a for a in self.db.accounts()}
+                    by = {h: views.within(self._hb_all(a["id"]), start, end) for h, a in accs.items()}
+                    before = {h: views.within(self._hb_all(a["id"]), *pr) for h, a in accs.items()} if pr else None
+                    v = views.gifting(by, "" if self.span.currentData() else (acc or {}).get("handle", ""), start, end,
+                                      lambda h: self.engine.money(accs.get(h)), before, self.step.currentData() or "")
                 elif tab == "hosts":
                     start, end = self._scope()
                     pr = views.previous_range(self.period.currentData() or "all", time.time()) if self.compare.currentData() else None

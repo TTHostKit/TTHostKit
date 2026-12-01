@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Runs TikTok Watch from the project folder.
+  Runs TT HostKit from the project folder.
 
 .EXAMPLE
   .\run.ps1                 # start normally (no console window)

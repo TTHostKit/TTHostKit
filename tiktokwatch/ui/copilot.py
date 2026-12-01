@@ -113,7 +113,7 @@ class CoPilotWindow(QWidget):
         self.win, self.engine, self.db, self.settings = win, win.engine, win.db, win.settings
         self.handle = handle
         self.setAttribute(Qt.WA_DeleteOnClose, True)
-        self.setWindowTitle("TikTok Watch co-pilot")
+        self.setWindowTitle("TT HostKit co-pilot")
         self.moderator = bool(self.settings.get("copilot.moderator"))  # no money figures on screen
         from ..logic import items
         shown = [x.lower() for x in items(self.settings.get("copilot.panels"))] or [k for k, _t, _x in PANELS] + ["goal"]

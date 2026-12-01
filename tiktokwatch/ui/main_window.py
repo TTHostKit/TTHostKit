@@ -66,7 +66,7 @@ NAV_TIPS = {
     "activity": "Everything the app noticed, newest first - searchable",
     "insights": "Analytics: how the lives are going, gifters, audience, what to repeat, and reports",
     "search": "Find any comment, gift, follow, guest or battle in any saved live",
-    "settings": "Change how TikTok Watch works - every option is explained",
+    "settings": "Change how TT HostKit works - every option is explained",
     "logs": "What the app is doing behind the scenes - useful for problems",
     "about": "Version, updates, file locations and limitations",
 }
@@ -265,7 +265,7 @@ class MainWindow(QMainWindow):
         brand.addWidget(logo)
         bt = QVBoxLayout()
         bt.setSpacing(0)
-        n = QLabel("TikTok Watch")
+        n = QLabel("TT HostKit")
         n.setObjectName("Brand")
         s = QLabel(BYLINE)
         s.setToolTip(f"Version {__version__}")
@@ -698,7 +698,7 @@ class MainWindow(QMainWindow):
     def quit_app(self):
         if self.settings.get("general.confirm_quit"):
             self.show_window()
-            r = QMessageBox.question(self, "Quit TikTok Watch",
+            r = QMessageBox.question(self, "Quit TT HostKit",
                                      "Stop monitoring and quit? Active recordings will be finalised.")
             if r != QMessageBox.Yes:
                 return

@@ -65,12 +65,12 @@ async def main(handle: str) -> dict:
                        "recording_bytes": final.stat().st_size if final and final.exists() else 0}
     n = Notifier(s, paths.APP_PNG, lambda a: None)
     try:
-        out["ntfy_status"] = n.ntfy("TikTok Watch end-to-end test", f"@{handle}: followers {p.followers}", "", 2, "",
+        out["ntfy_status"] = n.ntfy("TT HostKit end-to-end test", f"@{handle}: followers {p.followers}", "", 2, "",
                                     "new_post")
     except Exception as e:
         out["ntfy_status"] = f"error: {e}"
     try:
-        n.toast("TikTok Watch test", f"End-to-end check for @{handle} finished", buttons=[("Open", "show")])
+        n.toast("TT HostKit test", f"End-to-end check for @{handle} finished", buttons=[("Open", "show")])
         out["toast"] = "shown"
     except Exception as e:
         out["toast"] = f"error: {e}"

@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
-from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, __version__, paths
+from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, DISCLAIMER, __version__, paths
 from ..widgets import ElideLabel, FlowLayout, Card, CardHeader, button, hsep, label
 from .base import Page
 
@@ -65,9 +65,10 @@ class AboutPage(Page):
         by.addStretch(1)
         v.addLayout(by)
         v.addSpacing(6)
-        v.addWidget(label("Watches public TikTok accounts from your tray. No login needed.", "", wrap=True))
+        v.addWidget(label("The live host's toolkit: watches public TikTok accounts from your tray. No login needed.", "", wrap=True))
+        v.addWidget(label(f"{DISCLAIMER} Called TikTok Watch before version 2.0.0.", "small", wrap=True))
         bh = FlowLayout(spacing=8)
-        self.app_chk = button("Check for updates", "refresh-cw", "primary", "Look on GitHub for a newer version of TikTok Watch")
+        self.app_chk = button("Check for updates", "refresh-cw", "primary", "Look on GitHub for a newer version of TT HostKit")
         self.app_chk.clicked.connect(self._check_app)
         self.app_inst = button("Install update", "download", "live", "Download the new version, install it and restart. Your data is kept.")
         self.app_inst.clicked.connect(lambda: (self.app_inst.setEnabled(False),
@@ -77,7 +78,7 @@ class AboutPage(Page):
         self.upd.clicked.connect(self._update)
         data = button("Open data folder", "folder-open", "", "Open the folder with your downloads, recordings, chat logs and database")
         data.clicked.connect(lambda: self.win.open_path(self.engine.dp.root))
-        sett = button("Settings", "settings", "", "Change how TikTok Watch works - every option is explained")
+        sett = button("Settings", "settings", "", "Change how TT HostKit works - every option is explained")
         sett.clicked.connect(lambda: self.win.go("settings"))
         manage = button("Manage data", "trash", "", "See what is stored and remove old recordings, chats, posts and more - "
                         "by hand or automatically")

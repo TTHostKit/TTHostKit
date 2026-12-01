@@ -10,11 +10,12 @@ import sys
 import winreg
 from pathlib import Path
 
-from . import APP_ID, APP_NAME, AUMID, __version__, paths
+from . import APP_ID, APP_NAME, AUMID, OLD_APP_ID, __version__, paths
 
 log = logging.getLogger("tiktokwatch")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 SERVER_NAME = f"{APP_ID}-{os.environ.get('USERNAME', 'user')}"
+OLD_SERVER_NAME = f"{OLD_APP_ID}-{os.environ.get('USERNAME', 'user')}"  # a copy from before 2.0.0 still running
 
 
 def launch_command(minimized: bool = True) -> str:
@@ -97,7 +98,7 @@ def _watch_for_hangs(app, folder):
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="tiktokwatch")
+    ap = argparse.ArgumentParser(prog="tthostkit")
     ap.add_argument("--minimized", action="store_true", help="start hidden in the tray")
     ap.add_argument("--screenshots", metavar="DIR", help="render every page to PNGs in DIR, then exit")
     ap.add_argument("--theme", choices=["dark", "light"], help="override theme (screenshots)")
@@ -105,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--wait", type=int, default=0, help="screenshots: seconds to let monitoring run first")
     ap.add_argument("--wait-pid", type=int, default=0, help=argparse.SUPPRESS)
     ap.add_argument("--restart", action="store_true",
-                    help="ask the running TikTok Watch to finish its recordings and start again")
+                    help=f"ask the running {APP_NAME} to finish its recordings and start again")
     args = ap.parse_args(argv)
     if args.wait_pid:  # relaunch after an update: let the old process exit first
         from .updater import wait_for_pid
@@ -138,14 +139,15 @@ def main(argv: list[str] | None = None) -> int:
     # -- single instance --------------------------------------------------------
     server = None
     if not args.screenshots:
-        sock = QLocalSocket()
-        sock.connectToServer(SERVER_NAME)
-        if sock.waitForConnected(400):
-            sock.write(b"restart" if args.restart else b"show")
-            sock.flush()
-            sock.waitForBytesWritten(400)
-            sock.disconnectFromServer()
-            return 0
+        for name in (SERVER_NAME, OLD_SERVER_NAME):  # this version, or one from before the rename
+            sock = QLocalSocket()
+            sock.connectToServer(name)
+            if sock.waitForConnected(400):
+                sock.write(b"restart" if args.restart else b"show")
+                sock.flush()
+                sock.waitForBytesWritten(400)
+                sock.disconnectFromServer()
+                return 0
         QLocalServer.removeServer(SERVER_NAME)
         server = QLocalServer()
         server.listen(SERVER_NAME)
@@ -154,9 +156,16 @@ def main(argv: list[str] | None = None) -> int:
     from .settings import Settings
     from .ui import theme
 
+    moved: list[str] = []
+    if not args.screenshots:  # what a version from before the rename left behind: settings, autostart, shortcuts
+        from . import migrate
+        moved = migrate.run(Path(os.environ.get("APPDATA", str(Path.home()))), paths.OLD_DATA_ROOT, paths.DEFAULT_DATA_ROOT,
+                            paths.PROJECT_DIR, launch_command(True), env_override=bool(paths.env("SETTINGS_DIR")))
     settings = Settings()
     dp = settings.data_paths().ensure()
     setup_logging(dp, settings.get("general.log_level"))
+    for line in moved:
+        log.info("rename to %s: %s", APP_NAME, line)
     log.info("%s %s starting (python %s)", APP_NAME, __version__, sys.version.split()[0])
     try:
         set_autostart(bool(settings.get("general.start_with_windows")))
@@ -172,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     from .updater import finish_note
     note = finish_note()
     if note:
-        db.add_event("update", f"Updated to TikTok Watch {note.get('to')}", f"from {note.get('from')}")
+        db.add_event("update", f"Updated to {APP_NAME} {note.get('to')}", f"from {note.get('from')}")
     win = MainWindow(app, settings, db, engine)
     app._export_hook.win = win
     if not args.screenshots:

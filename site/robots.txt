@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tthostkit.github.io/sitemap.xml

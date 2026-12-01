@@ -2,7 +2,17 @@
 
 ## 1. Install
 
-Open **PowerShell** (no admin needed) and paste:
+There are two ways. Both end with the same app.
+
+**The installer.** Download [TTHostKit-Setup.exe](https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe), open it and press **Install**. It needs no administrator rights. Windows shows a blue "Windows protected your PC" box, because the file is not signed with a paid certificate: click **More info**, then **Run anyway**. To be sure the file is the real one, compare it with `SHA256SUMS.txt` on the release page:
+
+```powershell
+Get-FileHash .\TTHostKit-Setup.exe -Algorithm SHA256
+```
+
+To remove the app later: Windows Settings → Apps → TT HostKit → Uninstall. Your recordings, data and settings are kept.
+
+**One line.** Open **PowerShell** (no admin needed) and paste:
 
 ```powershell
 irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex
@@ -10,7 +20,7 @@ irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex
 
 The installer:
 
-1. downloads the latest release into `%LOCALAPPDATA%\Programs\TikTokWatch`;
+1. downloads the latest release into `%LOCALAPPDATA%\Programs\TTHostKit`;
 2. finds Python 3.11 or newer, and installs Python 3.12 with winget if there is none;
 3. installs ffmpeg with winget if it is missing (needed only for recording);
 4. creates **Desktop** and **Start Menu** shortcuts, turns on start-with-Windows, and opens the app.
@@ -19,7 +29,7 @@ If you'd rather install from a clone:
 
 ```powershell
 git clone https://github.com/tthostkit/tthostkit.git
-cd TikTokWatch
+cd tthostkit
 .\install.ps1
 ```
 
@@ -41,7 +51,7 @@ From then on you're alerted about new posts, lives, name, bio and avatar changes
 ## 3. Get alerts on your phone (optional)
 
 1. Install the free **ntfy** app (Android or iOS).
-2. In TikTok Watch, open **Settings → Notifications** and scan the QR code with the ntfy app.
+2. In TT HostKit, open **Settings → Notifications** and scan the QR code with the ntfy app.
 3. Switch on **ntfy push to phone** and press **Send test to phone**.
 
 ## 4. Everyday use

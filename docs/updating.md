@@ -1,7 +1,17 @@
 # Updating
 
+## Coming from TikTok Watch
+TT HostKit is the same app under a new name (from version 2.0.0), and the versions called TikTok Watch are withdrawn. They do not update themselves to TT HostKit: install TT HostKit with the installer or the one line in [Getting started](getting-started.md). Either removes the old program for you. On its first start the new app:
+
+- moves your settings from `%APPDATA%\TikTokWatch` to `%APPDATA%\TTHostKit`;
+- keeps using your data folder where it is, with your TikTok sign-in (nothing is moved or copied);
+- gives start-with-Windows, notifications and the Desktop and Start menu shortcuts the new name;
+- leaves your phone-notification topic as it is.
+
+Nothing of yours is deleted. If the new settings folder already exists, both are kept and the old one is left alone.
+
 ## The app
-TikTok Watch checks this repository's **latest GitHub release**, once a day by default. When a newer version exists you get a notification with **Install and restart**, and the same button appears on the **About** page. You can also press **Check for updates** there at any time.
+TT HostKit checks this repository's **latest GitHub release**, once a day by default. When a newer version exists you get a notification with **Install and restart**, and the same button appears on the **About** page. You can also press **Check for updates** there at any time.
 
 An update runs these steps:
 

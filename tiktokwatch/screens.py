@@ -11,7 +11,7 @@ log = logging.getLogger("tiktokwatch.screens")
 
 import os
 
-DEMO = bool(os.environ.get("TIKTOKWATCH_DEMO"))
+DEMO = bool(os.environ.get("TTHOSTKIT_DEMO") or os.environ.get("TIKTOKWATCH_DEMO"))
 # demo mode: no Browse (it would load real tiktok.com) and no live viewer (needs a real stream)
 PAGES = [p for p in ["dashboard", "live", "browse", "accounts", "activity", "insights", "settings", "logs", "about"]
          if not (DEMO and p == "browse")]

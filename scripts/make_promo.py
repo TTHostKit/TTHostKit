@@ -2,7 +2,7 @@
 GitHub from the logo and demo-data screenshots.
 
     .venv\\Scripts\\python -X utf8 scripts\\make_promo.py
-Writes docs/promo/tiktokwatch_promo_vertical.png and docs/promo/tiktokwatch_banner.png."""
+Writes docs/promo/tthostkit_promo_vertical.png and docs/promo/tthostkit_banner.png."""
 from __future__ import annotations
 
 import sys
@@ -108,7 +108,7 @@ def vertical() -> Image.Image:
     # top: logo + name
     lg = logo(150)
     c.alpha_composite(lg, (70, 96))
-    d.text((244, 104), "TikTok Watch", font=font(74, "black"), fill=WHITE)
+    d.text((244, 104), "TT HostKit", font=font(74, "black"), fill=WHITE)
     d.text((248, 196), "by KIT  ·  @kit.surii", font=font(34, "semi"), fill=(200, 205, 222))
     # hook
     d.text((70, 300), "Never miss", font=font(118, "black"), fill=WHITE)
@@ -140,7 +140,7 @@ def banner() -> Image.Image:
     c = background(W, H).convert("RGBA")
     d = ImageDraw.Draw(c)
     c.alpha_composite(logo(120), (70, 70))
-    d.text((214, 74), "TikTok Watch", font=font(64, "black"), fill=WHITE)
+    d.text((214, 74), "TT HostKit", font=font(64, "black"), fill=WHITE)
     d.text((218, 152), "by KIT  ·  @kit.surii", font=font(28, "semi"), fill=(200, 205, 222))
     d.text((70, 250), "Never miss", font=font(84, "black"), fill=WHITE)
     gradient_text(c, (70, 342), "a live again.", font(84, "black"), PINK, VIOLET)
@@ -152,8 +152,8 @@ def banner() -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    vertical().save(OUT / "tiktokwatch_promo_vertical.png", optimize=True)
-    banner().save(OUT / "tiktokwatch_banner.png", optimize=True)
+    vertical().save(OUT / "tthostkit_promo_vertical.png", optimize=True)
+    banner().save(OUT / "tthostkit_banner.png", optimize=True)
     print("wrote", OUT)
 
 

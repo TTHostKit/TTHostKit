@@ -152,3 +152,39 @@ def test_report_and_year_cards():
     cs = views.year_cards(bl, year)
     assert [c["kind"] for c in cs] == ["recap", "gifters", "milestone"] and cs[1]["rows"][0]["name"] == "V1"
     assert views.year_cards(bl, year + 5) == []
+
+
+def test_gifting_over_a_period_for_one_account_and_all():
+    bl = lives6()                                  # V1 gives 100..600 a day, V2 300 on the first three days, V3 50 once
+    other = [live(1, [gift(60, 4, 1000, 2)]), live(4, [gift(60, 4, 250)])]
+    by = {"host.demo": bl, "second.demo": other, "quiet.demo": []}
+    rate = lambda h: (0.01, "£") if h == "second.demo" else (0.005, "$")  # noqa: E731
+    start, end = bl[0]["start"], bl[-1]["start"] + 3600
+    v = views.gifting(by, "host.demo", start, end, rate, {"host.demo": bl[:1], "second.demo": []}, "day")
+    t = {x.label: x for x in v.tiles}
+    assert t["Diamonds"].value == "3,050" and t["Estimated value"].value == "$15.25" and t["Estimated value"].note == "10 gifts from 3 gifters"
+    assert t["Best day"].note == "600 diamonds" and "on the period before" in t["Diamonds"].note
+    days = v.tables[0]
+    assert len(days.rows) == 6 and days.rows[-1][3] == "450" and days.rows[-1][6].startswith("V2") and days.rows[0][6].startswith("V1")
+    who = v.tables[1]
+    assert who.rows[0][0].startswith("V1") and who.rows[0][1] == "2,100" and who.rows[0][3] == "6 of 6" and who.people[0]["handle"] == "v1.demo"
+    every, totals = v.tables[2], v.tables[3]
+    assert every.headers == ["Day", "@host.demo", "@second.demo", "All accounts"] and every.rows[-2][1:] == ["500", "1,000", "1,500"]
+    assert [r[0] for r in totals.rows] == ["@host.demo", "@second.demo"] and totals.rows[1][2] == "£12.50" and totals.rows[1][4] == "3"
+    assert v.chart.kind == "bars" and len(v.chart.points) == 6
+    allv = views.gifting(by, "", start, end, rate, None, "week")
+    assert {x.label: x for x in allv.tiles}["Diamonds"].value == "4,300" and allv.tables[0].headers[0] == "Week"
+    assert views.gifting({"host.demo": []}, "host.demo", start, end, rate).answer == ["No gifts were saved in this period."]
+    only_other = views.gifting(by, "quiet.demo", start, end, rate)
+    assert only_other.answer[0] == "No gifts were saved in this period." and only_other.tables[-1].title == "Every account, the whole period"
+
+
+def test_steps_and_custom_dates():
+    now = time.mktime((2026, 12, 15, 12, 0, 0, 0, 0, -1))
+    assert views.step_for(now - 30 * DAY, now) == "day" and views.step_for(now - 90 * DAY, now) == "week" and views.step_for(0, now) == "month"
+    assert time.localtime(views.bucket_of(now, "week"))[:3] == (2026, 12, 14) and time.localtime(views.bucket_of(now, "month"))[:3] == (2026, 12, 1)
+    s = time.mktime((2026, 11, 1, 0, 0, 0, 0, 0, -1))
+    e = time.mktime((2026, 11, 11, 0, 0, 0, 0, 0, -1))
+    key = f"custom:{s:.0f}:{e:.0f}"
+    assert views.period_range(key, now) == (s, e) and views.previous_range(key, now) == (s - (e - s), s)
+    assert views.period_range("custom", now) == (0.0, now) and views.previous_range("custom", now) is None

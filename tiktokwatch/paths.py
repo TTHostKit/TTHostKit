@@ -10,7 +10,15 @@ ASSETS_DIR = PROJECT_DIR / "assets"
 APP_ICON = ASSETS_DIR / "app.ico"
 APP_PNG = ASSETS_DIR / "app.png"
 
-DEFAULT_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "TikTokWatch" / "Data"
+DEFAULT_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "TTHostKit" / "Data"
+OLD_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "TikTokWatch" / "Data"  # the default before 2.0.0
+
+
+def env(name: str) -> str:
+    """An environment setting by its short name: TTHOSTKIT_<NAME>, or the old TIKTOKWATCH_<NAME>."""
+    return os.environ.get("TTHOSTKIT_" + name) or os.environ.get("TIKTOKWATCH_" + name) or ""
+
+
 FFMPEG_CANDIDATES = [
     Path(r"C:\ProgramData\chocolatey\bin\ffmpeg.exe"),
     Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe",
@@ -37,8 +45,7 @@ def find_ffmpeg(configured: str = "") -> str:
 
 
 def settings_dir() -> Path:
-    base = os.environ.get("TIKTOKWATCH_SETTINGS_DIR") or os.path.join(
-        os.environ.get("APPDATA", str(Path.home())), "TikTokWatch")
+    base = env("SETTINGS_DIR") or os.path.join(os.environ.get("APPDATA", str(Path.home())), "TTHostKit")
     p = Path(base)
     p.mkdir(parents=True, exist_ok=True)
     return p

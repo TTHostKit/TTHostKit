@@ -1,6 +1,6 @@
 # User guide
 
-Every page of TikTok Watch, top to bottom of the sidebar. For task-by-task answers ("how do I…?") see the [FAQ](faq.md).
+Every page of TT HostKit, top to bottom of the sidebar. For task-by-task answers ("how do I…?") see the [FAQ](faq.md).
 
 ## Contents
 
@@ -154,13 +154,19 @@ The page has one bar that every view obeys: the **period**, whether to **compare
 
 | Lens | Views |
 |---|---|
-| **Overview** | Overview, Goals |
+| **Overview** | Overview, Goals, Forecast |
 | **Host** | Broadcasts, Scorecard, What to repeat, Length, Best times, Battles, Chat topics, Posts |
-| **Gifters** | Gifters, Gifts, Gift timing, Lifecycle, Win back, Supporters |
+| **Gifters** | Over time, Gifters, Gifts, Gift timing, Lifecycle, Win back, Supporters |
 | **Audience** | Funnel, Loyalty, Followers, New followers, Guests, Shared audience |
 | **Reports** | Reports (one-page report, PDF, year in review), Hosts side by side |
 
 Every view answers one question and has the same shape: the answer in a sentence or two, the headline numbers, one chart, then the tables. Tables sort, export and open Details like any other.
+
+The period can be all time, the last 7, 30 or 90 days, this month, last month, this year, or **Custom dates…** for any two dates.
+
+**Gifters → Over time** is gifting across the period, cut into days, weeks or months (chosen for you, or pick with **Steps**): diamonds, value, gifts, gifters and the top gifter of each step, then who gave across the period. Switch **This account** to **All accounts together** to add every account up. Below, every account you have added is shown side by side, step by step and in total, each at its own diamond value.
+
+![Gifting over time](images/dark_analytics_giving.png)
 
 ![Analytics overview](images/dark_analytics_overview.png)
 
@@ -298,7 +304,7 @@ By default, closing the window quits the app. To keep it running in the tray, sw
 
 ## Signing in to TikTok (optional)
 
-Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TikTok Watch never sees your password. **Sign out** forgets the session. **Use my sign-in for checks** makes downloads and checks use your session; it is off by default.
+Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TT HostKit never sees your password. **Sign out** forgets the session. **Use my sign-in for checks** makes downloads and checks use your session; it is off by default.
 
 ## What the numbers do and do not cover
 

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs TikTok Watch for the current user (no admin needed).
+  Installs TT HostKit for the current user (no admin needed).
 
 .DESCRIPTION
   1. Finds Python 3.11+ (installs Python 3.12 with winget if none is found).
@@ -14,8 +14,10 @@
 .PARAMETER NoDesktop   Do not create a Desktop shortcut.
 .PARAMETER NoAutostart Do not start with Windows.
 .PARAMETER SkipTests   Skip the unit tests.
+.PARAMETER RemoveOld   Also remove the program files of TikTok Watch, the app's name before 2.0.0 (its data and settings are kept).
+.PARAMETER NoRegister  A test install: no shortcuts, no start-with-Windows, no notification or uninstall entry.
 #>
-param([switch]$Uninstall, [switch]$NoLaunch, [switch]$NoDesktop, [switch]$NoAutostart, [switch]$SkipTests)
+param([switch]$Uninstall, [switch]$NoLaunch, [switch]$NoDesktop, [switch]$NoAutostart, [switch]$SkipTests, [switch]$RemoveOld, [switch]$NoRegister)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Root = $PSScriptRoot
@@ -25,11 +27,22 @@ $PyW = Join-Path $Venv 'Scripts\pythonw.exe'
 $Launcher = Join-Path $Root 'launch.pyw'
 $Icon = Join-Path $Root 'assets\tiktokwatch.ico'
 if (-not (Test-Path $Icon)) { $Icon = Join-Path $Root 'assets\app.ico' }
-$StartLnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'TikTok Watch.lnk'
-$DeskLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TikTok Watch.lnk'
+$StartLnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'TT HostKit.lnk'
+$DeskLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TT HostKit.lnk'
+# what a version from before the rename (TikTok Watch) may have left behind
+$OldLnks = @((Join-Path ([Environment]::GetFolderPath('Programs')) 'TikTok Watch.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'TikTok Watch.lnk'))
+$OldAumidKey = 'HKCU:\Software\Classes\AppUserModelId\Local.TikTokWatch.App'
+function Remove-OldShortcut($path) {
+    # only a shortcut that starts this copy of the app is removed
+    if (-not (Test-Path $path)) { return }
+    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+    if (($l.Arguments + ' ' + $l.TargetPath) -like "*$Launcher*") { Remove-Item $path -Force -Confirm:$false }
+}
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$Aumid = 'Local.TikTokWatch.App'
+$Aumid = 'Local.TTHostKit.App'
 $AumidKey = "HKCU:\Software\Classes\AppUserModelId\$Aumid"
+$UninstKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TTHostKit'  # Windows Settings > Apps
+$Setup = Join-Path $Root 'TTHostKit-Setup.exe'  # there when the double-click installer was used
 
 function Step($msg) { Write-Host "  > $msg" -ForegroundColor Cyan }
 function Warn($msg) { Write-Host "  ! $msg" -ForegroundColor Yellow }
@@ -41,18 +54,19 @@ function Stop-App {
 }
 
 if ($Uninstall) {
-    Step 'Stopping TikTok Watch'
+    Step 'Stopping TT HostKit'
     Stop-App
     Step 'Removing shortcuts, Run key and notification registration'
     foreach ($l in @($StartLnk, $DeskLnk)) { if (Test-Path $l) { Remove-Item $l -Force -Confirm:$false } }
-    Remove-ItemProperty -Path $RunKey -Name 'TikTokWatch' -ErrorAction SilentlyContinue
-    if (Test-Path $AumidKey) { Remove-Item $AumidKey -Recurse -Force -Confirm:$false }
-    Write-Host 'Uninstalled. Your data and settings (%APPDATA%\TikTokWatch) were kept.' -ForegroundColor Green
+    foreach ($l in $OldLnks) { Remove-OldShortcut $l }
+    foreach ($n in @('TTHostKit', 'TikTokWatch')) { Remove-ItemProperty -Path $RunKey -Name $n -ErrorAction SilentlyContinue }
+    foreach ($k in @($AumidKey, $OldAumidKey, $UninstKey)) { if (Test-Path $k) { Remove-Item $k -Recurse -Force -Confirm:$false } }
+    Write-Host 'Uninstalled. Your data and settings (%APPDATA%\TTHostKit) were kept.' -ForegroundColor Green
     return
 }
 
 Write-Host ''
-Write-Host 'Installing TikTok Watch' -ForegroundColor White
+Write-Host 'Installing TT HostKit' -ForegroundColor White
 
 # --- Python -------------------------------------------------------------------
 function Find-Python {
@@ -107,21 +121,57 @@ function New-Shortcut($path) {
     $lnk.Arguments = "-X utf8 `"$Launcher`""
     $lnk.WorkingDirectory = $Root
     $lnk.IconLocation = "$Icon,0"
-    $lnk.Description = 'Watch public TikTok accounts from the tray'
+    $lnk.Description = "The live host's toolkit"
     $lnk.Save()
 }
+if (-not $NoRegister) {
 Step 'Creating Start Menu shortcut'
 New-Shortcut $StartLnk
 if (-not $NoDesktop) { Step 'Creating Desktop shortcut'; New-Shortcut $DeskLnk }
+foreach ($l in $OldLnks) { Remove-OldShortcut $l }  # the old name's shortcuts to this app
 
 Step 'Registering Windows notifications'
 New-Item -Path $AumidKey -Force | Out-Null
-Set-ItemProperty -Path $AumidKey -Name 'DisplayName' -Value 'TikTok Watch'
+Set-ItemProperty -Path $AumidKey -Name 'DisplayName' -Value 'TT HostKit'
 Set-ItemProperty -Path $AumidKey -Name 'IconUri' -Value (Join-Path $Root 'assets\app.png')
 
 if (-not $NoAutostart) {
     Step 'Starting with Windows (change in Settings > General)'
-    Set-ItemProperty -Path $RunKey -Name 'TikTokWatch' -Value "`"$PyW`" -X utf8 `"$Launcher`" --minimized"
+    Remove-ItemProperty -Path $RunKey -Name 'TikTokWatch' -ErrorAction SilentlyContinue
+    Set-ItemProperty -Path $RunKey -Name 'TTHostKit' -Value "`"$PyW`" -X utf8 `"$Launcher`" --minimized"
+}
+
+Step 'Adding the uninstall entry (Windows Settings > Apps)'
+$ver = (& $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); import tiktokwatch; print(tiktokwatch.__version__)")
+New-Item -Path $UninstKey -Force | Out-Null
+$un = if (Test-Path $Setup) { "`"$Setup`" /uninstall" } else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Root 'install.ps1')`" -Uninstall" }
+foreach ($kv in @(@('DisplayName', 'TT HostKit'), @('DisplayVersion', "$ver"), @('Publisher', 'KIT'), @('InstallLocation', $Root),
+                  @('DisplayIcon', $Icon), @('UninstallString', $un), @('URLInfoAbout', 'https://github.com/tthostkit/tthostkit'))) {
+    Set-ItemProperty -Path $UninstKey -Name $kv[0] -Value $kv[1]
+}
+Set-ItemProperty -Path $UninstKey -Name 'NoModify' -Value 1 -Type DWord
+Set-ItemProperty -Path $UninstKey -Name 'NoRepair' -Value 1 -Type DWord
+}  # -NoRegister
+
+# --- the old name's program files ---------------------------------------------
+if ($RemoveOld) {
+    $OldDir = Join-Path $env:LOCALAPPDATA 'Programs\TikTokWatch'
+    # only a folder that really holds the old app, and never this one
+    if ((Test-Path (Join-Path $OldDir 'launch.pyw')) -and (Test-Path (Join-Path $OldDir 'tiktokwatch')) -and ($OldDir -ne $Root)) {
+        Step 'Removing the old TikTok Watch program (data and settings are kept)'
+        Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
+            Where-Object { $_.CommandLine -like "*$OldDir*launch.pyw*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Confirm:$false -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 800
+        try { Remove-Item $OldDir -Recurse -Force -Confirm:$false } catch { Warn "The old folder could not be removed: $OldDir" }
+        foreach ($l in $OldLnks) {
+            if (Test-Path $l) {
+                $t = (New-Object -ComObject WScript.Shell).CreateShortcut($l)
+                if (($t.Arguments + ' ' + $t.TargetPath) -like "*$OldDir*") { Remove-Item $l -Force -Confirm:$false }
+            }
+        }
+        if (Test-Path $OldAumidKey) { Remove-Item $OldAumidKey -Recurse -Force -Confirm:$false }
+    }
 }
 
 if (-not $SkipTests) {
@@ -130,9 +180,9 @@ if (-not $SkipTests) {
 }
 
 if (-not $NoLaunch) {
-    Step 'Starting TikTok Watch'
+    Step 'Starting TT HostKit'
     Stop-App
     Start-Process -FilePath $PyW -ArgumentList @('-X', 'utf8', "`"$Launcher`"") -WorkingDirectory $Root
 }
 Write-Host ''
-Write-Host 'Done. Open "TikTok Watch" from the Desktop or Start Menu - it lives in the tray.' -ForegroundColor Green
+Write-Host 'Done. Open "TT HostKit" from the Desktop or Start Menu - it lives in the tray.' -ForegroundColor Green

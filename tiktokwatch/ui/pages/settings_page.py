@@ -260,7 +260,7 @@ class SettingsPage(Page):
         tl.addWidget(name, 0, Qt.AlignVCenter)
         if f.restart:
             p = Pill("restart", "warning")
-            p.setToolTip("Takes effect the next time TikTok Watch starts")
+            p.setToolTip("Takes effect the next time TT HostKit starts")
             tl.addWidget(p, 0, Qt.AlignVCenter)
         if f.per_account:
             p = Pill("per account", "accent")
@@ -343,7 +343,7 @@ class SettingsPage(Page):
         c.add(top)
         c.add(label("Optional. Everything works without signing in. Signing in lets the Browse tab show what your "
                     "account can see, such as friends-only posts and your For You page.", "", wrap=True))
-        c.add(label("You sign in on TikTok's own page inside Browse. TikTok Watch never sees or stores your password; "
+        c.add(label("You sign in on TikTok's own page inside Browse. TT HostKit never sees or stores your password; "
                     "only TikTok's sign-in cookie is kept, in the browser data on this PC.", "small", wrap=True))
         row = QHBoxLayout()
         row.setSpacing(8)
@@ -427,7 +427,7 @@ class SettingsPage(Page):
     # -- actions ---------------------------------------------------------------------
     def _regen(self):
         import secrets
-        self.settings.set("notify.ntfy_topic", "tiktokwatch-" + secrets.token_hex(8))
+        self.settings.set("notify.ntfy_topic", "tthostkit-" + secrets.token_hex(8))
         self.win.apply_theme()  # rebuild pages so the field + QR refresh
         self.win.go("settings")
         self.win.toast("New ntfy topic - rescan the QR code on your phone")
@@ -436,7 +436,7 @@ class SettingsPage(Page):
         import threading
         def go():
             try:
-                self.engine.notifier.ntfy("TikTok Watch test", "Phone notifications are working.", "", 3, "", "new_post")
+                self.engine.notifier.ntfy("TT HostKit test", "Phone notifications are working.", "", 3, "", "new_post")
                 msg, tone = "Test sent to ntfy", "success"
             except Exception as e:
                 msg, tone = f"ntfy failed: {e}", "danger"
@@ -445,7 +445,7 @@ class SettingsPage(Page):
 
     def _test_toast(self):
         try:
-            self.engine.notifier.toast("TikTok Watch", "Windows notifications are working.",
+            self.engine.notifier.toast("TT HostKit", "Windows notifications are working.",
                                        buttons=[("Open app", "show"), ("Mute", "mute")])
             self.win.toast("Toast sent", "success")
         except Exception as e:

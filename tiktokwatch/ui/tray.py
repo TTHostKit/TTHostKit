@@ -90,7 +90,7 @@ class Tray(QObject):
         hdr = QAction(self._ic("eye", t.accent), f"{APP_NAME} - {STATE_TEXT.get(e.state(), '')}", m)
         hdr.setEnabled(False)
         m.addAction(hdr)
-        m.addAction(self._ic("dashboard"), "Open TikTok Watch", self.win.show_page_named("dashboard"))
+        m.addAction(self._ic("dashboard"), "Open TT HostKit", self.win.show_page_named("dashboard"))
         m.addSeparator()
         live = [a for a in db.accounts() if a["is_live"]]
         lm = m.addMenu(self._ic("radio", t.live), f"Live now ({len(live)})")

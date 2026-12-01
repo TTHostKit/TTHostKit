@@ -66,7 +66,7 @@ class Release:
 def _client(proxy: str = ""):
     import httpx
     return httpx.Client(timeout=30, follow_redirects=True, proxy=proxy or None,
-                        headers={"Accept": "application/vnd.github+json", "User-Agent": "TikTokWatch-updater"})
+                        headers={"Accept": "application/vnd.github+json", "User-Agent": "TTHostKit-updater"})
 
 
 def latest_release(proxy: str = "", include_prerelease: bool = False) -> Release | None:
@@ -84,8 +84,9 @@ def latest_release(proxy: str = "", include_prerelease: bool = False) -> Release
             data = r.json()
     if not data:
         return None
-    asset = next((a["browser_download_url"] for a in data.get("assets", [])
-                  if a["name"].lower().startswith("tiktokwatch") and a["name"].lower().endswith(".zip")), None)
+    zips = [a for a in data.get("assets", []) if a["name"].lower().endswith(".zip")]
+    asset = next((a["browser_download_url"] for want in ("tthostkit", "tiktokwatch")  # the new name first, then the old
+                  for a in zips if a["name"].lower().startswith(want)), None)
     return Release(tag=data["tag_name"], name=data.get("name") or data["tag_name"], notes=data.get("body") or "",
                    zip_url=asset or data["zipball_url"], html_url=data["html_url"],
                    published=data.get("published_at") or "")

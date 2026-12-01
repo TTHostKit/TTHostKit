@@ -42,7 +42,7 @@ def write_cookie_file(cookies: list[dict], dest: Path) -> int:
     rows = [netscape_line(c) for c in cookies if is_tiktok_domain(c.get("domain", "")) and c.get("name")]
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".tmp")
-    tmp.write_text("# Netscape HTTP Cookie File\n# Written by TikTok Watch. Treat like a password.\n"
+    tmp.write_text("# Netscape HTTP Cookie File\n# Written by TT HostKit. Treat like a password.\n"
                    + "\n".join(rows) + "\n", encoding="utf-8")
     os.replace(tmp, dest)
     return len(rows)

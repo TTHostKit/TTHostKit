@@ -1,4 +1,4 @@
-# TikTok Watch help
+# TT HostKit help
 
 | Guide | What's in it |
 |---|---|

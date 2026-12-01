@@ -1313,7 +1313,7 @@ class Engine(QObject):
         seen = self.db.one("SELECT value FROM meta WHERE key='notified_version'")
         if notify and (not seen or seen["value"] != rel.version):
             self.db.x("INSERT OR REPLACE INTO meta VALUES('notified_version', ?)", (rel.version,))
-            self.emit_event("app_update", f"TikTok Watch {rel.version} is available", (rel.notes or "").strip()[:180],
+            self.emit_event("app_update", f"TT HostKit {rel.version} is available", (rel.notes or "").strip()[:180],
                             None, rel.html_url, {"version": rel.version},
                             buttons=[("Install and restart", "update:install"), ("What's new", f"open:{rel.html_url}")])
         if self.settings.get("updates.app_auto_install") and not self.recorders:
@@ -1342,7 +1342,7 @@ class Engine(QObject):
             self.db.add_event("update", "App update failed", str(e)[:300])
             self.event_added.emit({"kind": "update"})
             return self.app_update_status
-        self.db.add_event("update", f"Installed TikTok Watch {rel.version}", msg)
+        self.db.add_event("update", f"Installed TT HostKit {rel.version}", msg)
         self.app_update_status = f"Installed {rel.version} - restarting"
         self.app_update_state.emit(self.app_update_status)
         self.restart_requested.emit()

@@ -10,7 +10,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 |---|---|---|
 | Theme | Dark | Dark or light colours. 'Follow Windows' matches your Windows setting. |
 | Sidebar | Pinned open | Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it. |
-| Start with Windows | On | Opens TikTok Watch automatically when you sign in to Windows, so you never miss a live. |
+| Start with Windows | On | Opens TT HostKit automatically when you sign in to Windows, so you never miss a live. |
 | Start minimised to tray | On | When it starts with Windows, it waits quietly in the tray instead of opening a window. |
 | Close button hides to tray | Off | On: X hides the window to the tray icon and keeps watching. Off: X closes the app completely. |
 | Ask before quitting | Off | Asks 'Are you sure?' before quitting, so you don't stop watching by accident. |
@@ -232,7 +232,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Recording finished | On | Off | 2 |
 | Post downloaded | Off | Off | 1 |
 | Repeated errors / account unreachable | On | Off | 3 |
-| TikTok Watch update available | On | Off | 2 |
+| TT HostKit update available | On | Off | 2 |
 | Weekly digest ready | On | On | 3 |
 | A record live (most diamonds or viewers yet) | On | On | 3 |
 | A top gifter is back after a gap | On | Off | 3 |
@@ -305,7 +305,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
-| Check GitHub for app updates | On | Checks for a newer version of TikTok Watch once a day. |
+| Check GitHub for app updates | On | Checks for a newer version of TT HostKit once a day. |
 | Install app updates automatically | Off | Installs new versions by itself. Off: you are asked first. It never updates mid-recording. |
 | Include pre-releases | Off | Also offers test versions before they are finished. Leave off for stability. |
 | Auto-update tools | On | Keeps the download tools current. TikTok changes often, so this keeps things working. |
