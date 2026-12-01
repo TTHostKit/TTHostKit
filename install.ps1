@@ -28,7 +28,11 @@ $Launcher = Join-Path $Root 'launch.pyw'
 $Icon = Join-Path $Root 'assets\tthostkit.ico'
 if (-not (Test-Path $Icon)) { $Icon = Join-Path $Root 'assets\app.ico' }
 $StartLnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'TT HostKit.lnk'
-$DeskLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TT HostKit.lnk'
+$Desktop = [Environment]::GetFolderPath('Desktop')
+$DeskLnk = Join-Path $Desktop 'TT HostKit.lnk'
+# A Desktop that OneDrive keeps the same on several PCs is shared: a "TT HostKit" shortcut made on another PC
+# points at that PC's files and does nothing here. This PC then gets a shortcut carrying its own name.
+$DeskLnkThisPC = Join-Path $Desktop "TT HostKit ($env:COMPUTERNAME).lnk"
 # what a version from before the rename (TikTok Watch) may have left behind
 $OldLnks = @((Join-Path ([Environment]::GetFolderPath('Programs')) 'TikTok Watch.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'TikTok Watch.lnk'))
 $OldAumidKey = 'HKCU:\Software\Classes\AppUserModelId\Local.TikTokWatch.App'
@@ -37,6 +41,23 @@ function Remove-OldShortcut($path) {
     if (-not (Test-Path $path)) { return }
     $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
     if (($l.Arguments + ' ' + $l.TargetPath) -like "*$Launcher*") { Remove-Item $path -Force -Confirm:$false }
+}
+function Test-OurShortcut($path) {
+    # true when the shortcut starts this copy of the app
+    if (-not (Test-Path $path)) { return $false }
+    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+    return (($l.Arguments + ' ' + $l.TargetPath) -like "*$Launcher*")
+}
+function Test-SharedDesktop {
+    foreach ($r in @($env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)) {
+        if ($r -and $Desktop.StartsWith($r, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return ($Desktop -like '*OneDrive*')
+}
+function Get-DesktopShortcutPath {
+    # another PC's shortcut on a shared Desktop is left alone; anything else is replaced as before
+    if ((Test-Path $DeskLnk) -and -not (Test-OurShortcut $DeskLnk) -and (Test-SharedDesktop)) { return $DeskLnkThisPC }
+    return $DeskLnk
 }
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $Aumid = 'Local.TTHostKit.App'
@@ -57,7 +78,9 @@ if ($Uninstall) {
     Step 'Stopping TT HostKit'
     Stop-App
     Step 'Removing shortcuts, Run key and notification registration'
-    foreach ($l in @($StartLnk, $DeskLnk)) { if (Test-Path $l) { Remove-Item $l -Force -Confirm:$false } }
+    if (Test-Path $StartLnk) { Remove-Item $StartLnk -Force -Confirm:$false }
+    # on the Desktop only this copy's own shortcuts go: a shared Desktop may hold another PC's
+    foreach ($l in @($DeskLnk, $DeskLnkThisPC)) { Remove-OldShortcut $l }
     foreach ($l in $OldLnks) { Remove-OldShortcut $l }
     foreach ($n in @('TTHostKit', 'TikTokWatch')) { Remove-ItemProperty -Path $RunKey -Name $n -ErrorAction SilentlyContinue }
     foreach ($k in @($AumidKey, $OldAumidKey, $UninstKey)) { if (Test-Path $k) { Remove-Item $k -Recurse -Force -Confirm:$false } }
@@ -130,7 +153,17 @@ function New-Shortcut($path) {
 if (-not $NoRegister) {
 Step 'Creating Start Menu shortcut'
 New-Shortcut $StartLnk
-if (-not $NoDesktop) { Step 'Creating Desktop shortcut'; New-Shortcut $DeskLnk }
+if (-not $NoDesktop) {
+    $desk = Get-DesktopShortcutPath
+    if ($desk -eq $DeskLnkThisPC) {
+        Step "Creating Desktop shortcut 'TT HostKit ($env:COMPUTERNAME)'"
+        Warn "Your Desktop is shared between PCs by OneDrive, and the 'TT HostKit' shortcut on it belongs to another PC. It was left alone."
+    } else {
+        Step 'Creating Desktop shortcut'
+        if (Test-OurShortcut $DeskLnkThisPC) { Remove-Item $DeskLnkThisPC -Force -Confirm:$false }  # no need for two
+    }
+    New-Shortcut $desk
+}
 foreach ($l in $OldLnks) { Remove-OldShortcut $l }  # the old name's shortcuts to this app
 
 Step 'Registering Windows notifications'

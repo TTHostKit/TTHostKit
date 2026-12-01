@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Mac version (beta, untested on a real Mac).** One line in Terminal installs it; see the README. Built and tested on GitHub's Intel Mac machines.
+- A Desktop shared between PCs by OneDrive: the installer no longer overwrites another PC's shortcut and gives this PC one with its own name; uninstalling removes only this PC's shortcut.
+- A 30-second promo film on the website and the GitHub page.
+
 ## 2.0.5 - 2026-12-01
 
 - **Smaller recordings.** Settings → Live → Make recordings smaller encodes a recording again after the live ends. Pick a level from the list (Light, Balanced, Strong, Smallest) or Custom with your own quality number and picture size, and H.265 or H.264. Each account can have its own level. The original is only replaced when the smaller file is complete.
