@@ -59,11 +59,21 @@ class LiveData:
         self.brand = brand_for(win, acc)
         self.when = b["start"]
         self.host = self.acc.get("nickname") or self.acc.get("handle") or "Host"
-        self._links: dict[str, str] = {}  # viewer id -> TikTok's link to their picture, newest seen
-        for e in events:
-            u = e.get("user") if isinstance(e.get("user"), dict) else None
-            if u and u.get("id") and u.get("avatar"):
-                self._links[str(u["id"])] = str(u["avatar"])
+        self._links: dict[str, str] | None = None  # viewer id -> TikTok's link to their picture, newest seen
+
+    def links(self) -> dict[str, str]:
+        """TikTok's link to each viewer's picture, as this live's chat log has it. The events held in memory
+        leave those links out (they are most of a log's size), so the log is read for them here, once, and
+        only when a card needs a picture that has not been saved yet."""
+        if self._links is None:
+            from .. import insights as ins
+            logs = self.b.get("logs") or []
+            self._links = {}
+            for e in (ins.load_events(logs) if logs else self.events):
+                u = e.get("user") if isinstance(e.get("user"), dict) else None
+                if u and u.get("id") and u.get("avatar"):
+                    self._links[str(u["id"])] = str(u["avatar"])
+        return self._links
 
     def pic(self, user_id: str) -> str:
         """The saved picture of a viewer, or '' when there is none."""
@@ -72,9 +82,10 @@ class LiveData:
 
     def with_pics(self, people: list[dict]) -> None:
         """Give each of these people (dicts with an id) their picture, fetching the missing ones now."""
-        want = [{"id": r.get("id"), "avatar": self._links.get(str(r.get("id") or ""))
+        missing = [r for r in people if r.get("id") and not self.pic(str(r["id"]))]
+        want = [{"id": r.get("id"), "avatar": self.links().get(str(r.get("id") or ""))
                  or (self.win.db.one("SELECT avatar FROM users_cache WHERE user_id=?", (str(r.get("id")),)) or {"avatar": ""})["avatar"]}
-                for r in people if r.get("id") and not self.pic(str(r["id"]))]
+                for r in missing]
         if want:
             self.win.engine.fetch_viewer_pics(want)
         for r in people:
@@ -197,7 +208,8 @@ def make_video(win, data: LiveData, kind: str, on_done=None, folder: Path | None
             win.toast(data.why_not(kind))
         return False
     ffmpeg = paths.find_ffmpeg(win.settings.get("live.ffmpeg_path"))
-    if not ffmpeg:
+    from .capture import ffmpeg_ready
+    if not ffmpeg_ready(ffmpeg):
         win.toast("Animated cards need ffmpeg. See About for how to get it.", "danger")
         return False
     card, frame_at, seconds = anim

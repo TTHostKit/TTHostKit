@@ -14,22 +14,36 @@ $Repo = 'tthostkit/tthostkit'
 $Dir = if ($env:TTHOSTKIT_DIR) { $env:TTHOSTKIT_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\TTHostKit' }
 
 Write-Host 'TT HostKit - web installer' -ForegroundColor White
-$headers = @{ 'User-Agent' = 'TTHostKit-get'; 'Accept' = 'application/vnd.github+json' }
+# The newest release publishes SHA256SUMS.txt beside its files. It names the zip and gives its checksum, so
+# the download can be checked before anything in it is run. Nothing else is ever installed: there is no
+# falling back to unreleased code.
+$ua = @{ 'User-Agent' = 'TTHostKit-get' }
+$latest = "https://github.com/$Repo/releases/latest/download"
 try {
-    $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers
-    $zipUrl = ($rel.assets | Where-Object { $_.name -like 'TTHostKit*.zip' } | Select-Object -First 1).browser_download_url
-    if (-not $zipUrl) { $zipUrl = $rel.zipball_url }
-    Write-Host "  > Latest release: $($rel.tag_name)" -ForegroundColor Cyan
+    $sumsText = (Invoke-WebRequest "$latest/SHA256SUMS.txt" -Headers $ua -UseBasicParsing).Content
+    if ($sumsText -is [byte[]]) { $sumsText = [Text.Encoding]::UTF8.GetString($sumsText) }
 } catch {
-    Write-Host '  > No release found - using the main branch' -ForegroundColor Yellow
-    $zipUrl = "https://github.com/$Repo/archive/refs/heads/main.zip"
+    throw "Could not read the newest release's checksums from GitHub. Check your internet connection and try again. ($($_.Exception.Message))"
 }
+$want = $null; $zipName = $null
+foreach ($line in ($sumsText -split "`n")) {
+    if ($line.Trim() -match '^([0-9a-fA-F]{64})\s+\*?(TTHostKit-[0-9A-Za-z.\-]+\.zip)$') { $want = $Matches[1].ToLower(); $zipName = $Matches[2] }
+}
+if (-not $zipName) { throw 'The newest release lists no TT HostKit zip in its checksums. Nothing was installed.' }
+$zipUrl = "$latest/$zipName"
+Write-Host "  > Latest release: $zipName" -ForegroundColor Cyan
 
 $tmp = Join-Path $env:TEMP ("tthostkit-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $zip = Join-Path $tmp 'tw.zip'
 Write-Host '  > Downloading' -ForegroundColor Cyan
-Invoke-WebRequest $zipUrl -OutFile $zip -Headers @{ 'User-Agent' = 'TTHostKit-get' }
+Invoke-WebRequest $zipUrl -OutFile $zip -Headers $ua -UseBasicParsing
+$got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+if ($got -ne $want) {
+    Remove-Item $tmp -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue
+    throw "The download does not match the release's checksum, so it was not installed. Expected $want, got $got. Try again; if it repeats, report it."
+}
+Write-Host '  > Checksum matches' -ForegroundColor Cyan
 Expand-Archive $zip -DestinationPath (Join-Path $tmp 'x') -Force
 $src = Get-ChildItem (Join-Path $tmp 'x') -Recurse -Filter '__init__.py' |
     Where-Object { $_.Directory.Name -eq 'tthostkit' } | Select-Object -First 1

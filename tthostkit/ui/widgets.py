@@ -1443,3 +1443,16 @@ class frozen:
             self.w.setUpdatesEnabled(True)
             self.w.update()
         return False
+
+
+def fit_to_screen(w: QWidget, width: int, height: int, min_w: int, min_h: int) -> None:
+    """Give a window its usual size, but never more than the screen it opens on has room for (a small
+    or scaled screen), lowering its smallest size to match."""
+    scr = w.screen() or QApplication.primaryScreen()
+    a = scr.availableGeometry() if scr is not None else None
+    if a is not None and a.width() > 300 and a.height() > 300:
+        room_w, room_h = a.width() - 16, a.height() - 40  # leave space for the frame and the title bar
+        min_w, min_h = min(min_w, room_w), min(min_h, room_h)
+        width, height = max(min_w, min(width, room_w)), max(min_h, min(height, room_h))
+    w.resize(width, height)
+    w.setMinimumSize(min_w, min_h)

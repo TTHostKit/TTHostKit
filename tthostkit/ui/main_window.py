@@ -7,7 +7,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 from .. import APP_NAME, BYLINE, __version__, paths, plat
 from . import icons, theme
 from .tray import STATE_TEXT, Tray
-from .widgets import Toast, frozen, label
+from .widgets import Toast, fit_to_screen, frozen, label
 
 log = logging.getLogger("tthostkit.ui")
 
@@ -117,6 +117,8 @@ class NavButton(QPushButton):
 
 
 class MainWindow(QMainWindow):
+    _settings_moved = Signal(object)  # settings can change on another thread (the phone app); handled on this one
+
     def __init__(self, app, settings, db, engine):
         super().__init__()
         self.app = app
@@ -129,8 +131,7 @@ class MainWindow(QMainWindow):
         self._hint_shown = False
         self.setWindowTitle(f"{APP_NAME} — {BYLINE}" + (" · Mac beta" if plat.IS_MAC else ""))
         self.setWindowIcon(QIcon(str(paths.APP_ICON)))
-        self.resize(1320, 860)
-        self.setMinimumSize(1040, 680)
+        fit_to_screen(self, 1320, 860, 1040, 680)
         self._build()
         self.tray = Tray(self)
         self._wire()
@@ -462,7 +463,9 @@ class MainWindow(QMainWindow):
         e.open_viewer.connect(self.on_auto_open)
         e.busy.connect(lambda s: s and self.toast(s))
         e.restart_requested.connect(self.restart_app)
-        self.settings.on_change(lambda keys: QTimer.singleShot(0, lambda: self._settings_changed(keys)))
+        # queued: always after the change has been saved, and on this thread whichever thread made the change
+        self._settings_moved.connect(self._settings_changed, Qt.QueuedConnection)
+        self.settings.on_change(self._on_settings)
         tick = QTimer(self)
         tick.timeout.connect(self._tick)
         tick.start(15000)
@@ -572,6 +575,12 @@ class MainWindow(QMainWindow):
         m = cap.build_menu(self, self.capture_btn)
         m.exec(self.capture_btn.mapToGlobal(self.capture_btn.rect().topLeft()) - QPoint(0, m.sizeHint().height() + 4))
 
+    def _on_settings(self, keys) -> None:
+        try:
+            self._settings_moved.emit(set(keys))
+        except RuntimeError:
+            pass  # the window is gone
+
     def _settings_changed(self, keys: set[str]):
         if any(k.startswith("capture.") and k.endswith("hotkey") for k in keys):
             self._capture_keys.apply()
@@ -628,7 +637,8 @@ class MainWindow(QMainWindow):
         if kind == "watch":
             self.watch(val)
         elif kind == "record":
-            self.engine.toggle_recording(val)
+            start = getattr(self.engine, "start_recording", None)  # "Record" must never stop one that is running
+            start(val) if start is not None else self.engine.toggle_recording(val)
             self.watch(val)
         elif kind == "profile":
             self.browse(val)

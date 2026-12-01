@@ -38,7 +38,8 @@ def test_sessions_of_one_room_become_one_broadcast():
         {"id": 4, "account_id": 1, "handle": "a", "room_id": "R2", "started_ts": 5000, "ended_ts": None, "peak_viewers": 3,
          "comments": 1, "diamonds": 0, "gifts": 0, "chatlog_path": "three.jsonl", "recording_path": "rec.mp4"},
     ]
-    bl = ins.group_broadcasts(rows, now=6000)
+    bl = ins.group_broadcasts(rows, now=6000, live={1: "R2"})  # the account is live in room R2 now
+    assert not ins.group_broadcasts(rows, now=6000)[0]["open"]  # no end time alone does not mean still running
     assert [b["room_id"] for b in bl] == ["R2", "R1"]  # newest first
     old = bl[1]
     assert (old["start"], old["end"], old["peak_viewers"]) == (100, 900, 9)

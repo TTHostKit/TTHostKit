@@ -137,6 +137,7 @@ pre{background:var(--dark);border-radius:6px;padding:14px 16px;overflow-x:auto;c
 .docsearch .others a{display:flex;justify-content:space-between;gap:14px;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--blue);font-weight:600}
 .docsearch .others a:hover{background:var(--cream)}.docsearch .others a span{color:var(--grey);font-weight:400;white-space:nowrap}
 .toc h2{border:0;padding:0;margin:0 0 14px;font-size:22px}
+.toc h3{margin:18px 0 8px;font-size:16px}.toc h3 a{color:var(--ink);text-decoration:none}
 .toc .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .toc .tiles a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:#fff}
 .toc .tiles a:hover{border-color:var(--bluefill);background:var(--cream)}

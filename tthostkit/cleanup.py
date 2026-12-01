@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from .paths import walk
+
 GB = 1024 ** 3
 VIDEO = (".mp4", ".mkv", ".ts", ".mov", ".webm")
 
@@ -38,17 +40,41 @@ def _safe(handle: str) -> str:
 
 
 def _files(root: Path, account: str | None, suffixes: tuple[str, ...] | None = None) -> list[Path]:
+    if account and not _safe(account):
+        return []  # a handle of only dots and underscores has no folder name: never fall back to every account's files
     base = root / _safe(account) if account else root
     if not base.is_dir():
         return []
     out = []
-    for f in base.rglob("*"):
+    for f, entry in walk(base):  # the folder's own listing says what is a file: no second look at each one
         try:
-            if f.is_file() and (suffixes is None or f.suffix.lower() in suffixes):
+            if entry.is_file() and (suffixes is None or f.suffix.lower() in suffixes):
                 out.append(f)
         except OSError:
             continue
     return out
+
+
+# The only folders under Cache that hold things the app fetches again by itself. Everything else
+# there is kept: the sign-in to TikTok and its cookies (Cache/web), the pictures of accounts and of
+# gifters (Cache/avatars; TikTok's links to those expire, so they cannot be fetched again).
+CACHE_DISPOSABLE = ("play", "emotes", "thumbs")
+
+
+def _kind_files(roots: dict[str, Path], kind: str, account: str | None) -> list[Path]:
+    """The files one rule looks at."""
+    if kind == "cache":
+        return [f for sub in CACHE_DISPOSABLE for f in _files(roots[kind] / sub, None)]
+    return _files(roots[kind], account)
+
+
+def _shared(db, account: dict | None) -> bool:
+    """True when this account's folder is also the folder of another watched account."""
+    if not account:
+        return False
+    from . import paths
+    others = [r["handle"] for r in db.q("SELECT handle FROM accounts WHERE id!=?", (account["id"],))]
+    return paths.shares_folder(account["handle"], others)
 
 
 def _roots(dp) -> dict[str, Path]:
@@ -102,7 +128,7 @@ def inventory(dp, db, account: dict | None = None) -> dict[str, dict]:
             if handle and kind in ("cache", "logs"):
                 out[kind] = {"count": 0, "bytes": 0, "oldest": None, "na": True}  # not kept per account
                 continue
-            files = _files(roots[kind], handle)
+            files = _kind_files(roots, kind, handle)
             times = []
             for f in files:
                 try:
@@ -133,16 +159,17 @@ def plan(dp, db, days: dict[str, int], account: dict | None = None, max_recordin
     handle = account["handle"] if account else None
     aid = account["id"] if account else None
     roots = _roots(dp)
+    shared = _shared(db, account)  # its folder also holds another account's files: no file of it is listed
     out: dict[str, dict] = {}
     for kind, _n, _a, _s, where in KINDS:
         d = int(days.get(kind) or 0)
         entry = {"files": [], "bytes": 0, "rows": 0, "where": "", "args": ()}
         if where == "files":
-            if handle and kind in ("cache", "logs"):
+            if handle and (shared or kind in ("cache", "logs")):
                 continue
             files = []
             if d > 0 or (kind == "recordings" and max_recordings_gb > 0):
-                files = [f for f in _files(roots[kind], handle) if str(f) not in busy]
+                files = [f for f in _kind_files(roots, kind, handle) if str(f) not in busy]
             stamped = []
             for f in files:
                 try:
@@ -222,6 +249,9 @@ def apply(pl: dict[str, dict], db, trash: Callable[[str], bool]) -> dict:
     for i in range(0, len(gone.get("downloads", [])), 400):
         part = gone["downloads"][i:i + 400]
         db.x(f"UPDATE posts SET downloaded=0, file_path=NULL WHERE file_path IN ({','.join('?' * len(part))})", tuple(part))
+    for i in range(0, len(gone.get("cache", [])), 400):  # a removed preview picture is fetched again at the next check
+        part = gone["cache"][i:i + 400]
+        db.x(f"UPDATE posts SET thumb_path=NULL WHERE thumb_path IN ({','.join('?' * len(part))})", tuple(part))
     for kind in ("recordings", "downloads", "chatlogs", "clips", "exports", "captures"):
         for p in {str(Path(f).parent) for f in gone.get(kind, [])}:
             try:

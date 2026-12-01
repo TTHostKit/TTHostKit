@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.1 - 2026-12-02
+
+A full review of the app: security, the engine, the numbers, the screens and how it is built and released. Nothing new to learn; a lot that is safer and more correct.
+
+- **Updates are checked.** The Windows update and the PowerShell install line now check the download against the release's checksum and stop if it does not match. An update that installs but cannot start is undone at that start, and is not installed again by itself.
+- **Your data is safer.** The database is copied once a day (a week of copies, in the data folder's `Backups`), and before any change a new version makes to it. A damaged database is moved aside and the newest copy put in its place, with a message.
+- **Phone companion.** "New key" and switching it off now cut off a phone that is still connected. It answers only devices on this PC's own network. A device that is not paired can no longer stall it. The right key always pairs, so nobody can lock you out.
+- **Recording.** A recording that breaks off while the live goes on carries on in a new part. Two recordings can no longer start for one live. A recording is never left half-finished under its final name.
+- **Lives.** After a restart, an account that is live is announced again, and no false "live ended" is sent. One wrong "not live" answer from TikTok no longer ends a live. Checks that hit an error start again instead of stopping for good.
+- **Numbers.** A live cut off by a crash no longer counts as still running. "All time" is no longer cut short by other accounts' lives, and the phone and the PC now use the same lives. "This month" is compared with the same days of last month. Totals across accounts keep each currency apart. Follower gains are not shown for an account too large for TikTok to list whole. A live that crosses midnight is filed by when each gift was given.
+- **Faster with a lot of history.** Analytics uses about a third of the memory it did and no longer re-reads finished lives. The replay list scans each recordings folder once (40 lives with 300 recordings: 12.7 s before, 0.13 s now). Searching people uses an index (0.3 s before, a few thousandths now). The first live after starting connects without the ten-second wait.
+- **Settings.** Changing one setting no longer undoes changes made elsewhere, such as a new pairing key or Do not disturb. "Reset section" asks first, and keeps folders and keys.
+- **Clean-up.** The cache rule no longer removes your TikTok sign-in or gifters' pictures. An account that shares its folders with another (names that differ only by an underscore at an end) keeps them.
+- **Installer.** A Windows user folder with an apostrophe in its name no longer stops the install.
+- **Behind the scenes.** Tests run on every change, on Windows and Mac. The build attaches its files to a draft release, so nothing is uploaded by hand. Package versions are held at the newest ones tested.
+
 ## 2.1.0 - 2026-12-02
 
 - **Phone app.** Settings → Phone app serves TT HostKit to phones on your home network, paired by scanning a code: who is live with a live room, replays with the recording and chat in step, supporters, the full analytics, activity, search and storage. With control on, the phone can pause, check now, record, mark a moment and add an account. Off by default; it can never delete anything.

@@ -64,6 +64,7 @@ class AccountWorker:
         self.fails = {k: 0 for k in kinds}
         self.next_at = {k: 0.0 for k in kinds}
         self.last_live_true = 0.0
+        self.not_live_since = 0.0  # when a check first said "not live" while the account was live (0 = no doubt)
 
 
 def _seconds(ffmpeg: str, f: Path) -> float:
@@ -126,6 +127,10 @@ class Engine(QObject):
         self._notify_lock = threading.Lock()
         self._stopping = False
         self._started = False
+        self._starting: set[str] = set()      # handles whose recording is being started right now
+        self._captured: set[str] = set()      # handles whose current live was connected to (it has a saved session)
+        self._shared_noted: set[str] = set()  # handles already told about in the log: folder shared with another account
+        self._installing = False              # an app update is being installed
         self.update_log: list[str] = []
         self.app_update = None  # updater.Release when a newer version exists
         self.app_update_status = ""
@@ -142,9 +147,60 @@ class Engine(QObject):
     def start(self) -> None:
         if not self._started:
             self._started = True
+            self._reset_live_state()  # before any check runs
             self.thread.start()
             self._start_overlay()
             self.start_companion()
+            # The library that opens live rooms takes about ten seconds to load the first time. Loaded here,
+            # a little after start-up and on a thread of its own, the first live of the day connects at once.
+            self._warm = threading.Timer(5.0, self._warm_live_library)
+            self._warm.daemon = True
+            self._warm.start()
+
+    def _warm_live_library(self) -> None:
+        if self._stopping:
+            return
+        try:
+            import importlib
+            importlib.import_module("TikTokLive")
+        except Exception as e:  # noqa: BLE001 - connecting to a live says what is wrong, when it comes to it
+            log.debug("loading the live library ahead of time: %s", e)
+
+    def _reset_live_state(self) -> None:
+        """At start-up nobody is known to be live and no live is being followed. What an earlier run
+        left behind when it was closed or crashed in the middle of a live is put right here, so the
+        first check announces a live that is still on, and the old live has an end."""
+        try:
+            for r in self.db.q("SELECT id, started_ts, chatlog_path FROM live_sessions WHERE ended_ts IS NULL"):
+                end = r["started_ts"] or 0.0
+                try:  # the chat log was written to until the app stopped
+                    f = Path(r["chatlog_path"]) if r["chatlog_path"] else None
+                    if f is not None and f.is_file():
+                        end = max(end, f.stat().st_mtime)
+                except OSError:
+                    pass
+                self.db.x("UPDATE live_sessions SET ended_ts=? WHERE id=? AND ended_ts IS NULL", (end, r["id"]))
+            self.db.x("UPDATE accounts SET is_live=0, room_id=NULL, live_title=NULL "
+                      "WHERE is_live!=0 OR room_id IS NOT NULL OR live_title IS NOT NULL")
+        except Exception:  # noqa: BLE001 - the app must still start
+            log.exception("putting the live state right at start-up")
+
+    def _remove_part_files(self) -> int:
+        """Remove half-made files left when the app was closed while a recording was being finished
+        (name.part.mp4). The recording itself, the .ts beside it, is complete and stays."""
+        n = 0
+        try:
+            found = [p for p in self.dp.recordings.rglob("*.part.*") if p.is_file() and p.stem.endswith(".part")]
+        except OSError:
+            return 0
+        for f in found:
+            try:
+                f.unlink()
+                n += 1
+                log.info("removed a half-made file: %s", f.name)
+            except OSError:
+                pass
+        return n
 
     # -- the phone companion (phones on the local network that were paired with the code in Settings) ----
     def start_companion(self) -> None:
@@ -156,7 +212,8 @@ class Engine(QObject):
         if not self.settings.get("companion.enabled"):
             return
         from . import companion
-        if not self.settings.get("companion.token"):
+        if not companion.good_token(str(self.settings.get("companion.token") or "")):
+            # none yet, or one typed by hand that is short enough to guess: the app makes its own
             self.settings.set("companion.token", companion.new_token())
         if getattr(self, "companion_api", None) is None:
             api = self.companion_api = companion.Api(self.db, self.settings, self.dp, self)
@@ -197,7 +254,7 @@ class Engine(QObject):
         """The live the overlays show: your own account when it is connected, else any connected live."""
         from .db import normalize_handle
         mine = normalize_handle(self.settings.get("copilot.my_handle") or "")
-        handle = mine if mine in self.sessions else next((h for h, x in self.sessions.items() if x.connected), mine)
+        handle = mine if mine in self.sessions else next((h for h, x in list(self.sessions.items()) if x.connected), mine)
         return self.db.account(handle=handle) if handle else None
 
     def overlay_state(self) -> dict:
@@ -288,7 +345,7 @@ class Engine(QObject):
     def _stop_worker(self, w: AccountWorker) -> concurrent.futures.Future | None:
         """Close the account's live connection and recording, then end its thread."""
         async def end() -> None:
-            mine = [h for h, o in [*self.sessions.items(), *self.recorders.items()] if getattr(o, "loop", None) is w.loop]
+            mine = [h for h, o in [*list(self.sessions.items()), *list(self.recorders.items())] if getattr(o, "loop", None) is w.loop]
             for h in dict.fromkeys(mine):
                 try:
                     await self._close_handle(h)
@@ -305,6 +362,11 @@ class Engine(QObject):
         if not self._started:
             return
         self._stopping = True
+        if getattr(self, "_warm", None) is not None:
+            self._warm.cancel()
+        if getattr(self, "companion", None) is not None:      # no phone may start a recording while the app is closing
+            self.companion.stop()
+            self.companion = None
         if getattr(self, "overlay", None) is not None:
             self.overlay.stop()
             self.overlay = None
@@ -455,6 +517,14 @@ class Engine(QObject):
                 for aid in list(self.workers):
                     if aid not in accs:
                         self._stop_worker(self.workers.pop(aid))
+                    elif (any(t.done() for t in list(self.workers[aid].tasks))
+                          and accs[aid]["handle"] not in self.sessions and accs[aid]["handle"] not in self.recorders):
+                        # (never while that account is live or being recorded: starting again closes both, and a
+                        # recording matters more than a check that has stopped. It is done once the live is over.)
+                        # one of its checks ended (the account was switched off and on again in a moment):
+                        # the account gets a new thread with every check running
+                        log.warning("a check of account %s had stopped; starting its checks again", aid)
+                        self._stop_worker(self.workers.pop(aid))
                 stagger = float(self.settings.get("monitor.stagger"))
                 for i, aid in enumerate(a for a in accs if a not in self.workers):
                     w = AccountWorker(aid)
@@ -500,6 +570,21 @@ class Engine(QObject):
         self.state_changed.emit()
 
     async def _loop_for(self, w: AccountWorker, kind: str, fn, first_delay: float) -> None:
+        """One kind of check for one account, for as long as the account is watched. Whatever goes
+        wrong inside (the database refusing a write because the disk is full, say) is logged and the
+        check starts again a minute later: it never stops for good."""
+        while True:
+            try:
+                await self._loop_body(w, kind, fn, first_delay)
+                return  # the account was removed or switched off
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("%s check of account %s stopped unexpectedly; starting it again in a minute", kind, w.account_id)
+            first_delay = 0.0
+            await asyncio.sleep(60)
+
+    async def _loop_body(self, w: AccountWorker, kind: str, fn, first_delay: float) -> None:
         await asyncio.sleep(first_delay)
         if kind == "relations":
             acc = self.db.account(w.account_id)
@@ -625,6 +710,10 @@ class Engine(QObject):
                                          float(self.settings.get("monitor.backoff_max")))
                 if self.offline:
                     delay = float(self.settings.get("network.offline_retry"))
+                if kind == "live" and w.not_live_since:
+                    # a check said "not live": look again once the grace period is over, not a whole interval later
+                    left = w.not_live_since + float(self.settings.get("live.end_grace")) - time.time()
+                    delay = min(delay, max(1.0, left + 1.0))
             w.next_at[kind] = time.time() + delay
             try:
                 await asyncio.wait_for(w.wake[kind].wait(), delay)
@@ -691,8 +780,10 @@ class Engine(QObject):
         if not uid or not url.startswith("http"):
             return
         with self._pic_lock:
-            if uid in self._pic_seen or len(self._pic_seen) > 20000:
+            if uid in self._pic_seen:
                 return
+            if len(self._pic_seen) >= 20000:
+                self._pic_seen.clear()  # start the list again; a picture already saved is not fetched twice
             self._pic_seen.add(uid)
         dest = self.dp.viewer_pic(uid)
         if dest.exists():
@@ -758,6 +849,17 @@ class Engine(QObject):
         listed = await self.client().list_posts(acc["handle"], int(self.settings.get("posts.list_limit")))
         known = self.db.known_post_ids(acc["id"])
         fresh, baseline = logic.new_posts(known, listed, bool(acc.get("posts_baselined")))
+        if baseline and not listed:
+            # nothing came back the first time: that is no list of "existing posts" to compare with,
+            # so the first listing that has posts becomes it
+            self.db.update_account(acc["id"], last_posts_ts=time.time())
+            return
+        if not baseline and fresh:
+            # a post that only slid into the listing because a newer one was deleted is recorded, not announced
+            row = self.db.one("SELECT MAX(created_ts) m FROM posts WHERE account_id=? AND COALESCE(kind,'')!='story'", (acc["id"],))
+            fresh, slid = logic.split_new(fresh, row["m"] if row else None)
+            for p in slid:
+                self.db.add_post(acc["id"], p, True)
         for p in fresh:
             self.db.add_post(acc["id"], p, baseline)
         no_thumb = {r["id"] for r in self.db.q("SELECT id FROM posts WHERE account_id=? AND COALESCE(thumb_path,'')=''",
@@ -833,8 +935,8 @@ class Engine(QObject):
             if complete and not whole:
                 log.info("@%s %s list: TikTok gave %d of %d, so nobody is marked as gone", acc["handle"], kind,
                          len(users), claimed)
-                self.db.x("UPDATE relations SET gone_ts=NULL WHERE account_id=? AND kind=? AND gone_ts IS NOT NULL",
-                          (acc["id"], kind))  # undo marks made by earlier partial reads
+                # (people marked gone by an earlier whole read stay marked: a part of the list cannot say
+                # they are back, and anyone who is in this part is un-marked when it is stored below)
             removed = self.db.merge_relations(acc["id"], kind, users, whole)[1]
             added = got["new"]
             log.info("@%s %s list: %d read, %d new, %d gone%s", acc["handle"], kind, len(users), added, removed,
@@ -941,6 +1043,7 @@ class Engine(QObject):
         if live:
             if w:
                 w.last_live_true = now
+                w.not_live_since = 0.0
             if not acc["is_live"]:
                 self.db.update_account(acc["id"], is_live=1, live_since=now)
                 self.live_changed.emit(acc["id"], True)
@@ -954,8 +1057,12 @@ class Engine(QObject):
                 if self.acc_get(acc, "live.auto_open"):
                     self.open_viewer.emit(handle)
         elif acc["is_live"]:
+            # one "not live" answer can be wrong: the first one is only noted, and the live is ended
+            # when a check after the grace period still says so (the loop comes back just after it)
             grace = float(self.settings.get("live.end_grace"))
-            if not w or now - w.last_live_true >= grace:
+            if w and not w.not_live_since:
+                w.not_live_since = now
+            if not w or grace <= 0 or now - w.not_live_since >= grace:
                 await self._mark_ended(acc)
 
     async def _mark_ended(self, acc: dict) -> None:
@@ -965,6 +1072,11 @@ class Engine(QObject):
             return
         dur = time.time() - (acc.get("live_since") or time.time())
         self.db.update_account(acc["id"], is_live=0, room_id=None, live_title=None)
+        w = self.workers.get(acc["id"])
+        if w:
+            w.not_live_since = 0.0
+        captured = handle in self._captured  # this live was connected to, so there is something to sum up
+        self._captured.discard(handle)
         self.live_changed.emit(acc["id"], False)
         s = self.sessions.pop(handle, None)
         if s:
@@ -972,6 +1084,8 @@ class Engine(QObject):
         await self._stop_recording(handle)
         self.emit_event("live_end", f"{self.who(acc)}'s live ended", f"Lasted {logic.human_duration(dur)}", acc,
                    f"https://www.tiktok.com/@{handle}")
+        if not captured:
+            return  # a live that was never connected to has no numbers: the last captured live is not summed up again
         if self.settings.get("reports.number_alerts"):
             self.loop.run_in_executor(None, self._number_alerts, dict(acc))
         if self.settings.get("postlive.digest"):
@@ -1099,6 +1213,7 @@ class Engine(QObject):
             else:
                 sess.session_id = self.db.start_session(acc["id"], p["room_id"], p["title"],
                                                         str(sess.chatlog) if sess.chatlog else "")
+            self._captured.add(handle)
             self.db.update_account(acc["id"], room_id=p["room_id"], live_title=p["title"])
             fresh = self.db.account(acc["id"])
             if fresh and not fresh["is_live"]:
@@ -1107,6 +1222,7 @@ class Engine(QObject):
                 w = self.workers.get(acc["id"])
                 if w:
                     w.last_live_true = now
+                    w.not_live_since = 0.0
                 self.live_changed.emit(acc["id"], True)
             if self.acc_get(acc, "live.auto_record") and handle not in self.recorders and p.get("stream_url"):
                 self._spawn(self._start_recording(handle, p["stream_url"]))
@@ -1173,6 +1289,8 @@ class Engine(QObject):
                 self.db.update_session(sess.session_id, ended_ts=time.time(), peak_viewers=st.peak,
                                        total_viewers=st.total_viewers, likes=st.likes, diamonds=st.diamonds,
                                        comments=st.comments, gifts=st.gifts)
+            if self.chat_buffers.get(handle) is buf:  # this connection's latest chat lines: not kept once it is over
+                self.chat_buffers.pop(handle, None)   # (a new connection to the same account has its own)
             if self.sessions.get(handle) is sess:
                 self.sessions.pop(handle, None)
                 if p.get("ended"):
@@ -1215,38 +1333,54 @@ class Engine(QObject):
             if handle in self.recorders:
                 await self._stop_recording(handle)
                 return
-            s = self.sessions.get(handle)
-            if not s:
-                acc = self.db.account(handle=handle)
-                if not acc:
-                    return
-                await self._connect(acc)
-                s = self.sessions[handle]
-                for _ in range(40):
-                    if s.stream_url:
-                        break
-                    await asyncio.sleep(0.5)
-            if s and s.stream_url:
-                await self._start_recording(handle, s.stream_url)
-            else:
-                log.warning("no stream URL for %s; cannot record", handle)
+            await self._begin_recording(handle)
         self.submit_for(handle, _go())
 
-    async def _start_recording(self, handle: str, url: str) -> None:
-        if handle in self.recorders:
-            return
-        owner = self.db.account(handle=handle) or {}
-        r = Recorder(paths.find_ffmpeg(self.settings.get("live.ffmpeg_path")), url, self.dp.recordings, handle,
-                     self.settings.get("live.record_container"), float(self.acc_get(owner, "live.record_max_hours")),
-                     float(self.settings.get("live.min_free_gb")), self.settings.get("network.proxy"))
-        try:
-            await r.start()
-        except Exception as e:
+    def start_recording(self, handle: str) -> None:
+        """Record this live. Does nothing when it is already being recorded or the recording is just
+        starting (so a "Record" button never stops a recording that started by itself)."""
+        async def _go():
+            if handle in self.recorders or handle in self._starting:
+                return
+            await self._begin_recording(handle)
+        self.submit_for(handle, _go())
+
+    async def _begin_recording(self, handle: str) -> None:
+        s = self.sessions.get(handle)
+        if not s:
             acc = self.db.account(handle=handle)
-            self.emit_event("error", f"Could not record {self.who(acc, handle)}", str(e), acc)
+            if not acc:
+                return
+            await self._connect(acc)
+            s = self.sessions[handle]
+        for _ in range(40):  # a room that is still being joined has no stream address yet
+            if s.stream_url or s.connected or handle in self.recorders:
+                break
+            await asyncio.sleep(0.5)
+        if s and s.stream_url:
+            await self._start_recording(handle, s.stream_url)
+        else:
+            log.warning("no stream URL for %s; cannot record", handle)
+
+    async def _start_recording(self, handle: str, url: str) -> None:
+        if handle in self.recorders or handle in self._starting:
             return
-        r.loop = asyncio.get_running_loop()  # type: ignore[attr-defined]
-        self.recorders[handle] = r
+        self._starting.add(handle)  # taken before the first wait, so two requests cannot both start ffmpeg
+        try:
+            owner = self.db.account(handle=handle) or {}
+            r = Recorder(paths.find_ffmpeg(self.settings.get("live.ffmpeg_path")), url, self.dp.recordings, handle,
+                         self.settings.get("live.record_container"), float(self.acc_get(owner, "live.record_max_hours")),
+                         float(self.settings.get("live.min_free_gb")), self.settings.get("network.proxy"))
+            try:
+                await r.start()
+            except Exception as e:
+                acc = self.db.account(handle=handle)
+                self.emit_event("error", f"Could not record {self.who(acc, handle)}", str(e), acc)
+                return
+            r.loop = asyncio.get_running_loop()  # type: ignore[attr-defined]
+            self.recorders[handle] = r
+        finally:
+            self._starting.discard(handle)
         self.recording_changed.emit(handle, True)
         acc = self.db.account(handle=handle)  # tied to the account, so it goes when the account is removed
         self.db.add_event("recording_start", f"Recording @{handle}", str(r.ts_path), acc["id"] if acc else None, handle)
@@ -1255,8 +1389,36 @@ class Engine(QObject):
         async def _wait():
             await r.wait()
             if self.recorders.get(handle) is r:
+                alone = not r.stop_reason  # ffmpeg ended by itself: the stream broke off, nobody asked it to stop
                 await self._stop_recording(handle)
+                if alone:
+                    await self._resume_recording(handle, time.time() - r.started)
         self._spawn(_wait())
+
+    REC_RESTARTS = 5  # how often a recording that broke off is started again before giving up
+
+    async def _resume_recording(self, handle: str, ran: float) -> None:
+        """A recording ended although the live goes on: carry on in a new file, after a short pause.
+        Tried a few times in a row, each after a longer pause; a part that ran for ten minutes or
+        more counts as working, and the count starts again."""
+        s = self.sessions.get(handle)
+        acc = self.db.account(handle=handle)
+        if self._stopping or s is None or s.ended or not acc or not acc["is_live"]:
+            return  # (a room that closed and is joined again starts its recording itself)
+        if not self.acc_get(acc, "live.auto_record"):
+            return
+        n = 0 if ran >= 600 else int(getattr(s, "rec_restarts", 0))
+        if n >= self.REC_RESTARTS:
+            log.warning("the recording of @%s broke off %d times in a row; not starting it again for this live", handle, n)
+            return
+        s.rec_restarts = n + 1  # type: ignore[attr-defined]
+        pause = min(5.0 * 2 ** n, 60.0)  # 5 s, 10 s, 20 s, 40 s, 60 s
+        log.info("the recording of @%s broke off while the live goes on; starting a new part in %.0f s", handle, pause)
+        await asyncio.sleep(pause)
+        if (self._stopping or self.sessions.get(handle) is not s or not s.connected or s.ended
+                or handle in self.recorders or not s.stream_url):
+            return
+        await self._start_recording(handle, s.stream_url)
 
     async def _stop_recording(self, handle: str) -> None:
         r = self.recorders.pop(handle, None)
@@ -1347,6 +1509,13 @@ class Engine(QObject):
         """Send the account's oldest recordings to the Recycle Bin so only the newest `keep` remain."""
         from PySide6.QtCore import QFile
         from . import shrink
+        if paths.shares_folder(handle, [a["handle"] for a in self.db.accounts()]):
+            # jane and jane_ record into one folder: "the newest few" of one would remove the other's
+            if handle not in self._shared_noted:
+                self._shared_noted.add(handle)
+                log.warning("@%s shares its recordings folder with another account, so older recordings are not removed "
+                            "automatically for it", handle)
+            return 0
         busy = self.recorders.get(handle)
         files = [(p, p.stat().st_mtime) for p in folder.iterdir() if p.is_file() and (busy is None or p != busy.ts_path)]
         gone = 0
@@ -1360,13 +1529,21 @@ class Engine(QObject):
 
     # -- maintenance -----------------------------------------------------------------
     async def _housekeeping(self) -> None:
+        try:  # at once, before any recording of this run can be finishing
+            self._remove_part_files()
+        except Exception:  # noqa: BLE001
+            log.exception("tidying half-made recordings")
         await asyncio.sleep(60)
         try:  # smaller copies an earlier run was still making when it closed
             from . import shrink
             if not self._shrink_lock.locked():
                 for f in shrink.leftovers(self.dp.recordings):
-                    f.unlink()
-                    log.info("removed a half-made file: %s", f.name)
+                    try:
+                        if f.is_file():
+                            f.unlink()
+                            log.info("removed a half-made file: %s", f.name)
+                    except OSError as e:
+                        log.debug("could not remove %s: %s", f.name, e)
         except Exception:  # noqa: BLE001
             log.exception("tidying half-made recordings")
         while True:
@@ -1376,25 +1553,34 @@ class Engine(QObject):
                     self.auto_clean()
                 cut_log = time.time() - int(self.settings.get("storage.log_keep_days")) * 86400
                 for f in self.dp.logs.glob("*.log*"):
-                    if f.stat().st_mtime < cut_log and f.name != self.dp.log_file.name:
-                        f.unlink(missing_ok=True)
+                    try:
+                        if f.is_file() and f.stat().st_mtime < cut_log and f.name != self.dp.log_file.name:
+                            f.unlink(missing_ok=True)
+                    except OSError:
+                        pass  # one file that cannot be removed must not stop the rest
                 cut_cache = time.time() - int(self.settings.get("storage.cache_keep_days")) * 86400
                 used = {a.get("avatar_path") for a in self.db.accounts()}
                 for f in self.dp.avatars.glob("*"):
-                    if str(f) not in used and f.stat().st_mtime < cut_cache:
-                        f.unlink(missing_ok=True)
+                    try:  # files only: the folder of gifters' pictures in here is kept
+                        if f.is_file() and str(f) not in used and f.stat().st_mtime < cut_cache:
+                            f.unlink(missing_ok=True)
+                    except OSError:
+                        pass
                 # videos fetched only for the Browse player: keep two days
                 for f in (self.dp.cache / "play").glob("*"):
-                    if f.stat().st_mtime < time.time() - 2 * 86400:
-                        f.unlink(missing_ok=True)
+                    try:
+                        if f.is_file() and f.stat().st_mtime < time.time() - 2 * 86400:
+                            f.unlink(missing_ok=True)
+                    except OSError:
+                        pass
             except Exception:
                 log.exception("housekeeping")
             await asyncio.sleep(6 * 3600)
 
     def busy_files(self) -> set[str]:
         """Files being written right now: clean-up never touches them."""
-        busy = {str(r.ts_path) for r in self.recorders.values()}
-        busy |= {str(s.chatlog) for s in self.sessions.values() if getattr(s, "chatlog", None)}
+        busy = {str(r.ts_path) for r in list(self.recorders.values())}
+        busy |= {str(s.chatlog) for s in list(self.sessions.values()) if getattr(s, "chatlog", None)}
         return busy
 
     def auto_clean(self) -> dict:
@@ -1458,10 +1644,25 @@ class Engine(QObject):
                             None, rel.html_url, {"version": rel.version},
                             buttons=[("Install and restart", "update:install"), ("What's new", f"open:{rel.html_url}")])
         if self.settings.get("updates.app_auto_install") and not self.recorders:
-            await self.install_app_update()
+            if updater.failed_version() == rel.version:
+                # this version was installed, could not start, and was undone: do not go round again by itself.
+                # "Install and restart" still works for anyone who wants to try it.
+                log.info("version %s could not start last time; it is not installed again automatically", rel.version)
+            else:
+                await self.install_app_update()
         return self.app_update_status
 
     async def install_app_update(self) -> str:
+        if self._installing:  # asked twice (the button, while the automatic install runs): once is enough
+            log.info("an update is already being installed; the second request is ignored")
+            return self.app_update_status
+        self._installing = True
+        try:
+            return await self._install_app_update()
+        finally:
+            self._installing = False
+
+    async def _install_app_update(self) -> str:
         from . import updater
         rel = self.app_update
         if rel is None:
@@ -1492,16 +1693,21 @@ class Engine(QObject):
     async def _updater(self) -> None:
         await asyncio.sleep(90)
         while True:
-            if self.settings.get("updates.app_check"):
-                row = self.db.one("SELECT value FROM meta WHERE key='last_app_check'")
-                last = float(row["value"]) if row else 0
-                if time.time() - last >= float(self.settings.get("updates.interval_hours")) * 3600:
-                    await self.check_app_update()
-            if self.settings.get("updates.enabled"):
-                last = float(self.db.one("SELECT value FROM meta WHERE key='last_update'")["value"]
-                             if self.db.one("SELECT value FROM meta WHERE key='last_update'") else 0)
-                if time.time() - last >= float(self.settings.get("updates.interval_hours")) * 3600:
-                    await self.run_updates()
+            try:
+                if self.settings.get("updates.app_check"):
+                    row = self.db.one("SELECT value FROM meta WHERE key='last_app_check'")
+                    last = float(row["value"]) if row else 0
+                    if time.time() - last >= float(self.settings.get("updates.interval_hours")) * 3600:
+                        await self.check_app_update()
+                if self.settings.get("updates.enabled"):
+                    last = float(self.db.one("SELECT value FROM meta WHERE key='last_update'")["value"]
+                                 if self.db.one("SELECT value FROM meta WHERE key='last_update'") else 0)
+                    if time.time() - last >= float(self.settings.get("updates.interval_hours")) * 3600:
+                        await self.run_updates()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # one failed round (the database busy, the disk full) must not end the checks for good
+                log.exception("update check")
             await asyncio.sleep(1800)
 
     def update_specs(self) -> list[str]:
@@ -1522,19 +1728,21 @@ class Engine(QObject):
         if not specs:
             return "nothing selected"
         self.busy.emit("Updating tools…")
-        py = str(paths.venv_python())
-        args = [py, "-m", "pip", "install", "-U", "--disable-pip-version-check", *specs]
-        proxy = self.settings.get("network.proxy")
-        if proxy:
-            args += ["--proxy", proxy]
-        code, out, err = await run_proc(args, timeout=900)
-        self.db.x("INSERT OR REPLACE INTO meta VALUES('last_update', ?)", (str(time.time()),))
-        upgraded = [l.split("Successfully installed", 1)[1].strip() for l in out.splitlines() if "Successfully installed" in l]
-        msg = ("Updated: " + ", ".join(upgraded)) if upgraded else ("Up to date" if code == 0 else f"Update failed: {err.strip()[-200:]}")
-        self.update_log.append(time.strftime("%Y-%m-%d %H:%M ") + msg)
-        self.db.add_event("update", "Tool update check", msg)
-        self.event_added.emit({"kind": "update"})
-        self.busy.emit("")
+        try:
+            py = str(paths.venv_python())
+            args = [py, "-m", "pip", "install", "-U", "--disable-pip-version-check", *specs]
+            proxy = self.settings.get("network.proxy")
+            if proxy:
+                args += ["--proxy", proxy]
+            code, out, err = await run_proc(args, timeout=900)
+            self.db.x("INSERT OR REPLACE INTO meta VALUES('last_update', ?)", (str(time.time()),))
+            upgraded = [l.split("Successfully installed", 1)[1].strip() for l in out.splitlines() if "Successfully installed" in l]
+            msg = ("Updated: " + ", ".join(upgraded)) if upgraded else ("Up to date" if code == 0 else f"Update failed: {err.strip()[-200:]}")
+            self.update_log.append(time.strftime("%Y-%m-%d %H:%M ") + msg)
+            self.db.add_event("update", "Tool update check", msg)
+            self.event_added.emit({"kind": "update"})
+        finally:
+            self.busy.emit("")  # whatever happened, the "Updating tools…" note goes away
         log.info("updates: %s", msg)
         return msg
 

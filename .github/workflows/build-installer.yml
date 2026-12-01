@@ -11,8 +11,8 @@
 # after the build prove the installer works: they install it into a scratch folder, check the
 # installed version and run the app's own tests there.
 #
-# Every action is pinned to an exact commit, and the runner image and Python version are fixed,
-# so the same tag always builds the same way.
+# Every action is pinned to an exact commit, and the runner image and Python version are fixed.
+# The Python packages the tests run on are the newest that requirements.txt allows on the day.
 name: Build installer
 on:
   push:
@@ -33,6 +33,12 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.12.10"
+      - name: Check the tag matches the version in the code
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' tthostkit/__init__.py | tr -d '\r')"
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match version $VERSION in tthostkit/__init__.py" >&2; exit 1; }
       - name: Build the zip and the installer
         run: python scripts/build_installer.py
       - name: Show the checksums
@@ -92,3 +98,34 @@ jobs:
       #     github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
       #     wait-for-completion: true
       #     output-artifact-directory: signed
+
+  # ---- a draft release, with the files this run built ---------------------------------------
+  # The files go from the build straight to a DRAFT release for the tag, so nobody downloads and
+  # re-uploads them by hand. A draft is not public and the app's updater does not see it: a team
+  # member reads it and presses Publish. This job is the only one that may write to the repository.
+  draft:
+    name: Attach the Windows files to a draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out the source (for the install scripts and the changelog)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Make the draft if it is not there, and attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name TTHostKit-unsigned --dir out
+          (cd out && tr -d '\r' < SHA256SUMS.txt | sha256sum -c -)
+          python3 scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "TT HostKit ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            || gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            out/TTHostKit-Setup.exe out/TTHostKit-*.zip out/SHA256SUMS.txt install.ps1 get.ps1 get.sh

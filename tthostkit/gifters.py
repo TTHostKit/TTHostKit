@@ -10,6 +10,7 @@ import time
 from collections import Counter
 
 from .battle import battles_from_events
+from .battle import in_battle as during_battle
 
 SEGMENTS = [("whale", "Whale", "Gives a large share of all your diamonds"),
             ("regular", "Regular", "Gives in live after live"),
@@ -41,7 +42,9 @@ def _totals(b: dict) -> Counter:
     c: Counter = Counter()
     for e in b["events"]:
         if e.get("t") == "gift":
-            c[_uid(e.get("user"))] += int(e.get("diamonds") or 0)
+            k = _uid(e.get("user"))
+            if k:  # a gift with no sender is nobody: it is not a person to rank or sort into a segment
+                c[k] += int(e.get("diamonds") or 0)
     return c
 
 
@@ -76,7 +79,7 @@ def live_detail(b: dict, who: dict) -> dict:
     for e in gifts:
         d = int(e.get("diamonds") or 0)
         total += d
-        bt = any(x["start"] <= e["ts"] <= x["end"] + 5 for x in battles)
+        bt = during_battle(e["ts"], battles)
         gs = any(a <= e["ts"] <= z for a, z in guest_on)
         in_battle += d if bt else 0
         with_guest += d if gs else 0

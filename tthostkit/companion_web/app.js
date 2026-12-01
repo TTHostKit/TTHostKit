@@ -302,7 +302,7 @@ ROUTES.account = async (view, [id, range], soft) => {
   if (d.posts.length) {
     kids.push(h('div.sec', {}, h('h2', {}, 'Latest posts')));
     kids.push(h('div.grid', {}, d.posts.map(p => {
-      const open = () => p.video ? sheet(s => s.append(h('h3', {}, p.title || 'Post'), h('p', {}, (p.ts ? day(p.ts) : '') + (p.views != null ? ' · ' + short(p.views) + ' views' : '')), h('video', { src: p.video, controls: true, autoplay: true, playsInline: true }))) : p.url && window.open(p.url, '_blank', 'noopener');
+      const open = () => p.video ? sheet(s => s.append(h('h3', {}, p.title || 'Post'), h('p', {}, (p.ts ? day(p.ts) : '') + (p.views != null ? ' · ' + short(p.views) + ' views' : '')), h('video', { src: p.video, controls: true, autoplay: true, playsInline: true }))) : p.url && (/^https:\/\//.test(p.url || '') && window.open(p.url, '_blank', 'noopener'));
       return h('button.post', { 'aria-label': p.title || 'Post', on: { click: open } }, p.thumb ? h('img', { src: p.thumb, alt: '', loading: 'lazy' }) : null, p.video ? h('span.pl', {}, icon('play', '')) : null,
         h('span.m', {}, p.views != null ? [icon('eye', ''), short(p.views)] : p.ts ? day(p.ts) : ''));
     })));

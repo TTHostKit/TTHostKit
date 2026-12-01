@@ -62,18 +62,67 @@ def venv_script(name: str) -> Path:
     return plat.script(name)
 
 
+def _entries(folder: Path) -> list:
+    try:
+        with os.scandir(folder) as it:
+            return [(folder / e.name, e) for e in it]
+    except OSError:  # not a folder, gone meanwhile, or not allowed in
+        return []
+
+
+def walk(root: str | Path):
+    """(path, directory entry) of everything under a folder, as Path.rglob("*") lists it (in the order of the
+    Python this app ships with: a folder's entries, then those of each of its sub-folders, then deeper;
+    links to folders are listed, not entered).
+    The entry already knows what is a file and, on Windows, its size and time, so nothing is asked of the
+    disk a second time per file: on a big data folder that is the difference between seconds and a moment."""
+    root = Path(root)
+    first = _entries(root)
+    yield from first
+    todo = [first]
+    while todo:
+        deeper = []
+        for path, e in todo.pop():
+            try:
+                is_dir = e.is_dir(follow_symlinks=False)
+            except OSError:
+                is_dir = False
+            if is_dir:
+                inside = _entries(path)
+                yield from inside
+                deeper.append(inside)
+        todo += reversed(deeper)
+
+
 def folder_stats(folders) -> tuple[int, int]:
-    """(file count, total bytes) under the given folders."""
+    """(file count, total bytes) under the given folders. A file being written right now may be counted
+    at the size the folder last noted for it (Windows updates that when the file is closed)."""
     n = size = 0
     for root in folders:
-        for f in Path(root).rglob("*"):
+        for _f, e in walk(root):
             try:
-                if f.is_file():
+                if e.is_file():
                     n += 1
-                    size += f.stat().st_size
+                    size += e.stat().st_size
             except OSError:
                 pass
     return n, size
+
+
+def _folder_key(handle: str) -> str:
+    """The folder name an account's files go under, as the recorder and the library make it,
+    lower-cased because Windows and most Macs treat JANE and jane as the same folder."""
+    name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in str(handle or "")).strip("._")[:80]
+    return (name or "live").lower()
+
+
+def shares_folder(handle: str, other_handles) -> bool:
+    """True when another watched account keeps its files in the same folder as this one
+    (jane, jane_ and _jane all use the folder "jane"). Such a folder must never be emptied or
+    trimmed for one of them, because the files of the other would go too."""
+    mine = _folder_key(handle)
+    me = str(handle or "").lower()
+    return any(_folder_key(h) == mine for h in (other_handles or ()) if str(h or "").lower() != me)
 
 
 class DataPaths:
@@ -100,10 +149,14 @@ class DataPaths:
         name = "".join(ch for ch in str(user_id) if ch.isalnum())[:40] or "unknown"
         return self.viewer_pics / f"{name}.jpg"
 
-    def account_folders(self, handle: str) -> list[Path]:
-        """Folders that hold one account's library (those that exist)."""
+    def account_folders(self, handle: str, others=None) -> list[Path]:
+        """Folders that hold one account's library (those that exist).
+        others: the handles of the other watched accounts; when one of them uses the same folder
+        name, nothing is returned, so removing this account cannot take the other's files."""
         name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in handle).strip("._")[:80]
         if not name:
+            return []
+        if others and shares_folder(handle, others):
             return []
         roots = (self.downloads, self.recordings, self.chatlogs, self.clips, self.exports, self.screenshots)
         return [r / name for r in roots if (r / name).is_dir()]

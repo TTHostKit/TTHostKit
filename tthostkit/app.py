@@ -5,7 +5,10 @@ import argparse
 import logging
 import logging.handlers
 import os
+import shutil
 import sys
+import threading
+import time
 from pathlib import Path
 
 from . import APP_ID, APP_NAME, AUMID, OLD_APP_ID, __version__, paths, plat
@@ -83,6 +86,80 @@ def _watch_for_hangs(app, folder):
     return timer
 
 
+def open_database(path: Path, backups: Path, tell=None):
+    """Open the database, and deal with a damaged one instead of failing to start.
+
+    A file SQLite cannot read, or one that fails its own check, is moved aside (never deleted) and the newest daily
+    backup is put in its place; with no backup the app starts with an empty database. `tell(title, text)` shows the
+    person what happened. Returns (database, what_happened), where what_happened is "" when all was well."""
+    import sqlite3
+
+    from .db import Database, UpgradeFailed
+
+    def try_open():
+        db = Database(path)
+        state = db.check()
+        if state != "ok":
+            db.close()
+            raise sqlite3.DatabaseError(state)
+        return db
+    try:
+        return try_open(), ""
+    except UpgradeFailed:
+        raise                                   # the data is intact and a copy was made; the message says where
+    except sqlite3.DatabaseError as e:
+        why = str(e)[:200]
+    log.error("the database cannot be used (%s)", why)
+    stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+    aside = path.with_name(f"{path.stem}.damaged-{stamp}{path.suffix}")
+    try:
+        path.replace(aside)
+        for ext in ("-wal", "-shm"):               # the damaged file's side files must not be applied to its replacement
+            side = Path(str(path) + ext)
+            if side.exists():
+                side.replace(Path(str(aside) + ext))
+    except OSError as e:
+        raise RuntimeError(f"The database is damaged and could not be moved aside: {e}") from e
+    newest = sorted(backups.glob(f"{path.stem}-????-??-??.sqlite3"))[-1:] if backups.is_dir() else []
+    what = ""
+    if newest:
+        try:
+            shutil.copy2(newest[0], path)
+            db = try_open()
+            day = newest[0].stem[-10:]
+            what = (f"The database was damaged and could not be read. The backup from {day} was put in its place, so anything "
+                    f"saved after that day is missing from the lists. Recordings and chat files are not affected. "
+                    f"The damaged file was kept as {aside.name}.")
+            log.warning("database restored from the backup of %s", day)
+            if tell:
+                tell("Database restored from a backup", what)
+            return db, what
+        except (sqlite3.DatabaseError, OSError) as e:
+            log.error("the backup %s could not be used either: %s", newest[0].name, e)
+            Path(path).unlink(missing_ok=True)
+    db = Database(path)
+    what = (f"The database was damaged and could not be read, and there was no backup to use. The app has started with an "
+            f"empty one. Recordings and chat files are still in the data folder. The damaged file was kept as {aside.name}.")
+    if tell:
+        tell("Database could not be read", what)
+    return db, what
+
+
+def backup_soon(db, backups: Path) -> None:
+    """Today's copy of the database, made in the background a minute after starting and then once a day."""
+    def work():
+        time.sleep(60)
+        while True:
+            try:
+                made = db.daily_backup(backups)
+                if made:
+                    log.info("database backed up to %s", made.name)
+            except Exception as e:  # noqa: BLE001 - a failed backup must never stop the app
+                log.warning("the daily database backup failed: %s", e)
+            time.sleep(6 * 3600)
+    threading.Thread(target=work, name="db-backup", daemon=True).start()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="tthostkit")
     ap.add_argument("--minimized", action="store_true", help="start hidden in the tray")
@@ -156,7 +233,21 @@ def main(argv: list[str] | None = None) -> int:
         log.warning("autostart: %s", e)
 
     theme.apply(app, args.theme or settings.get("general.theme"))
-    db = Database(dp.db)
+
+    def tell(title: str, text: str) -> None:
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.warning(None, f"{APP_NAME}: {title}", text)
+    try:
+        db, _restored = open_database(Path(dp.db), dp.root / "Backups", None if args.screenshots else tell)
+    except Exception as e:  # noqa: BLE001 - without a database there is nothing to run; say why instead of vanishing
+        log.exception("the database could not be opened")
+        if (paths.PROJECT_DIR / ".update.json").exists():
+            raise                    # an update has just been installed: the launcher puts the old version back
+        if not args.screenshots:
+            tell("Cannot start", f"The database could not be opened.\n\n{e}\n\nThe details are in the log: {dp.logs}")
+        return 1
+    if not args.screenshots:
+        backup_soon(db, dp.root / "Backups")
 
     from .engine import Engine
     from .ui.main_window import MainWindow
@@ -190,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
         runner.start()
     elif not (args.minimized and settings.get("general.start_minimized")):
         win.show_window()
+    from .updater import confirm_started
+    confirm_started()               # an update is final only now that the new version has come up
     rc = app.exec()
     log.info("exit %s", rc)
     return rc

@@ -23,14 +23,15 @@ files and nothing from anyone else; the full list is in the
 
 1. A version tag (for example `v2.0.4`) is pushed to the repository.
 2. GitHub Actions runs [`build-installer.yml`](https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml)
-   on a GitHub-hosted Windows runner. Nothing is built on a personal computer and there is no
-   manual step.
+   on a GitHub-hosted Windows runner. Nothing is built on a personal computer.
 3. The build zips the files git tracks and compiles the installer. It then installs the result
    into a scratch folder, runs the app's tests there and uninstalls it.
 4. After acceptance, the same run will send the installer to SignPath. A signing request is
    approved by hand for every release, and SignPath checks that the file came from this build of
    this repository.
-5. The installer, the zip and their SHA-256 checksums are attached to the GitHub release.
+5. The same run attaches the installer, the zip and their SHA-256 checksums to a draft GitHub
+   release for the tag. The one step done by a person is reading that draft and publishing it;
+   no file is downloaded and uploaded again by hand.
 
 ## Team roles
 
@@ -54,7 +55,8 @@ To do its job it connects to the following, and to nothing else:
 - **A signing service (Euler Stream)** used by the open-source TikTokLive library to open the
   live chat connection. It receives the username of the live being connected to.
 - **GitHub**, once a day by default, to see whether a newer version exists; this can be switched
-  off in Settings → Updates. Also the Python package index when the user updates the download tools.
+  off in Settings → Updates. Also the Python package index (PyPI): when the app updates itself, and
+  once a day by default to keep the download tools current, which can be switched off in the same place.
 - **ntfy.sh**, only if the user switches on phone notifications. It is off by default.
 
 The full statement is on the [privacy page](https://tthostkit.github.io/privacy.html), and the

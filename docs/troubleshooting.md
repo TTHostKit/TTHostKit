@@ -93,7 +93,7 @@ The full guide, with pairing, is [TT HostKit on your phone](phone.md#part-2-the-
 | What you see | Why | What to do |
 |---|---|---|
 | Viewer shows **Can't play this stream** | The stream address expired, or the live ended | Close the viewer and open it again. |
-| Replay has chat but no video | That live, or that part of it, was not recorded | Switch on auto-record to keep the video in future. Chat, gifts and numbers are always saved. |
+| Replay has chat but no video | That live, or that part of it, was not recorded | Switch on auto-record to keep the video in future. Chat, gifts and numbers are saved for every live the app joins (Settings → Live → **Auto-connect to live chat**). |
 | A guest is shown as **Guest #123456** | TikTok gives guests as numbers only | The name fills in once they chat, like or rank, and from then on in every live. |
 | The battle bar shows **Host 1234**, not a name | The app joined mid-battle; TikTok names hosts when a battle starts | The names appear when the next battle begins and are remembered for that live. |
 | No battle or game score in an old live's replay | Scores were not saved before versions 1.4.0 (battles) and 1.5.0 (multi-guest points) | Lives saved since then have them. |
@@ -114,13 +114,16 @@ The full guide, with pairing, is [TT HostKit on your phone](phone.md#part-2-the-
 |---|---|---|
 | The disk is filling up | Recordings add up | About → **Manage data**: remove recordings older than a number of days, or cap their total size. Also see **Make recordings smaller** and **Recordings to keep per account**. |
 | I removed an account but its files remain | The box **Also remove its library** was left unticked when it was removed | The files are in the data folder under Recordings, Downloads and ChatLogs, in a folder with the account's name. Delete those folders, or add the account again and remove it with the box ticked. |
+| A message says the **database was restored from a backup** | The file that holds the lists (accounts, lives, activity) was damaged, for example by a power cut or a full disk | Nothing to do. The newest daily copy was put in its place and the damaged file was kept beside it. Recordings and chat files are separate and are not affected; anything listed after that day's copy is missing from the lists. |
+| I want an older copy of the database | The app keeps one a day for a week | Close the app. In the data folder, `Backups` holds `tiktokwatch-<date>.sqlite3`. Copy the one you want over `tiktokwatch.sqlite3` in the data folder, then start the app. |
 | I want everything on another drive | The data folder can be moved | Close the app, move the folder, then set Settings → Storage → **Data folder** to its new place. |
 
 ## Updating
 
 | What you see | Why | What to do |
 |---|---|---|
-| The update button fails | The download was interrupted, or a package could not be installed | Nothing is lost: a failed update puts the old version back. Try again, or run the newest installer. |
+| The update button fails | The download was interrupted or did not match its checksum, or a package could not be installed | Nothing is lost: a failed update puts the old version back. Try again, or run the newest installer. |
+| The app went back to the old version after updating | The new version could not start on this PC, so the app undid the update | It will not install that version again by itself. Look at Logs for the reason and [report it](#report-a-problem); **Install and restart** on the About page tries again when you choose. |
 | The app still shows the old version | It has not restarted | Right-click the tray icon → **Quit**, then open the app again. |
 | I use the old **TikTok Watch** | Versions before 2.0 had that name and are withdrawn | Install TT HostKit. It offers to remove the old program, and keeps your recordings, data and settings. |
 

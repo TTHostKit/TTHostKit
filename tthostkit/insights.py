@@ -11,7 +11,9 @@ import csv
 import html
 import io
 import json
+import os
 import re
+import sys
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -19,14 +21,76 @@ from typing import Any, Iterable
 
 BIN = 60  # seconds per timeline bin
 REPLAY_WINDOW = 5.0  # seconds after joining a room in which repeated chat lines are treated as a replay
+REPLAY_LOOKBACK = 120.0  # a replayed line was first seen no longer than this before the connection dropped
+OPEN_FRESH = 300.0  # a chat log written this recently means its live is still in progress
 KIND_LABEL = {"chat": "Chat spike", "gift": "Gift burst", "viewers": "Viewer peak", "follow": "Follow burst",
               "marker": "Marked moment"}
 
 
 # -- loading -----------------------------------------------------------------
-def read_log(path: str | Path) -> list[dict]:
-    """Read one JSON-lines chat log. Broken lines (a crash mid-write) are skipped."""
+_intern = sys.intern
+
+
+def _slim_user(u: dict, users: dict) -> dict:
+    """A viewer as the analytics need them: without the link to their picture (about 300 bytes, on every line),
+    and as ONE dict for every line of theirs in a broadcast instead of a copy per line. Two lines share a dict
+    only when everything else in it is the same (a nickname changed mid-live stays two dicts). Read only:
+    nothing may change a viewer's dict afterwards."""
+    u.pop("avatar", None)
+    try:
+        key = tuple(u.items())
+        hit = users.get(key)
+    except TypeError:  # a value that cannot be compared (never written by this app): keep the dict as it is
+        return u
+    if hit is None:
+        hit = users[key] = {_intern(k): (_intern(v) if type(v) is str else v) for k, v in u.items()}
+    return hit
+
+
+def _slim(out: dict, users: dict) -> dict:
+    """One log line without what no analytics reads: pictures' links (`avatar`), a gift's `icon`, a comment's
+    `emotes`; its viewer as the one dict the broadcast holds for them. Changes and returns the line."""
+    t = out["t"]
+    if type(t) is str:
+        t = out["t"] = _intern(t)
+    u = out.get("user")
+    if type(u) is dict:
+        out["user"] = _slim_user(u, users)
+    if t == "comment":
+        out.pop("emotes", None)
+    elif t == "gift":
+        out.pop("icon", None)
+    elif t == "likes":
+        for x in out.get("by") or []:
+            if type(x) is dict and type(x.get("user")) is dict:
+                x["user"] = _slim_user(x["user"], users)
+    elif t == "people":
+        for x in out.get("rows") or []:
+            if type(x) is dict and type(x.get("user")) is dict:
+                x["user"] = _slim_user(x["user"], users)
+    elif t == "guests":
+        for x in out.get("guests") or []:
+            if type(x) is dict:
+                x.pop("avatar", None)
+    elif t == "rank":
+        for x in out.get("top") or []:
+            if type(x) is dict:
+                x.pop("avatar", None)
+    return out
+
+
+def read_log(path: str | Path, slim: bool = False, users: dict | None = None) -> list[dict]:
+    """Read one JSON-lines chat log. Broken lines (a crash mid-write) are skipped.
+    slim: leave out what only the live window draws (see _slim); `users` is shared between the logs of
+    one broadcast so a viewer is held once."""
     out: list[dict] = []
+    if slim and users is None:
+        users = {}
+    if slim:
+        whole = _read_whole(path)
+        if whole is not None:
+            return [_slim(r, users) for r in whole if isinstance(r, dict) and r.get("t")]
+    loads = json.loads
     try:
         with open(path, encoding="utf-8") as fh:
             for line in fh:
@@ -34,19 +98,73 @@ def read_log(path: str | Path) -> list[dict]:
                 if not line:
                     continue
                 try:
-                    r = json.loads(line)
+                    r = loads(line)
                 except ValueError:
                     continue
                 if isinstance(r, dict) and r.get("t"):
-                    out.append(r)
+                    out.append(_slim({_intern(k): v for k, v in r.items()}, users) if slim else r)
     except OSError:
         pass
     return out
 
 
-def group_broadcasts(sessions: Iterable[Any], gap: float = 900, now: float | None = None) -> list[dict]:
+def _read_whole(path: str | Path) -> list | None:
+    """Every line of a log parsed in one go, or None when that cannot stand for reading it line by line (a
+    line cut off by a crash, a file that cannot be read): the caller then reads it line by line.
+    One parse over the whole file is quicker than one per line, and it stores each field name once for the
+    file instead of once per line, which is a good part of what a log takes in memory."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = [x for x in fh.read().split("\n") if x.strip()]
+    except OSError:
+        return None
+    try:
+        rows = json.loads("[" + ",".join(lines) + "]")
+    except (ValueError, RecursionError):
+        return None
+    return rows if len(rows) == len(lines) else None  # one record per line, or the lines are not what they seem
+
+
+def log_end(path: str | Path) -> float:
+    """When a chat log was last written: the time of its last timed line, else the file's own
+    modification time, else 0. Reads only the tail of the file."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, 2)
+            size = fh.tell()
+            fh.seek(max(0, size - 65536))
+            lines = fh.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return 0.0
+    for line in reversed(lines):
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and isinstance(r.get("ts"), (int, float)) and not isinstance(r.get("ts"), bool):
+            return float(r["ts"])
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+
+def _log_mtime(path: str | Path) -> float:
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+
+def group_broadcasts(sessions: Iterable[Any], gap: float = 900, now: float | None = None,
+                     live: dict | None = None, fresh: float = OPEN_FRESH) -> list[dict]:
     """Group live_sessions rows into broadcasts, newest first.
-    Rows join a broadcast when they share account and room id, or (no room id) start within `gap` of its end."""
+    Rows join a broadcast when they share account and room id, or (no room id) start within `gap` of its end.
+
+    A broadcast is "open" (in progress) only when its last row has no end time, it is the newest broadcast of
+    its account, and either the account is live now (`live`: account id -> its current room id, for the accounts
+    whose is_live flag is set) or its chat log was written in the last `fresh` seconds. A row that never got an
+    end time (a crash, a power cut) otherwise ends at the last line of its chat log."""
     now = now or time.time()
     rows = sorted((dict(s) for s in sessions), key=lambda r: (r.get("account_id") or 0, r.get("started_ts") or 0))
     out: list[dict] = []
@@ -77,26 +195,48 @@ def group_broadcasts(sessions: Iterable[Any], gap: float = 900, now: float | Non
         k = log or f"row{r.get('id')}"
         c, d, g = cur["_per_log"].get(k, (0, 0, 0))
         cur["_per_log"][k] = (max(c, r.get("comments") or 0), max(d, r.get("diamonds") or 0), max(g, r.get("gifts") or 0))
+    newest: dict[Any, dict] = {}
+    for b in out:
+        if b["account_id"] not in newest or b["start"] >= newest[b["account_id"]]["start"]:
+            newest[b["account_id"]] = b
     for b in out:
         per = b.pop("_per_log")
         b["comments"] = sum(v[0] for v in per.values())
         b["diamonds"] = sum(v[1] for v in per.values())
         b["gifts"] = sum(v[2] for v in per.values())
         b["key"] = f"{b['account_id']}:{b['room_id'] or int(b['start'])}"
+        if not b["open"]:
+            continue
+        # the last row has no end time: still running, or cut off without one
+        running = False
+        if newest[b["account_id"]] is b:
+            if live is not None and b["account_id"] in live:
+                room = str(live[b["account_id"]] or "")
+                running = not room or not b["room_id"] or room == str(b["room_id"])
+            if not running:
+                running = any(abs(now - _log_mtime(p)) <= fresh for p in b["logs"])
+        if not running:
+            b["open"] = False
+            b["end"] = max(b["end"], max((log_end(p) for p in b["logs"]), default=0.0))
     out.sort(key=lambda b: b["start"], reverse=True)
     return out
 
 
-def load_events(logs: Iterable[str | Path]) -> list[dict]:
+def load_events(logs: Iterable[str | Path], slim: bool = False) -> list[dict]:
     """All timed records of a broadcast in time order.
     TikTok replays the last few chat lines every time a room is joined, so comments that arrive in the first
-    seconds after a (re)connect and were already seen are dropped; otherwise each reconnect looks like a chat spike."""
-    files = [read_log(p) for p in logs]
+    seconds after a (re)connect and were already seen are dropped; otherwise each reconnect looks like a chat spike.
+    slim: without the pictures' links, gift icons and emotes (hostdata loads every broadcast this way: a
+    comment line is mostly its sender's picture link, and no analytics reads it)."""
+    users: dict = {}
+    files = [read_log(p, slim, users) for p in logs]
     files.sort(key=lambda recs: next((r["ts"] for r in recs if isinstance(r.get("ts"), (int, float))), 0))
     ev: list[dict] = []
-    seen: set[tuple[str, str]] = set()
+    seen: dict[tuple[str, str], float] = {}  # comment -> when it was last kept
+    mids: set[str] = set()                   # gift message ids already kept
+    last = 0.0                               # time of the latest line read so far
     for recs in files:
-        pending, until = False, 0.0
+        pending, until, cut = False, 0.0, 0.0
         for r in recs:
             if r["t"] == "connect":
                 pending = True
@@ -104,12 +244,20 @@ def load_events(logs: Iterable[str | Path]) -> list[dict]:
             if not isinstance(r.get("ts"), (int, float)):
                 continue
             if pending:
-                pending, until = False, r["ts"] + REPLAY_WINDOW
+                # a replay repeats the last lines from before the connection dropped, so only a comment
+                # first seen shortly before the last line read then can be one
+                pending, until, cut = False, r["ts"] + REPLAY_WINDOW, (last or r["ts"]) - REPLAY_LOOKBACK
             if r["t"] == "comment":
                 key = (_uid(r.get("user")), r.get("text") or "")
-                if r["ts"] <= until and key in seen:
+                if r["ts"] <= until and key in seen and seen[key] >= cut:
                     continue
-                seen.add(key)
+                seen[key] = r["ts"]
+            elif r["t"] == "gift" and r.get("mid"):
+                mid = str(r["mid"])
+                if mid in mids:  # the same gift message delivered twice (TikTok repeats messages after a reconnect)
+                    continue
+                mids.add(mid)
+            last = max(last, r["ts"])
             ev.append(r)
     ev.sort(key=lambda r: r["ts"])
     return ev
@@ -288,6 +436,64 @@ def supporters(broadcast_events: list[list[dict]]) -> list[dict]:
     for a in agg.values():
         a["lives"] = len(a["lives"])
         rows.append(a)
+    rows.sort(key=lambda a: (a["diamonds"], a["lives"], a["comments"]), reverse=True)
+    return rows
+
+
+def supporter_part(events: list[dict]) -> dict[str, list]:
+    """What `supporters` needs from ONE broadcast, so it can be worked out once and kept with the broadcast:
+    user id -> [handle, nickname, diamonds, gifts, comments, followed, time of their first line,
+    earliest time, latest time]. `supporters_from` adds these up to exactly what `supporters` returns."""
+    part: dict[str, list] = {}
+    for e in events:
+        t = e.get("t")
+        if t not in ("comment", "gift", "follow"):
+            continue
+        uid = _uid(e.get("user"))
+        if not uid:
+            continue
+        h, nick = _name(e.get("user"))
+        p = part.get(uid)
+        if p is None:
+            p = part[uid] = [h, nick, 0, 0, 0, False, e["ts"], None, None]
+        else:
+            p[0] = h or p[0]
+            p[1] = nick or p[1]
+        ts = e.get("ts")
+        if ts:
+            p[7] = ts if p[7] is None else min(p[7], ts)
+            p[8] = ts if p[8] is None else max(p[8], ts)
+        if t == "comment":
+            p[4] += 1
+        elif t == "gift":
+            p[2] += int(e.get("diamonds") or 0)
+            p[3] += int(e.get("count") or 1)
+        else:
+            p[5] = True
+    return part
+
+
+def supporters_from(parts: Iterable[dict[str, list]]) -> list[dict]:
+    """`supporters` for broadcasts whose `supporter_part` is already known (the same rows, in the same order)."""
+    agg: dict[str, dict] = {}
+    for part in parts:
+        for uid, p in part.items():
+            a = agg.get(uid)
+            if a is None:
+                a = agg[uid] = {"id": uid, "handle": p[0], "nickname": p[1], "diamonds": 0, "gifts": 0, "comments": 0,
+                                "lives": 0, "first": p[6], "last": p[6], "followed": False}
+            else:
+                a["handle"] = p[0] or a["handle"]
+                a["nickname"] = p[1] or a["nickname"]
+            a["lives"] += 1
+            if p[7] is not None:
+                a["first"] = min(a["first"], p[7])
+                a["last"] = max(a["last"], p[8])
+            a["diamonds"] += p[2]
+            a["gifts"] += p[3]
+            a["comments"] += p[4]
+            a["followed"] = a["followed"] or p[5]
+    rows = list(agg.values())
     rows.sort(key=lambda a: (a["diamonds"], a["lives"], a["comments"]), reverse=True)
     return rows
 

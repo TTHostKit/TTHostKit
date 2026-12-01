@@ -157,7 +157,10 @@ class SearchPage(Page):
                 res = await asyncio.get_running_loop().run_in_executor(None, work)
             except Exception as e:  # noqa: BLE001 - show the problem instead of an empty page
                 res = {"rows": [], "error": f"{type(e).__name__}: {e}", "searched": 0, "idle": idle}
-            self.found.emit(req, res)
+            try:
+                self.found.emit(req, res)
+            except RuntimeError:
+                pass  # the page was rebuilt while the search ran
 
         self.engine.submit(go())
 

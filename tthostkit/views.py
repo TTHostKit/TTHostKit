@@ -13,8 +13,9 @@ import statistics
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
-from .battle import battles_from_events
+from .battle import battles_from_events, in_battle
 from .drill import Section, clock, key_of, name_of
 
 DAY = 86400.0
@@ -91,18 +92,25 @@ def previous_range(key: str, now: float) -> tuple[float, float] | None:
     start, end = period_range(key, now)
     if not start:
         return None
-    if key == "month":
-        return month_start(now, -1), start
+    if key == "month":  # the same stretch of last month: the 1st up to this day and time
+        prev = month_start(now, -1)
+        return prev, min(start, prev + (now - start))
     if key == "last_month":
         return month_start(now, -2), start
-    if key == "year":
+    if key == "year":  # the same stretch of last year
         lt = time.localtime(now)
-        return time.mktime((lt.tm_year - 1, 1, 1, 0, 0, 0, 0, 0, -1)), start
+        prev = time.mktime((lt.tm_year - 1, 1, 1, 0, 0, 0, 0, 0, -1))
+        return prev, min(start, prev + (now - start))
     return start - (end - start), start
 
 
 def within(broadcasts: list[dict], start: float, end: float) -> list[dict]:
     return [b for b in broadcasts if start <= (b.get("start") or 0) < end]
+
+
+def overlapping(broadcasts: list[dict], start: float, end: float) -> list[dict]:
+    """The lives that were running at any time in the range, not only those that began in it."""
+    return [b for b in broadcasts if (b.get("start") or 0) < end and max(b.get("end") or 0, b.get("start") or 0) >= start]
 
 
 # -- small helpers ----------------------------------------------------------------------------
@@ -146,8 +154,55 @@ def _user(e: dict) -> dict:
     return e.get("user") if isinstance(e.get("user"), dict) else {}
 
 
-def _people(b: dict) -> dict[str, dict]:
-    """Everyone with a name seen doing anything in one live: key -> user."""
+def in_range(*spans: tuple[float, float]):
+    """For hostdata.broadcasts(keep=...): the lives `within` any of these (start, end) ranges would keep."""
+    return lambda start, _end: any(s <= (start or 0) < e for s, e in spans)
+
+
+def touching(start: float, end: float):
+    """For hostdata.broadcasts(keep=...): the lives `overlapping` would keep."""
+    return lambda b_start, b_end: (b_start or 0) < end and max(b_end or 0, b_start or 0) >= start
+
+
+def _memo(b: dict, name: str, make):
+    """What a view works out from ONE live's events, kept with the cached live (hostdata puts a `memo` dict
+    in each of its rows) so the next view, or the next visit, does not go through every event again.
+    A live without a memo (a test, a hand-made dict) is simply worked out. What is kept is never changed."""
+    memo = b.get("memo")
+    if memo is None:
+        return make()
+    v = memo.get(name)
+    if v is None:
+        v = memo[name] = make()
+    return v
+
+
+KEPT = {"topics": "topics", "funnel": "people", "cohorts": "people", "followers_back": "people"}  # view -> what it keeps per live
+
+
+def prepare(b: dict, tab: str) -> None:
+    """Work out now what the view `tab` keeps per live. For a helper thread, ahead of the view being shown:
+    counting the words of every comment of a long live takes a moment, and that moment is the window's otherwise."""
+    if tab == "topics":
+        _memo(b, "topics", lambda: _live_topics(b))
+    elif tab in KEPT:
+        _people(b)
+        if tab == "followers_back":
+            _follow_keys(b)
+
+
+def _people(b: dict):
+    """Everyone with a name seen doing anything in one live: key -> user. Read only (kept with the live)."""
+    return _memo(b, "people", lambda: MappingProxyType(_people_of(b)))
+
+
+def _follow_keys(b: dict) -> frozenset:
+    """The people who followed during one live."""
+    return _memo(b, "follow_keys", lambda: frozenset(
+        {key_of(_user(e)) for e in b.get("events") or [] if e.get("t") == "follow"} - {""}))
+
+
+def _people_of(b: dict) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for e in b.get("events") or []:
         t = e.get("t")
@@ -452,6 +507,17 @@ def _in(ts: float, spans: list[tuple[float, float]]) -> bool:
     return any(s <= ts <= e for s, e in spans)
 
 
+def money_by_currency(parts: list[tuple[float, str]], whole_over: float | None = None) -> str:
+    """Amounts as text, one per currency symbol: '$7.50', or '$7.50 + £4.00' when the accounts do not
+    share a currency (amounts in different currencies are never added together).
+    parts: [(amount, symbol)]. whole_over: amounts from here up are shown without pence."""
+    by: dict[str, float] = {}
+    for amount, sym in parts:
+        by[sym] = by.get(sym, 0.0) + amount
+    return " + ".join(f"{sym}{v:,.0f}" if whole_over is not None and v >= whole_over else f"{sym}{v:,.2f}"
+                      for sym, v in by.items()) or "–"
+
+
 def gift_timing(broadcasts: list[dict], bucket_min: int = 10) -> View:
     """Which part of a live earns most, and what was happening then."""
     bl = _ordered(broadcasts)
@@ -469,7 +535,7 @@ def gift_timing(broadcasts: list[dict], bucket_min: int = 10) -> View:
             here[m // bucket_min] += d
             mins[m] += d
             total += d
-            ctx["battle" if _in(e["ts"], battles) else ("guest" if _in(e["ts"], guests) else "plain")] += d
+            ctx["battle" if in_battle(e["ts"], battles) else ("guest" if _in(e["ts"], guests) else "plain")] += d
         for i in range(int(_dur(b) // 60 // bucket_min) + 1):
             per_bucket[i].append(here.get(i, 0))
         for m, d in mins.items():
@@ -524,7 +590,7 @@ def battle_economics(broadcasts: list[dict]) -> View:
             r["won"] += x.get("result") == "won"
             r["seconds"] += max(0.0, x["end"] - x["start"])
         for e, k, d in _gifts(b):
-            hit = next((x for x in bts if x["start"] <= e["ts"] <= x["end"]), None)
+            hit = next((x for x in bts if in_battle(e["ts"], [x])), None)
             if hit:
                 in_d += d
                 opp[hit.get("opponent") or "another host"]["diamonds"] += d
@@ -658,15 +724,24 @@ def follower_quality(broadcasts: list[dict]) -> View:
     """Of the people who followed during a live, how many were seen in a later live."""
     bl = _ordered(broadcasts)
     v = View("followers_back", "Do new followers come back?")
-    present = [set(_people(b)) for b in bl]
+    # who was seen in any later live: one walk from the newest live back, adding each live's people as it is
+    # passed (building "everyone later" afresh for every live took time that grew with the square of the lives)
+    came_back: dict[int, int] = {}
+    later: set[str] = set()
+    for i in range(len(bl) - 1, -1, -1):
+        if i < len(bl) - 1:
+            new = _follow_keys(bl[i])
+            if new:
+                came_back[i] = sum(1 for k in new if k in later)
+        if i:
+            later.update(_people(bl[i]))
     t = Section("By live", ["Live", "Followed during it", "Seen in a later live", "Came back"])
     tot = back = 0
     for i, b in enumerate(bl[:-1]):
-        new = {key_of(_user(e)) for e in b.get("events") or [] if e.get("t") == "follow"} - {""}
+        new = _follow_keys(b)
         if not new:
             continue
-        later = set().union(*present[i + 1:]) if i + 1 < len(present) else set()
-        r = len(new & later)
+        r = came_back[i]
         tot += len(new)
         back += r
         t.rows.append([time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"])), len(new), r, _pct(r, len(new))])
@@ -815,6 +890,42 @@ hai nahi kya hain aur tha thi koi bhi mein
 https http www com""".split())
 
 
+_WORD = re.compile(r"[^\W\d_]{3,}", re.UNICODE)
+
+
+def _live_topics(b: dict) -> tuple[dict[str, int], dict[str, tuple], dict[str, int], dict[str, tuple[float, dict]], int]:
+    """The chat of one live, counted once and kept with it: (comments with each word, up to two of the
+    people who used each word, times each question was asked, who asked each first, comments read).
+    Two people are enough to know a word is not one person repeating themselves, whatever the period."""
+    words: dict[str, int] = {}
+    who: dict[str, tuple] = {}
+    qs: dict[str, int] = {}
+    where: dict[str, tuple[float, dict]] = {}
+    n = 0
+    find = _WORD.findall
+    for e in b.get("events") or []:
+        if e.get("t") != "comment":
+            continue
+        text = " ".join(str(e.get("text") or "").split())
+        if not text:
+            continue
+        n += 1
+        k = key_of(_user(e))
+        for w in set(find(text.lower())):
+            if w not in STOP:
+                words[w] = words.get(w, 0) + 1
+                seen = who.get(w)
+                if seen is None:
+                    who[w] = (k,)
+                elif len(seen) == 1 and seen[0] != k:
+                    who[w] = (seen[0], k)
+        if "?" in text and len(text) >= 6:
+            q = text.lower().strip(" ?!.")
+            qs[q] = qs.get(q, 0) + 1
+            where.setdefault(q, (e["ts"], _user(e)))
+    return words, who, qs, where, n
+
+
 def chat_topics(broadcasts: list[dict], previous: list[dict] | None = None, top: int = 40) -> View:
     """The words and questions that come up most in chat."""
     v = View("topics", "What do people talk about?")
@@ -826,24 +937,20 @@ def chat_topics(broadcasts: list[dict], previous: list[dict] | None = None, top:
         where: dict[str, tuple[float, dict]] = {}
         n = 0
         for b in bl:
-            for e in b.get("events") or []:
-                if e.get("t") != "comment":
-                    continue
-                text = " ".join(str(e.get("text") or "").split())
-                if not text:
-                    continue
-                n += 1
-                k = key_of(_user(e))
-                for w in set(re.findall(r"[^\W\d_]{3,}", text.lower(), flags=re.UNICODE)):
-                    if w not in STOP:
-                        people_n[w].add(k)
-                        words[w] += 1
-                if "?" in text and len(text) >= 6:
-                    q = text.lower().strip(" ?!.")
-                    qs[q] += 1
-                    where.setdefault(q, (e["ts"], _user(e)))
+            w_, who_, q_, where_, n_ = _memo(b, "topics", lambda b=b: _live_topics(b))
+            n += n_
+            for w, c in w_.items():
+                words[w] += c
+                people_n[w].update(who_[w])
+            for q, c in q_.items():
+                qs[q] += c
+                where.setdefault(q, where_[q])
         # a word one person repeats is not a topic: keep words at least two people used
         return Counter({w: c for w, c in words.items() if len(people_n[w]) >= 2}), qs, where, n
+
+    def most(c: Counter, k: int) -> list[tuple[str, int]]:
+        """The k most counted, and among equals in alphabetical order: the same list whatever order the lives were read in."""
+        return sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
 
     words, qs, where, n = count(broadcasts)
     if not n:
@@ -851,25 +958,25 @@ def chat_topics(broadcasts: list[dict], previous: list[dict] | None = None, top:
         return v
     before = count(previous)[0] if previous else Counter()
     t = Section("Words used most", ["Word", "Comments with it", "Share of chat", "Against the period before"])
-    for w, c in words.most_common(top):
+    for w, c in most(words, top):
         t.rows.append([w, c, _pct(c, n), change(c, before.get(w)) if previous else ""])
     q = Section("Questions asked", ["Question", "Times asked", "First asked by", "When"])
-    for text, c in qs.most_common(top):
+    for text, c in most(qs, top):
         ts, u = where[text]
         q.rows.append([text + "?", c, name_of(u), time.strftime("%a %d %b %H:%M", time.localtime(ts))])
         q.people.append(u)
         q.when.append(ts)
     v.tiles = [Tile("Comments read", f"{n:,}", "", "message", "accent"), Tile("Questions", f"{sum(qs.values()):,}", f"{len(qs):,} different", "search", "info")]
     if words:
-        tops = ", ".join(w for w, _c in words.most_common(5))
+        tops = ", ".join(w for w, _c in most(words, 5))
         v.answer.append(f"Most used words: {tops}.")
     if qs:
-        text, c = qs.most_common(1)[0]
+        text, c = most(qs, 1)[0]
         v.answer.append(f"Most asked: \"{text}?\" ({c} time{'s' if c != 1 else ''}).")
-    rising = [(w, c) for w, c in words.most_common(200) if previous and c >= 5 and c > before.get(w, 0) * 2]
+    rising = [(w, c) for w, c in most(words, 200) if previous and c >= 5 and c > before.get(w, 0) * 2]
     if rising:
         v.answer.append("New or rising against the period before: " + ", ".join(w for w, _c in rising[:5]) + ".")
-    v.chart = Chart("bars", [(w, c) for w, c in words.most_common(12)], "Comments containing each word")
+    v.chart = Chart("bars", [(w, c) for w, c in most(words, 12)], "Comments containing each word")
     v.tables = [t, q]
     v.note = "Plain word counts in any language, leaving out a short list of common words. Emoji and numbers are not counted."
     return v
@@ -956,7 +1063,10 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
     mine = [me] if me else hosts
     whose = "@" + me if me else "all accounts"
     v = View("giving", f"How has gifting gone over the period, for {whose}?")
-    gifts = [(e["ts"], h, k, d, e) for h in hosts for b in by_host[h] for e, k, d in _gifts(b)]
+    # only gifts that arrived inside the period: a live that runs past midnight on the last day (or began
+    # before the first) is split at the edge, so the steps and totals here match the period on the bar
+    gifts = [(e["ts"], h, k, d, e) for h in hosts for b in by_host[h] for e, k, d in _gifts(b)
+             if (not start or e["ts"] >= start) and (not end or e["ts"] < end)]
     if not any(d for _t, h, _k, d, _e in gifts if h in mine):
         v.answer = ["No gifts were saved in this period."]
         if not any(d for *_x, d, _e in gifts):
@@ -972,7 +1082,7 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
             if k:
                 r["who"][k] += d
                 r["users"][k] = _user(e)
-    lives: Counter = Counter(bucket_of(b["start"], step) for h in mine for b in by_host.get(h) or [])
+    lives: Counter = Counter(bucket_of(max(b["start"], start), step) for h in mine for b in by_host.get(h) or [])
     keys, t_ = [], bucket_of(first, step)
     while t_ < end and len(keys) < 400:  # every step of the period, the empty ones too
         keys.append(t_)
@@ -980,9 +1090,10 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
     keys = sorted(set(keys) | set(per))
     rate, sym = rate_of(me or (hosts[0] if hosts else ""))
     val = lambda h, d: d * rate_of(h)[0]  # noqa: E731
+    one_sym = len({rate_of(h)[1] for h in mine}) <= 1  # currency is per account: mixed ones are never added up
     total = sum(per[k]["host"][h] for k in per for h in mine)
     if total:
-        value = sum(val(h, per[k]["host"][h]) for k in per for h in mine)
+        value = money_by_currency([(val(h, per[k]["host"][h]), rate_of(h)[1]) for k in per for h in mine if per[k]["host"][h]], 1000)
         who: Counter = Counter()
         users: dict[str, dict] = {}
         for k in per:
@@ -995,7 +1106,7 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
         c = change(total, prev_d)
         low = STEPS[step].lower()
         v.tiles = [Tile("Diamonds", f"{total:,}", f"{c} on the period before" if c and c != "no change" else c, "sparkles", "warning"),
-                   Tile("Estimated value", f"{sym}{value:,.2f}" if value < 1000 else f"{sym}{value:,.0f}",
+                   Tile("Estimated value", value,
                         f"{sum(per[k]['gifts'] for k in per):,} gifts from {len(who):,} gifters", "trending-up", "success"),
                    Tile(f"Best {low}", time.strftime({"day": "%a %d %b", "week": "from %d %b", "month": "%b %Y"}[step], time.localtime(best)),
                         f"{mine_d[best]:,} diamonds", "star", "warning"),
@@ -1018,8 +1129,8 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
         for k in reversed(keys):
             r = per.get(k)
             top = r["who"].most_common(1)[0] if r and r["who"] else None
-            dv = sum(val(h, r["host"][h]) for h in mine) if r else 0.0
-            t.rows.append([bucket_name(k, step), lives.get(k, 0), f"{r['gifts']:,}" if r else "0", f"{mine_d[k]:,}", f"{sym}{dv:,.2f}",
+            dv = money_by_currency([(val(h, r["host"][h]), rate_of(h)[1]) for h in mine if r["host"][h]]) if r and mine_d[k] else (f"{sym}{0.0:,.2f}" if one_sym else "–")
+            t.rows.append([bucket_name(k, step), lives.get(k, 0), f"{r['gifts']:,}" if r else "0", f"{mine_d[k]:,}", dv,
                            len(r["who"]) if r else 0, name_of(r["users"][top[0]]) if top else "–", f"{top[1]:,}" if top else "–"])
             t.people.append(r["users"][top[0]] if top else None)
             t.when.append(None)

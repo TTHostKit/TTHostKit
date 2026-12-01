@@ -350,7 +350,8 @@ class LivePage(Page):
         accs = [a for a in self.db.accounts()
                 if not q or q in a["handle"].lower() or q in (a.get("nickname") or "").lower()]
         info: dict[int, dict] = {}
-        for b in ins.group_broadcasts(self.db.sessions(3000)):
+        live_now = {a["id"]: a.get("room_id") or "" for a in accs if a["is_live"]}   # only these can have a live in progress
+        for b in ins.group_broadcasts(self.db.sessions(3000), live=live_now):
             d = info.setdefault(b["account_id"], {"count": 0, "last": 0.0})
             d["count"] += 1
             d["last"] = max(d["last"], b["end"] or b["start"])

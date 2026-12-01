@@ -94,6 +94,13 @@ class Settings:
     def on_change(self, cb: Callable[[set[str]], None]) -> None:
         self._listeners.append(cb)
 
+    def off_change(self, cb: Callable[[set[str]], None]) -> None:
+        """Stop telling `cb` about changes. Safe to call for one that was never added."""
+        try:
+            self._listeners.remove(cb)
+        except ValueError:
+            pass
+
     def as_dict(self) -> dict[str, Any]:
         with self._lock:
             return dict(self._values)

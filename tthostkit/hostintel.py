@@ -342,7 +342,9 @@ def rival(me: str, mine: list[dict], them: str, theirs: list[dict], rate_of, mea
     rows = [("lives", "Lives", f"{a['lives']:,}", f"{b['lives']:,}", a["lives"], b["lives"]),
             ("hours", "Hours live", f"{a['seconds'] / HOUR:.1f}", f"{b['seconds'] / HOUR:.1f}", a["seconds"], b["seconds"]),
             ("diamonds", "Diamonds", f"{a['diamonds']:,}", f"{b['diamonds']:,}", a["diamonds"], b["diamonds"]),
-            ("value", "Estimated value", views.money(a["diamonds"], ra, sa), views.money(b["diamonds"], rb, sb), a["diamonds"] * ra, b["diamonds"] * rb),
+            # money in two currencies cannot be ranked: with different symbols the diamonds decide who is ahead
+            ("value", "Estimated value", views.money(a["diamonds"], ra, sa), views.money(b["diamonds"], rb, sb),
+             a["diamonds"] * ra if sa == sb else a["diamonds"], b["diamonds"] * rb if sa == sb else b["diamonds"]),
             ("rate", "Diamonds an hour", f"{a['diamonds_per_hour']:,.0f}", f"{b['diamonds_per_hour']:,.0f}", a["diamonds_per_hour"], b["diamonds_per_hour"]),
             ("gifters", "Gifters", f"{a['gifters']:,}", f"{b['gifters']:,}", a["gifters"], b["gifters"]),
             ("peak", "Peak viewers", f"{a['peak']:,}", f"{b['peak']:,}", a["peak"], b["peak"]),

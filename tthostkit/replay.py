@@ -3,7 +3,10 @@ recording so the video and the chat can be played back together. No Qt here."""
 from __future__ import annotations
 
 import bisect
+import os
 import re
+import stat
+import threading
 import time
 from pathlib import Path
 from typing import Any, Iterable
@@ -23,6 +26,43 @@ def recording_start(path: str | Path) -> float | None:
         return None
 
 
+SCAN_KEEP = 5.0  # seconds a folder's list of recordings is reused, as long as the folder itself has not changed
+_SCANS: dict[str, tuple[float, int, list[tuple[str, float]]]] = {}
+_SCANS_LOCK = threading.Lock()
+
+
+def _videos(folder: Path) -> list[tuple[str, float]]:
+    """(path, start time) of every recording in a folder whose name carries a start time, in the folder's
+    own order. A list of lives asks this once per live for the same folder, so the folder is read once and
+    the answer reused for a few seconds, unless a file was added, removed or renamed meanwhile."""
+    key = str(folder)
+    try:
+        st = os.stat(folder)
+    except OSError:
+        return []
+    if not stat.S_ISDIR(st.st_mode):
+        return []
+    now = time.monotonic()
+    with _SCANS_LOCK:
+        hit = _SCANS.get(key)
+        if hit is not None and hit[1] == st.st_mtime_ns and 0 <= now - hit[0] < SCAN_KEEP:
+            return hit[2]
+    out: list[tuple[str, float]] = []
+    with os.scandir(folder) as it:
+        for entry in it:  # the directory read already says what is a file: no second look at each one
+            f = folder / entry.name
+            if f.suffix.lower() not in VIDEO_EXT or not entry.is_file():
+                continue
+            t = recording_start(f)
+            if t is not None:
+                out.append((str(f), t))
+    with _SCANS_LOCK:
+        if len(_SCANS) > 200:
+            _SCANS.clear()
+        _SCANS[key] = (now, st.st_mtime_ns, out)
+    return out
+
+
 def find_recordings(folder: str | Path, start: float, end: float, known: Iterable[str] = (),
                     slack: float = 120) -> list[dict]:
     """Recordings that belong to a broadcast: the ones the app linked to it plus any file in the
@@ -32,14 +72,9 @@ def find_recordings(folder: str | Path, start: float, end: float, known: Iterabl
     for p in known:
         if p and Path(p).exists():
             found[str(Path(p))] = {"path": str(Path(p)), "start": recording_start(p) or start}
-    folder = Path(folder)
-    if folder.is_dir():
-        for f in folder.iterdir():
-            if f.suffix.lower() not in VIDEO_EXT or not f.is_file():
-                continue
-            t = recording_start(f)
-            if t is not None and start - slack <= t <= max(end, start) + slack:
-                found.setdefault(str(f), {"path": str(f), "start": t})
+    for path, t in _videos(Path(folder)):
+        if start - slack <= t <= max(end, start) + slack:
+            found.setdefault(path, {"path": path, "start": t})
     out = []
     for p, r in found.items():
         f = Path(p)

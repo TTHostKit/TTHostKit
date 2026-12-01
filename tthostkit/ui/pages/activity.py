@@ -6,6 +6,7 @@ import webbrowser
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QListWidget, QListWidgetItem
 
+from ...db import SEARCH_NEWEST
 from ..rows import CATEGORIES, EventRow, kinds_for
 from ..widgets import add_account, AutoList, Card, EmptyState, SearchBox, Segmented, button, label
 from .base import Page
@@ -138,8 +139,10 @@ class ActivityPage(Page):
             self.acc.blockSignals(False)
         d = self.days.currentData() or 0
         since = time.time() - d * 86400 if d else 0
+        # this runs on the window's thread as the box is typed into: with no days picked, the text is looked for in
+        # the newest rows only (Export looks through all of them)
         evs = self.db.events(kinds_for(self.cat.value()), self.acc.currentData(), self.search.text().strip(), since,
-                             self.limit + 1)
+                             self.limit + 1, search_newest=0 if d else SEARCH_NEWEST)
         sig = (tuple(e["id"] for e in evs[:50]), len(evs), self.limit)
         if sig == self._sig and not reset:
             return

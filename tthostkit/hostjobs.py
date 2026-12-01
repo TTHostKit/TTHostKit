@@ -14,6 +14,25 @@ from .tiktok import run_proc
 log = logging.getLogger("tthostkit.hostjobs")
 
 
+def recording_spans(recs: list[tuple]) -> list[tuple]:
+    """[(path, start, length in seconds or None)] for hostkit.reel_plan, from [(path, start)].
+    A recording was last written when it stopped, so it runs from its start to the file's own time; it also
+    cannot run past the start of the next one. None when neither is known (then nothing is assumed)."""
+    out = []
+    for i, (p, t0) in enumerate(recs):
+        ends = []
+        try:
+            m = Path(p).stat().st_mtime
+            if m > t0:
+                ends.append(m)
+        except OSError:
+            pass
+        if i + 1 < len(recs) and recs[i + 1][1] > t0:
+            ends.append(recs[i + 1][1])
+        out.append((str(p), t0, min(ends) - t0 if ends else None))
+    return out
+
+
 async def make_reel(engine, b: dict) -> tuple[str, str]:
     """Cut the top moments of one broadcast (a `group_broadcasts` row) into a single video.
     Returns (output path or "", message for the user)."""
@@ -27,7 +46,7 @@ async def make_reel(engine, b: dict) -> tuple[str, str]:
     hl = a.get("highlights") or []
     if not hl:
         return "", "No highlights were found in this broadcast, so there is nothing to put in a reel."
-    plan = hostkit.reel_plan(hl, [(str(p), t0, None) for p, t0 in recs], target_s=int(s.get("insights.reel_target")),
+    plan = hostkit.reel_plan(hl, recording_spans(recs), target_s=int(s.get("insights.reel_target")),
                              before=min(8, int(s.get("insights.clip_before"))), after=min(12, int(s.get("insights.clip_after"))))
     if not plan:
         return "", "None of the highlights fall inside the recorded part of this broadcast."
@@ -37,6 +56,7 @@ async def make_reel(engine, b: dict) -> tuple[str, str]:
     tmp.mkdir(parents=True, exist_ok=True)
     out = folder / f"{safe_name(b.get('handle') or 'account')}_{time.strftime('%Y-%m-%d_%H-%M', time.localtime(b['start']))}_reel.mp4"
     parts: list[Path] = []
+    kept = 0.0  # seconds of the moments that were really cut
     try:
         for i, seg in enumerate(plan):
             part = tmp / f"part{i:02d}.mp4"
@@ -48,6 +68,7 @@ async def make_reel(engine, b: dict) -> tuple[str, str]:
                 log.warning("reel segment %s failed: %s", i, err.strip()[-300:])
                 continue
             parts.append(part)
+            kept += seg["length"]
         if not parts:
             return "", "ffmpeg could not cut any of the moments. See Logs for details."
         lst = tmp / "list.txt"
@@ -55,7 +76,7 @@ async def make_reel(engine, b: dict) -> tuple[str, str]:
         code, _o, err = await run_proc(hostkit.reel_concat_args(ffmpeg, str(lst), str(out)), timeout=1800)
         if code != 0 or not out.exists() or out.stat().st_size == 0:
             return "", "ffmpeg could not join the moments: " + (err.strip()[-200:] or "unknown error")
-        secs = sum(seg["length"] for seg in plan)
+        secs = kept
         return str(out), f"Reel made from {len(parts)} moment{'s' if len(parts) != 1 else ''} (about {int(secs)} s)"
     finally:
         for f in list(tmp.glob("*")):

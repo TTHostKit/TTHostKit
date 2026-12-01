@@ -97,6 +97,14 @@ static class Installer
         };
         say("Installing " + Program.Name + " " + Program.Version + " to " + dir);
         Directory.CreateDirectory(dir);
+        // The app's own folders are replaced whole. That is only safe in a folder that is empty or already holds
+        // this app: /dir= pointed at some other folder must not lose its "docs" or "tests".
+        bool ours = (File.Exists(Path.Combine(dir, "launch.pyw")) || File.Exists(Path.Combine(dir, "TTHostKit-Setup.exe")) || Directory.Exists(Path.Combine(dir, ".venv")))
+                    && (Directory.Exists(Path.Combine(dir, "tthostkit")) || Directory.Exists(Path.Combine(dir, "tiktokwatch")));
+        bool empty = Directory.GetFileSystemEntries(dir).Length == 0;
+        if (!ours && !empty)
+            throw new InvalidOperationException("The folder " + dir + " is not empty and does not hold " + Program.Name
+                                                + ". Choose an empty folder, so that nothing of yours is replaced.");
         StopApp(dir, say);
         foreach (string name in Owned)
         {

@@ -117,7 +117,7 @@ class RelationsPanel(QWidget):
         bar.addWidget(self.search)
         self.sync = button("Sync", "refresh-cw", "", "Read the list from TikTok again now")
         self.sync.clicked.connect(self._sync)
-        self.engine.state_changed.connect(lambda: self.isVisible() and self.refresh())
+        self.engine.state_changed.connect(self._engine_state)  # a method, so it stops when this panel is gone
         bar.addWidget(self.sync)
         self.export_btn = button("Export CSV", "download", "",
                                  "Save the whole list (current and no longer listed) as a spreadsheet file")
@@ -238,6 +238,10 @@ class RelationsPanel(QWidget):
         if self._sort:
             hh.setSortIndicator(self._sort[0], Qt.AscendingOrder if self._sort[1] else Qt.DescendingOrder)
         self.refresh(force=True)
+
+    def _engine_state(self, *_):
+        if self.isVisible():
+            self.refresh()
 
     def refresh(self, force: bool = False):
         if not self.account_id:

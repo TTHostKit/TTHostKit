@@ -135,11 +135,11 @@ Either way, the phone **cannot delete anything**, cannot change the app's other 
 ### How it is kept safe
 
 - It is **off** until you switch it on.
-- It is reachable only from your own network, not from the internet.
+- It answers only devices on this PC's own network. A caller from the internet, or from the far side of a VPN, is refused whatever key it holds.
 - Nothing opens without the **pairing key**, which is inside the code you scan. Treat a photo of that code like a password.
-- Ten wrong keys from one device lock that device out for ten minutes.
+- The key is far too long to guess. A device that sends ten wrong keys is told to wait ten minutes; the right key still works at once, so nobody can lock you out.
 - To unpair one phone: on that phone, **More** → **Forget this phone**.
-- To unpair every phone at once: on the PC, Settings → Phone app → **New key**. Then scan the new code on the phones you still want.
+- To unpair every phone at once: on the PC, Settings → Phone app → **New key**. A phone that is connected at that moment is cut off within seconds. Then scan the new code on the phones you still want.
 
 One thing to know: inside your home network the connection is not encrypted, the same as a printer or a smart TV. Use it on a network you trust. Do not switch it on while the PC is on public Wi-Fi such as a café or hotel.
 
@@ -153,10 +153,10 @@ One thing to know: inside your home network the connection is not encrypted, the
 | It worked, and now does not load | The PC went to sleep, TT HostKit was closed, or the router gave the PC a new address | Wake the PC and open TT HostKit. If it still fails, scan the code again: the address inside it is always the current one. |
 | "Pair this phone" page appears | This phone has no key, or the key was changed with **New key** | Scan the code in Settings → Phone app again. |
 | "That code is no longer valid" | The code was scanned from an old photo or an old link | Scan the code as it is on the PC's screen now. |
-| "Too many wrong tries" | Ten wrong keys came from this phone | Wait ten minutes, then scan the current code. |
+| "Too many wrong tries" | Ten wrong keys came from this phone, usually from an old link | Scan the code as it is on the PC's screen now. The right key works at once. |
 | Settings says "could not start on this port" | Another program uses that port number | Settings → Phone app → **Port**: try 8788 or 8790. The code updates by itself; scan it again. |
 | No code is shown | The phone app is switched off | Switch on **Phone app** on that page. |
-| A replay shows chat but "No recording for this live" | That live was not recorded | Switch on **Record every live** for the account. Chat, gifts and numbers are always saved. |
+| A replay shows chat but "No recording for this live" | That live was not recorded | Switch on **Record every live** for the account. Chat, gifts and numbers are saved for every live the app joins (Settings → Live → **Auto-connect to live chat**). |
 | "The recording cannot play in a phone browser" | It was saved as MKV, which phones do not play | Settings → Live → **Recording format** → MP4. Recordings made from then on play on the phone. |
 | The video is black or will not start, on an older phone | The recording uses a newer video format the phone cannot decode | Settings → Live → Smaller recordings → **Encode with** → **H.264: plays everywhere**, for recordings made from then on. Play this one on the PC. |
 | Buttons such as Record are missing | Control is switched off | Settings → Phone app → **Let the phone make changes**. |

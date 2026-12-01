@@ -4,7 +4,7 @@ from __future__ import annotations
 import io
 from collections import OrderedDict
 
-from PySide6.QtCore import QSize, Qt, QTime, QTimer
+from PySide6.QtCore import QDir, QSize, Qt, QTime, QTimer, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QScrollArea, QSpinBox, QStackedWidget, QTimeEdit,
@@ -57,7 +57,39 @@ def make_duration(f: Field, value, on_change):
     num.valueChanged.connect(lambda _v: on_change())
     h.addWidget(num)
     h.addWidget(unit)
+
+    def put(val):
+        v = int(val)
+        m = max((m for _n, m in units if v >= m and v % m == 0), default=1)
+        with _quiet(num, unit):
+            unit.setCurrentIndex([m_ for _n, m_ in units].index(m))
+            unit._last = m
+            set_range()
+            num.setValue(v // m)
+    box.put_value = put
     return box, lambda: num.value() * unit.currentData()
+
+
+class _quiet:
+    """Change editors without them reporting an edit."""
+
+    def __init__(self, *widgets):
+        self.widgets = widgets
+
+    def __enter__(self):
+        self.was = [w.blockSignals(True) for w in self.widgets]
+
+    def __exit__(self, *_exc):
+        for w, b in zip(self.widgets, self.was):
+            w.blockSignals(b)
+
+
+def _put(w, fn):
+    """A way to show a new value in an editor that is already on screen, without it counting as an edit."""
+    def put(val):
+        with _quiet(w):
+            fn(val)
+    return put
 
 
 class _WideEdit(QLineEdit):
@@ -90,6 +122,7 @@ def make_editor(f: Field, value, on_change):
     if f.type == "bool":
         w = Toggle(bool(value))
         w.toggled.connect(lambda _v: on_change())
+        w.put_value = _put(w, lambda v: w.setChecked(bool(v)))
         return w, w.isChecked
     if f.type == "int" and f.suffix.strip() == "s" and (f.max or 0) >= 600:
         return make_duration(f, value, on_change)
@@ -102,6 +135,7 @@ def make_editor(f: Field, value, on_change):
         w.setFixedWidth(120)
         w.setAlignment(Qt.AlignRight)
         w.valueChanged.connect(lambda _v: on_change())
+        w.put_value = _put(w, lambda v: w.setValue(int(v)))
         return w, w.value
     if f.type == "float":
         w = QDoubleSpinBox()
@@ -113,6 +147,7 @@ def make_editor(f: Field, value, on_change):
         w.setFixedWidth(120)
         w.setAlignment(Qt.AlignRight)
         w.valueChanged.connect(lambda _v: on_change())
+        w.put_value = _put(w, lambda v: w.setValue(float(v)))
         return w, w.value
     if f.type == "choice":
         w = QComboBox()
@@ -122,6 +157,7 @@ def make_editor(f: Field, value, on_change):
         w.setCurrentIndex(idx)
         w.setFixedWidth(180)
         w.currentIndexChanged.connect(lambda _i: on_change())
+        w.put_value = _put(w, lambda v: w.setCurrentIndex(max(0, w.findData(v))))
         return w, w.currentData
     if f.type == "time":
         w = QTimeEdit()
@@ -130,6 +166,7 @@ def make_editor(f: Field, value, on_change):
         w.setTime(QTime(int(h), int(m)))
         w.setFixedWidth(100)
         w.timeChanged.connect(lambda _t: on_change())
+        w.put_value = _put(w, lambda v: w.setTime(QTime(*[int(x) for x in str(v).split(":")[:2]])))
         return w, lambda: w.time().toString("HH:mm")
     # text-like
     box = QWidget()
@@ -158,11 +195,32 @@ def make_editor(f: Field, value, on_change):
             else:
                 p, _ = QFileDialog.getOpenFileName(box, f.label, e.text())
             if p:
-                e.setText(p.replace("/", "\\"))
+                e.setText(QDir.toNativeSeparators(p))
                 on_change()
         b.clicked.connect(browse)
         h.addWidget(b)
+    box.put_value = _put(e, lambda v: e.setText(str(v or "")))
     return box, lambda: e.text().strip()
+
+
+def edited_values(getters: dict, baseline: dict) -> dict:
+    """The settings whose editor no longer shows what it showed when it was filled: the only ones to save.
+    An editor nobody touched is left out, so it can never undo a change made somewhere else."""
+    out = {}
+    for k, g in getters.items():
+        v = g()
+        if k not in baseline or v != baseline[k]:
+            out[k] = v
+    return out
+
+
+RESET_KEEPS = ("notify.ntfy_topic", "notify.ntfy_token", "companion.token")
+
+
+def reset_keys(section) -> list[str]:
+    """What "Reset section" puts back. Keys that pair a phone and the folders the data lives in stay as they are."""
+    return [f.key for f in section.fields
+            if f.key not in RESET_KEEPS and not (f.key.startswith("storage.") and f.type == "path")]
 
 
 def in_use(key: str) -> str:
@@ -180,12 +238,20 @@ def in_use(key: str) -> str:
 
 
 class SettingsPage(Page):
+    _settings_moved = Signal(object)   # a setting changed somewhere; may be sent from another thread
+    _toast_tested = Signal(str, str)
+
     def __init__(self, win):
         self.search = SearchBox("Search settings")
         reset = button("Reset section", "rotate-ccw", "ghost", "Put every setting on this page back to its default")
         super().__init__(win, "Settings", "Changes save automatically", [self.search, reset], scroll=False)
         reset.clicked.connect(self._reset_section)
         self.getters: dict[str, callable] = {}
+        self._baseline: dict[str, object] = {}  # what each editor showed when it was last filled or saved
+        self._putters: dict[str, callable] = {}
+        self._settings_moved.connect(self._follow_settings)
+        self._toast_tested.connect(self._toast_result)
+        self.settings.on_change(self._on_settings)
         self.rows: dict[str, QWidget] = {}
         self.section_of: dict[str, int] = {}
         self._pending = False
@@ -302,11 +368,52 @@ class SettingsPage(Page):
             child.setToolTip(tip)
         w.setToolTip(tip)
         h.addWidget(ed, 0, Qt.AlignRight | Qt.AlignVCenter)
-        self.getters[f.key] = getter
+        self._track(f.key, ed, getter)
         self.rows[f.key] = w
         self.section_of[f.key] = idx
         w.setProperty("search_text", f"{f.label} {f.help} {f.key}".lower())
         return w
+
+    def _track(self, key: str, ed: QWidget, getter) -> None:
+        self.getters[key] = getter
+        self._baseline[key] = getter()
+        put = getattr(ed, "put_value", None)
+        if put is not None:
+            self._putters[key] = put
+
+    def _on_settings(self, keys) -> None:
+        """Called by the settings store on whichever thread made the change; the work is done on the UI thread."""
+        try:
+            self._settings_moved.emit(set(keys))
+        except RuntimeError:
+            pass  # the page was rebuilt
+
+    def _follow_settings(self, keys) -> None:
+        """A setting changed outside this page (the sidebar, the data manager, the phone, the engine): show the
+        new value. An editor the person has just changed here is left alone, and their edit is what gets saved."""
+        try:
+            for k in keys:
+                g = self.getters.get(k)
+                if g is None or g() != self._baseline.get(k):
+                    continue
+                put = self._putters.get(k)
+                if put is not None:
+                    put(self.settings.get(k))
+                self._baseline[k] = g()
+            if hasattr(self, "phone_qr") and any(k.startswith("companion.") for k in keys):
+                QTimer.singleShot(300, self, self._render_phone)
+        except RuntimeError:
+            pass  # the page was rebuilt
+
+    def shutdown(self) -> None:
+        """Before the page goes (quit, restart, a rebuild): save what was just typed and stop listening."""
+        try:
+            if self._save_timer.isActive():
+                self._save_timer.stop()
+                self._save()
+        except RuntimeError:
+            pass
+        self.settings.off_change(self._on_settings)
 
     def _events_matrix(self, fields: list[Field], idx: int) -> QWidget:
         w = QWidget()
@@ -343,7 +450,7 @@ class SettingsPage(Page):
                 if suffix == "priority":
                     ed.setFixedWidth(62)
                 g.addWidget(ed, r, c, Qt.AlignCenter)
-                self.getters[f.key] = getter
+                self._track(f.key, ed, getter)
                 self.section_of[f.key] = idx
         g.setColumnStretch(0, 1)
         w.setProperty("search_text", " ".join(l for _k, l in EVENT_KINDS).lower() + " toast ntfy event")
@@ -473,7 +580,6 @@ class SettingsPage(Page):
         v.addStretch(1)
         h.addLayout(v, 1)
         c.add(h)
-        self.settings.on_change(lambda keys: any(k.startswith("companion.") for k in keys) and QTimer.singleShot(300, self._render_phone))
         self._render_phone()
         return c
 
@@ -482,6 +588,12 @@ class SettingsPage(Page):
         return companion.pair_url(int(self.settings.get("companion.port")), str(self.settings.get("companion.token") or ""))
 
     def _render_phone(self):
+        try:
+            self._render_phone_now()
+        except RuntimeError:
+            pass  # the page was rebuilt
+
+    def _render_phone_now(self):
         on = bool(self.settings.get("companion.enabled"))
         srv = getattr(self.engine, "companion", None)
         if not on:
@@ -528,7 +640,7 @@ class SettingsPage(Page):
         from .. import phone_preview
         url = companion.pair_url(int(self.settings.get("companion.port")), str(self.settings.get("companion.token") or ""), "127.0.0.1")
         how = phone_preview.open_phone_app(url, self.engine.dp.cache / "PhonePreview")
-        self.win.toast("Opened in a phone-sized window" if how == "window" else "Opened in your browser. Make the window narrow to see it as a phone does")
+        self.win.toast("Opened in a phone-sized window" if how == "window" else "Opened in your usual browser, which keeps the address and its key in its history. Make the window narrow to see it as a phone does")
 
     def _alert_preview(self):
         from ... import paths
@@ -571,21 +683,35 @@ class SettingsPage(Page):
         threading.Thread(target=go, daemon=True).start()
 
     def _test_toast(self):
-        try:
-            self.engine.notifier.toast("TT HostKit", "Windows notifications are working.",
-                                       buttons=[("Open app", "show"), ("Mute", "mute")],
-                                       silent=not self.settings.get("notify.toast_sound"),
-                                       sound=str(self.settings.get("notify.sound")), sound_file=str(self.settings.get("notify.sound_file")), wait=8)
-            self.win.toast("Toast sent", "success")
-        except Exception as e:
-            self.win.toast(f"Toast failed: {e}", "danger")
+        import threading
+        notifier = self.engine.notifier
+        silent = not self.settings.get("notify.toast_sound")
+        sound, sound_file = str(self.settings.get("notify.sound")), str(self.settings.get("notify.sound_file"))
+
+        def go():  # waits up to 8 s for Windows, so not on the UI thread
+            try:
+                notifier.toast("TT HostKit", "Windows notifications are working.",
+                               buttons=[("Open app", "show"), ("Mute", "mute")],
+                               silent=silent, sound=sound, sound_file=sound_file, wait=8)
+                msg, tone = "Toast sent", "success"
+            except Exception as e:  # noqa: BLE001 - shown to the person
+                msg, tone = f"Toast failed: {e}", "danger"
+            try:
+                self._toast_tested.emit(msg, tone)
+            except RuntimeError:
+                pass  # the page was rebuilt
+        threading.Thread(target=go, daemon=True).start()
+
+    def _toast_result(self, msg: str, tone: str):
+        self.win.toast(msg, tone)
 
     def _changed(self):
         self._save_timer.start(350)
 
     def _save(self):
-        values = {k: g() for k, g in self.getters.items()}
+        values = edited_values(self.getters, self._baseline)
         changed = self.settings.set_many(values)
+        self._baseline.update(values)
         if changed:
             restart = [k for k in changed if k in ("network.proxy",) or k.startswith("storage.") and "keep" not in k]
             self.win.toast("Saved" + (" - restart to apply" if restart else ""), "success")
@@ -594,8 +720,14 @@ class SettingsPage(Page):
 
     def _reset_section(self):
         s = SCHEMA[self.stack.currentIndex()]
-        keys = [f.key for f in s.fields if f.key != "notify.ntfy_topic"]
-        self.settings.reset(keys)
+        keys = reset_keys(s)
+        from PySide6.QtWidgets import QMessageBox
+        if QMessageBox.question(self, "Reset section",
+                                f"Put every setting in “{s.title}” back to its default? Folders and keys are kept.") != QMessageBox.Yes:
+            return
+        self._save_timer.stop()  # an edit still waiting to be saved must not undo the reset
+        if keys:
+            self.settings.reset(keys)
         cur = self.stack.currentIndex()
         self.win.apply_theme()
         self.win.go("settings")

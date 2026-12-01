@@ -2,7 +2,7 @@
 Everything is computed from saved chat logs by tthostkit.insights."""
 from __future__ import annotations
 
-import os
+import asyncio
 import time
 from pathlib import Path
 
@@ -383,6 +383,9 @@ LENSES = [
 ]
 VIEW_TABS = {"overview", "goals", "repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts",
              "followers_back", "shared", "hosts", "forecast", "postlive", "rival", "giving"}
+READ_AHEAD = 3  # this many lives not yet read from disk are read off the window's thread before the page is shown
+# views made from nothing but the finished lives of the period on the bar: they are the same a minute later
+STEADY_TABS = {"repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts", "followers_back"}
 NO_LIVE_NEEDED = {"posts", "followers", "reports", "hosts", "goals", "overview", "forecast", "postlive", "rival", "giving"}
 
 
@@ -453,6 +456,7 @@ class LensTabs(QWidget):
 class InsightsPage(Page):
     job_done = Signal(str, str)  # (output path or "", error text)
     reel_done = Signal(str, str)  # (output path or "", message)
+    read_done = Signal(object)    # (the lives that were read ahead: _read_first's key)
 
     def __init__(self, win):
         self.acc = QComboBox()
@@ -497,8 +501,10 @@ class InsightsPage(Page):
         for w_ in (self.period, self.compare, self.span, self.step, self.rate_btn, self.goal_btn):
             self.tab.top.add(w_)
         self.body.addWidget(self.tab)
-        self._cache: dict[str, tuple] = {}
         self._sig = None
+        self._read_key: tuple | None = None   # the lives last read ahead of showing them (see _read_first)
+        self._reading: tuple | None = None    # ... and those being read right now
+        self.read_done.connect(self._read_done)
         self.cur: dict | None = None      # selected broadcast
         self.cur_a: dict | None = None    # its analysis
         self.cur_ev: list[dict] = []
@@ -698,20 +704,57 @@ class InsightsPage(Page):
 
     # -- data ----------------------------------------------------------------------
     def _load(self, b: dict) -> tuple[dict, list[dict]]:
-        sig = tuple((p, os.path.getmtime(p) if os.path.exists(p) else 0) for p in b["logs"]) + (b["end"], b["open"])
-        hit = self._cache.get(b["key"])
-        if hit and hit[0] == sig:
-            return hit[1], hit[2]
-        ev = ins.load_events(b["logs"])
-        a = ins.analyse(ev, b["start"], time.time() if b["open"] else b["end"])
-        self._cache[b["key"]] = (sig, a, ev)
-        return a, ev
+        """(analysis, events) of one broadcast, from the one store every page and the phone share (hostdata):
+        this page used to keep a second copy of every live it had shown, for as long as the app ran."""
+        from ... import hostdata
+        return hostdata.load_broadcast(b)
+
+    def _read_first(self, aid: int, tab: str, bl: list[dict], every: list[dict]) -> bool:
+        """Reading a live's chat from disk takes a moment, and a period can hold hundreds of lives. When several
+        of the lives about to be shown have not been read yet, they are read on a helper thread while the page
+        says so, instead of the window standing still. True: that is under way, and the page is shown by
+        _read_done. Asked once per set of lives: whatever is still unread after that is read as before."""
+        from ... import hostdata, views
+        want = list(bl)
+        if tab in VIEW_TABS and self.compare.currentData():
+            pr = views.previous_range(self.period.currentData() or "all", time.time())
+            want += [b for b in every if pr and pr[0] <= b["start"] < pr[1]]
+        newest = {b["key"] for b in every[:hostdata.ALL_LIVES]}
+        want = [b for b in want if b["key"] in newest]
+        need = views.KEPT.get(tab, "")  # what this view works out from each live's events, also done there
+        key = (aid, need, tuple(b["key"] for b in want))
+        if key != self._reading:
+            if key == self._read_key or not self.engine.loop.is_running() or hostdata.unread(want, need) < READ_AHEAD:
+                return False
+            self._read_key = self._reading = key
+
+            async def go() -> None:
+                try:
+                    await asyncio.get_running_loop().run_in_executor(None, hostdata.read_ahead, want, lambda b: views.prepare(b, tab))
+                finally:
+                    try:
+                        self.read_done.emit(key)
+                    except RuntimeError:
+                        pass  # the page was rebuilt meanwhile
+
+            self.engine.submit(go())
+        self.stack.setCurrentWidget(self.viewpanel)
+        n = len(want)
+        self.viewpanel.show_view(views.View(tab, "Working…", [f"Reading {n:,} saved live{'s' if n != 1 else ''}. "
+                                                              "This takes a moment the first time."]))
+        return True
+
+    def _read_done(self, key: object) -> None:
+        if key == self._reading:
+            self._reading = None
+            self.refresh(force=True)
 
     def _rate(self) -> tuple[float, str]:
         aid = self.acc.currentData()
         return self.engine.money(self.db.account(aid) if aid else None)
 
     def refresh(self, force: bool = False):
+        from ... import hostdata
         rows = self.db.sessions(5000)
         with_data = {r["account_id"] for r in rows}
         # Posts and Followers work from stored posts and the follower list, so they need no recorded live
@@ -729,9 +772,9 @@ class InsightsPage(Page):
             self.acc.blockSignals(False)
         aid = self.acc.currentData()
         self.acc.setVisible(len(ids) > 1)
-        bl = ins.group_broadcasts([r for r in rows if r["account_id"] == aid]) if aid else []
+        every = ins.group_broadcasts([r for r in rows if r["account_id"] == aid]) if aid else []
         start, end = self._scope()
-        bl = [b for b in bl if start <= b["start"] < end]  # every view obeys the period
+        bl = [b for b in every if start <= b["start"] < end]  # every view obeys the period
         tab = self.tab.value()
         for c_ in (self.span, self.step):
             if c_.isVisibleTo(self) != (tab == "giving"):
@@ -740,7 +783,21 @@ class InsightsPage(Page):
         text = f" {sym}{rate:g} a diamond"
         if self.rate_btn.text() != text:
             self.rate_btn.setText(text)
-        sig = (aid, tab, tuple((b["key"], int(b["end"]), b["open"], b["comments"]) for b in bl), int(time.time() // 60),
+        # What is on show is rebuilt when this changes. A view made only from the period's finished lives does not
+        # change as the minutes pass, so the minute is left out for those (it used to make every view be worked out
+        # again each minute, on the window's thread). A live in progress, and every view that also reads the clock,
+        # other accounts, posts or the follower list, keep the minute.
+        steady = tab in STEADY_TABS and not any(b["open"] for b in bl)
+        also: tuple = ()
+        if steady and tab == "length":
+            also = (self.settings.get("analytics.length_min_lives"), self.settings.get("analytics.length_tail_pct"))
+        elif steady and tab == "topics" and self.compare.currentData():  # compared with the lives of the period before
+            from ... import views
+            pr = views.previous_range(self.period.currentData() or "all", time.time())
+            also = tuple((b["key"], b["open"]) for b in every if pr and pr[0] <= b["start"] < pr[1])
+            steady = not any(o for _k, o in also)
+        sig = (aid, tab, tuple((b["key"], int(b["end"]), b["open"], b["comments"], len(b["logs"])) for b in bl),
+               (len(every), also) if steady else int(time.time() // 60),
                self.period.currentData(), self.compare.currentData(), rate, sym, self.span.currentData(), self.step.currentData())
         if sig == self._sig and not force:
             return
@@ -749,6 +806,8 @@ class InsightsPage(Page):
         if tab == "reports":
             self.stack.setCurrentWidget(self.reports_panel)
             return
+        if aid and (tab, sig) not in self._view_cache and self._read_first(aid, tab, bl, every):
+            return  # shown again, by _read_done, once the lives have been read
         if tab in VIEW_TABS:
             self.stack.setCurrentWidget(self.viewpanel)
             self._show_view(tab, aid, sig)
@@ -769,7 +828,7 @@ class InsightsPage(Page):
             sel = 0
             for i, b in enumerate(bl):
                 dur = human_duration((time.time() if b["open"] else b["end"]) - b["start"])
-                a = self._load(b)[0]  # cached; counts here match the report (chat replays removed)
+                a = hostdata.load_analysis(b)  # cached; counts here match the report (chat replays removed)
                 txt = (time.strftime("%a %d %b %Y · %H:%M", time.localtime(b["start"])) + ("   LIVE" if b["open"] else "")
                        + f"\n{dur} · {a['comments']:,} comments · {a['diamonds']:,} diamonds")
                 it = QListWidgetItem(txt)
@@ -781,11 +840,11 @@ class InsightsPage(Page):
             self.list.blockSignals(False)
             self._pick(sel)
         elif tab == "supporters":
-            self.sup_rows = ins.supporters([self._load(b)[1] for b in bl[:200]])
+            self.sup_rows = hostdata.supporters([hostdata.loaded(b) for b in bl[:200]])
             self._fill_supporters()
             self._fill_quiet(aid)
         else:
-            self.times = ins.best_times([self._load(b)[0] for b in bl[:200]])
+            self.times = ins.best_times([hostdata.load_analysis(b) for b in bl[:200]])
             from ... import hostintel
             hostintel.add_per_viewer_hour(self.times["grid"])  # what an hour of one viewer's attention brought
             self._fill_times()
@@ -921,9 +980,13 @@ class InsightsPage(Page):
             try:
                 code, err = fut.result()
                 ok = code == 0 and out.exists() and out.stat().st_size > 0
-                self.job_done.emit(str(out) if ok else "", "" if ok else (err.strip()[-200:] or "ffmpeg failed"))
+                res = (str(out) if ok else "", "" if ok else (err.strip()[-200:] or "ffmpeg failed"))
             except Exception as e:  # the worker thread must never raise into Qt
-                self.job_done.emit("", str(e))
+                res = ("", str(e))
+            try:
+                self.job_done.emit(*res)
+            except RuntimeError:
+                pass  # the page was rebuilt while the clip was being cut
         self.engine.submit(go()).add_done_callback(done)
 
     # -- host tools -----------------------------------------------------------------
@@ -977,12 +1040,18 @@ class InsightsPage(Page):
 
     def _hb_all(self, aid: int) -> list[dict]:
         from ... import hostdata
-        return hostdata.broadcasts(self.db, aid, 400)
+        return hostdata.broadcasts(self.db, aid, hostdata.ALL_LIVES)
+
+    def _hb_in(self, aid: int, start: float, end: float, touching: bool = False) -> list[dict]:
+        """views.within (or, touching, views.overlapping) of the account's lives for a range, reading only the
+        lives in that range: the chat of every other live stays on disk."""
+        from ... import hostdata, views
+        keep = views.touching(start, end) if touching else views.in_range((start, end))
+        return hostdata.broadcasts(self.db, aid, hostdata.ALL_LIVES, keep=keep)
 
     def _hb(self, aid: int) -> list[dict]:
         """The account's saved lives in the period picked on the bar, oldest first, with their events."""
-        from ... import views
-        return views.within(self._hb_all(aid), *self._scope())
+        return self._hb_in(aid, *self._scope())
 
     def _hb_prev(self, aid: int) -> list[dict] | None:
         """The lives of the period before, when the bar asks for a comparison and there is one."""
@@ -990,7 +1059,7 @@ class InsightsPage(Page):
         if not self.compare.currentData():
             return None
         pr = views.previous_range(self.period.currentData() or "all", time.time())
-        return views.within(self._hb_all(aid), *pr) if pr else None
+        return self._hb_in(aid, *pr) if pr else None
 
     def _show_view(self, tab: str, aid: int | None, sig: tuple) -> None:
         """Build one of views.py's views for the account and period on the bar, and draw it."""
@@ -1039,7 +1108,7 @@ class InsightsPage(Page):
                     picked = "set in Settings → Goals & reports"
                     if them not in others:  # none chosen: the watched host this one shares most viewers with
                         mine_ev = [e for b in hb for e in b["events"]]
-                        best = hostkit.audience_overlap({me: mine_ev, **{h: [e for b in views.within(self._hb_all(a["id"]), start, end)
+                        best = hostkit.audience_overlap({me: mine_ev, **{h: [e for b in self._hb_in(a["id"], start, end)
                                                                              for e in b["events"]] for h, a in others.items()}}) if mine_ev else []
                         best = [r for r in best if me in (r["a"], r["b"])]
                         them = (best[0]["b"] if best[0]["a"] == me else best[0]["a"]) if best else next(iter(others), "")
@@ -1048,23 +1117,23 @@ class InsightsPage(Page):
                         v = views.View("rival", "How do I compare with a rival?", ["This needs a second watched host with saved lives."])
                     else:
                         accs = {a["handle"]: a for a in self.db.accounts()}
-                        v = hi.rival(me, hb, them, views.within(self._hb_all(others[them]["id"]), start, end),
+                        v = hi.rival(me, hb, them, self._hb_in(others[them]["id"], start, end),
                                      lambda h: self.engine.money(accs.get(h)), [x.lower() for x in _items(self.settings.get("analytics.host_measures"))] or None)
                         v.note = f"Rival: @{them} ({picked}). " + v.note
                 elif tab == "goals":
                     now = time.time()
                     ms = views.month_start(now)
-                    hist = [r["followers"] for r in self.db.history(aid, ms) if r["followers"]] if aid else []
-                    gained = hist[-1] - hist[0] if len(hist) >= 2 else None
+                    from ... import hostdata
+                    gained = hostdata.followers_gained(self.db, aid, ms) if aid else None
                     a = dict(acc) if acc else {}
-                    v = views.goals(views.within(self._hb_all(aid), ms, now) if aid else [],
+                    v = views.goals(self._hb_in(aid, ms, now) if aid else [],
                                     int(self.engine.acc_get(a, "goals.diamonds_month")), int(self.engine.acc_get(a, "goals.followers_month")),
                                     gained, now, rate, sym)
                 elif tab == "shared":
                     start, end = self._scope()
                     by = {}
                     for a in self.db.accounts():
-                        ev = [e for b in views.within(self._hb_all(a["id"]), start, end) for e in b["events"]]
+                        ev = [e for b in self._hb_in(a["id"], start, end) for e in b["events"]]
                         if ev:
                             by[a["handle"]] = ev
                     v = views.shared_audience(hostkit.audience_overlap(by), (acc or {}).get("handle", ""))
@@ -1072,16 +1141,17 @@ class InsightsPage(Page):
                     start, end = self._scope()
                     pr = views.previous_range(self.period.currentData() or "all", time.time()) if self.compare.currentData() else None
                     accs = {a["handle"]: a for a in self.db.accounts()}
-                    by = {h: views.within(self._hb_all(a["id"]), start, end) for h, a in accs.items()}
-                    before = {h: views.within(self._hb_all(a["id"]), *pr) for h, a in accs.items()} if pr else None
+                    # gifting counts each gift in the period it was given, so it needs every live that touches the period
+                    by = {h: self._hb_in(a["id"], start, end, True) for h, a in accs.items()}
+                    before = {h: self._hb_in(a["id"], *pr) for h, a in accs.items()} if pr else None
                     v = views.gifting(by, "" if self.span.currentData() else (acc or {}).get("handle", ""), start, end,
                                       lambda h: self.engine.money(accs.get(h)), before, self.step.currentData() or "")
                 elif tab == "hosts":
                     start, end = self._scope()
                     pr = views.previous_range(self.period.currentData() or "all", time.time()) if self.compare.currentData() else None
                     accs = {a["handle"]: a for a in self.db.accounts()}
-                    by = {h: views.within(self._hb_all(a["id"]), start, end) for h, a in accs.items()}
-                    before = {h: views.within(self._hb_all(a["id"]), *pr) for h, a in accs.items()} if pr else None
+                    by = {h: self._hb_in(a["id"], start, end) for h, a in accs.items()}
+                    before = {h: self._hb_in(a["id"], *pr) for h, a in accs.items()} if pr else None
                     v = views.compare_hosts(by, lambda h: self.engine.money(accs.get(h)), before,
                                             [x.lower() for x in _items(self.settings.get("analytics.host_measures"))] or None)
                 else:
@@ -1093,6 +1163,14 @@ class InsightsPage(Page):
                     v = views.chat_topics(hb, prev) if tab == "topics" else fn(hb)
             finally:
                 QApplication.restoreOverrideCursor()
+            if aid and v is not None and tab != "goals":   # a period that reaches further back than the lives loaded says so
+                from ... import hostdata
+                try:
+                    cap = hostdata.cap_note(self.db, aid, self._scope()[0])
+                except Exception:  # noqa: BLE001 - a missing note must never cost the view
+                    cap = ""
+                if cap and cap not in (v.note or ""):
+                    v.note = f"{v.note or ''} {cap}".strip()
             if len(self._view_cache) > 40:
                 self._view_cache.clear()
             self._view_cache[key] = v
@@ -1377,7 +1455,10 @@ class InsightsPage(Page):
                 path, msg = fut.result()
             except Exception as e:  # the worker thread must never raise into Qt
                 path, msg = "", str(e)
-            self.reel_done.emit(path, msg)
+            try:
+                self.reel_done.emit(path, msg)
+            except RuntimeError:
+                pass  # the page was rebuilt while the reel was being made
         self.engine.submit(hostjobs.make_reel(self.engine, b)).add_done_callback(done)
 
     def _reel_done(self, path: str, msg: str):

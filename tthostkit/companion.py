@@ -19,9 +19,12 @@ Nothing leaves the local network: the phone talks to this PC only. No Qt in this
 from __future__ import annotations
 
 import gzip
+import hashlib
 import hmac
+import ipaddress
 import json
 import logging
+import math
 import queue
 import re
 import secrets
@@ -36,12 +39,12 @@ from pathlib import Path
 from typing import Any
 
 from . import APP_NAME, __version__, hostdata, paths, replay, views
-from . import insights as ins
-from .db import normalize_handle
+from .db import SEARCH_NEWEST, normalize_handle
 
 log = logging.getLogger("tthostkit.companion")
 
 WEB = Path(__file__).resolve().parent / "companion_web"
+STORAGE_KEEP = 60.0  # seconds the storage page's totals are reused
 COOKIE = "tthk"
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 VIDEO_EXT = {".mp4", ".mov", ".webm", ".m4v", ".mkv", ".ts"}
@@ -74,6 +77,27 @@ def lan_address() -> str:
         s.close()
 
 
+def local_peer(address: str) -> bool:
+    """True for an address on this PC or on a home or office network. The server listens on every network card,
+    so this is what keeps it to the local network: a caller from the internet, or from the far side of a VPN, is
+    refused whatever key it holds."""
+    try:
+        ip = ipaddress.ip_address(address.split("%")[0])
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or ip.is_link_local or (ip.is_private and not ip.is_unspecified)
+
+
+TOKEN_OK = re.compile(r"^[A-Za-z0-9_-]{24,128}$")
+
+
+def good_token(token: str) -> bool:
+    """A pairing key long enough that it cannot be guessed, in characters that are safe in a link and a cookie."""
+    return bool(TOKEN_OK.match(token or ""))
+
+
 def pair_url(port: int, token: str, host: str = "") -> str:
     return f"http://{host or lan_address()}:{int(port)}/pair?k={urllib.parse.quote(token)}"
 
@@ -101,6 +125,39 @@ def view_json(v) -> dict:
             "chart": chart,
             "tables": [{"title": s.title, "headers": list(s.headers), "rows": [[("" if c is None else str(c)) for c in r] for r in s.rows[:200]],
                         "more": max(0, len(s.rows) - 200)} for s in v.tables if s.rows]}
+
+
+_STATIC: dict[str, tuple[tuple[int, int], bytes, bytes, str]] = {}
+_STATIC_LOCK = threading.Lock()
+
+
+def static_file(p: Path) -> tuple[bytes, bytes, str]:
+    """(bytes, the same gzipped, ETag) of one of the app's own files, read and packed once and again only
+    when the file changes (an update of the app replaces it)."""
+    st = p.stat()
+    sig = (st.st_mtime_ns, st.st_size)
+    with _STATIC_LOCK:
+        hit = _STATIC.get(str(p))
+    if hit is not None and hit[0] == sig:
+        return hit[1], hit[2], hit[3]
+    raw = p.read_bytes()
+    out = (sig, raw, gzip.compress(raw, 5), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"')
+    with _STATIC_LOCK:
+        _STATIC[str(p)] = out
+    return out[1], out[2], out[3]
+
+
+def _by_user(events: list[dict]) -> dict[str, list[dict]]:
+    """user id -> that person's lines in one live, in order. Made once per live and kept with it, so a
+    person's page does not go through every line of every live."""
+    out: dict[str, list[dict]] = {}
+    for e in events:
+        u = e.get("user")
+        if isinstance(u, dict):
+            uid = str(u.get("id") or "")
+            if uid:
+                out.setdefault(uid, []).append(e)
+    return out
 
 
 def thin(points: list, keep: int = 240) -> list:
@@ -141,6 +198,7 @@ class Api:
         self._listeners: list[queue.Queue] = []
         self._lock = threading.Lock()
         self._tl: dict[str, tuple] = {}
+        self._storage: tuple[float, dict] | None = None
 
     # ---- small helpers -------------------------------------------------------------------------
     def _get(self, acc: dict | None, key: str):
@@ -253,7 +311,7 @@ class Api:
         out = []
         for b in hostdata.grouped(self.db, int(account_id) if account_id else None)[:max(1, int(limit))]:
             try:
-                a, _ev = hostdata.load_broadcast(b)
+                a = hostdata.load_analysis(b)
             except Exception:  # noqa: BLE001 - one unreadable chat log must not hide the rest
                 a = {}
             out.append(self._summary(b, a))
@@ -270,7 +328,7 @@ class Api:
         b = self._find(key)
         if not b:
             return None
-        a, _ev = hostdata.load_broadcast(b)
+        a = hostdata.load_analysis(b)
         acc = self.db.account(b.get("account_id")) or {}
         rate, sym = self._money(acc)
         parts = []
@@ -371,19 +429,29 @@ class Api:
         if period not in dict(PERIODS):
             period = "30"
         start, end = views.period_range(period, now)
-        everything = hostdata.broadcasts(self.db, aid)
-        hb = views.within(everything, start, end)
         pr = views.previous_range(period, now)
+        ms = views.month_start(now)
+        named = ("gifting", "length", "lifecycle", "winback", "timing", "battles", "repeat", "funnel", "cohorts", "quality")
+        # only the lives the view looks at are read: the period's, plus the period before for the two views
+        # that compare with it, or this month's for the goal. (The chat of every other live stays on disk.)
+        if tab == "goals":
+            spans = [(start, end), (ms, now)]
+        elif tab == "gifting":
+            spans = []
+        else:
+            spans = [(start, end)] + ([pr] if pr and tab not in named else [])
+        everything = hostdata.broadcasts(self.db, aid, keep=views.in_range(*spans)) if spans else []
+        hb = views.within(everything, start, end)
         prev = views.within(everything, *pr) if pr else None
         try:
             if tab == "goals":
-                ms = views.month_start(now)
-                hist = [r["followers"] for r in self.db.history(aid, ms) if r["followers"]]
                 v = views.goals(views.within(everything, ms, now), int(self._get(acc, "goals.diamonds_month") or 0),
-                                int(self._get(acc, "goals.followers_month") or 0), hist[-1] - hist[0] if len(hist) >= 2 else None, now, rate, sym)
+                                int(self._get(acc, "goals.followers_month") or 0), hostdata.followers_gained(self.db, aid, ms), now, rate, sym)
             elif tab == "gifting":
                 accs = {a["handle"]: a for a in self.db.accounts()}
-                by = {h: views.within(hostdata.broadcasts(self.db, a["id"]), start, end) for h, a in accs.items()}
+                # lives running at any time in the period: the view keeps only the gifts that arrived inside it
+                by = {h: hostdata.broadcasts(self.db, a["id"], keep=views.touching(start, end)) for h, a in accs.items()}
+                hb = views.within(by.get(acc["handle"]) or [], start, end)
                 v = views.gifting(by, acc["handle"], start, end, lambda h: self._money(accs.get(h)), None, "")
             elif tab == "topics":
                 v = views.chat_topics(hb, prev)
@@ -393,6 +461,10 @@ class Api:
                 fn = {"lifecycle": views.lifecycle, "winback": views.win_back, "timing": views.gift_timing, "battles": views.battle_economics,
                       "repeat": views.repeat, "funnel": views.funnel, "cohorts": views.cohorts, "quality": views.follower_quality}.get(tab)
                 v = fn(hb) if fn else views.overview(hb, prev, rate, sym)
+            if tab != "goals":  # a period that reaches further back than the lives that are loaded says so
+                cap = hostdata.cap_note(self.db, aid, start)
+                if cap:
+                    v.note = f"{v.note} {cap}".strip()
         except Exception as e:  # noqa: BLE001 - a view that cannot be worked out is said, not hidden
             log.exception("companion insight %s", tab)
             return {"view": None, "empty": f"This view could not be worked out ({type(e).__name__})."}
@@ -403,12 +475,12 @@ class Api:
         if not acc:
             return None
         start, end = views.period_range(period if period in dict(PERIODS) else "all", time.time())
-        hb = views.within(hostdata.broadcasts(self.db, acc["id"]), start, end)
+        hb = hostdata.broadcasts(self.db, acc["id"], keep=views.in_range((start, end)))
         rate, sym = self._money(acc)
         rows = [self._person(r) | {"diamonds": r["diamonds"], "gifts": r["gifts"], "comments": r["comments"], "lives": r["lives"],
                                    "first": r["first"], "last": r["last"], "followed": bool(r.get("followed")),
                                    "money": views.money(r["diamonds"], rate, sym) if r["diamonds"] else ""}
-                for r in ins.supporters([b["events"] for b in hb])[:max(1, int(limit))]]
+                for r in hostdata.supporters(hb)[:max(1, int(limit))]]
         return {"people": rows, "lives": len(hb), "account": self._account(acc)}
 
     def person(self, account_id: int, user_id: str) -> dict | None:
@@ -419,10 +491,8 @@ class Api:
         lives, said, who, total, gifts = [], [], None, 0, 0
         for b in hostdata.broadcasts(self.db, acc["id"]):
             d = c = g = 0
-            for e in b["events"]:
-                u = e.get("user") if isinstance(e.get("user"), dict) else {}
-                if str(u.get("id") or "") != user_id:
-                    continue
+            for e in hostdata.memo_of(b, "by_user", lambda b=b: _by_user(b["events"])).get(user_id, ()):
+                u = e["user"]
                 who = u
                 if e.get("t") == "gift":
                     d += int(e.get("diamonds") or 0)
@@ -442,11 +512,20 @@ class Api:
 
     def activity(self, kinds: str = "", q: str = "", before: float = 0, account_id: int | None = None, limit: int = 60) -> dict:
         ks = [k for k in (kinds or "").split(",") if k]
-        rows = [self._event(r) for r in self.db.events(ks or None, int(account_id) if account_id else None, (q or "")[:80], 0, 2000)]
-        if before:
-            rows = [r for r in rows if r["ts"] < float(before)]
-        kinds_seen = sorted({r["kind"] for r in rows}) if not ks and not before else []
-        return {"events": rows[:max(1, min(200, int(limit)))], "more": len(rows) > limit, "kinds": kinds_seen}
+        limit = max(1, min(200, int(limit)))
+        first = not ks and not before                    # the first page also says which kinds exist, for the filter chips
+        aid = int(account_id) if account_id else None
+        # one page is read (it used to be 2,000 rows, only to learn the kinds); a first page with search text still
+        # takes its chips from what the search found, so that one reads its newest matches as before
+        rows = [self._event(r) for r in self.db.events(ks or None, aid, (q or "")[:80], 0, 2000 if first and q else limit + 1,
+                                                       before=float(before or 0), search_newest=SEARCH_NEWEST)]
+        if not first:
+            kinds_seen = []
+        elif q:
+            kinds_seen = sorted({r["kind"] for r in rows})
+        else:
+            kinds_seen = self.db.event_kinds(aid)
+        return {"events": rows[:limit], "more": len(rows) > limit, "kinds": kinds_seen}
 
     def search(self, q: str) -> dict:
         q = (q or "").strip()[:60]
@@ -456,9 +535,22 @@ class Api:
         accs = [self._account(a) for a in self.db.accounts() if q.lower() in (a["handle"] + " " + (a.get("nickname") or "")).lower()]
         ppl = [self._person({"id": r["user_id"], "handle": r["handle"], "nickname": r["nickname"]})
                for r in self.db.q("SELECT user_id, handle, nickname FROM users_cache WHERE handle LIKE ? OR nickname LIKE ? ORDER BY last_seen DESC LIMIT 30", (like, like))]
-        return {"accounts": accs, "people": ppl, "events": [self._event(r) for r in self.db.events(search=q, limit=30)]}
+        return {"accounts": accs, "people": ppl,
+                "events": [self._event(r) for r in self.db.events(search=q, limit=30, search_newest=SEARCH_NEWEST)]}
 
     def storage(self) -> dict:
+        """How much each kind of file takes. Counting means walking every folder, so the answer is kept a minute."""
+        now = time.monotonic()
+        with self._lock:
+            hit = self._storage
+        if hit is not None and 0 <= now - hit[0] < STORAGE_KEEP:
+            return hit[1]
+        out = self._storage_now()
+        with self._lock:
+            self._storage = (now, out)
+        return out
+
+    def _storage_now(self) -> dict:
         rows = []
         for label, folder in (("Recordings", self.dp.recordings), ("Saved posts", self.dp.downloads), ("Chat logs", self.dp.chatlogs),
                               ("Clips", self.dp.clips), ("Exports", self.dp.exports), ("Screenshots", self.dp.screenshots)):
@@ -522,8 +614,8 @@ class Api:
             else:
                 return {"ok": False, "error": "The app does not know that request."}
         except Exception as ex:  # noqa: BLE001
-            log.exception("companion action %s", action)
-            return {"ok": False, "error": f"{type(ex).__name__}: {ex}"[:200]}
+            log.exception("companion action %s: %s", action, type(ex).__name__)   # the detail stays in the log, not on the phone
+            return {"ok": False, "error": "The app could not do that. The reason is in the app's Logs page."}
         self.push({"type": "refresh"})
         return {"ok": True}
 
@@ -594,15 +686,25 @@ class CompanionServer:
         self.lock = Lockout()
         self.httpd: ThreadingHTTPServer | None = None
         self.error = ""
+        self.closing = False                                 # set by stop(): connections that are still open get nothing more
 
     def start(self) -> bool:
         outer = self
 
         class H(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            timeout = 30          # a caller that connects and then says nothing is dropped; the live stream writes more often than this
 
             def log_message(self, *_a):
                 pass
+
+            def _local(self) -> bool:
+                """Refuse a caller that is not on this PC or the local network, before anything else is looked at."""
+                if local_peer(self.client_address[0]):
+                    return True
+                self.close_connection = True
+                self._send(403, "text/plain; charset=utf-8", b"TT HostKit's phone app answers on its own network only.")
+                return False
 
             # -- answers --------------------------------------------------------------------
             def _send(self, code: int, kind: str, body: bytes, extra: dict | None = None, cache: str = "no-store") -> None:
@@ -610,9 +712,27 @@ class CompanionServer:
                         "application/json", "text/html", "text/css", "text/javascript"):
                     body = gzip.compress(body, 5)
                     extra = {**(extra or {}), "Content-Encoding": "gzip"}
+                self._emit(code, kind, body, extra, cache)
+
+            def _static(self, p: Path, cache: str) -> None:
+                """One of the app's own pages or scripts: read and packed once (static_file), and not sent
+                again to a browser that already holds this very version (it says which with If-None-Match)."""
+                raw, packed, etag = static_file(p)
+                extra = {"ETag": etag, "Vary": "Accept-Encoding"}
+                asked = [x.strip().removeprefix("W/") for x in (self.headers.get("If-None-Match") or "").split(",")]
+                if etag in asked:
+                    return self._emit(304, TYPES[p.suffix.lower()], b"", extra, cache)
+                if len(raw) > 1200 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                    return self._emit(200, TYPES[p.suffix.lower()], packed, {**extra, "Content-Encoding": "gzip"}, cache)
+                return self._emit(200, TYPES[p.suffix.lower()], raw, extra, cache)
+
+            def _emit(self, code: int, kind: str, body: bytes, extra: dict | None = None, cache: str = "no-store") -> None:
+                if outer.closing:
+                    self.close_connection = True
                 self.send_response(code)
                 self.send_header("Content-Type", kind)
-                self.send_header("Content-Length", str(len(body)))
+                if code != 304:               # "you already have it" has no body, and says nothing about one
+                    self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", cache)
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Referrer-Policy", "no-referrer")
@@ -620,7 +740,7 @@ class CompanionServer:
                 for k, v in (extra or {}).items():
                     self.send_header(k, v)
                 self.end_headers()
-                if self.command != "HEAD":
+                if self.command != "HEAD" and code != 304:
                     self.wfile.write(body)
 
             def _json(self, data, code: int = 200) -> None:
@@ -629,6 +749,8 @@ class CompanionServer:
                 self._send(code, "application/json", json.dumps(data, separators=(",", ":")).encode())
 
             def _paired(self) -> bool:
+                if outer.closing:                # switched off, or a new key was made: a connection still open is no longer paired
+                    return False
                 for part in (self.headers.get("Cookie") or "").split(";"):
                     k, _, v = part.strip().partition("=")
                     if k == COOKIE and outer.token and hmac.compare_digest(v.encode(), outer.token.encode()):
@@ -669,6 +791,7 @@ class CompanionServer:
                 if code == 206:
                     self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
                 self.end_headers()
+                self._begun = True                 # from here an error cannot be answered: the file's bytes are already going out
                 if self.command == "HEAD":
                     return
                 with open(p, "rb") as f:
@@ -686,16 +809,27 @@ class CompanionServer:
                 self.do_GET()
 
             def do_GET(self):  # noqa: N802
+                self._begun = False
                 try:
-                    self._get()
+                    if self._local():
+                        self._get()
                 except (BrokenPipeError, ConnectionError, TimeoutError):
-                    pass
+                    self.close_connection = True
+                except (ValueError, OverflowError, KeyError, IndexError) as e:   # a number or an address that makes no sense
+                    log.info("companion: a request could not be read (%s)", type(e).__name__)
+                    self._fail(400, "That request could not be read.")
                 except Exception:  # noqa: BLE001 - one bad request must not stop the server
-                    log.exception("companion request %s", self.path.split("?")[0])
-                    try:
-                        self._json({"error": "The app could not answer that."}, 500)
-                    except Exception:  # noqa: BLE001
-                        pass
+                    log.exception("companion request %s", self.path.split("?")[0][:80])
+                    self._fail(500, "The app could not answer that.")
+
+            def _fail(self, code: int, text: str) -> None:
+                self.close_connection = True
+                if self._begun:                      # part of a file has gone out: a second answer would corrupt it
+                    return
+                try:
+                    self._json({"error": text}, code)
+                except Exception:  # noqa: BLE001
+                    pass
 
             def _get(self) -> None:
                 url = urllib.parse.urlsplit(self.path)
@@ -707,9 +841,15 @@ class CompanionServer:
                 if path == "/manifest.webmanifest":
                     return self._send(200, TYPES[".webmanifest"], (WEB / "manifest.webmanifest").read_bytes(), cache="max-age=3600")
                 if path == "/pair":
-                    if outer.lock.blocked(who):
+                    key = q.get("k") or ""
+                    if not key:                       # no key offered: say how to pair, and do not count it as a wrong try
+                        return self._unpaired("This phone is not paired with the app yet.")
+                    # The right key always pairs, so nobody can lock the owner out by sending wrong ones. The key is far
+                    # too long to guess; the count below is what stops a device that keeps trying.
+                    right = bool(outer.token) and not outer.closing and hmac.compare_digest(key.encode(), outer.token.encode())
+                    if not right and outer.lock.blocked(who):
                         return self._unpaired("Too many wrong tries from this phone. Wait ten minutes, then scan the code again.", 429)
-                    if outer.token and hmac.compare_digest((q.get("k") or "").encode(), outer.token.encode()):
+                    if right:
                         self.send_response(302)
                         self.send_header("Location", "/")
                         self.send_header("Set-Cookie", f"{COOKIE}={outer.token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict")
@@ -724,16 +864,21 @@ class CompanionServer:
                 api = outer.api
                 seg = [s for s in path.split("/") if s]
                 if not seg or path == "/index.html":
-                    return self._send(200, TYPES[".html"], (WEB / "index.html").read_bytes())
+                    return self._static(WEB / "index.html", "no-store")
                 if len(seg) == 1 and seg[0] in ("app.js", "app.css"):
-                    return self._send(200, TYPES[Path(seg[0]).suffix], (WEB / seg[0]).read_bytes(), cache="no-cache")
+                    return self._static(WEB / seg[0], "no-cache")
                 if seg[0] == "media" and len(seg) in (3, 4):
                     p = api.media(seg[1], seg[2], seg[3] if len(seg) == 4 else "")
                     return self._file(p) if p else self._send(404, "text/plain", b"not found")
                 if seg[0] != "api" or len(seg) < 2:
                     return self._send(404, "text/plain", b"not found")
                 name, rest = seg[1], seg[2:]
-                num = lambda k, d=0: float(q.get(k) or d)  # noqa: E731
+                def num(k: str, d: float = 0) -> float:
+                    v = float(q.get(k) or d)
+                    if not math.isfinite(v):
+                        raise ValueError(k)
+                    return v
+
                 if name == "stream":
                     return self._stream()
                 if name == "meta":
@@ -767,14 +912,18 @@ class CompanionServer:
                 return self._json(None)
 
             def do_POST(self):  # noqa: N802
+                self._begun = False
                 try:
+                    if not self._local():
+                        return None
                     n = int(self.headers.get("Content-Length") or 0)
-                    if n > 20000:
+                    if n < 0 or n > 20000:                       # a negative length would mean "read until the caller hangs up"
                         self.close_connection = True
                         return self._json({"error": "too long"}, 413)
-                    raw = self.rfile.read(n)                    # read even when refusing, so the connection stays usable
-                    if not self._paired():
+                    if not self._paired():                       # nothing is read from a caller that is not paired
+                        self.close_connection = True
                         return self._json({"error": "unpaired"}, 401)
+                    raw = self.rfile.read(n)                    # read even when refusing below, so the connection stays usable
                     # a header another website cannot add to a request it sends from the phone's browser
                     if self.headers.get("X-TTHK") != "1" or "application/json" not in (self.headers.get("Content-Type") or ""):
                         return self._json({"error": "refused"}, 403)
@@ -808,11 +957,18 @@ class CompanionServer:
                     self.send_header("Connection", "close")
                     self.end_headers()
                     self.close_connection = True
-                    while True:
+                    self._begun = True
+                    quiet = 0
+                    while not outer.closing:              # checked every two seconds, so "New key" cuts a listening phone off at once
                         try:
-                            ev = q.get(timeout=20)
+                            ev = q.get(timeout=2)
                             self.wfile.write(f"data: {json.dumps(ev)}\n\n".encode())
+                            quiet = 0
                         except queue.Empty:
+                            quiet += 1
+                            if quiet < 10:
+                                continue
+                            quiet = 0
                             self.wfile.write(b": still here\n\n")
                         self.wfile.flush()
                 except (BrokenPipeError, ConnectionError, OSError):
@@ -832,6 +988,10 @@ class CompanionServer:
         return True
 
     def stop(self) -> None:
+        # Closing the door does not end conversations already going on, so those are told the key is gone:
+        # a phone that still holds an open connection gets "not paired" on its next request.
+        self.closing = True
+        self.token = ""
         if self.httpd is not None:
             try:
                 self.httpd.shutdown()

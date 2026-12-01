@@ -1,17 +1,24 @@
 """Self-update from GitHub releases.
 
 Flow: check the latest release -> compare with __version__ -> download the
-release zip -> verify it -> back up the current code -> copy the new code over
-(the .venv, user data and settings are never touched) -> pip install the
-requirements -> restart. A git checkout is updated with `git pull --ff-only`
-instead. Any failure rolls back to the backup.
+release zip -> check it against the release's SHA256SUMS.txt -> back up the
+current code -> copy the new code over (the .venv, user data and settings are
+never touched) -> pip install the requirements -> restart. A git checkout is
+updated with `git pull --ff-only` instead. Any failure rolls back to the backup,
+and so does a new version that cannot start (see launch.pyw).
+
+The checksum catches a damaged or swapped download. It comes from the same
+release as the zip, so it does not protect against someone who controls the
+project's GitHub account; that needs a signing key the project does not have yet.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,6 +39,9 @@ CREATE_NO_WINDOW = plat.NO_WINDOW
 MANAGED = ["tthostkit", "assets", "scripts", "tests", "docs", ".github", "LICENSE", "launch.pyw", "install.ps1", "run.ps1", "get.ps1", "get.sh", "mac",
            "requirements.txt", "README.md", "CHANGELOG.md", "pytest.ini"]
 KEEP = {".venv", ".git", "docs/screenshots"}
+# Top-level names an update never writes or removes, whatever a download holds.
+NEVER = {".venv", ".git", ".claude", "dist", "work-orders", ".update.json", ".update-failed.json"}
+MARKER, FAILED = ".update.json", ".update-failed.json"
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -57,6 +67,8 @@ class Release:
     zip_url: str
     html_url: str
     published: str
+    sums_url: str = ""      # the release's SHA256SUMS.txt
+    zip_name: str = ""      # the zip's name, as that file lists it
 
     @property
     def version(self) -> str:
@@ -84,12 +96,14 @@ def latest_release(proxy: str = "", include_prerelease: bool = False) -> Release
             data = r.json()
     if not data:
         return None
-    zips = [a for a in data.get("assets", []) if a["name"].lower().endswith(".zip")]
-    asset = next((a["browser_download_url"] for want in ("tthostkit", "tthostkit")  # the new name first, then the old
-                  for a in zips if a["name"].lower().startswith(want)), None)
+    assets = data.get("assets", [])
+    pick = next((a for a in assets if a["name"].lower().endswith(".zip") and a["name"].lower().startswith("tthostkit")), None)
+    sums = next((a["browser_download_url"] for a in assets if a["name"] == "SHA256SUMS.txt"), "")
+    # Only the zip the release itself publishes is ever installed. GitHub's automatic "source code" zip has no
+    # checksum to check it against, so it is not used as a stand-in.
     return Release(tag=data["tag_name"], name=data.get("name") or data["tag_name"], notes=data.get("body") or "",
-                   zip_url=asset or data["zipball_url"], html_url=data["html_url"],
-                   published=data.get("published_at") or "")
+                   zip_url=pick["browser_download_url"] if pick else "", html_url=data["html_url"],
+                   published=data.get("published_at") or "", sums_url=sums, zip_name=pick["name"] if pick else "")
 
 
 def check(proxy: str = "", include_prerelease: bool = False) -> tuple[bool, Release | None]:
@@ -115,12 +129,28 @@ def _extract_root(zf: zipfile.ZipFile) -> str:
     raise RuntimeError("downloaded archive does not contain the tthostkit package")
 
 
-def download_and_stage(rel: Release, proxy: str = "") -> Path:
-    stage = Path(tempfile.mkdtemp(prefix="tthostkit-update-"))
-    with _client(proxy) as c:
-        r = c.get(rel.zip_url)
-        r.raise_for_status()
-        blob = r.content
+def expected_sha256(sums_text: str, name: str) -> str:
+    """The checksum SHA256SUMS.txt gives for `name`, or "" when it does not list it."""
+    for line in sums_text.splitlines():
+        m = re.match(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$", line.strip())
+        if m and m.group(2) == name:
+            return m.group(1).lower()
+    return ""
+
+
+def verify(blob: bytes, sums_text: str, name: str) -> None:
+    """Raise unless `blob` is the file the release's checksum list says `name` is."""
+    want = expected_sha256(sums_text, name)
+    if not want:
+        raise RuntimeError(f"the release's checksum list does not name {name}, so the download cannot be checked")
+    got = hashlib.sha256(blob).hexdigest()
+    if got != want:
+        raise RuntimeError(f"the download does not match the release's checksum (expected {want[:12]}…, got {got[:12]}…)")
+
+
+def extract(blob: bytes, stage: Path) -> None:
+    """Unpack the app's files into `stage`. An entry that would land outside it is left out."""
+    inside = stage.resolve()
     with zipfile.ZipFile(io.BytesIO(blob)) as zf:
         root = _extract_root(zf)
         for n in zf.namelist():
@@ -129,17 +159,51 @@ def download_and_stage(rel: Release, proxy: str = "") -> Path:
             rel_path = n[len(root):]
             if not rel_path or ".." in Path(rel_path).parts:
                 continue
-            dest = stage / rel_path
+            dest = (stage / rel_path).resolve()
+            if not dest.is_relative_to(inside):               # an absolute or drive path hidden in the name
+                continue
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(zf.read(n))
-    init = (stage / "tthostkit" / "__init__.py").read_text(encoding="utf-8")
-    if f'__version__ = "{rel.version}"' not in init:
-        log.warning("release %s: package version line does not match tag", rel.tag)
+
+
+def download_and_stage(rel: Release, proxy: str = "") -> Path:
+    if not rel.zip_url or not rel.sums_url or not rel.zip_name:
+        raise RuntimeError("this release has no download that can be checked; install it from the website instead")
+    with _client(proxy) as c:
+        r = c.get(rel.sums_url)
+        r.raise_for_status()
+        sums = r.text
+        r = c.get(rel.zip_url)
+        r.raise_for_status()
+        blob = r.content
+    verify(blob, sums, rel.zip_name)                         # before a single file of it is unpacked
+    stage = Path(tempfile.mkdtemp(prefix="tthostkit-update-"))
+    try:
+        extract(blob, stage)
+        init = (stage / "tthostkit" / "__init__.py").read_text(encoding="utf-8")
+        if f'__version__ = "{rel.version}"' not in init:
+            # installing it would leave the app still "older" than the release, and it would update again for ever
+            raise RuntimeError(f"release {rel.tag} holds a different version than its tag says")
+    except Exception:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
     return stage
 
 
-def _copy_tree(src: Path, dst: Path) -> None:
-    for name in MANAGED:
+def managed_names(*trees: Path) -> list[str]:
+    """What an update replaces: the known list, plus anything else at the top of the given trees. A file or folder
+    that a newer version adds is installed too, though this (older) version has never heard of it."""
+    names = set(MANAGED)
+    for t in trees:
+        if t.is_dir():
+            names |= {p.name for p in t.iterdir()}
+    return sorted(names - NEVER)
+
+
+def _copy_tree(src: Path, dst: Path, names: list[str] | None = None) -> None:
+    for name in (names if names is not None else MANAGED):
+        if name in NEVER:
+            continue
         s = src / name
         if not s.exists():
             continue
@@ -167,13 +231,16 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
         code, out = _run(["git", "pull", "--ff-only"], cwd=root)
         if code != 0:
             raise RuntimeError("git pull failed: " + out.strip()[-300:])
-        _run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", str(root / "requirements.txt")])
+        code, out = _run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", str(root / "requirements.txt")])
+        if code != 0:
+            raise RuntimeError("pip install failed: " + out.strip()[-300:])
         return "updated with git pull"
     stage = download_and_stage(rel, proxy)
+    names = managed_names(stage)
     backup = Path(tempfile.mkdtemp(prefix="tthostkit-backup-"))
     try:
-        _copy_tree(root, backup)
-        _copy_tree(stage, root)
+        _copy_tree(root, backup, names)
+        _copy_tree(stage, root, names)
         args = [py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", str(root / "requirements.txt")]
         if proxy:
             args += ["--proxy", proxy]
@@ -186,13 +253,64 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
             raise RuntimeError("new version failed its import check: " + out.strip()[-300:])
     except Exception:
         log.exception("update failed - rolling back")
-        _copy_tree(backup, root)
+        _copy_tree(backup, root, names)
+        shutil.rmtree(backup, ignore_errors=True)
         raise
     finally:
         shutil.rmtree(stage, ignore_errors=True)
-    (root / ".update.json").write_text(json.dumps({"from": __version__, "to": rel.version, "ts": time.time(),
-                                                    "backup": str(backup)}), encoding="utf-8")
+    # The marker stays until the new version has started (confirm_started). If it cannot start, launch.pyw
+    # uses the marker to put the old version back.
+    (root / MARKER).write_text(json.dumps({"from": __version__, "to": rel.version, "ts": time.time(),
+                                           "backup": str(backup), "names": names}), encoding="utf-8")
     return f"updated {__version__} -> {rel.version}"
+
+
+def undo_update(root: Path, why: str = "") -> bool:
+    """Put back the version an update replaced, from the backup its marker names. True when it was put back.
+    launch.pyw carries its own copy of this, because it must work when this package is the thing that is broken."""
+    marker = root / MARKER
+    try:
+        d = json.loads(marker.read_text(encoding="utf-8"))
+        backup = Path(d["backup"])
+        if not backup.is_dir():
+            return False
+        _copy_tree(backup, root, [n for n in d.get("names") or MANAGED if isinstance(n, str)])
+        (root / FAILED).write_text(json.dumps({"to": d.get("to"), "from": d.get("from"), "ts": time.time(), "why": why[:500]}),
+                                   encoding="utf-8")
+        marker.unlink(missing_ok=True)
+        return True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def failed_version(root: Path | None = None, within: float = 7 * 86400) -> str:
+    """The version whose update was undone because it could not start, if that happened in the last week. The app
+    does not install that version again by itself; the person can still choose to."""
+    try:
+        d = json.loads(((root or paths.PROJECT_DIR) / FAILED).read_text(encoding="utf-8"))
+        return str(d.get("to") or "") if time.time() - float(d.get("ts") or 0) < within else ""
+    except (OSError, ValueError, TypeError):
+        return ""
+
+
+def confirm_started(root: Path | None = None) -> None:
+    """The new version is up: the update is final. Clears the marker and the older backups; the newest backup is
+    kept until the next update, as a way back by hand."""
+    root = root or paths.PROJECT_DIR
+    marker = root / MARKER
+    try:
+        d = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    marker.unlink(missing_ok=True)
+    (root / FAILED).unlink(missing_ok=True)
+    keep = str(d.get("backup") or "")
+    try:
+        for old in Path(tempfile.gettempdir()).glob("tthostkit-backup-*"):
+            if old.is_dir() and str(old) != keep:
+                shutil.rmtree(old, ignore_errors=True)
+    except OSError:
+        pass
 
 
 def restart_command() -> list[str]:
@@ -210,13 +328,14 @@ def wait_for_pid(pid: int, timeout: float = 60) -> None:
 
 
 def finish_note() -> dict | None:
-    """Read and clear the marker left by apply(), so the UI can say 'Updated to x'."""
-    f = paths.PROJECT_DIR / ".update.json"
+    """Read the marker left by apply(), so the UI can say 'Updated to x'. It is cleared by confirm_started(), once
+    the new version is really up."""
+    f = paths.PROJECT_DIR / MARKER
     if not f.exists():
         return None
     try:
         d = json.loads(f.read_text(encoding="utf-8"))
-    except ValueError:
-        d = None
-    f.unlink(missing_ok=True)
-    return d
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        f.unlink(missing_ok=True)
+        return None

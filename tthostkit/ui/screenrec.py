@@ -374,6 +374,9 @@ class AppRecording(QObject):
         if self.sound is not None:
             self.sound.stop()
         self._rec.stop()  # _state() carries on once the file is closed
+        if self._rec.recorderState() == QMediaRecorder.RecorderState.StoppedState:
+            # it never started (no encoder, or no permission), so no change of state is coming
+            self._state(QMediaRecorder.RecorderState.StoppedState)
 
     def _state(self, state) -> None:
         if state != QMediaRecorder.RecorderState.StoppedState or self.active or self._tmp_v is None:

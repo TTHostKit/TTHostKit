@@ -15,6 +15,7 @@ from collections import Counter
 
 from . import gifters
 from .battle import battles_from_events
+from .battle import in_battle as during_battle
 
 FIELDS = ("comments", "gifts", "diamonds", "likes", "follows", "shares", "joins")
 
@@ -171,7 +172,7 @@ def host_scorecard(broadcasts: list[dict], rate: float = 0.005) -> dict:
         in_battle = 0
         if bts:
             for e in ev:
-                if e.get("t") == "gift" and any(x["start"] <= e["ts"] <= x["end"] + 5 for x in bts):
+                if e.get("t") == "gift" and during_battle(e["ts"], bts):
                     in_battle += int(e.get("diamonds") or 0)
         diamonds = int(a.get("diamonds") or sum(int(e.get("diamonds") or 0) for e in ev if e.get("t") == "gift"))
         comments = int(a.get("comments") or sum(1 for e in ev if e.get("t") == "comment"))
@@ -299,8 +300,11 @@ def gifter_board(broadcasts: list[dict], recent: int = 3) -> dict:
         gave = [x for x in v if x > 0]
         lives = [{"diamonds": d} for d in v]
         trend, change = gifters.trend_of(lives)
-        rec = sum(v[-recent:])
-        before = sum(v[-2 * recent:-recent]) if n >= 2 * recent else sum(v[:-recent]) if n > recent else 0
+        # the same number of lives on both sides, or a steady gifter looks like a riser: with fewer than
+        # 2 x recent lives the two halves are compared (4 or 5 lives: the last 2 against the 2 before)
+        w = recent if n >= 2 * recent or n <= recent else n // 2
+        rec = sum(v[-w:])
+        before = sum(v[-2 * w:-w]) if n >= 2 * w else 0
         rows.append({**info[k], "key": k, "diamonds": total, "gifts": items[k], "lives": len(gave), "first": first[k],
                      "last": last[k], "avg_per_live": total / len(gave) if gave else 0.0,
                      "share": total / grand if grand else 0.0, "rank": rank,
@@ -373,9 +377,7 @@ def live_summary(b: dict, rate: float = 0.005) -> dict:
     battles = battles_from_events(events)
     battle_share = None
     if battles and d:
-        spans = [(x["start"], x["end"]) for x in battles]
-        in_b = sum(int(e.get("diamonds") or 0) for e in events if e.get("t") == "gift"
-                   and any(s <= e["ts"] <= t for s, t in spans))
+        in_b = sum(int(e.get("diamonds") or 0) for e in events if e.get("t") == "gift" and during_battle(e["ts"], battles))
         battle_share = in_b / d
     gift_ts = [e["ts"] for e in events if e.get("t") == "gift"]
     totals = {"duration": end - start, "peak_viewers": a.get("peak_viewers"), "avg_viewers": a.get("avg_viewers"),

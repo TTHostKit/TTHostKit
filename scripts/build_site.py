@@ -171,6 +171,7 @@ pre{background:var(--dark);border-radius:6px;padding:14px 16px;overflow-x:auto;c
 .docsearch .others a{display:flex;justify-content:space-between;gap:14px;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--blue);font-weight:600}
 .docsearch .others a:hover{background:var(--cream)}.docsearch .others a span{color:var(--grey);font-weight:400;white-space:nowrap}
 .toc h2{border:0;padding:0;margin:0 0 14px;font-size:22px}
+.toc h3{margin:18px 0 8px;font-size:16px}.toc h3 a{color:var(--ink);text-decoration:none}
 .toc .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .toc .tiles a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:#fff}
 .toc .tiles a:hover{border-color:var(--bluefill);background:var(--cream)}
@@ -598,7 +599,7 @@ def privacy() -> str:
             '<div class="card" style="margin-top:16px">' + svg("layers") + "<h3>What the app connects to</h3>"
             + ul(["TikTok, to check the accounts you added, play and record lives, and read live chat. This is the same public information a viewer sees.",
                   "A signing service (Euler Stream) used by the open-source TikTokLive library to open the live chat connection. It receives the username of the live being connected to.",
-                  "GitHub, to see whether a newer version exists and to download it, and the Python package index when you update the download tools.",
+                  "GitHub, to see whether a newer version exists and to download it. The Python package index (PyPI), when the app updates itself and once a day by default to keep the download tools current; both can be switched off in Settings.",
                   "ntfy.sh, only if you switch on phone notifications. Alerts then pass through that free service to your phone. It is off unless you turn it on.",
                   "Your own PC only, for the OBS overlays, if you switch them on."])
             + f'<p>The app is open source, so every claim here can be checked in <a href="{REPO}">the code</a>.</p></div>'
@@ -734,13 +735,19 @@ def contents(body: str) -> tuple[str, str]:
             secs.append((anchor, title, []))
         elif secs:
             secs[-1][2].append((anchor, title))
-    if len(secs) < 3:
+    total = sum(len(qs) for _a, _t, qs in secs)
+    if len(secs) + total < 3:
         return "", body
     e = html.escape
+    if len(secs) < 3:
+        # a page of a few long parts (the phone guide has two): a tile per part would say little, so the tiles are
+        # the headings inside each part, under the part's own name
+        groups = "".join(f'<h3><a href="#{e(a)}">{e(t)}</a></h3><div class="tiles">'
+                         + "".join(f'<a href="#{e(qa)}"><b>{e(qt)}</b></a>' for qa, qt in qs) + "</div>" for a, t, qs in secs)
+        return f'<div class="toc" id="top"><h2>On this page</h2>{groups}</div>', body
     tiles = "".join(f'<a href="#{e(a)}"><b>{e(re.sub(r"^[0-9]+[.] ", "", t))}</b>'
                     + (f'<span>{len(qs)} answer{"" if len(qs) == 1 else "s"}</span>' if len(qs) > 2 else "") + "</a>" for a, t, qs in secs)
     every = ""
-    total = sum(len(qs) for _a, _t, qs in secs)
     if total > 12:
         groups = "".join(f'<div><h4><a href="#{e(a)}">{e(t)}</a></h4>' + "".join(f'<a href="#{e(qa)}">{e(qt)}</a>' for qa, qt in qs) + "</div>"
                          for a, t, qs in secs if qs)
@@ -775,7 +782,8 @@ def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False, file: st
         search = (f'<div class="docsearch" data-page="{html.escape(file)}" hidden><label for="q">Search the help</label>'
                   '<input id="q" type="search" placeholder="Type a word, such as record, phone or update" autocomplete="off" spellcheck="false">'
                   '<div class="status" aria-live="polite"></div><div class="others"></div></div>')
-        body = search + toc + body + '<p class="up"><a href="#top">↑ Back to the contents</a></p><script src="search.js" defer></script>'
+        up = '<p class="up"><a href="#top">↑ Back to the contents</a></p>' if toc else ""    # only where there is a list to go back to
+        body = search + toc + body + up + '<script src="search.js" defer></script>'
     top = f'<section class="page"><div class="wrap"><span class="eyebrow">{html.escape(eyebrow)}</span><h1>{html.escape(heading)}</h1></div></section>'
     return top + f'<section><div class="wrap"><div class="doc{" wide" if wide else ""}">{body}</div></div></section>' + final()
 

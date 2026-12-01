@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import time
 import webbrowser
+from fnmatch import fnmatch
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt
@@ -13,9 +14,55 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, Q
 
 from ... import plat
 from ...logic import human_count
+from ...paths import walk
 from .. import icons, theme
 from ..widgets import Split, FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
 from ...recorder import safe_name
+
+
+def listed(root: Path, pattern: str, folder: str | None = None) -> list[Path]:
+    """Files under root. With `folder`, only what is in the folder of that name (one account's), so the
+    other accounts' files are not read at all."""
+    try:
+        if folder is None:  # everything under root, as root.rglob(pattern) lists it, read folder by folder
+            return [f for f, _e in walk(root) if pattern == "*" or fnmatch(f.name, pattern)]
+        dirs = [d for d in root.iterdir() if d.is_dir() and d.name.lower() == folder.lower()] if folder else []
+        return [f for d in dirs for f in d.glob(pattern)]
+    except OSError:
+        return []
+
+
+def newest_first(files) -> list[tuple[Path, object]]:
+    """(file, its stat), newest first. A file that has gone since it was listed (the recorder removes a
+    .ts once it is joined) is left out instead of stopping the page."""
+    out = []
+    for f in files:
+        try:
+            out.append((f, f.stat()))
+        except OSError:
+            continue
+    out.sort(key=lambda p: p[1].st_mtime, reverse=True)
+    return out
+
+
+def tail_lines(path, max_lines: int = 3000, max_bytes: int = 2_000_000) -> list[str]:
+    """The last lines of a text file, read from its end: a long chat log is not loaded whole."""
+    with open(path, "rb") as fh:
+        fh.seek(0, 2)
+        start = max(0, fh.tell() - max_bytes)
+        fh.seek(start)
+        data = fh.read()
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    if start and lines:
+        lines = lines[1:]  # the first one is most likely cut in half
+    return lines[-max_lines:]
+
+
+def _older(f: Path, cut: float) -> bool:
+    try:
+        return f.stat().st_mtime < cut
+    except OSError:
+        return False
 
 TW, TH = 124, 162   # a grid tile: a square picture with two short lines under it
 ROW = 40             # a row in list view
@@ -516,15 +563,12 @@ class LibraryPanel(QWidget):
             self.grid.setVisible(bool(rows))
         elif key == "recordings":
             root = self.engine.dp.recordings
-            files = sorted([f for f in root.rglob("*") if f.suffix.lower() in (".mp4", ".mkv", ".ts", ".flv")],
-                           key=lambda f: f.stat().st_mtime, reverse=True) if root.exists() else []
-            if aid:
-                files = [f for f in files if f.parent.name.lower() == handles.get(aid, "").lower()]
+            found = listed(root, "*", handles.get(aid, "") if aid else None) if root.exists() else []
+            files = newest_first(f for f in found if f.suffix.lower() in (".mp4", ".mkv", ".ts", ".flv"))
             if q:
-                files = [f for f in files if q in f.name.lower()]
+                files = [(f, st) for f, st in files if q in f.name.lower()]
             self.rec.setRowCount(len(files))
-            for i, f in enumerate(files):
-                st = f.stat()
+            for i, (f, st) in enumerate(files):
                 it = QTableWidgetItem(icons.icon("video", theme.current().text2), f.name)
                 it.setData(Qt.UserRole, str(f))
                 self.rec.setItem(i, 0, it)
@@ -533,20 +577,18 @@ class LibraryPanel(QWidget):
                 self.rec.setItem(i, 2, QTableWidgetItem(fmt_size(st.st_size)))
                 self.rec.setItem(i, 3, QTableWidgetItem(time.strftime("%d %b %Y %H:%M", time.localtime(st.st_mtime))))
             self.summary.setText(f"{len(files)} recording{'s' if len(files) != 1 else ''} · "
-                                 + fmt_size(sum(f.stat().st_size for f in files)))
+                                 + fmt_size(sum(st.st_size for _f, st in files)))
             self.rec_empty.setVisible(not files)
             self.rec.setVisible(bool(files))
         else:
             root = self.engine.dp.chatlogs
-            files = sorted(root.rglob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True) if root.exists() else []
-            if aid:
-                files = [f for f in files if f.parent.name.lower() == handles.get(aid, "").lower()]
+            files = newest_first(listed(root, "*.jsonl", handles.get(aid, "") if aid else None)) if root.exists() else []
             cur = self.logs.currentItem().data(Qt.UserRole) if self.logs.currentItem() else None
             self.logs.blockSignals(True)
             self.logs.clear()
-            for f in files:
+            for f, st in files:
                 it = QListWidgetItem(icons.icon("message", theme.current().text2),
-                                     f"@{f.parent.name}  ·  {f.stem.replace('_', ' ')}  ·  {fmt_size(f.stat().st_size)}")
+                                     f"@{f.parent.name}  ·  {f.stem.replace('_', ' ')}  ·  {fmt_size(st.st_size)}")
                 it.setData(Qt.UserRole, str(f))
                 self.logs.addItem(it)
                 if str(f) == cur:
@@ -590,7 +632,7 @@ class LibraryPanel(QWidget):
             m.addSeparator()
         allf = self._all_log_files()
         for days in (7, 30, 90):
-            old = [f for f in allf if f.stat().st_mtime < time.time() - days * 86400]
+            old = [f for f in allf if _older(f, time.time() - days * 86400)]
             a = m.addAction(icons.icon("clock", t.text2), f"Delete older than {days} days ({len(old)})",
                             lambda o=old, d=days: self._delete_logs(o, f"older than {d} days"))
             a.setEnabled(bool(old))
@@ -638,7 +680,7 @@ class LibraryPanel(QWidget):
         q = self.search.text().strip().lower()
         out = []
         try:
-            lines = Path(cur.data(Qt.UserRole)).read_text(encoding="utf-8", errors="replace").splitlines()[-3000:]
+            lines = tail_lines(cur.data(Qt.UserRole))
         except OSError as e:
             self.chat_view.setPlainText(str(e))
             return
@@ -648,23 +690,26 @@ class LibraryPanel(QWidget):
                 r = json.loads(ln)
             except ValueError:
                 continue
+            if not isinstance(r, dict):
+                continue
+            kind = r.get("t")
             ts = time.strftime("%H:%M:%S", time.localtime(r.get("ts") or 0)) if r.get("ts") else ""
             u = r.get("user") or {}
             who = html.escape(u.get("nickname") or u.get("handle") or "")
-            if r["t"] == "comment":
+            if kind == "comment":
                 txt = r.get("text", "") or ("[sticker]" if r.get("emotes") else "")
                 if q and q not in txt.lower() and q not in who.lower():
                     continue
                 out.append(f"<div style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
                            f"<b style='color:{t.accent2}'>{who}</b> {html.escape(txt)}</div>")
-            elif r["t"] == "gift":
+            elif kind == "gift":
                 out.append(f"<div style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
                            f"<b style='color:{t.warning}'>{who}</b> sent {html.escape(r.get('gift', ''))} ×{r.get('count', 1)}"
                            f" <span style='color:{t.muted}'>({r.get('diamonds', 0)} diamonds)</span></div>")
-            elif r["t"] == "connect":
+            elif kind == "connect":
                 out.append(f"<div style='margin:8px 0;color:{t.muted}'>— connected to room {r.get('room_id')} · "
                            f"{html.escape(r.get('title') or '')} —</div>")
-            elif r["t"] == "guests":
+            elif kind == "guests":
                 names = ", ".join(html.escape(g.get("nickname") or g.get("handle") or ("Guest #" + str(g.get("id", ""))[-6:]))
                                   for g in r.get("guests", []) if not g.get("left"))
                 out.append(f"<div style='margin:3px 0;color:{t.info}'>Guests: {names}</div>")

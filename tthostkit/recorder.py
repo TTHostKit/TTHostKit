@@ -3,7 +3,9 @@ optional remux to mp4/mkv when the recording stops."""
 from __future__ import annotations
 
 import asyncio
+import collections
 import logging
+import os
 import shutil
 import time
 from pathlib import Path
@@ -30,12 +32,54 @@ class Recorder:
         self.min_free = min_free_gb * 1024 ** 3
         self.proxy = proxy
         stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
-        self.ts_path = out_dir / safe_name(handle) / f"{safe_name(handle)}_{stamp}.ts"
+        self.ts_path = self._free(out_dir / safe_name(handle) / f"{safe_name(handle)}_{stamp}.ts")
         self.final_path: Path | None = None
         self.proc: asyncio.subprocess.Process | None = None
         self.started = 0.0
         self.stop_reason = ""
+        self.exit_code: int | None = None
+        self.last_errors: list[str] = []   # the last lines ffmpeg wrote before it ended
         self._watch: asyncio.Task | None = None
+        self._errs: asyncio.Task | None = None
+
+    def _free(self, ts: Path) -> Path:
+        """A name no earlier recording has: a number is added rather than write over a file
+        (two parts of one live can start in the same second)."""
+        stem, n, p = ts.stem, 2, ts
+        while p.exists() or (self.container != "ts" and p.with_suffix("." + self.container).exists()):
+            p = ts.with_name(f"{stem}_{n}.ts")
+            n += 1
+        return p
+
+    def _part(self) -> Path:
+        """Where the finished file is put together before it takes its final name."""
+        return self.ts_path.with_name(f"{self.ts_path.stem}.part.{self.container}")
+
+    async def _drain(self, p) -> None:
+        """Read what ffmpeg says as it says it (unread, it would fill up and ffmpeg would stall),
+        keeping the last lines so a recording that fails has its reason in the log."""
+        tail: collections.deque = collections.deque(maxlen=20)
+        try:
+            while True:
+                chunk = await p.stderr.read(4096)
+                if not chunk:
+                    break
+                for ln in chunk.decode("utf-8", "replace").splitlines():
+                    if ln.strip():
+                        tail.append(ln.strip()[:300])
+                self.last_errors = list(tail)
+            code = await p.wait()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - reading the messages must never disturb the recording
+            log.debug("ffmpeg messages for %s: %s", self.handle, e)
+            return
+        self.exit_code = code
+        self.last_errors = list(tail)
+        if code:
+            log.warning("ffmpeg for %s ended with code %s: %s", self.handle, code, " | ".join(tail) or "it said nothing")
+        elif tail:
+            log.debug("ffmpeg for %s: %s", self.handle, " | ".join(tail))
 
     @property
     def running(self) -> bool:
@@ -52,7 +96,8 @@ class Recorder:
         if not Path(self.ffmpeg).exists():
             raise FileNotFoundError(f"ffmpeg not found at {self.ffmpeg}")
         self.ts_path.parent.mkdir(parents=True, exist_ok=True)
-        args = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+        self.ts_path = self._free(self.ts_path)  # another recording may have taken the name since
+        args =[self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                 "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
                 "-rw_timeout", "15000000"]
         if self.proxy.startswith("http"):
@@ -62,6 +107,8 @@ class Recorder:
             *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
         self.started = time.time()
+        if self.proc.stderr is not None:
+            self._errs = asyncio.ensure_future(self._drain(self.proc))
         self._watch = asyncio.ensure_future(self._watchdog())
         log.info("recording %s -> %s", self.handle, self.ts_path)
 
@@ -116,10 +163,25 @@ class Recorder:
             self.final_path = self.ts_path
             return self.final_path
         out = self.ts_path.with_suffix("." + self.container)
+        part = self._part()  # written under another name: a half-made file must never look like the recording
         extra = ["-movflags", "+faststart"] if self.container == "mp4" else []
-        code, _o, err = await run_proc([self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i",
-                                        str(self.ts_path), "-c", "copy", *extra, str(out)], timeout=3600)
-        if code == 0 and out.exists() and out.stat().st_size > 0:
+        done = False
+        try:
+            code, _o, err = await run_proc([self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i",
+                                            str(self.ts_path), "-c", "copy", *extra, str(part)], timeout=3600)
+            if code == 0 and part.exists() and part.stat().st_size > 0 and not out.exists():
+                try:
+                    os.replace(part, out)
+                    done = True
+                except OSError as e:
+                    err = str(e)
+        finally:
+            if not done:  # also when the app is closing in the middle: the .ts is the recording
+                try:
+                    part.unlink()
+                except OSError:
+                    pass
+        if done:
             try:
                 self.ts_path.unlink()
             except OSError:

@@ -7,8 +7,10 @@ Everything here runs on the engine's asyncio loop; results go out through
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import logging
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -25,6 +27,15 @@ def g(o: Any, *path: str) -> Any:
             return None
         o = getattr(o, k, None)
     return o
+
+
+def message_id(e: Any) -> str:
+    """TikTok's id of one chat-room message (common.msg_id), or '' when the event carries none."""
+    try:
+        mid = g(e, "common", "msg_id") or g(e, "base_message", "message_id")
+        return str(mid) if isinstance(mid, (int, str)) and not isinstance(mid, bool) and mid else ""
+    except Exception:  # noqa: BLE001 - an id is a bonus; a gift is logged without one
+        return ""
 
 
 def user_info(u: Any) -> dict | None:
@@ -177,6 +188,7 @@ class LiveSession:
         self._rank_sig: tuple | None = None
         self._rank_logged = 0.0
         self._fh = None
+        self._fh_lock = threading.Lock()
         self._last_stats_emit = 0.0
         self._layout_seen = False
 
@@ -238,11 +250,18 @@ class LiveSession:
                 if rows:  # the whole audience in one line: everyone seen and what they did, joiners included
                     rows.sort(key=lambda r: (-r["diamonds"], -r["comments"], -r["likes"]))
                     self._log({"t": "people", "ts": time.time(), "rows": rows[:20000]})
-                self._fh.close()
-                self._fh = None
+                with self._fh_lock:  # a marker may be being written from another thread
+                    try:
+                        self._fh.close()
+                    except OSError:
+                        pass
+                    self._fh = None
             self.emit("closed", {"ended": self.ended, "stats": self.stats.as_dict()})
 
     async def _connect_once(self) -> None:
+        # the first load of the library takes seconds: done on a helper thread, so this account's other
+        # work (and every other room on this loop) is not held up while it loads
+        await asyncio.get_running_loop().run_in_executor(None, importlib.import_module, "TikTokLive")
         from TikTokLive import TikTokLiveClient
         from TikTokLive import events as E
 
@@ -261,8 +280,11 @@ class LiveSession:
             self.stats.total_viewers = int((self.room_info.get("stats") or {}).get("total_user") or 0)
             self.connected = True
             if self.chatlog and self._fh is None:
-                self.chatlog.parent.mkdir(parents=True, exist_ok=True)
-                self._fh = open(self.chatlog, "a", encoding="utf-8")
+                try:
+                    self.chatlog.parent.mkdir(parents=True, exist_ok=True)
+                    self._fh = open(self.chatlog, "a", encoding="utf-8")
+                except OSError as e:  # the live is still shown and counted; only its chat is not saved
+                    log.warning("live %s: the chat log could not be opened (%s)", self.handle, e)
             self.emit("connected", {"room_id": self.room_id, "title": self.title, "stream_url": self.stream_url,
                                     "cover": ((self.room_info.get("cover") or {}).get("url_list") or [""])[0],
                                     "viewers": self.stats.viewers})
@@ -305,7 +327,8 @@ class LiveSession:
                     rec["diamonds"] += total
             icon = (g(e, "gift", "image", "url_list") or [""])[0] if g(e, "gift", "image") else ""
             p = {"user": u, "gift": name, "count": count, "diamonds": total, "icon": icon, "ts": time.time()}
-            self._log({"t": "gift", **p})
+            mid = message_id(e)  # TikTok's own id of this message: lets a gift delivered twice be counted once later
+            self._log({"t": "gift", **p, **({"mid": mid} if mid else {})})
             self.emit("gift", p)
             self._emit_stats()
 
@@ -599,9 +622,15 @@ class LiveSession:
             self._log(rec)
 
     def _log(self, rec: dict) -> None:
-        if self._fh:
+        if not self._fh:
+            return
+        line = json.dumps(rec, ensure_ascii=False, default=str) + "\n"
+        with self._fh_lock:  # markers are written from the window's thread, everything else from the room's
+            fh = self._fh
+            if fh is None:
+                return
             try:
-                self._fh.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
-                self._fh.flush()
-            except OSError:
+                fh.write(line)
+                fh.flush()
+            except (OSError, ValueError):  # ValueError: the file was closed meanwhile
                 pass

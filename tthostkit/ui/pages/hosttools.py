@@ -257,6 +257,7 @@ class FollowerPanel(Panel):
             f"How to read this: the follower list is re-read every {span(every)}, so a change is known only to "
             f"within that time, and it is credited to the last live or post in the {span(window)} before it. "
             + ("This list is at its size cap, so people leaving cannot be seen. " if capped else "")
+            + ("" if hostdata.follower_list_whole(page.db, acc["id"]) else hostdata.GAINS_NOTE + " ")
             + "For sharper results on your own account, give it a shorter follower list interval under "
               "Accounts → Overrides. A first read only shows who already followed, so it is not counted as gains.")
         rows = [[day(a["ts"]), "Live" if a["kind"] == "live" else "Post", flatten(a.get("title") or "")[:90],

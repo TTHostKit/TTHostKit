@@ -40,13 +40,13 @@ function Remove-OldShortcut($path) {
     # only a shortcut that starts this copy of the app is removed
     if (-not (Test-Path $path)) { return }
     $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-    if (($l.Arguments + ' ' + $l.TargetPath) -like "*$Launcher*") { Remove-Item $path -Force -Confirm:$false }
+    if (($l.Arguments + ' ' + $l.TargetPath) -like "*$([WildcardPattern]::Escape($Launcher))*") { Remove-Item $path -Force -Confirm:$false }
 }
 function Test-OurShortcut($path) {
     # true when the shortcut starts this copy of the app
     if (-not (Test-Path $path)) { return $false }
     $l = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-    return (($l.Arguments + ' ' + $l.TargetPath) -like "*$Launcher*")
+    return (($l.Arguments + ' ' + $l.TargetPath) -like "*$([WildcardPattern]::Escape($Launcher))*")
 }
 function Test-SharedDesktop {
     foreach ($r in @($env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)) {
@@ -70,7 +70,7 @@ function Warn($msg) { Write-Host "  ! $msg" -ForegroundColor Yellow }
 
 function Stop-App {
     Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
-        Where-Object { $_.CommandLine -like "*$Root*launch.pyw*" -or $_.CommandLine -like '*-m tthostkit*' } |
+        Where-Object { $_.CommandLine -like "*$([WildcardPattern]::Escape($Root))*launch.pyw*" -or $_.CommandLine -like '*-m tthostkit*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Confirm:$false -ErrorAction SilentlyContinue }
 }
 
@@ -131,7 +131,7 @@ if (-not (Test-Path $Icon)) {
 }
 
 # --- ffmpeg -------------------------------------------------------------------
-$ff = & $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); from tthostkit.paths import find_ffmpeg; print(find_ffmpeg())"
+$ff = & $Py -X utf8 -c "import sys; sys.path.insert(0, sys.argv[1]); from tthostkit.paths import find_ffmpeg; print(find_ffmpeg())" $Root
 if (-not (Test-Path $ff)) {
     Step 'ffmpeg not found - installing it with winget (needed for recording)'
     try {
@@ -178,7 +178,7 @@ if (-not $NoAutostart) {
 }
 
 Step 'Adding the uninstall entry (Windows Settings > Apps)'
-$ver = (& $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); import tthostkit; print(tthostkit.__version__)")
+$ver = (& $Py -X utf8 -c "import sys; sys.path.insert(0, sys.argv[1]); import tthostkit; print(tthostkit.__version__)" $Root)
 New-Item -Path $UninstKey -Force | Out-Null
 $un = if (Test-Path $Setup) { "`"$Setup`" /uninstall" } else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Root 'install.ps1')`" -Uninstall" }
 foreach ($kv in @(@('DisplayName', 'TT HostKit'), @('DisplayVersion', "$ver"), @('Publisher', 'KIT'), @('InstallLocation', $Root),

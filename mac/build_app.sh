@@ -35,7 +35,7 @@ rm -rf "$APP" "$BUILD"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/app" "$BUILD"
 
 echo "== Python $PY_VERSION"
-command -v uv >/dev/null 2>&1 || python3 -m pip install --quiet uv
+command -v uv >/dev/null 2>&1 || python3 -m pip install --quiet uv==0.12.17
 UV="$(command -v uv)"
 "$UV" python install "$PY_VERSION" --install-dir "$BUILD/py"
 PYSRC="$(find "$BUILD/py" -maxdepth 1 -type d -name "cpython-$PY_VERSION-*" | head -1)"

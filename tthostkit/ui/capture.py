@@ -17,6 +17,15 @@ from . import icons, theme
 log = logging.getLogger(__name__)
 
 
+def ffmpeg_ready(path) -> bool:
+    """Is there really an ffmpeg to run? The path may be a file or a bare program name to look up."""
+    import shutil
+    try:
+        return bool(path) and (Path(path).is_file() or shutil.which(str(path)) is not None)
+    except OSError:
+        return False
+
+
 def target_window(win) -> QWidget:
     """The app window in front; the main window when none of ours is."""
     w = QApplication.activeWindow()
@@ -257,7 +266,7 @@ class Recording:
         if self.active:
             return False
         ffmpeg = paths.find_ffmpeg(win.settings.get("live.ffmpeg_path"))
-        if not ffmpeg:
+        if not ffmpeg_ready(ffmpeg):
             win.toast("Recording needs ffmpeg. See About for how to get it.", "danger")
             return False
         window = window or target_window(win)
@@ -280,6 +289,7 @@ class Recording:
         if not self.rec.start(window, dest, sound=want_sound, size=cards.SIZES.get(shape), panel=panel,
                               brand=share.brand_for(win, acc) if acc else None):
             win.toast("Could not start recording: " + (self.rec._err or "this window cannot be recorded"), "danger")
+            self.rec.deleteLater()
             self.rec = None
             return False
         if want_sound and self.rec.sound is None:
@@ -323,7 +333,12 @@ class Recording:
             p = Path(path)
             self.win.last_capture = p
             self.win.toast(f"Recording saved · {p.parent.name}/{p.name}", "success")
-        self.rec = None
+        rec, self.rec = self.rec, None
+        if self._clock is not None:  # already stopped by stop()
+            self._clock.deleteLater()
+            self._clock = None
+        if rec is not None:
+            rec.deleteLater()
 
 
 def recording(win) -> Recording:
@@ -350,7 +365,7 @@ def save_last_seconds(win) -> bool:
             win.toast("No live is being recorded, so there is nothing to cut. Start recording a live first.")
         return False
     ffmpeg = paths.find_ffmpeg(win.settings.get("live.ffmpeg_path"))
-    if not ffmpeg:
+    if not ffmpeg_ready(ffmpeg):
         win.toast("Saving a moment needs ffmpeg. See About for how to get it.", "danger")
         return False
     seconds = int(win.settings.get("capture.instant_seconds"))
@@ -462,6 +477,7 @@ class Presentation:
         win.resize(w, h)
         win.move(avail.center().x() - w // 2, avail.top() + 8)
         self._esc = QShortcut(QKeySequence("Esc"), win, activated=self.leave)
+        self._esc.activatedAmbiguously.connect(self.leave)  # a page with its own Esc must not swallow this one
         self.sync_guide()
         key = str(win.settings.get("capture.present_hotkey") or "")
         win.toast("Presentation mode · " + (key + " or " if key else "") + "Esc to leave")

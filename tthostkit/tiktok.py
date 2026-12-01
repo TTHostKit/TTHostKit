@@ -4,6 +4,7 @@ checks (TikTokLive)."""
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import logging
 import re
@@ -19,6 +20,7 @@ log = logging.getLogger("tthostkit.tiktok")
 
 UA_SCRIPT_RE = re.compile(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', re.S)
 CREATE_NO_WINDOW = plat.NO_WINDOW
+_live_library_loaded = False  # TikTokLive has been imported (see TikTokClient.is_live)
 
 
 class TikTokError(Exception):
@@ -242,6 +244,10 @@ class TikTokClient:
             return False
 
     async def is_live(self, handle: str) -> bool:
+        global _live_library_loaded
+        if not _live_library_loaded:  # its first load takes seconds: on a helper thread, not on this account's loop
+            await asyncio.get_running_loop().run_in_executor(None, importlib.import_module, "TikTokLive")
+            _live_library_loaded = True
         from TikTokLive import TikTokLiveClient
         client = TikTokLiveClient(unique_id=handle, **live_proxy_kwargs(self.proxy))
         try:
@@ -408,4 +414,10 @@ async def run_proc(args: list[str], timeout: float = 120, cwd: str | None = None
         proc.kill()
         await proc.wait()
         return -1, "", f"timed out after {timeout:.0f}s"
+    except asyncio.CancelledError:  # the caller was stopped (the app is closing): do not leave the tool running
+        try:
+            proc.kill()
+        except (ProcessLookupError, OSError):
+            pass
+        raise
     return proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")

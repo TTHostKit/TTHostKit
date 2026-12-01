@@ -55,7 +55,8 @@ def build_pilot(win, handle: str) -> CoPilot:
     known, vip = {}, {}
     if acc:
         try:
-            bl = hostdata.broadcasts(win.db, acc["id"], 60)
+            # earlier lives only: someone who gifted in the live now running is not "back"
+            bl = hostdata.earlier_broadcasts(win.db, acc["id"], 60)
             known = hostdata.known_supporters(bl)
             if s.get("copilot.entry_alert"):
                 from .. import analytics
@@ -292,7 +293,12 @@ class CoPilotWindow(QWidget):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        self._save()
+        t = getattr(self, "_geo_timer", None)
+        if t is None:  # one write when the dragging stops, not one for every step of it
+            t = self._geo_timer = QTimer(self)
+            t.setSingleShot(True)
+            t.timeout.connect(self._save)
+        t.start(400)
 
     def _save(self):
         g = self.geometry()
@@ -317,5 +323,7 @@ class CoPilotWindow(QWidget):
         except (RuntimeError, TypeError):
             pass
         self.timer.stop()
+        if getattr(self, "_geo_timer", None) is not None:
+            self._geo_timer.stop()
         self._save()
         super().closeEvent(e)

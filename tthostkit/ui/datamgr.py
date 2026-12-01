@@ -2,9 +2,10 @@
 rules would remove, and two ways to run them: now, by hand, or automatically on a timer."""
 from __future__ import annotations
 
+import threading
 import time
 
-from PySide6.QtCore import QFile, Qt, QTimer
+from PySide6.QtCore import QFile, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QMessageBox, QScrollArea, QSpinBox,
                                QVBoxLayout, QWidget)
 
@@ -14,6 +15,11 @@ from .widgets import add_account, Card, CardHeader, FlowLayout, Toggle, button, 
 
 
 class DataDialog(QDialog):
+    # Counting and removing files can take a long time on a big library, so both run off the screen's
+    # thread and come back through these.
+    _counted = Signal(int, object, object, str)  # which count this is, what is stored, what would go, error
+    _cleaned = Signal(object, str)               # what was removed, error
+
     def __init__(self, win):
         super().__init__(win)
         self.win, self.db, self.engine, self.settings = win, win.db, win.engine, win.settings
@@ -129,6 +135,12 @@ class DataDialog(QDialog):
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._preview)
         self.plan: dict = {}
+        self._gen = 0             # the newest count asked for; answers to older ones are ignored
+        self._counting = False
+        self._cleaning = False
+        self._then_clean = False  # "Clean up now" was pressed: ask and remove once the count is in
+        self._counted.connect(self._show_count)
+        self._cleaned.connect(self._show_cleaned)
         self._auto_text()
         self._soon(0)
 
@@ -143,11 +155,41 @@ class DataDialog(QDialog):
     def _soon(self, ms: int = 350) -> None:
         self._timer.start(ms)
 
-    def _preview(self) -> None:
-        acc = self._account()
-        inv = cleanup.inventory(self.engine.dp, self.db, acc)
-        self.plan = cleanup.plan(self.engine.dp, self.db, self._days(), acc, float(self.cap.value()),
-                                 self.engine.busy_files())
+    def _preview(self, then_clean: bool = False) -> None:
+        """Count what is stored and what the rules would remove, without holding up the window."""
+        if self._cleaning:
+            return  # the count is taken again when the clean-up ends
+        self._then_clean = then_clean
+        self._gen += 1
+        gen, acc, days, cap = self._gen, self._account(), self._days(), float(self.cap.value())
+        dp, db, busy = self.engine.dp, self.db, self.engine.busy_files()
+        self._counting = True
+        self.go.setEnabled(False)
+        self.total.setText("Working…")
+
+        def work() -> None:
+            inv, pl, err = {}, {}, ""
+            try:
+                inv = cleanup.inventory(dp, db, acc)
+                pl = cleanup.plan(dp, db, days, acc, cap, busy)
+            except Exception as e:  # noqa: BLE001 - shown in the window
+                err = str(e) or type(e).__name__
+            try:
+                self._counted.emit(gen, inv, pl, err)
+            except RuntimeError:
+                pass  # the window was closed
+        threading.Thread(target=work, name="data-count", daemon=True).start()
+
+    def _show_count(self, gen: int, inv: dict, pl: dict, err: str) -> None:
+        if gen != self._gen or self._cleaning:
+            return  # the rules changed since: a newer count is on its way
+        self._counting = False
+        then_clean, self._then_clean = self._then_clean, False
+        if err:
+            self.plan = {}
+            self.total.setText("Could not count the files: " + err)
+            return
+        self.plan = pl
         for kind, r in self.rows.items():
             i = inv.get(kind, {})
             if i.get("na"):
@@ -175,10 +217,17 @@ class DataDialog(QDialog):
         else:
             self.total.setText("Nothing to remove with these rules")
         self.go.setEnabled(bool(t["files"] or t["rows"]))
+        if then_clean and self.isVisible():
+            self._ask_and_clean()
 
     # -- actions --------------------------------------------------------------------
     def _clean(self) -> None:
-        self._preview()  # what is about to go is exactly what was just counted
+        if self._cleaning:
+            return
+        self._timer.stop()  # this count takes in any rule that was just changed
+        self._preview(then_clean=True)  # what is about to go is exactly what was just counted
+
+    def _ask_and_clean(self) -> None:
         t = cleanup.totals(self.plan)
         if not (t["files"] or t["rows"]):
             return
@@ -192,7 +241,31 @@ class DataDialog(QDialog):
                "\n\nFiles go to the Recycle Bin. Temporary files, logs and database entries cannot be restored.")
         if QMessageBox.question(self, "Clean up now", msg) != QMessageBox.Yes:
             return
-        done = cleanup.apply(self.plan, self.db, QFile.moveToTrash)
+        if self._counting or self._cleaning:
+            return  # a rule was changed while the question was open: count again first
+        pl, db = self.plan, self.db
+        self._cleaning = True
+        self.go.setEnabled(False)
+        self.total.setText("Working…")
+
+        def work() -> None:
+            done, err = None, ""
+            try:
+                done = cleanup.apply(pl, db, QFile.moveToTrash)
+            except Exception as e:  # noqa: BLE001 - shown in the window
+                err = str(e) or type(e).__name__
+            try:
+                self._cleaned.emit(done, err)
+            except RuntimeError:
+                pass  # the app is closing
+        threading.Thread(target=work, name="data-clean", daemon=True).start()
+
+    def _show_cleaned(self, done, err: str) -> None:
+        self._cleaning = False
+        if done is None:
+            self.win.toast("The clean-up stopped: " + err, "danger")
+            self._preview()
+            return
         text = f"Removed {done['files']:,} files ({cleanup.fmt_size(done['bytes'])}) and {done['rows']:,} entries"
         if done["failed"]:
             text += f" · {len(done['failed'])} could not be moved"

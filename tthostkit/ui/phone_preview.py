@@ -4,7 +4,9 @@ Two things: the phone app in a phone-sized window, and a picture of how alerts l
 
 The phone app is opened in Edge or Chrome, not in the app's own web view, because the web view cannot play
 the recordings (it has no H.264). The window gets its own browser profile inside the data folder, so the
-pairing key is not left in the history of the browser the person uses every day."""
+pairing key is not left in the history of the browser the person uses every day. When neither Edge, Chrome
+nor Brave is installed, the address is opened in the usual browser instead, and that browser does keep the
+address, with the pairing key in it, in its history."""
 from __future__ import annotations
 
 import datetime as dt

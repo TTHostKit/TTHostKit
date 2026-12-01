@@ -319,7 +319,10 @@ class BrowsePage(Page):
         h.addLayout(right, 1)
         self.body.addLayout(h, 1)
         self._sig = None
-        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.player.close_player)
+        esc = QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.player.close_player)
+        # only while this page has the keyboard, and still answered when presentation mode also listens for Esc
+        esc.setContext(Qt.WidgetWithChildrenShortcut)
+        esc.activatedAmbiguously.connect(self.player.close_player)
         QShortcut(QKeySequence(Qt.Key_Space), self.player, activated=self.player.toggle)
 
     # -- optional sign-in ---------------------------------------------------------

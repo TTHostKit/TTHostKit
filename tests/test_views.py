@@ -25,7 +25,7 @@ def test_periods():
     s, e = views.period_range("month", now)
     assert time.localtime(s)[:3] == (2026, 12, 1) and e == now
     ps, pe = views.previous_range("month", now)
-    assert time.localtime(ps)[:3] == (2026, 11, 1) and pe == s
+    assert time.localtime(ps)[:3] == (2026, 11, 1) and pe - ps == now - s  # the same stretch of last month, not all of it
     assert views.period_range("all", now) == (0.0, now) and views.previous_range("all", now) is None
     s7, _ = views.period_range("7", now)
     assert views.previous_range("7", now) == (s7 - 7 * DAY, s7)

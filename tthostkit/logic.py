@@ -59,6 +59,20 @@ def new_posts(known: set[str], listed: list[dict], baselined: bool) -> tuple[lis
     return fresh, not baselined
 
 
+def split_new(fresh: list[dict], newest_known_ts: float | None) -> tuple[list[dict], list[dict]]:
+    """Split posts whose id was not known into (really new, older ones that slid into the listing).
+    When a post near the top of a profile is deleted, an old post moves up into the listing; it is
+    not new. A post counts as new when its date is missing, or is not older than the newest post
+    already known (nothing known yet: everything counts as new)."""
+    if not newest_known_ts:
+        return list(fresh), []
+    new, old = [], []
+    for p in fresh:
+        ts = p.get("created_ts")
+        (new if not ts or ts >= newest_known_ts else old).append(p)
+    return new, old
+
+
 def parse_handles(text: str) -> list[str]:
     out = []
     for part in (text or "").replace("\n", ",").replace(" ", ",").split(","):

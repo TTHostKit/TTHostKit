@@ -849,8 +849,8 @@ class ReplayWindow(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.addWidget(self.panel)
         self.setWindowTitle(self.panel.title_text)
-        self.resize(1180, 760)
-        self.setMinimumSize(760, 520)
+        from .widgets import fit_to_screen
+        fit_to_screen(self, 1180, 760, 760, 520)
         self.setStyleSheet(f"QWidget#Root {{ background: {self.panel._bg}; }}")
         QShortcut(QKeySequence("Esc"), self, activated=self.close)
 

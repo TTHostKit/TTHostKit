@@ -283,6 +283,9 @@ class AboutPage(Page):
                 msg = f.result()
             except Exception as e:
                 msg = f"Update failed: {e}"
-            QTimer.singleShot(0, self, lambda: (self.upd_msg.setText(msg + "  ·  restart the app to load a new "
-                                                                     "TikTokLive"), self.upd.setEnabled(True)))
+            try:
+                QTimer.singleShot(0, self, lambda: (self.upd_msg.setText(msg + "  ·  restart the app to load a new "
+                                                                         "TikTokLive"), self.upd.setEnabled(True)))
+            except RuntimeError:
+                pass  # the page was rebuilt while the update ran
         fut.add_done_callback(done)

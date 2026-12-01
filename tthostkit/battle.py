@@ -317,6 +317,19 @@ def battles_from_events(events: list[dict]) -> list[dict]:
     return rows
 
 
+BATTLE_GRACE = 5.0  # a gift sent as a battle ends is logged a moment after its last score line
+
+
+def in_battle(ts: float, battles: list, grace: float = BATTLE_GRACE) -> bool:
+    """Whether a gift at ts counts as given during a battle. battles: battles_from_events rows, or
+    (start, end) pairs. Every screen uses this one rule, so their battle shares agree."""
+    for x in battles:
+        start, end = (x["start"], x["end"]) if isinstance(x, dict) else (x[0], x[1])
+        if start <= ts <= end + grace:
+            return True
+    return False
+
+
 def state_at(battles: list[dict], ts: float) -> dict | None:
     """The scoreboard as it stood at time `ts`: for replays. None when no battle was on."""
     for b in battles:

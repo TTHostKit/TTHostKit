@@ -1,11 +1,16 @@
-PySide6>=6.7
-curl_cffi>=0.7
+# What the app runs on. Each package has an upper bound at the newest version the tests have passed on,
+# so an install tomorrow gets what was tested today. Raise a bound only after the tests pass on the new version.
+PySide6>=6.7,<6.13
+curl_cffi>=0.7,<0.18
 TikTokLive>=7.0.1,<8
+httpx>=0.27,<0.29
+qrcode>=7.4,<9
+pillow>=10,<14
+Windows-Toasts>=1.1,<2; sys_platform == "win32"
+PyAudioWPatch>=0.2.12,<0.3; sys_platform == "win32"
+# These two follow TikTok's website, which changes without notice, so they are deliberately not capped:
+# the app updates them itself (About > Update download tools) and a cap would stop the fix arriving.
 yt-dlp
 gallery-dl
-httpx>=0.27
-qrcode>=7.4
-pillow>=10
-Windows-Toasts>=1.1; sys_platform == "win32"
-PyAudioWPatch>=0.2.12; sys_platform == "win32"
-pytest>=8
+# The installer runs the app's own tests once after installing.
+pytest>=8,<10

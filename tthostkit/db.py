@@ -1,14 +1,40 @@
-"""SQLite (WAL) storage. One connection per thread; all writes are short."""
+"""SQLite (WAL) storage. One connection per thread; all writes are short.
+
+Changing the tables: add the statements to MIGRATIONS under the version they start from, raise
+SCHEMA_VERSION, and put the same change in DDL so a new database is born with it. A step may only ADD
+(a column with a default, a table, an index): then a database that a newer version has upgraded still
+works with an older version, which matters when an update is undone. Before the first step runs, the
+database is copied beside itself, so an upgrade that fails loses nothing.
+"""
 from __future__ import annotations
 
+import datetime as dt
 import json
+import logging
 import sqlite3
 import threading
 import time
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 1
+log = logging.getLogger("tthostkit.db")
+
+SCHEMA_VERSION = 3
+SEARCH_NEWEST = 20000  # a search box looks through this many of the newest activity rows (Database.events)
+
+# What turns a database of version N into version N + 1. Additive statements only (see the note above).
+MIGRATIONS: dict[int, list[str]] = {
+    1: ["CREATE INDEX IF NOT EXISTS ix_sightings_ts ON sightings(ts)"],   # clearing old sightings scanned the whole table
+    2: [  # each of these replaced a read of a whole table, measured on a long-used database
+        # finding a person by part of their name, newest first; also serves clearing old viewers by last_seen
+        "CREATE INDEX IF NOT EXISTS ix_users_find ON users_cache(last_seen DESC, handle, nickname, user_id)",
+        "CREATE INDEX IF NOT EXISTS ix_relations_seen ON relations(account_id, kind, first_seen)",   # a follower list's first page
+        "CREATE INDEX IF NOT EXISTS ix_events_acc_kind ON events(account_id, kind, ts)",            # one account's activity by kind
+        "CREATE INDEX IF NOT EXISTS ix_sightings_host ON sightings(host_handle)",                   # removing an account
+        "CREATE INDEX IF NOT EXISTS ix_guests_host ON guests(host_handle)",                         # removing an account
+        "CREATE INDEX IF NOT EXISTS ix_posts_id ON posts(id)",                                      # a post looked up by its id alone
+    ],
+}
 
 DDL = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
@@ -66,7 +92,43 @@ CREATE TABLE IF NOT EXISTS viewer_notes(user_key TEXT PRIMARY KEY, note TEXT, up
 CREATE INDEX IF NOT EXISTS ix_guests2 ON guests(session_id, guest_key);
 CREATE INDEX IF NOT EXISTS ix_sightings ON sightings(session_id);
 CREATE INDEX IF NOT EXISTS ix_events_acc ON events(account_id, ts);
+CREATE INDEX IF NOT EXISTS ix_sightings_ts ON sightings(ts);
+CREATE INDEX IF NOT EXISTS ix_users_find ON users_cache(last_seen DESC, handle, nickname, user_id);
+CREATE INDEX IF NOT EXISTS ix_relations_seen ON relations(account_id, kind, first_seen);
+CREATE INDEX IF NOT EXISTS ix_events_acc_kind ON events(account_id, kind, ts);
+CREATE INDEX IF NOT EXISTS ix_sightings_host ON sightings(host_handle);
+CREATE INDEX IF NOT EXISTS ix_guests_host ON guests(host_handle);
+CREATE INDEX IF NOT EXISTS ix_posts_id ON posts(id);
 """
+
+
+class _WriteLock:
+    """One writer at a time. If the write fails, whatever it had begun is undone before the next writer goes:
+    otherwise the failed thread would keep SQLite's own write lock and every other writer would wait on it."""
+
+    def __init__(self, db: "Database"):
+        self.db = db
+        self._lock = threading.RLock()
+
+    def __enter__(self) -> "_WriteLock":
+        self._lock.acquire()
+        return self
+
+    def __exit__(self, kind, _value, _tb) -> bool:
+        try:
+            if kind is not None:
+                c = getattr(self.db._local, "c", None)
+                if c is not None and c.in_transaction:
+                    c.rollback()
+        except sqlite3.Error:
+            pass
+        finally:
+            self._lock.release()
+        return False
+
+
+class UpgradeFailed(RuntimeError):
+    """The database could not be brought up to this version. It was left as it was, with a copy beside it."""
 
 ACCOUNT_COLS = None
 
@@ -76,20 +138,119 @@ class Database:
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
-        self._wlock = threading.RLock()
+        self._wlock = _WriteLock(self)
         c = self.conn()
-        c.executescript(DDL)
-        c.execute("INSERT OR IGNORE INTO meta VALUES('schema_version', ?)", (str(SCHEMA_VERSION),))
-        c.commit()
+        try:
+            fresh = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone() is None
+            if fresh:
+                c.executescript(DDL)
+                c.execute("INSERT OR REPLACE INTO meta VALUES('schema_version', ?)", (str(SCHEMA_VERSION),))
+                c.commit()
+            else:
+                self._upgrade(c)
+                c.executescript(DDL)      # tables and indexes are all "IF NOT EXISTS": this only fills in what is missing
+                c.commit()
+        except Exception:
+            self.close()                  # do not keep a file open that could not be used
+            raise
+
+    def schema_version(self) -> int:
+        try:
+            row = self.conn().execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            return int(row[0]) if row else 1
+        except (sqlite3.Error, ValueError, TypeError):
+            return 1
+
+    def _upgrade(self, c: sqlite3.Connection) -> None:
+        have = self.schema_version()
+        if have > SCHEMA_VERSION:
+            # made by a newer version of the app (an update that was undone, or a data folder shared with a newer
+            # copy). Upgrades only ever add, so it still works; it is left exactly as it is.
+            log.warning("the database is version %s, newer than this app's %s; using it as it is", have, SCHEMA_VERSION)
+            return
+        if have == SCHEMA_VERSION:
+            return
+        copy = Path(self.path).with_name(f"{Path(self.path).stem}.before-v{SCHEMA_VERSION}.sqlite3")
+        try:
+            if not copy.exists():
+                self.copy_to(copy)
+        except (sqlite3.Error, OSError) as e:
+            raise UpgradeFailed(f"The database could not be copied before upgrading it, so it was left alone: {e}") from e
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            for v in range(have, SCHEMA_VERSION):
+                for sql in MIGRATIONS.get(v, []):
+                    c.execute(sql)
+            c.execute("INSERT OR REPLACE INTO meta VALUES('schema_version', ?)", (str(SCHEMA_VERSION),))
+            c.commit()
+        except sqlite3.Error as e:
+            c.rollback()
+            raise UpgradeFailed(f"The database could not be upgraded from version {have} to {SCHEMA_VERSION}: {e}. "
+                                f"Nothing was changed. A copy is at {copy}.") from e
+        log.info("database upgraded from version %s to %s (a copy from before is at %s)", have, SCHEMA_VERSION, copy.name)
+
+    # -- keeping it safe ------------------------------------------------------
+    def copy_to(self, dest: Path | str) -> Path:
+        """A complete, consistent copy of the database in one file, taken while the app carries on using it."""
+        dest = Path(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        part.unlink(missing_ok=True)
+        out = sqlite3.connect(str(part))
+        try:
+            self.conn().backup(out)
+            out.commit()
+        finally:
+            out.close()
+        part.replace(dest)
+        return dest
+
+    def check(self) -> str:
+        """"ok", or what SQLite says is wrong with the file."""
+        try:
+            rows = self.conn().execute("PRAGMA quick_check(5)").fetchall()
+            return "ok" if rows and rows[0][0] == "ok" else "; ".join(str(r[0]) for r in rows)[:300] or "no answer"
+        except sqlite3.Error as e:
+            return str(e)[:300]
+
+    def daily_backup(self, folder: Path | str, keep: int = 7, now: float | None = None) -> Path | None:
+        """One copy a day in `folder`, the newest `keep` kept. Returns the file made, or None when today's is there."""
+        folder = Path(folder)
+        stem = Path(self.path).stem
+        day = dt.date.fromtimestamp(now or time.time()).isoformat()
+        dest = folder / f"{stem}-{day}.sqlite3"
+        if dest.exists():
+            return None
+        self.copy_to(dest)
+        for old in sorted(folder.glob(f"{stem}-????-??-??.sqlite3"))[:-max(1, int(keep))]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        return dest
+
+    def close(self) -> None:
+        """Close this thread's connection (other threads' close with them)."""
+        c = getattr(self._local, "c", None)
+        if c is not None:
+            try:
+                c.close()
+            except sqlite3.Error:
+                pass
+            self._local.c = None
 
     def conn(self) -> sqlite3.Connection:
         c = getattr(self._local, "c", None)
         if c is None:
             c = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
-            c.row_factory = sqlite3.Row
-            c.execute("PRAGMA journal_mode=WAL")
-            c.execute("PRAGMA synchronous=NORMAL")
-            c.execute("PRAGMA foreign_keys=ON")
+            try:
+                c.row_factory = sqlite3.Row
+                c.execute("PRAGMA journal_mode=WAL")
+                c.execute("PRAGMA synchronous=NORMAL")
+                c.execute("PRAGMA foreign_keys=ON")
+            except sqlite3.Error:
+                c.close()                 # a file that is not a database must not stay held open: it has to be moved aside
+                raise
             self._local.c = c
         return c
 
@@ -102,8 +263,12 @@ class Database:
     def x(self, sql: str, args: Iterable[Any] = ()) -> int:
         with self._wlock:
             c = self.conn()
-            cur = c.execute(sql, tuple(args))
-            c.commit()
+            try:
+                cur = c.execute(sql, tuple(args))
+                c.commit()
+            except sqlite3.Error:
+                c.rollback()              # or this thread would go on holding the write lock, and every other writer would wait
+                raise
             return cur.lastrowid
 
     # -- accounts ------------------------------------------------------------
@@ -179,6 +344,11 @@ class Database:
     def history(self, account_id: int, since: float = 0) -> list[sqlite3.Row]:
         return self.q("SELECT * FROM profile_history WHERE account_id=? AND ts>=? ORDER BY ts", (account_id, since))
 
+    def history_before(self, account_id: int, ts: float) -> sqlite3.Row | None:
+        """The last profile sample with a follower count at or before ts, or None."""
+        return self.one("SELECT * FROM profile_history WHERE account_id=? AND ts<=? AND followers IS NOT NULL "
+                        "ORDER BY ts DESC LIMIT 1", (account_id, ts))
+
     # -- posts -------------------------------------------------------------------
     def known_post_ids(self, account_id: int) -> set[str]:
         return {r["id"] for r in self.q("SELECT id FROM posts WHERE account_id=?", (account_id,))}
@@ -215,15 +385,35 @@ class Database:
         self.x("UPDATE events SET notified=? WHERE id=?", (channels, event_id))
 
     def events(self, kinds: list[str] | None = None, account_id: int | None = None, search: str = "",
-               since: float = 0, limit: int = 500) -> list[sqlite3.Row]:
+               since: float = 0, limit: int = 500, before: float = 0, search_newest: int = 0) -> list[sqlite3.Row]:
+        """search_newest: look for the text only in the newest that-many rows the other filters leave
+        (a search box that is typed into; 0, as an export uses it, looks through every row). No index can
+        help a "contains" search, so without this each keystroke reads the whole table."""
         where, args = ["ts>=?"], [since]
+        if before:
+            where.append("ts<?"); args.append(before)
         if kinds:
             where.append("kind IN (%s)" % ",".join("?" * len(kinds))); args += kinds
         if account_id:
             where.append("account_id=?"); args.append(account_id)
+        src = "events"
         if search:
+            if search_newest > 0:
+                src = "(SELECT * FROM events WHERE " + " AND ".join(where) + " ORDER BY ts DESC, id DESC LIMIT ?)"
+                args.append(int(search_newest))
+                where = []
             where.append("(title LIKE ? OR body LIKE ? OR handle LIKE ?)"); args += [f"%{search}%"] * 3
-        return self.q("SELECT * FROM events WHERE " + " AND ".join(where) + " ORDER BY ts DESC, id DESC LIMIT ?", (*args, limit))
+        return self.q(f"SELECT * FROM {src} WHERE " + " AND ".join(where) + " ORDER BY ts DESC, id DESC LIMIT ?", (*args, limit))
+
+    def event_kinds(self, account_id: int | None = None) -> list[str]:
+        """The kinds of activity there are, for the filter chips: what SELECT DISTINCT kind FROM events gives,
+        sorted. Asked as "the next kind after this one" so the index is stepped through kind by kind (a dozen
+        look-ups) instead of being read from end to end, which a plain DISTINCT does."""
+        acc, a = ("account_id=? AND ", (account_id,)) if account_id else ("", ())
+        rows = self.q(f"WITH RECURSIVE k(kind) AS (SELECT MIN(kind) FROM events WHERE {acc}1 "
+                      f"UNION ALL SELECT (SELECT MIN(kind) FROM events WHERE {acc}kind > k.kind) FROM k WHERE k.kind IS NOT NULL) "
+                      "SELECT kind FROM k WHERE kind IS NOT NULL", (*a, *a))
+        return [r["kind"] for r in rows]
 
     def count_events(self, since: float, kinds: list[str] | None = None) -> int:
         if kinds:
@@ -243,6 +433,11 @@ class Database:
     def sessions(self, limit: int = 100) -> list[sqlite3.Row]:
         return self.q("SELECT s.*, a.handle, a.nickname FROM live_sessions s JOIN accounts a ON a.id=s.account_id "
                       "ORDER BY s.started_ts DESC LIMIT ?", (limit,))
+
+    def sessions_for(self, account_id: int) -> list[sqlite3.Row]:
+        """Every session row of one account, newest first (no cap: 'all time' must mean all)."""
+        return self.q("SELECT s.*, a.handle, a.nickname FROM live_sessions s JOIN accounts a ON a.id=s.account_id "
+                      "WHERE s.account_id=? ORDER BY s.started_ts DESC", (account_id,))
 
     def add_guest(self, session_id: int, host: str, key: str, user_id: str = "", handle: str = "", nickname: str = "") -> int:
         return self.x("INSERT INTO guests(session_id, host_handle, ts, guest_key, user_id, handle, nickname) VALUES(?,?,?,?,?,?,?)",

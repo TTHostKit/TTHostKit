@@ -579,6 +579,9 @@ def coerce(key: str, value: Any) -> Any:
                 return value.strip().lower() in ("1", "true", "yes", "on")
             return bool(value)
         if f.type in ("int", "float"):
+            import math
+            if not math.isfinite(float(value)):  # Infinity or NaN in the settings file
+                return f.default
             v = int(round(float(value))) if f.type == "int" else float(value)
             if f.min is not None:
                 v = max(v, int(f.min) if f.type == "int" else f.min)
@@ -595,5 +598,5 @@ def coerce(key: str, value: Any) -> Any:
                 raise ValueError
             return f"{h:02d}:{m:02d}"
         return "" if value is None else str(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return f.default

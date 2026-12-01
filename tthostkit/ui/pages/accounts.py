@@ -64,6 +64,17 @@ OV_ICONS = {
 }
 
 
+def folder_name(handle: str) -> str:
+    """The name of an account's folders on disk (the same rule the data folders use)."""
+    return "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in handle).strip("._")[:80]
+
+
+def shares_folders(handle: str, others) -> bool:
+    """Does another watched account keep its files in folders of the same name?"""
+    mine = folder_name(handle).lower()
+    return bool(mine) and any(folder_name(o).lower() == mine for o in others)
+
+
 def _fmt_value(f, v) -> str:
     if f.type == "bool":
         return "On" if v else "Off"
@@ -547,6 +558,7 @@ class AccountsPage(Page):
         if not a:
             return
         folders = self.engine.dp.account_folders(a["handle"])
+        shared = shares_folders(a["handle"], [x["handle"] for x in self.db.accounts() if x["id"] != a["id"]])
         n, size = paths.folder_stats(folders)
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Question)
@@ -560,6 +572,10 @@ class AccountsPage(Page):
             also = QCheckBox(f"Also remove its library: {n:,} file{'s' if n != 1 else ''}, {fmt_size(size)} of posts, "
                              "stories, recordings, chat logs, clips and exports (moved to the Recycle Bin)")
             box.setCheckBox(also)
+            if shared:  # removing them would take the other account's files too
+                also.setChecked(False)
+                also.setEnabled(False)
+                box.setInformativeText(box.informativeText() + " Another account shares these folders, so they are kept.")
         rm = box.addButton("Remove", QMessageBox.DestructiveRole)
         box.addButton(QMessageBox.Cancel)
         box.setDefaultButton(QMessageBox.Cancel)
@@ -570,7 +586,7 @@ class AccountsPage(Page):
             self.engine.disconnect_live(a["handle"])
             self.db.remove_account(a["id"])
             self.db.purge_orphans()  # and anything an earlier removal left behind
-            if also is not None and also.isChecked():
+            if also is not None and also.isChecked() and not shared:
                 from PySide6.QtCore import QFile
                 failed = [f for f in folders if not QFile.moveToTrash(str(f))]
                 if failed:

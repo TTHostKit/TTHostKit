@@ -114,7 +114,8 @@ def test_wrong_keys_lock_the_address_out(phone):
     for _ in range(10):
         assert call(phone["port"], "/pair?k=guess", cookie="")[0] == 401
     assert call(phone["port"], "/pair?k=guess", cookie="")[0] == 429
-    assert call(phone["port"], "/pair?k=" + KEY, cookie="")[0] == 429     # even the right key waits
+    assert call(phone["port"], "/pair?k=" + KEY, cookie="")[0] == 302     # the right key always pairs: the owner cannot be locked out
+    assert call(phone["port"], "/pair", cookie="")[0] == 401               # no key at all is not a wrong try
     lock = c.Lockout(tries=2, window=60)
     lock.wrong("a", 100)
     lock.wrong("a", 101)
