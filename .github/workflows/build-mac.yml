@@ -115,8 +115,8 @@ jobs:
         run: |
           cd "dist/TT HostKit.app/Contents/Resources/app"
           ../python/bin/python3 -X utf8 mac/diagnose.py || true
-          sleep 5
-          for f in "$HOME"/Library/Logs/DiagnosticReports/*; do [ -f "$f" ] || continue; echo "=== $f"; head -c 14000 "$f"; echo; done
+          sleep 8
+          ../python/bin/python3 -X utf8 mac/diagnose.py --reports
       - name: Run the app's tests with the app's own Python
         env:
           QT_QPA_PLATFORM: ${{ vars.MAC_TEST_PLATFORM || 'cocoa' }}

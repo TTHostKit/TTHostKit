@@ -40,8 +40,62 @@ PARTS = {
     "the single-instance server": "from PySide6.QtNetwork import QLocalServer\ns = QLocalServer(); QLocalServer.removeServer('tthk-diag'); s.listen('tthk-diag'); keep.append(s)",
 }
 
+# The app's own main window, then each of its pages, each in a process of its own.
+WINDOW = """
+import tempfile, time, os
+from pathlib import Path
+tmp = Path(tempfile.mkdtemp())
+os.environ["TTHOSTKIT_SETTINGS_DIR"] = str(tmp / "settings")
+from tthostkit.db import Database
+from tthostkit.engine import Engine
+from tthostkit.settings import Settings
+from tthostkit.ui import theme
+from tthostkit.ui.main_window import MainWindow
+s = Settings(tmp / "settings" / "settings.json")
+s.set_many({"storage.data_root": str(tmp / "data"), "general.start_with_windows": False})
+dp = s.data_paths().ensure()
+db = Database(dp.db)
+aid = db.add_account("demo0.user")
+db.update_account(aid, user_id="100", nickname="Demo", followers=10, is_live=0)
+theme.apply(app, "dark")
+w = MainWindow(app, s, db, Engine(s, db, dp))
+keep.append(w)
+print("built", flush=True)
+w.show()
+print("shown", flush=True)
+"""
+PARTS["the main window, built but not shown"] = WINDOW.replace("w.show()", "pass")
+PARTS["the main window, shown"] = WINDOW
+for _page in ("dashboard", "live", "accounts", "activity", "insights", "settings", "logs", "about"):
+    PARTS["the page: " + _page] = WINDOW + f"QTimer.singleShot(1500, lambda: w.go('{_page}'))"
+
+
+def reports() -> None:
+    """Print what the Mac recorded about each crash: the thread that crashed and where it was."""
+    import json
+    from pathlib import Path
+    for f in sorted((Path.home() / "Library" / "Logs" / "DiagnosticReports").glob("*.ips"))[-4:]:
+        print("===", f.name)
+        try:
+            text = f.read_text(errors="replace")
+            body = json.loads(text.split(chr(10), 1)[1])
+            images = body.get("usedImages", [])
+            print("  ", body.get("exception", {}), body.get("termination", {}).get("indicator", ""))
+            for t in body.get("threads", []):
+                if not t.get("triggered"):
+                    continue
+                for fr in t.get("frames", [])[:40]:
+                    img = images[fr.get("imageIndex", 0)].get("name", "?") if images else "?"
+                    print(f"     {img:34} {fr.get('symbol', '?')}")
+        except Exception as e:  # noqa: BLE001
+            print("   could not read it:", e)
+            print(text[:3000])
+
 
 def main() -> int:
+    if "--reports" in sys.argv:
+        reports()
+        return 0
     bad = 0
     for name, body in PARTS.items():
         r = subprocess.run([sys.executable, "-X", "utf8", "-c", HEAD + body + TAIL], capture_output=True, text=True, timeout=120)
@@ -49,7 +103,7 @@ def main() -> int:
         print(f"{'ok    ' if good else 'FAILED'}  {name}" + ("" if good else f"  (code {r.returncode})"), flush=True)
         if not good:
             bad += 1
-            print("\n".join("        " + line for line in (r.stderr or "").splitlines()[:14]), flush=True)
+            print("\n".join("        " + line for line in (r.stderr or "").splitlines()[:30]), flush=True)
     return 1 if bad else 0
 
 
