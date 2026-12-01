@@ -112,6 +112,10 @@ code,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:14px}pre{backg
 .doc h3{font-size:17.5px;margin:24px 0 4px;color:#fff}.doc p{margin:6px 0 10px;color:var(--soft)}
 .doc code{background:#05060a;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .doc h2#contents+ol.steps{columns:2;column-gap:36px}.doc h1+p{font-size:19px}
+.doc.wide{max-width:1040px}.doc figure{margin:22px 0}.doc .gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.doc .gallery figure{margin:0}
+.tablewrap{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);white-space:nowrap}tbody tr:last-child td{border-bottom:0}td:first-child{color:#fff;font-weight:600}td{color:var(--soft)}
 
 footer{border-top:1px solid var(--line);margin-top:clamp(56px,8vw,96px);padding:44px 0 46px;color:var(--muted);font-size:14.5px;background:var(--bg2)}
 .fcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px}footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
@@ -123,7 +127,7 @@ footer a{display:block;color:var(--muted);padding:4px 0}footer a:hover{color:#ff
 @media (max-width:900px){
  .bento{grid-template-columns:1fr 1fr}.tile,.tile.w3,.tile.w4{grid-column:span 1;min-height:0}.tile.w4{grid-column:span 2}
  .row,.row.flip{grid-template-columns:1fr}.row.flip .txt{order:0}.grid3,.shield{grid-template-columns:1fr 1fr}.fcols{grid-template-columns:1fr 1fr}
- .float.b{display:none}.float.a{width:26%;right:1%}.doc h2#contents+ol.steps{columns:1}
+ .float.b{display:none}.float.a{width:26%;right:1%}.doc h2#contents+ol.steps{columns:1}.doc .gallery{grid-template-columns:1fr}
 }
 @media (max-width:620px){
  header.top .wrap{height:58px;gap:8px}nav a{display:none}nav a.dl,nav a.keep{display:inline-block}nav a.keep{padding:8px 8px}.brand{font-size:17px}

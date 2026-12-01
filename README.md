@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/promo/tthostkit_banner.png" alt="TT HostKit by KIT: never miss a live again" width="100%">
+<img src="docs/promo/tthostkit_banner.png" alt="TT HostKit by KIT: record, replay and grow" width="100%">
 
 # TT HostKit
 
 ### by KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
 
-**Never miss a live again.**<br>
+**The live host's toolkit: record, replay and grow.**<br>
 **Every live, gift, battle and fan — caught, saved and replayable, in one free Windows app.**
 
 [![Download](https://img.shields.io/github/v/release/tthostkit/tthostkit?label=download&color=7C6CFF&style=for-the-badge)](https://github.com/tthostkit/tthostkit/releases/latest)
@@ -14,7 +14,7 @@
 ![Free](https://img.shields.io/badge/price-free-2BD48A?style=for-the-badge)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-[Install](#install) · [See it](#see-it) · [For hosts](#for-hosts-and-editors) · [How do I…?](docs/faq.md) · [Help](docs/README.md) · [Share it](#share-it)
+[Website](https://tthostkit.github.io/) · [Install](#install) · [See it](#see-it) · [For hosts](#for-hosts-and-editors) · [How do I…?](docs/faq.md) · [Help](docs/README.md) · [Share it](#share-it)
 
 <img src="docs/images/dark_dashboard.png" width="94%" alt="TT HostKit dashboard">
 

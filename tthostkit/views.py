@@ -1093,7 +1093,7 @@ def report_html(title: str, subtitle: str, views: list[View], sym: str = "$") ->
                 out += [f"<div class='note'>and {len(sec.rows) - 25:,} more rows in the app</div>"]
         if v.note:
             out += [f"<div class='note'>{e(v.note)}</div>"]
-    out += ["<p class='note'>Made by TT HostKit. Numbers cover what the app saw while it was connected; money is an estimate from diamonds.</p>",
+    out += ["<p class='note'>Numbers cover what the app saw while it was connected; money is an estimate from diamonds.</p>",
             "</body></html>"]
     return "".join(out)
 

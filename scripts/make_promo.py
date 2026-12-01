@@ -111,8 +111,8 @@ def vertical() -> Image.Image:
     d.text((244, 104), "TT HostKit", font=font(74, "black"), fill=WHITE)
     d.text((248, 196), "by KIT  ·  @kit.surii", font=font(34, "semi"), fill=(200, 205, 222))
     # hook
-    d.text((70, 300), "Never miss", font=font(118, "black"), fill=WHITE)
-    gradient_text(c, (70, 428), "a live again.", font(118, "black"), PINK, VIOLET)
+    d.text((70, 300), "Record, replay", font=font(118, "black"), fill=WHITE)
+    gradient_text(c, (70, 428), "and grow.", font(118, "black"), PINK, VIOLET)
     d.text((72, 578), "Your lives, gifts and fans. One free app.", font=font(42, "semi"), fill=(214, 218, 232))
     # screenshots
     paste_shot(c, IMG / "dark_dashboard.png", (150, 700, 1010), angle=-4)
@@ -142,8 +142,8 @@ def banner() -> Image.Image:
     c.alpha_composite(logo(120), (70, 70))
     d.text((214, 74), "TT HostKit", font=font(64, "black"), fill=WHITE)
     d.text((218, 152), "by KIT  ·  @kit.surii", font=font(28, "semi"), fill=(200, 205, 222))
-    d.text((70, 250), "Never miss", font=font(84, "black"), fill=WHITE)
-    gradient_text(c, (70, 342), "a live again.", font(84, "black"), PINK, VIOLET)
+    d.text((70, 250), "Record, replay", font=font(84, "black"), fill=WHITE)
+    gradient_text(c, (70, 342), "and grow.", font(84, "black"), PINK, VIOLET)
     d.text((72, 462), "Live alerts · recording · gift analysis · supporters", font=font(30, "semi"), fill=(214, 218, 232))
     pill(c, (70, 528), "FREE for Windows · no login needed", font(28, "bold"), (255, 255, 255, 235), INK)
     paste_shot(c, IMG / "dark_dashboard.png", (800, 90, 900), angle=-3)

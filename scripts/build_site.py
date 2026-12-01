@@ -143,6 +143,10 @@ code,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:14px}pre{backg
 .doc h3{font-size:17.5px;margin:24px 0 4px;color:#fff}.doc p{margin:6px 0 10px;color:var(--soft)}
 .doc code{background:#05060a;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .doc h2#contents+ol.steps{columns:2;column-gap:36px}.doc h1+p{font-size:19px}
+.doc.wide{max-width:1040px}.doc figure{margin:22px 0}.doc .gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.doc .gallery figure{margin:0}
+.tablewrap{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);white-space:nowrap}tbody tr:last-child td{border-bottom:0}td:first-child{color:#fff;font-weight:600}td{color:var(--soft)}
 
 footer{border-top:1px solid var(--line);margin-top:clamp(56px,8vw,96px);padding:44px 0 46px;color:var(--muted);font-size:14.5px;background:var(--bg2)}
 .fcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px}footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
@@ -154,7 +158,7 @@ footer a{display:block;color:var(--muted);padding:4px 0}footer a:hover{color:#ff
 @media (max-width:900px){
  .bento{grid-template-columns:1fr 1fr}.tile,.tile.w3,.tile.w4{grid-column:span 1;min-height:0}.tile.w4{grid-column:span 2}
  .row,.row.flip{grid-template-columns:1fr}.row.flip .txt{order:0}.grid3,.shield{grid-template-columns:1fr 1fr}.fcols{grid-template-columns:1fr 1fr}
- .float.b{display:none}.float.a{width:26%;right:1%}.doc h2#contents+ol.steps{columns:1}
+ .float.b{display:none}.float.a{width:26%;right:1%}.doc h2#contents+ol.steps{columns:1}.doc .gallery{grid-template-columns:1fr}
 }
 @media (max-width:620px){
  header.top .wrap{height:58px;gap:8px}nav a{display:none}nav a.dl,nav a.keep{display:inline-block}nav a.keep{padding:8px 8px}.brand{font-size:17px}
@@ -179,7 +183,7 @@ ICONS = {  # simple line drawings, one per feature
 }
 DOWN = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>"
 
-NAV = [("index.html#features", "Features", ""), ("help.html", "How do I…?", "keep"), ("privacy.html", "Privacy", ""), ("download.html", "Download", "dl")]
+NAV = [("index.html#features", "Features", ""), ("guide.html", "Guide", ""), ("help.html", "How do I…?", "keep"), ("privacy.html", "Privacy", ""), ("download.html", "Download", "dl")]
 
 # One page per thing a host searches for:
 # (file, title, description, h1, lead, picture, alt, sections, icon, short name, one line for the front page)
@@ -305,7 +309,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">{NAME}</a>
 <div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
 <div><h4>What it does</h4>{feat}</div>
-<div><h4>Get started</h4><a href="download.html">Download</a><a href="help.html">How do I…?</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
 <div><h4>Project</h4><a href="{REPO}">Source code</a><a href="{REPO}/releases/latest">Latest release</a><a href="{REPO}/issues">Report a problem</a></div>
 </div>
 <div class="legal">{NAME} is free and open source (MIT), made by KIT (@kit.surii). {NOT_AFFILIATED} TikTok is a trademark of its owner.</div>
@@ -483,7 +487,7 @@ def privacy() -> str:
 # -- the help page, from docs/faq.md ----------------------------------------------------------
 # Where the help's links to other documents go on the site (the documents themselves live in the repo).
 DOC_LINKS = {"getting-started.md": "download.html", "troubleshooting.md": "help.html#16-when-something-is-wrong", "updating.md": "help.html#15-updates",
-             "user-guide.md": "index.html", "settings.md": REPO + "/blob/main/docs/settings.md", "../CHANGELOG.md": REPO + "/blob/main/CHANGELOG.md",
+             "user-guide.md": "guide.html", "settings.md": "settings.html", "../CHANGELOG.md": REPO + "/blob/main/CHANGELOG.md",
              "README.md": "help.html", "faq.md": "help.html"}
 
 
@@ -550,7 +554,32 @@ def markdown(text: str) -> str:
             out.append('<div class="note">' + inline(ln[2:]) + "</div>")
         elif not ln.strip():
             flush()
-        elif ln.startswith(("|", "<", "![")):          # tables, raw HTML and pictures are not used by the help
+        elif ln.startswith("|"):                       # a table: a heading row, a ruler, then the rows
+            flush()
+            j = i
+            while j < len(lines) and lines[j].startswith("|"):
+                j += 1
+            rows = [[c.strip() for c in r.strip().strip("|").split("|")] for r in lines[i:j]]
+            body = rows[2:] if len(rows) > 1 and set("".join(rows[1])) <= set("-: ") else rows[1:]
+            out.append('<div class="tablewrap"><table><thead><tr>' + "".join(f"<th>{inline(c)}</th>" for c in rows[0]) + "</tr></thead><tbody>"
+                       + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body) + "</tbody></table></div>")
+            i = j
+            continue
+        elif ln.startswith("!["):                      # a picture on its own line
+            flush()
+            m2 = re.match(r"!\[([^\]]*)\]\(images/([^)]+)\)", ln)
+            if m2:
+                out.append(f'<figure class="frame">{pic(m2.group(2), m2.group(1))}</figure>')
+        elif ln.startswith("<table"):                  # a block of pictures side by side
+            flush()
+            j = i
+            while j < len(lines) and "</table>" not in lines[j]:
+                j += 1
+            found = re.findall(r'<img src="images/([^"]+)" alt="([^"]*)"', " ".join(lines[i:j + 1]))
+            out.append('<div class="gallery">' + "".join(f'<figure class="frame">{pic(n, a)}</figure>' for n, a in found) + "</div>")
+            i = j + 1
+            continue
+        elif ln.startswith("<"):
             flush()
         else:
             if kind:
@@ -561,18 +590,27 @@ def markdown(text: str) -> str:
     return chr(10).join(out)
 
 
+def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False) -> str:
+    """One of the documents in docs/, as a page of the site."""
+    body = markdown((ROOT / "docs" / name).read_text(encoding="utf-8"))
+    body = re.sub(r"<h1>.*?</h1>", f'<span class="eyebrow">{html.escape(eyebrow)}</span><h1 style="margin-top:14px">{html.escape(heading)}</h1>', body, count=1)
+    body = body.replace("This page is generated from <code>tthostkit/settings_schema.py</code>.", "")
+    return f'<section class="page"><div class="wrap"><div class="doc{" wide" if wide else ""}">{body}</div></div></section>' + final()
+
+
 def help_page() -> str:
-    body = markdown((ROOT / "docs" / "faq.md").read_text(encoding="utf-8"))
-    body = body.replace("<h1>FAQ: how do I…?</h1>", '<span class="eyebrow">Help</span><h1 style="margin-top:14px">How do I…?</h1>', 1)
-    return f'<section class="page"><div class="wrap"><div class="doc">{body}</div></div></section>' + final()
+    return doc_page("faq.md", "Help", "How do I…?")
 
 
+DOCS = ["faq.md", "user-guide.md", "settings.md"]
 SIZES: dict[str, tuple[int, int]] = {}
 
 
 def images() -> None:
     (OUT / "img").mkdir(parents=True, exist_ok=True)
     need = set(EXTRA_IMAGES) | {f[5] for f in FEATURES}
+    for doc in DOCS:                                 # every picture the documents show
+        need |= set(re.findall(r"images/([a-z0-9_]+\.png)", (ROOT / "docs" / doc).read_text(encoding="utf-8")))
     for n in sorted(need):
         im = Image.open(IMG / n).convert("RGB")
         if im.width > 1500:
@@ -597,6 +635,10 @@ def main() -> None:
               "share cards and OBS overlays.", home()),
              ("download.html", f"Download {NAME} for Windows", f"Download {NAME} free for Windows 10 and 11: a double-click installer or one line in PowerShell, with checksums.", download()),
              ("help.html", f"How do I…? Every {NAME} task, answered", f"Short answers for {NAME}: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.", help_page()),
+             ("guide.html", f"{NAME} user guide: every page of the app", f"A tour of {NAME}: dashboard, live viewer, replay, accounts, analytics, search, capture and share, settings and clean-up.",
+              doc_page("user-guide.md", "User guide", "Every page of the app", wide=True)),
+             ("settings.html", f"Every {NAME} setting, explained", f"The full list of {NAME} settings with their defaults and what each one does.",
+              doc_page("settings.md", "Reference", "Every setting, explained", wide=True)),
              ("privacy.html", f"Privacy: what {NAME} keeps and what it connects to", f"{NAME} keeps your recordings and data on your own PC. No account, no telemetry. Exactly what it connects to.", privacy())]
     pages += [(f[0], f"{f[1]} | {NAME}", f[2], feature(f)) for f in FEATURES]
     for file, title, desc, body in pages:
