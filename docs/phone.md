@@ -4,10 +4,10 @@ There are two separate things, and you can use either or both.
 
 | | Phone alerts | Phone app |
 |---|---|---|
-| What it is | A message on your phone the moment something happens | TT HostKit itself, phone-sized, in your phone's browser |
+| What it is | A message on your phone the moment something happens | A companion to the app on your PC: TT HostKit itself, phone-sized, in any browser |
 | Use it for | "Nova is LIVE", new posts, a recording finished | Looking things up, replaying a live with its chat, gifters, analytics, starting a recording |
 | Works where | Anywhere your phone has internet | At home, on the same Wi-Fi as your PC |
-| Needs on the phone | The free **ntfy** app | Nothing to install: just the browser |
+| Needs on the phone | The free **ntfy** app | Nothing to install: just a browser. A tablet or another computer works too |
 | Needs on the PC | TT HostKit running | TT HostKit running |
 | Set up in | Settings → **Notifications** | Settings → **Phone app** |
 
@@ -62,6 +62,8 @@ Alerts travel through the ntfy.sh service on the internet. They contain what you
 
 Switch it on and your phone can open TT HostKit in its browser: no app store, nothing to install, and nothing is sent to the internet. Your phone talks only to your own PC.
 
+It is a **companion** to the app on your PC, not a separate app with its own data. The PC still does the watching, recording and saving; the companion is a window onto it. Because it is a web page that your PC serves, **any modern browser on your home network can open it**: a phone, a tablet, a laptop or another PC.
+
 ### What you can do in it
 
 <table>
@@ -87,7 +89,7 @@ When an account is live, tapping it on Home opens its **live room**: viewers, di
 
 - TT HostKit 2.1 or newer, open on your PC.
 - The phone and the PC on the **same Wi-Fi or home network**.
-- Any modern phone browser: Chrome on Android, Safari on iPhone.
+- Any modern browser: Chrome on Android, Safari on iPhone or iPad, or Edge, Chrome or Safari on another computer.
 
 ### Pair your phone
 
@@ -97,6 +99,16 @@ When an account is live, tapping it on Home opens its **live room**: viewers, di
 4. TT HostKit opens in the phone's browser. That phone is now paired and stays paired.
 
 Each phone is paired once. To pair another phone or a tablet, scan the same code on it.
+
+### Open it on a tablet or another computer
+
+A tablet pairs like a phone: scan the code with its camera. A computer has no camera to point, so use the link instead.
+
+1. On the PC that runs TT HostKit: Settings → Phone app → **Copy link**.
+2. Send the link to yourself, for example in an email or a note that only you can read.
+3. On the other computer, open the link in its browser. It is now paired, the same as a phone.
+
+The other computer must be on the same network. The link holds the pairing key, so send it only to your own devices. On a wide screen the companion stays a tidy column in the middle of the window.
 
 ### Try it on the PC first
 

@@ -464,6 +464,7 @@ def home() -> str:
              '<li>Replay any saved live with its chat and gifts in step with the video.</li>'
              '<li>Top gifters and the full analytics, for any period.</li>'
              '<li>Start a recording, mark a moment, or add an account from the sofa.</li>'
+             '<li>A companion to the PC app that any browser on your network can open: a tablet or another computer too.</li>'
              '<li>Away from home, alerts still reach your phone.</li></ul>'
              '<p><a href="phone.html">Pairing, step by step, and fixes →</a></p></div>'
              '<div class="phones"><figure class="frame">' + pic("phone_home.png", "The phone app: who is live now, quick buttons and recent activity")

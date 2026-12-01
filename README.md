@@ -148,7 +148,7 @@ Thank-you cards with your gifters' profile pictures, battle results, milestones 
 </tr>
 </table>
 
-Switch on **Settings → Phone app**, point your phone's camera at the code, and TT HostKit opens in the phone's browser: who is live, every saved live with its recording and chat, gifters, analytics, and a Record button. Your own PC serves it on your home network; nothing is installed and nothing goes to the internet. Away from home, alerts reach your phone through the free ntfy app.
+Switch on **Settings → Phone app**, point your phone's camera at the code, and TT HostKit opens in the phone's browser: who is live, every saved live with its recording and chat, gifters, analytics, and a Record button. Your own PC serves it on your home network; nothing is installed and nothing goes to the internet. It is a companion to the PC app, and any browser on your network can open it: a tablet or another computer too. Away from home, alerts reach your phone through the free ntfy app.
 
 Pairing step by step, what the phone can and cannot do, and fixes for when it will not open: **[TT HostKit on your phone](docs/phone.md)**.
 

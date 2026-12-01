@@ -142,6 +142,9 @@ If the test does not arrive, see [Phone alerts: when something is wrong](phone.m
 ### Can I use TT HostKit on my phone?
 Yes, on your home Wi-Fi. Settings → **Phone app** → switch on **Phone app**, then point your phone's camera at the code and open the link. Your phone's browser shows who is live, every saved live with its recording and chat, gifters and analytics, and can start a recording. Nothing is installed and nothing goes to the internet. The step-by-step guide is [TT HostKit on your phone](phone.md#part-2-the-phone-app).
 
+### Is the phone app a separate app? Can I open it on a tablet or another computer?
+It is a companion to the app on your PC, not a separate app: the PC does the watching and recording, and the companion shows it. It is a web page your PC serves, so any modern browser on your home network can open it. A tablet scans the code like a phone. On another computer, press **Copy link** in Settings → Phone app, send the link to yourself, and open it there. See [Open it on a tablet or another computer](phone.md#open-it-on-a-tablet-or-another-computer).
+
 ### How do I pair a phone?
 1. Settings → **Phone app** → switch on **Phone app**. If Windows Firewall asks, allow it on **Private** networks.
 2. Put the phone on the same Wi-Fi as the PC.
