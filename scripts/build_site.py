@@ -30,145 +30,148 @@ NAME = "TT HostKit"
 NOT_AFFILIATED = "Not affiliated with, endorsed by or sponsored by TikTok."
 
 CSS = """
-/* Leasha's look: the dark ground and indigo from the logo, blue as a fill only (buttons, marks), orange for
-   accent words on the dark ground, lime for small highlights; words in blue use the lighter text-safe tint. */
-:root{--bg:#0c0429;--bg2:#100636;--card:#130743;--card2:#1a0b57;--line:rgba(205,203,216,.13);--line2:rgba(205,203,216,.26);
---text:#ffffff;--muted:#b5b2c6;--soft:#cdcbd8;--accent:#0a79db;--accentdk:#0866bd;--link:#3d93e6;--accent2:#ff9933;--lime:#a1b002;--ok:#a1b002;--r:18px}
+/* The look of leasha.co.uk: a dark indigo opening with an orange rule and accent line, then calm
+   light and cream sections with flat white cards, an indigo band to close, and a dark footer.
+   Blue is a fill (buttons, marks); words in blue use the darker text-safe blue. */
+:root{--dark:#0c0429;--ink:#15084b;--blue:#0866bd;--bluefill:#0a79db;--bluelight:#3d93e6;--orange:#ff9933;--lime:#a1b002;
+--chrome:#cdcbd8;--grey:#6c6685;--cream:#f2f5f7;--line:#dcdbe6;--text:#333333;--r:8px}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Aptos,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+body{margin:0;background:#fff;color:var(--text);font:17px/1.6 Aptos,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
 -webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:var(--link);text-decoration:none}a:hover{color:#fff}img{max-width:100%;height:auto;display:block}
-.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
-h1,h2,h3{font-family:"Aptos Display",Aptos,"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;letter-spacing:-.02em;margin:0}
-h1{font-size:clamp(38px,6.6vw,76px);line-height:1.03;font-weight:800}
-h2{font-size:clamp(28px,4vw,46px);line-height:1.1;font-weight:750}
-h3{font-size:20px;line-height:1.25;font-weight:650}
-.grad{color:var(--accent2)}
-.lead{font-size:clamp(17px,2vw,21px);color:var(--soft);max-width:680px;margin:20px 0 0}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
-.eyebrow::before{content:"";width:26px;height:2px;background:var(--accent2);flex:none}
-.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
-section{padding:clamp(56px,9vw,112px) 0;position:relative}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}img{max-width:100%;height:auto;display:block}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:"Aptos Display",Aptos,"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-weight:600;margin:0;color:var(--ink)}
+h1{font-size:clamp(36px,5vw,57.6px);line-height:1.15;letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.4vw,40px);line-height:1.15}
+h3{font-size:20px;line-height:1.2}
+.grad{color:var(--orange)}
+.lead{font-size:clamp(17px,1.6vw,18.9px);font-weight:300;line-height:1.6;color:#4a4660;max-width:700px;margin:18px 0 0}
+.eyebrow{display:block;font-size:12.8px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--grey)}
+.eyebrow::before{content:"";display:block;width:40px;height:4px;background:var(--orange);margin-bottom:16px}
+.center{text-align:left}
+section{padding:clamp(60px,8vw,96px) 0;position:relative}
+section.cream,section.band.cream{background:var(--cream)}
 
-header.top{position:sticky;top:0;z-index:50;background:rgba(12,4,41,.78);backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px);border-bottom:1px solid var(--line)}
+/* dark parts: the opening, the method band, the closing band, the footer */
+.hero,.page,section.dark,.final,footer,header.top{color:#fff}
+.hero h1,.page h1,section.dark h2,section.dark h3,.final h2{color:#fff}
+.hero .lead,.page .lead,section.dark .lead,.final .lead{color:var(--chrome)}
+.hero .eyebrow,.page .eyebrow,section.dark .eyebrow{color:var(--chrome)}
+section.dark{background:var(--dark)}
+
+header.top{position:sticky;top:0;z-index:50;background:var(--dark);border-bottom:1px solid rgba(255,255,255,.08)}
 header.top .wrap{display:flex;align-items:center;gap:18px;height:64px}
-.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:19px;color:var(--text);letter-spacing:-.01em}
-.brand img{width:34px;height:34px;border-radius:10px;box-shadow:0 0 0 1px var(--line2);flex:none}.brand,nav a{white-space:nowrap}
-.cols>*,.grid3>*,.shield>*,.bento>*,.row>*{min-width:0}pre{max-width:100%}
-nav{display:flex;gap:4px;margin-left:auto;align-items:center}
-nav a{color:var(--muted);font-size:15px;padding:8px 12px;border-radius:10px}nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
-nav a.dl{color:#fff;background:var(--accent);font-weight:650;margin-left:8px;box-shadow:0 6px 22px -8px var(--accent)}nav a.dl:hover{background:var(--accentdk)}
+.brand{display:flex;align-items:center;gap:11px;font-weight:600;font-size:19px;color:#fff;white-space:nowrap}.brand:hover{text-decoration:none}
+.brand img{width:34px;height:34px;border-radius:8px;flex:none}
+nav{display:flex;gap:6px;margin-left:auto;align-items:center}
+nav a{color:var(--chrome);font-size:15.5px;padding:8px 10px;white-space:nowrap}nav a:hover{color:#fff;text-decoration:none}
+nav a.dl{color:#fff;background:var(--blue);font-weight:600;margin-left:10px;border-radius:100px;padding:8px 20px}nav a.dl:hover{background:#07589f}
 
-.btn{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:#fff;font-weight:700;padding:15px 26px;border-radius:14px;font-size:19px;
-box-shadow:0 14px 40px -12px rgba(10,121,219,.9),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .18s,box-shadow .18s,background .18s}
-.btn:hover{transform:translateY(-2px);background:var(--accentdk);color:#fff;box-shadow:0 20px 50px -12px rgba(10,121,219,1),inset 0 1px 0 rgba(255,255,255,.3)}
-.btn svg{width:20px;height:20px;flex:none}
-.btn.ghost{background:rgba(255,255,255,.05);border:1px solid var(--line2);box-shadow:none;font-weight:600}.btn.ghost:hover{background:rgba(255,255,255,.1)}
-.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:30px 0 14px}.center .cta{justify-content:center}
-.small{font-size:14px;color:var(--muted)}
-.ticks{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:14.5px;color:var(--soft);padding:0;margin:0;list-style:none}.center .ticks{justify-content:center}
-.ticks li{display:flex;align-items:center;gap:7px}.ticks li::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.2 8.3l2.4 2.4 5-5.2' fill='none' stroke='%230c0429' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;flex:none}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#fff;font-weight:600;padding:14px 26px;border-radius:6px;font-size:16px;
+border:1.6px solid transparent;transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:#07589f;color:#fff;text-decoration:none}.btn svg{width:19px;height:19px;flex:none}
+.btn.ghost{background:transparent;border-color:rgba(255,255,255,.75);color:#fff}.btn.ghost:hover{background:rgba(255,255,255,.1)}
+section:not(.dark):not(.hero):not(.page):not(.final) .btn.ghost{border-color:var(--ink);color:var(--ink)}
+section:not(.dark):not(.hero):not(.page):not(.final) .btn.ghost:hover{background:var(--ink);color:#fff}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:30px 0 16px}
+.small{font-size:14px;color:var(--grey)}
+.ticks{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14.5px;padding:0;margin:0;list-style:none;color:var(--grey)}
+.hero .ticks,.page .ticks{color:var(--chrome)}
+.ticks li{display:flex;align-items:center;gap:8px}.ticks li::before{content:"";width:9px;height:9px;background:var(--orange);flex:none}
 
-.hero{padding:clamp(48px,7vw,92px) 0 0;overflow:hidden}
-.aurora{position:absolute;inset:-20% -10% auto -10%;height:900px;pointer-events:none;z-index:0;filter:blur(70px);opacity:.75}
-.aurora i{position:absolute;border-radius:50%;animation:drift 18s ease-in-out infinite alternate}
-.aurora i:nth-child(1){width:560px;height:560px;left:6%;top:4%;background:#0a79db}
-.aurora i:nth-child(2){width:460px;height:460px;right:6%;top:0;background:#3b1fb8;animation-duration:22s;animation-delay:-6s;opacity:.85}
-.aurora i:nth-child(3){width:420px;height:420px;left:40%;top:36%;background:#ff9933;animation-duration:26s;animation-delay:-11s;opacity:.16}
-@keyframes drift{0%{transform:translate(0,0) scale(1)}100%{transform:translate(60px,40px) scale(1.18)}}
-.hero .wrap{position:relative;z-index:1}
-.pill{display:inline-flex;align-items:center;gap:9px;padding:7px 14px 7px 9px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.05);font-size:14px;color:var(--soft);margin-bottom:24px}
-.pill b{background:var(--accent2);color:#0c0429;border-radius:999px;padding:2px 9px;font-size:12px;letter-spacing:.04em}
-.stage{position:relative;margin:clamp(40px,6vw,72px) auto 0;max-width:1120px;perspective:1800px}
-.window{border-radius:16px 16px 0 0;border:1px solid var(--line2);border-bottom:0;background:#0a0322;overflow:hidden;
-box-shadow:0 -30px 120px -20px rgba(10,121,219,.55),0 0 0 1px rgba(255,255,255,.04);transform:rotateX(9deg);transform-origin:50% 100%;animation:rise 1.1s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rise{from{opacity:0;transform:rotateX(22deg) translateY(60px)}to{opacity:1;transform:rotateX(9deg)}}
-.window .bar{height:34px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#130743;border-bottom:1px solid var(--line)}
-.window .bar i{width:11px;height:11px;border-radius:50%;background:#33276e}.window .bar span{margin-left:10px;font-size:12.5px;color:var(--muted)}
-.float{position:absolute;border-radius:16px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 30px 70px -18px rgba(0,0,0,.85);animation:bob 7s ease-in-out infinite}
-.float.a{width:19%;right:-2.5%;bottom:9%;animation-delay:-2s}.float.b{width:27%;left:-3%;bottom:16%}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
-.fade{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(transparent,var(--bg));z-index:2;pointer-events:none}
+/* the opening */
+.hero,.page{background-color:var(--dark);
+background-image:radial-gradient(rgba(61,147,230,.35) 1.2px,transparent 1.6px),linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+background-size:124px 124px,62px 62px,62px 62px;background-position:-1px -1px,0 0,0 0}
+.hero{padding:clamp(64px,8vw,112px) 0 clamp(56px,7vw,96px);overflow:hidden}
+.hero .grid{display:grid;grid-template-columns:1.02fr 1fr;gap:clamp(28px,4vw,64px);align-items:center}
+.hero h1{margin-top:18px}
+.window{border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#0a0322;overflow:hidden;box-shadow:0 40px 80px -30px rgba(0,0,0,.8)}
+.window .bar{height:30px;display:flex;align-items:center;gap:7px;padding:0 12px;background:#15084b;border-bottom:1px solid rgba(255,255,255,.1)}
+.window .bar i{width:10px;height:10px;border-radius:50%;background:#3a2e78}.window .bar span{margin-left:8px;font-size:12px;color:var(--chrome)}
+.page{padding:clamp(56px,7vw,96px) 0 clamp(48px,6vw,80px)}.page h1{margin-top:18px;max-width:900px}
+.page .frame{margin-top:44px}
 
-.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2);padding:26px 0}
-.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;text-align:center}
-.nums b{display:block;font-size:clamp(24px,3.2vw,38px);font-weight:800;letter-spacing:-.02em;color:var(--lime)}
-.nums span{color:var(--muted);font-size:14.5px}
+/* the numbers band */
+.strip{background:var(--ink);color:#fff;padding:44px 0}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.nums b{display:block;font-family:"Aptos Display",Aptos,"Segoe UI",sans-serif;font-size:clamp(26px,3vw,38px);font-weight:600;color:var(--orange);line-height:1.1}
+.nums b::after{content:"";display:block;width:34px;height:3px;background:var(--bluefill);margin:12px 0 12px}
+.nums span{color:#fff;font-size:15.5px}
 
-.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:44px}
-.tile{position:relative;grid-column:span 2;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:24px 24px 0;overflow:hidden;
-display:flex;flex-direction:column;color:var(--text);transition:transform .25s,border-color .25s,box-shadow .25s;min-height:330px}
-.tile.w3{grid-column:span 3}.tile.w4{grid-column:span 4}
-.tile:hover{transform:translateY(-4px);border-color:rgba(10,121,219,.55);box-shadow:0 26px 60px -24px rgba(10,121,219,.55);color:var(--text)}
-.tile::before{content:"";position:absolute;inset:0;background:radial-gradient(600px circle at 20% -10%,rgba(10,121,219,.16),transparent 55%);pointer-events:none}
-.tile p{color:var(--muted);margin:8px 0 0;font-size:15.5px;max-width:460px}
-.tile .go{margin-top:12px;font-size:15px;font-weight:600;color:var(--link)}.tile:hover .go{color:#fff}
-.tile .pic{border-radius:12px 12px 0 0;border:1px solid var(--line2);border-bottom:0;overflow:hidden;margin-top:auto;box-shadow:0 -18px 50px -20px rgba(0,0,0,.8);transform:translateY(8px);transition:transform .35s}
-.tile .go+.pic{margin-top:22px}.tile{justify-content:space-between}
-.tile:hover .pic{transform:translateY(0)}.tile .pic img{width:100%;height:210px;object-fit:cover;object-position:0 0}
-.tile.tall .pic img{height:250px}.tile .pic.portrait{max-width:230px;margin-left:auto;margin-right:auto}.tile .pic.portrait img{height:250px;object-position:50% 0}
-.icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(10,121,219,.16);border:1px solid rgba(10,121,219,.35);margin-bottom:16px}
-.icon svg{width:22px;height:22px;stroke:#cdcbd8;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* cards */
+.bento{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:44px}
+.tile,.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:30px;color:var(--text);display:block;min-width:0}
+.tile{display:flex;flex-direction:column;justify-content:space-between;padding-bottom:0;overflow:hidden;transition:border-color .15s,box-shadow .15s,transform .15s}
+.tile:hover,a.card:hover{border-color:var(--blue);box-shadow:0 18px 40px -26px rgba(21,8,75,.55);transform:translateY(-2px);text-decoration:none}
+a.card{transition:border-color .15s,box-shadow .15s,transform .15s}
+.tile p,.card p{color:#5a5670;margin:10px 0 0;font-size:16px}
+.tile .go{margin-top:14px;font-size:15.5px;font-weight:600;color:var(--blue)}
+.tile .pic{margin-top:24px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;overflow:hidden}
+.tile .pic img{width:100%;height:190px;object-fit:cover;object-position:0 0}
+.tile .pic.portrait{max-width:210px;margin-left:auto;margin-right:auto}.tile .pic.portrait img{height:190px;object-position:50% 0}
+.icon{display:block;margin-bottom:16px}.icon svg{width:30px;height:30px;stroke:var(--blue);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 
-.row{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(28px,5vw,72px);align-items:center;margin-top:clamp(48px,7vw,96px)}
-.row.flip .txt{order:2}
-.row .txt p{color:var(--soft);font-size:17px;margin:14px 0 0}
-.row ul{padding:0;margin:18px 0 0;list-style:none}.row li{position:relative;padding-left:28px;margin:10px 0;color:var(--soft)}
-.row li::before{content:"";position:absolute;left:2px;top:8px;width:11px;height:11px;border-radius:2px;background:var(--accent)}
-.frame{border-radius:16px;border:1px solid var(--line2);overflow:hidden;background:#0a0322;box-shadow:0 40px 90px -30px rgba(10,121,219,.5),0 0 0 1px rgba(255,255,255,.03)}
-.frame.glow2{box-shadow:0 40px 90px -30px rgba(161,176,2,.30)}.frame.glow3{box-shadow:0 40px 90px -30px rgba(255,153,51,.30)}
+.row{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(28px,5vw,72px);align-items:center;margin-top:clamp(44px,6vw,80px)}
+.row:first-child{margin-top:0}.row.flip .txt{order:2}
+.row .txt p{color:#4a4660;margin:14px 0 0}
+.row ul{padding:0;margin:18px 0 0;list-style:none}.row li{position:relative;padding-left:24px;margin:10px 0}
+.row li::before{content:"";position:absolute;left:0;top:9px;width:9px;height:9px;background:var(--bluefill)}
+.row a{font-weight:600}
+.frame{border-radius:10px;border:1px solid var(--line);overflow:hidden;background:#0a0322;box-shadow:0 30px 60px -36px rgba(21,8,75,.6);margin:0}
 .frame.narrow{max-width:340px;margin:0 auto}
 
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
-.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:24px;display:block}
-.card p{margin:8px 0 0;color:var(--muted);font-size:15.5px}
-a.card{transition:transform .2s,border-color .2s}a.card:hover{transform:translateY(-3px);border-color:rgba(10,121,219,.55)}
-.step b{display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--accent);color:#fff;font-weight:800;margin-bottom:16px}
-.band{background:radial-gradient(900px 420px at 50% 0,rgba(10,121,219,.22),transparent 70%),var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.shield{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
-.final{margin:0 22px}.final .box{max-width:1136px;margin:0 auto;border-radius:28px;padding:clamp(40px,6vw,76px) 24px;text-align:center;position:relative;overflow:hidden;
-background:linear-gradient(120deg,#15084b,#0b3f8f 70%,#0a79db);border:1px solid var(--line2)}
-.final .box::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(255,255,255,.14),transparent 30%);animation:spin 14s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}.final .box>*{position:relative}
-.final .btn{background:#fff;color:#15084b;box-shadow:0 18px 50px -14px rgba(0,0,0,.6)}.final .btn:hover{background:#f2f5f7;color:#15084b}
-.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent2);border-radius:12px;padding:14px 18px;margin:22px 0;color:var(--soft)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
+.shield{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px}
+.cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:0}
+.cols>*,.grid3>*,.shield>*,.bento>*,.row>*{min-width:0}
+.step b{display:grid;place-items:center;width:44px;height:44px;border-radius:6px;background:var(--ink);color:#fff;font-weight:600;font-size:18px;margin-bottom:18px}
+section.dark .card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14);color:#fff}
+section.dark .card p{color:var(--chrome)}section.dark .step b{background:var(--blue)}
+.final{background:var(--ink);padding:80px 0}.final .box{max-width:1200px;margin:0 auto;padding:0 24px}
+.final .btn{background:#fff;color:var(--ink)}.final .btn:hover{background:var(--cream);color:var(--ink)}
+.final .small{color:var(--chrome)}
+.final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.75)}.final .btn.ghost:hover{background:rgba(255,255,255,.1);color:#fff}
+.note{background:var(--cream);border-left:4px solid var(--orange);border-radius:0 6px 6px 0;padding:16px 20px;margin:24px 0;color:var(--text)}
 
-.page{padding-top:clamp(40px,6vw,76px)}.page h1{font-size:clamp(34px,5.4vw,60px)}
-.cols{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:36px}
-ul.plain,ol.steps{padding-left:22px;color:var(--soft)}ul.plain li,ol.steps li{margin:8px 0}
-code,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:14px}pre{background:#07021c;border:1px solid var(--line2);border-radius:12px;padding:14px 16px;overflow-x:auto;color:#d9dcf0}
+ul.plain,ol.steps{padding-left:22px;color:var(--text)}ul.plain li,ol.steps li{margin:8px 0}
+code,pre{font-family:"Cascadia Mono",Consolas,monospace;font-size:14px}
+pre{background:var(--dark);border-radius:6px;padding:14px 16px;overflow-x:auto;color:#e8e6f2;max-width:100%}
 .warn{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:18px 0}
-.dialog{background:#1f6fd0;color:#fff;border-radius:8px;padding:18px 20px;font-size:14px;min-height:160px;display:flex;flex-direction:column}
+.dialog{background:#1f6fd0;color:#fff;border-radius:6px;padding:18px 20px;font-size:14px;min-height:160px;display:flex;flex-direction:column}
 .dialog b{font-size:18px;font-weight:600}.dialog u{margin-top:8px}.dialog .r{margin-top:auto;display:flex;gap:8px;justify-content:flex-end}
 .dialog .k{border:2px solid #fff;padding:4px 14px}.dialog .hit{background:#fff;color:#1f6fd0;font-weight:700}
-.doc{max-width:860px}.doc h1{font-size:clamp(32px,5vw,52px)}.doc h2{font-size:clamp(22px,3vw,30px);border-top:1px solid var(--line);padding-top:30px;margin-top:44px}
-.doc h3{font-size:17.5px;margin:24px 0 4px;color:#fff}.doc p{margin:6px 0 10px;color:var(--soft)}
-.doc code{background:#07021c;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
-.doc h2#contents+ol.steps{columns:2;column-gap:36px}.doc h1+p{font-size:19px}
-.doc.wide{max-width:1040px}.doc figure{margin:22px 0}.doc .gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.doc .gallery figure{margin:0}
-.tablewrap{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);white-space:nowrap}tbody tr:last-child td{border-bottom:0}td:first-child{color:#fff;font-weight:600}td{color:var(--soft)}
 
-footer{border-top:1px solid var(--line);margin-top:clamp(56px,8vw,96px);padding:44px 0 46px;color:var(--muted);font-size:14.5px;background:var(--bg2)}
-.fcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px}footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
-footer a{display:block;color:var(--muted);padding:4px 0}footer a:hover{color:#fff}footer a.brand{display:flex}.legal{margin-top:30px;padding-top:20px;border-top:1px solid var(--line);font-size:13.5px}
+/* documents: help, guide, settings, policy */
+.doc{max-width:860px}.doc.wide{max-width:1040px}
+.doc h2{font-size:clamp(22px,2.6vw,30px);border-top:1px solid var(--line);padding-top:30px;margin-top:44px}
+.doc h3{font-size:18px;margin:26px 0 4px}.doc p{margin:6px 0 12px}
+.doc code{background:var(--cream);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+.doc h2#contents+ol.steps{columns:2;column-gap:36px}
+.doc figure{margin:22px 0}.doc .gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.doc .gallery figure{margin:0}
+.tablewrap{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--ink);white-space:nowrap}
+tbody tr:nth-child(even){background:#f7f7fb}tbody tr:last-child td{border-bottom:0}td:first-child{color:var(--ink);font-weight:600}
 
-@supports (animation-timeline:view()){.reveal{animation:appear linear both;animation-timeline:view();animation-range:entry 0% entry 38%}
-@keyframes appear{from{opacity:0;transform:translateY(34px) scale(.985)}to{opacity:1;transform:none}}}
+footer{background:var(--dark);padding:56px 0 44px;color:var(--chrome);font-size:15px}
+.fcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px}footer h4{margin:0 0 14px;font-size:16px;font-weight:600;color:#fff}
+footer a{display:block;color:var(--bluelight);padding:4px 0}footer a.brand{display:flex;color:#fff}
+.legal{margin-top:36px;padding-top:22px;border-top:1px solid rgba(255,255,255,.12);font-size:13.5px}
 
-@media (max-width:900px){
- .bento{grid-template-columns:1fr 1fr}.tile,.tile.w3,.tile.w4{grid-column:span 1;min-height:0}.tile.w4{grid-column:span 2}
- .row,.row.flip{grid-template-columns:1fr}.row.flip .txt{order:0}.grid3,.shield{grid-template-columns:1fr 1fr}.fcols{grid-template-columns:1fr 1fr}
- .float.b{display:none}.float.a{width:26%;right:1%}.doc h2#contents+ol.steps{columns:1}.doc .gallery{grid-template-columns:1fr}
+@supports (animation-timeline:view()){.reveal{animation:appear linear both;animation-timeline:view();animation-range:entry 0% entry 30%}
+@keyframes appear{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}}
+
+@media (max-width:960px){
+ .hero .grid{grid-template-columns:1fr}.bento,.grid3{grid-template-columns:1fr 1fr}.shield{grid-template-columns:1fr 1fr}
+ .row,.row.flip{grid-template-columns:1fr}.row.flip .txt{order:0}.fcols{grid-template-columns:1fr 1fr}.doc h2#contents+ol.steps{columns:1}.doc .gallery{grid-template-columns:1fr}
 }
 @media (max-width:620px){
- header.top .wrap{height:58px;gap:8px}nav a{display:none}nav a.dl,nav a.keep{display:inline-block}nav a.keep{padding:8px 8px}.brand{font-size:17px}
- .bento,.grid3,.shield,.cols,.warn{grid-template-columns:1fr}.tile.w4{grid-column:span 1}.nums{grid-template-columns:1fr 1fr;gap:22px 10px}
- .btn{width:100%;justify-content:center}.cta{gap:10px}.window{transform:none;animation:none;border-radius:12px 12px 0 0}.window .bar{height:26px}
- .float{display:none}.fade{height:60px}.tile .pic img{height:180px}.final{margin:0 14px}
+ header.top .wrap{height:58px;gap:6px}nav{gap:2px}nav a{display:none}nav a.dl,nav a.keep{display:inline-block}.brand{font-size:16px;gap:8px}.brand img{width:30px;height:30px}nav a.keep{padding:8px 6px;font-size:14.5px}nav a.dl{padding:7px 14px;margin-left:4px;font-size:14.5px}.wrap{padding:0 18px}.final .box{padding:0 18px}
+ .bento,.grid3,.shield,.cols,.warn{grid-template-columns:1fr}.nums{grid-template-columns:1fr 1fr;gap:26px 14px}
+ .btn{width:100%;justify-content:center}.tile,.card{padding:22px}.tile{padding-bottom:0}.final{padding:56px 0}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}.window{transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 """
 
 ICONS = {  # simple line drawings, one per feature
@@ -338,10 +341,11 @@ def ul(items: list[str], cls: str = "plain", tag: str = "ul") -> str:
 
 
 def final() -> str:
-    return ('<section class="final reveal" style="padding-bottom:0"><div class="box"><h2>Your next live, saved and understood.</h2>'
-            '<p class="lead" style="margin:16px auto 0;color:#ffffff">Install it once. It does the rest from the tray.</p>'
-            f'<div class="cta" style="justify-content:center"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a></div>'
-            '<div class="small" style="color:#cdcbd8">Free and open source. What it saves stays on your PC.</div></div></section>')
+    return ('<section class="final"><div class="box"><h2>Your next live, saved and understood.</h2>'
+            '<p class="lead">Install it once. It does the rest from the tray, and what it saves stays on your PC.</p>'
+            f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
+            '<a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a></div>'
+            '<div class="small">Free and open source.</div></div></section>')
 
 
 def home() -> str:
@@ -355,23 +359,22 @@ def home() -> str:
     def row(key: str, image: str, alt: str, points: list[str], flip: bool, glow: str, narrow: bool = False) -> str:
         x = f[key]
         return (f'<div class="row{" flip" if flip else ""} reveal"><div class="txt"><span class="eyebrow">{html.escape(x[9])}</span>'
-                f'<h2 style="margin-top:10px">{html.escape(x[3])}</h2><p>{html.escape(x[4])}</p>' + "<ul>" + "".join(f"<li>{html.escape(p)}</li>" for p in points) + "</ul>"
+                f'<h2 style="margin-top:14px">{html.escape(x[3])}</h2><p>{html.escape(x[4])}</p>' + "<ul>" + "".join(f"<li>{html.escape(p)}</li>" for p in points) + "</ul>"
                 f'<p><a href="{x[0]}" style="font-weight:650">More about this →</a></p></div>'
                 f'<div class="frame {glow}{" narrow" if narrow else ""}">{pic(image, alt)}</div></div>')
 
-    hero = ('<section class="hero"><div class="aurora"><i></i><i></i><i></i></div><div class="wrap center">'
-            '<div class="pill"><b>FREE</b> For TikTok live hosts and editors, on Windows</div>'
-            '<h1>The live host\'s toolkit.<br><span class="grad">Record, replay and grow.</span></h1>'
+    hero = ('<section class="hero"><div class="wrap"><div class="grid"><div>'
+            '<span class="eyebrow">Free Windows app · for TikTok live hosts and editors</span>'
+            '<h1>The live host&#39;s toolkit.<br><span class="grad">Record, replay and grow.</span></h1>'
             f'<p class="lead">{NAME} saves every live with its chat, gifts and battle scores, plays it back, and shows who gives, when to go live and what to repeat.</p>'
             + cta()
-            + '<div class="stage"><div class="window"><div class="bar"><i></i><i></i><i></i><span>TT HostKit</span></div>'
+            + '</div><div class="window"><div class="bar"><i></i><i></i><i></i><span>TT HostKit</span></div>'
             + pic("dark_dashboard.png", f"The {NAME} dashboard: who is live, follower growth and recent activity", lazy=False)
-            + '</div><div class="float b">' + pic("card_battle_wide.png", "A battle result share card", lazy=False) + '</div>'
-              '<div class="float a">' + pic("card_gifters.png", "A top gifters share card", lazy=False) + '</div><div class="fade"></div></div></div></section>')
+            + '</div></div></div></section>')
     strip = ('<div class="strip"><div class="wrap nums"><div><b>Every live</b><span>recorded by itself</span></div><div><b>Every gift</b><span>counted and credited</span></div>'
              '<div><b>No account</b><span>nothing to sign up for</span></div><div><b>All yours</b><span>saved on your own PC</span></div></div></div>')
     bento = ('<section id="features"><div class="wrap"><div class="center reveal"><span class="eyebrow">Everything in one app</span>'
-             '<h2 style="margin-top:12px">Built for the way hosts <span class="grad">actually work</span></h2>'
+             '<h2 style="margin-top:14px">Built for the way hosts <span class="grad">actually work</span></h2>'
              '<p class="lead">From the moment you go live to the clip you post the next morning.</p></div><div class="bento">'
              + tile("record", "w4 tall", "dark_live.png", "A live playing with its chat beside it")
              + tile("share", "", "card_gifters.png", "A top gifters card", portrait=True)
@@ -380,7 +383,7 @@ def home() -> str:
              + tile("chart", "w3", "dark_analytics_overview.png", "Analytics overview")
              + tile("layers", "w3", "overlays.png", "OBS overlays")
              + "</div></div></section>")
-    rows = ('<section style="padding-top:0"><div class="wrap">'
+    rows = ('<section class="cream"><div class="wrap">'
             + row("replay", "dark_replay_whole.png", "The whole-live summary in Replay", ["Click a comment, a gift or a peak to jump there.",
                                                                                          "Who gave most across the whole live.", "Search every saved chat for a name or a word."], False, "")
             + row("gift", "dark_gifter_profile.png", "A gifter's profile", ["A profile for every gifter, with their usual hours.",
@@ -390,19 +393,19 @@ def home() -> str:
             + row("share", "card_recap_square.png", "A live recap card", ["9:16, square or wide, clear of TikTok's buttons.", "Your colours, your name, a drafted caption.",
                                                                          "Highlights cut into clips or one reel."], True, "", narrow=True)
             + "</div></section>")
-    how = ('<section class="band"><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:12px">Set it up once</h2></div>'
+    how = ('<section class="dark"><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:14px">Set it up once</h2></div>'
            '<div class="grid3">'
            '<div class="card step reveal"><b>1</b><h3>Install</h3><p>Download the installer and press Install. No administrator rights, no account.</p></div>'
            '<div class="card step reveal"><b>2</b><h3>Add your @username</h3><p>No TikTok login is needed. Add the accounts you host, edit or moderate.</p></div>'
            '<div class="card step reveal"><b>3</b><h3>Go live</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
            '</div></div></section>')
-    who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:12px">One app for the whole team</h2></div><div class="grid3">'
+    who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">One app for the whole team</h2></div><div class="grid3">'
            f'<div class="card reveal">{svg("user")}<h3>Hosts</h3><p>Never lose a live. Know your top gifters, your best times and whether you are on pace for the month.</p></div>'
            f'<div class="card reveal">{svg("share")}<h3>Editors</h3><p>Get the recording, the moments worth clipping and ready-made share cards without asking the host for anything.</p></div>'
            f'<div class="card reveal">{svg("eye")}<h3>Moderators and managers</h3><p>Follow several accounts from one place, with a view that leaves the money out.</p></div>'
            '</div></div></section>')
-    priv = ('<section class="band"><div class="wrap"><div class="center reveal"><span class="eyebrow">Yours, on your PC</span>'
-            '<h2 style="margin-top:12px">Private by design</h2><p class="lead">There is no TT HostKit account and no server of ours. What the app saves stays with you.</p></div>'
+    priv = ('<section class="cream"><div class="wrap"><div class="center reveal"><span class="eyebrow">Yours, on your PC</span>'
+            '<h2 style="margin-top:14px">Private by design</h2><p class="lead">There is no TT HostKit account and no server of ours. What the app saves stays with you.</p></div>'
             '<div class="shield">'
             f'<div class="card reveal">{svg("lock")}<h3>Stays on your PC</h3><p>Recordings, chats and numbers are not uploaded anywhere by the app.</p></div>'
             f'<div class="card reveal">{svg("user")}<h3>No account</h3><p>Nothing to sign up for, and no TikTok login needed.</p></div>'
@@ -417,21 +420,22 @@ def home() -> str:
 def feature(f: tuple) -> str:
     _file, _t, _d, h1, lead, image, alt, sections, icon, short, _one = f
     width = "380px" if image.startswith("card_") else "1080px"
-    body = ('<section class="page" style="padding-bottom:0;overflow:hidden"><div class="aurora" style="opacity:.4"><i></i><i></i><i></i></div>'
-            '<div class="wrap center" style="position:relative;z-index:1">'
-            f'<span class="eyebrow">{html.escape(short)}</span><h1 style="margin-top:14px">{html.escape(h1)}</h1><p class="lead">{html.escape(lead)}</p>' + cta()
-            + f'<div class="frame" style="margin:44px auto 0;max-width:{width}">{pic(image, alt, lazy=False)}</div></div></section>')
+    body = ('<section class="page"><div class="wrap">'
+            f'<span class="eyebrow">{html.escape(short)}</span><h1>{html.escape(h1)}</h1><p class="lead">{html.escape(lead)}</p>' + cta()
+            + '</div></section>'
+            f'<section style="padding-bottom:0"><div class="wrap"><figure class="frame" style="max-width:{width};margin:0 auto">{pic(image, alt, lazy=False)}</figure></div></section>')
     cards = "".join(f'<div class="card reveal">{svg(icon if i == 0 else "eye")}<h3>{html.escape(head)}</h3>'
                     + ul(items, "steps" if head.startswith("How") else "plain", "ol" if head.startswith("How") else "ul") + "</div>" for i, (head, items) in enumerate(sections))
-    others = "".join(f'<a class="card reveal" href="{o[0]}" style="color:var(--text)">{svg(o[8])}<h3>{html.escape(o[9])}</h3><p>{html.escape(o[10])}</p></a>'
+    others = "".join(f'<a class="card reveal" href="{o[0]}">{svg(o[8])}<h3>{html.escape(o[9])}</h3><p>{html.escape(o[10])}</p></a>'
                      for o in FEATURES if o[0] != f[0])
     return (body + f'<section style="padding-bottom:0"><div class="wrap"><div class="cols">{cards}</div></div></section>'
-            + f'<section><div class="wrap"><div class="center reveal"><h2>More in {NAME}</h2></div><div class="grid3">{others}</div></div></section>' + final())
+            + f'<section class="cream" style="margin-top:clamp(60px,8vw,96px)"><div class="wrap"><span class="eyebrow">More in {NAME}</span>'
+              f'<h2 style="margin-top:14px">Everything else it does</h2><div class="grid3">{others}</div></div></section>' + final())
 
 
 def inner(eyebrow: str, h1: str, lead: str, body: str) -> str:
-    return (f'<section class="page"><div class="wrap"><span class="eyebrow">{html.escape(eyebrow)}</span><h1 style="margin-top:14px">{h1}</h1>'
-            f'<p class="lead">{lead}</p>{body}</div></section>')
+    return (f'<section class="page"><div class="wrap"><span class="eyebrow">{html.escape(eyebrow)}</span><h1>{h1}</h1>'
+            f'<p class="lead">{lead}</p></div></section><section><div class="wrap">{body}</div></section>')
 
 
 def download() -> str:
@@ -449,7 +453,7 @@ def download() -> str:
               "<h3 style='margin-top:26px'>What you need</h3>"
             + ul(["Windows 10 or 11.", "An internet connection that can reach TikTok.", "About 1.5 GB of disk space for the app, plus room for your recordings."])
             + "</div></div>"
-            '<h2 style="margin-top:64px;font-size:clamp(24px,3vw,34px)">Windows will warn you. Here is why, and the two clicks</h2>'
+            '<h2 style="margin-top:56px">Windows will warn you. Here is why, and the two clicks</h2>'
             '<p class="lead">The installer is not signed with a paid certificate, so Windows shows a blue “Windows protected your PC” box the first time. '
             "That box appears for any new program from a small developer.</p>"
             '<div class="warn"><div class="dialog"><b>Windows protected your PC</b><span>Microsoft Defender SmartScreen prevented an unrecognised app from starting.</span>'
@@ -596,9 +600,10 @@ def markdown(text: str) -> str:
 def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False) -> str:
     """One of the documents in docs/, as a page of the site."""
     body = markdown((ROOT / "docs" / name).read_text(encoding="utf-8"))
-    body = re.sub(r"<h1>.*?</h1>", f'<span class="eyebrow">{html.escape(eyebrow)}</span><h1 style="margin-top:14px">{html.escape(heading)}</h1>', body, count=1)
+    body = re.sub(r"<h1>.*?</h1>", "", body, count=1)
     body = body.replace("This page is generated from <code>tthostkit/settings_schema.py</code>.", "")
-    return f'<section class="page"><div class="wrap"><div class="doc{" wide" if wide else ""}">{body}</div></div></section>' + final()
+    top = f'<section class="page"><div class="wrap"><span class="eyebrow">{html.escape(eyebrow)}</span><h1>{html.escape(heading)}</h1></div></section>'
+    return top + f'<section><div class="wrap"><div class="doc{" wide" if wide else ""}">{body}</div></div></section>' + final()
 
 
 def help_page() -> str:
