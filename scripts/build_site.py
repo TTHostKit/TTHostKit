@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site"
 IMG = ROOT / "docs" / "images"
 BASE = "https://tthostkit.github.io/"          # change here if a domain is added
+GOOGLE_VERIFY = "googlee1df1271748dc164.html"  # Google Search Console ownership file (not a secret)
 REPO = "https://github.com/tthostkit/tthostkit"
 SETUP = REPO + "/releases/latest/download/TTHostKit-Setup.exe"  # always the newest release
 NAME = "TT HostKit"
@@ -652,7 +653,9 @@ def main() -> None:
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
+    # Google Search Console checks this file to confirm who owns the site; it must stay at the top level
+    (OUT / GOOGLE_VERIFY).write_text(f"google-site-verification: {GOOGLE_VERIFY}", encoding="utf-8")
+    total =sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     print(f"site/: {len(pages)} pages, {total / 1024:,.0f} KB in all")
 
 
