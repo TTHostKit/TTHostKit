@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
-from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, DISCLAIMER, WEBSITE, __version__, paths
+from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, DISCLAIMER, WEBSITE, __version__, paths, plat
 from ..widgets import ElideLabel, FlowLayout, Card, CardHeader, button, hsep, label
 from .base import Page
 
@@ -67,6 +67,9 @@ class AboutPage(Page):
         v.addSpacing(6)
         v.addWidget(label("The live host's toolkit: watches public TikTok accounts from your tray. No login needed.", "", wrap=True))
         v.addWidget(label(f"{DISCLAIMER} Called TikTok Watch before version 2.0.0.", "small", wrap=True))
+        if plat.IS_MAC:
+            v.addWidget(label("Mac version: beta, untested on a real Mac. Alerts have no buttons, and recordings of the app carry the sound of its own players only. "
+                              "If something looks wrong, please report it on the website.", "small", wrap=True))
         bh = FlowLayout(spacing=8)
         self.app_chk = button("Check for updates", "refresh-cw", "primary", "Look on GitHub for a newer version of TT HostKit")
         self.app_chk.clicked.connect(self._check_app)
@@ -149,7 +152,7 @@ class AboutPage(Page):
             return "not found"
         try:
             out = subprocess.run([ff, "-version"], capture_output=True, text=True, timeout=5,
-                                 creationflags=0x08000000).stdout
+                                 creationflags=plat.NO_WINDOW).stdout
             return out.split("\n", 1)[0].replace("ffmpeg version ", "").split(" ")[0]
         except Exception:
             return "unknown"

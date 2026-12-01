@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import plat
+
 # Event kinds that can notify. Order is the order shown in Settings.
 EVENT_KINDS: list[tuple[str, str]] = [
     ("live_start", "Account went live"),
@@ -92,8 +94,9 @@ SCHEMA: list[Section] = [
     Section("general", "General", "settings", [
         _f("general.theme", "choice", "dark", "Theme", choices=[("dark", "Dark"), ("light", "Light"), ("system", "Follow Windows")]),
         _f("general.sidebar", "choice", "pinned", "Sidebar", "Auto-hide shows an icon rail that opens when you hover it.", choices=[("pinned", "Pinned open"), ("auto", "Auto-hide")]),
-        _f("general.start_with_windows", "bool", True, "Start with Windows", "Adds TT HostKit to your sign-in programs (HKCU Run key)."),
-        _f("general.start_minimized", "bool", True, "Start minimised to tray"),
+        _f("general.start_with_windows", "bool", True, plat.START_LABEL,
+           "Adds TT HostKit to the things your Mac opens at login (a LaunchAgent)." if plat.IS_MAC else "Adds TT HostKit to your sign-in programs (HKCU Run key)."),
+        _f("general.start_minimized", "bool", True, "Start minimised to the menu bar" if plat.IS_MAC else "Start minimised to tray"),
         _f("general.close_to_tray", "bool", False, "Close button hides to tray", "Quit from the tray menu."),
         _f("general.confirm_quit", "bool", False, "Ask before quitting"),
         _f("general.log_level", "choice", "INFO", "Log level", choices=[("DEBUG", "Debug"), ("INFO", "Info"), ("WARNING", "Warning"), ("ERROR", "Error")]),
@@ -311,7 +314,8 @@ SCHEMA: list[Section] = [
         _f("network.offline_retry", "int", 60, "Offline retry", "", 10, 3600, 10, " s"),
     ]),
     Section("storage", "Storage", "hard-drive", [
-        _f("storage.data_root", "path", "", "Data folder", "Database, cache and logs. Empty = %LOCALAPPDATA%/TTHostKit/Data.", restart=True),
+        _f("storage.data_root", "path", "", "Data folder", "Database, cache and logs. Empty = ~/Library/Application Support/TTHostKit/Data." if plat.IS_MAC
+           else "Database, cache and logs. Empty = %LOCALAPPDATA%/TTHostKit/Data.", restart=True),
         _f("storage.downloads", "path", "", "Downloads folder", "Empty = <data>/Downloads", restart=True),
         _f("storage.recordings", "path", "", "Recordings folder", "Empty = <data>/Recordings", restart=True),
         _f("storage.chatlogs", "path", "", "Chat logs folder", "Empty = <data>/ChatLogs", restart=True),

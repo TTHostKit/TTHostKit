@@ -21,15 +21,15 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, paths
+from . import __version__, paths, plat
 
 log = logging.getLogger("tthostkit.updater")
 
 REPO = "tthostkit/tthostkit"
 API = f"https://api.github.com/repos/{REPO}"
-CREATE_NO_WINDOW = 0x08000000
+CREATE_NO_WINDOW = plat.NO_WINDOW
 # Paths inside the project that an update may replace.
-MANAGED = ["tthostkit", "assets", "scripts", "tests", "docs", ".github", "LICENSE", "launch.pyw", "install.ps1", "run.ps1", "get.ps1",
+MANAGED = ["tthostkit", "assets", "scripts", "tests", "docs", ".github", "LICENSE", "launch.pyw", "install.ps1", "run.ps1", "get.ps1", "get.sh", "mac",
            "requirements.txt", "README.md", "CHANGELOG.md", "pytest.ini"]
 KEEP = {".venv", ".git", "docs/screenshots"}
 
@@ -197,21 +197,16 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
 
 def restart_command() -> list[str]:
     """Relaunch after this process exits (the new instance waits for our PID)."""
-    return [str(paths.venv_python(windowed=True)), "-X", "utf8", str(paths.PROJECT_DIR / "launch.pyw"),
-            "--wait-pid", str(os.getpid())]
+    return plat.launch_args(paths.PROJECT_DIR, ["--wait-pid", str(os.getpid())])
 
 
 def spawn_restart() -> None:
-    subprocess.Popen(restart_command(), cwd=str(paths.PROJECT_DIR), creationflags=CREATE_NO_WINDOW | 0x00000008)
+    subprocess.Popen(restart_command(), cwd=str(paths.PROJECT_DIR), creationflags=CREATE_NO_WINDOW | plat.DETACHED,
+                     start_new_session=not plat.IS_WIN)
 
 
 def wait_for_pid(pid: int, timeout: float = 60) -> None:
-    import ctypes
-    SYNCHRONIZE = 0x00100000
-    h = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, int(pid))
-    if h:
-        ctypes.windll.kernel32.WaitForSingleObject(h, int(timeout * 1000))
-        ctypes.windll.kernel32.CloseHandle(h)
+    plat.wait_for_pid(pid, timeout)
 
 
 def finish_note() -> dict | None:

@@ -472,6 +472,41 @@ def inner(eyebrow: str, h1: str, lead: str, body: str) -> str:
             f'<p class="lead">{lead}</p></div></section><section><div class="wrap">{body}</div></section>')
 
 
+MAC_LINE = "curl -fsSL https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.sh | sh"
+
+
+def mac_section() -> str:
+    """The Mac install, marked as the beta it is. The same facts are in the README."""
+    asks = ["The first time you record the app, the Mac asks to let TT HostKit record the screen. Allow it in System Settings, Privacy and Security, "
+            "Screen Recording, then start the recording again. After an update the Mac may ask again, because the app is not signed.",
+            "The first alert may ask to allow notifications from “Script Editor”. Allow it to see alerts."]
+    diffs = ["Alerts show a title, text and sound, but no buttons and no picture, and the Mac lists them under “Script Editor”.",
+             "Recordings of the app carry the sound of the app’s own players (live, replay, posts) only, not alert sounds or the built-in browser, "
+             "and sound and picture timing has not been measured on a Mac.",
+             "The app lives in the menu bar at the top of the screen instead of the tray.",
+             "ffmpeg is not installed for you. Recording needs it; with Homebrew it is: brew install ffmpeg",
+             "There is no double-click installer yet. A disk image (.dmg) is built for the future, but it is not signed, so a Mac blocks it when it "
+             "comes from a browser. Use the Terminal line.",
+             "Nothing from the old “TikTok Watch” is carried over: that version never existed on a Mac."]
+    return ('<h2 style="margin-top:56px" id="mac">Mac (beta, untested on a real Mac)</h2>'
+            '<p class="lead">The Mac version is built and tested on GitHub’s Mac machines, but no person has run it on a real Mac yet. '
+            'Treat it as a beta and tell us what you find.</p>'
+            '<div class="cols"><div class="card">' + svg("code") + '<h3>One line in Terminal</h3>'
+            '<p>Open Terminal (press Command and Space, type Terminal, press Return), paste this line and press Return:</p>'
+            f'<pre>{MAC_LINE}</pre>'
+            '<p>It downloads the newest release for your Mac’s chip, checks it against the published checksum, and puts TT HostKit in the Applications '
+            'folder of your own user, where Launchpad and Spotlight find it. It does not ask for your password and installs nothing else. '
+            'Run the same line again to update.</p>'
+            '<h3 style="margin-top:26px">To remove it</h3>'
+            f'<pre>{MAC_LINE} -s -- --uninstall</pre>'
+            '<p>Your recordings, data and settings are kept. Add <code>--remove-data</code> to the end to delete those too.</p>'
+            '<h3 style="margin-top:26px">What you need</h3>'
+            + ul(["macOS 12 or later, on Apple silicon or Intel.", "An internet connection that can reach TikTok.",
+                  "About 1.5 GB of disk space for the app, plus room for your recordings."])
+            + '</div><div class="card">' + svg("eye") + '<h3>What your Mac will ask</h3>' + ul(asks)
+            + '<h3 style="margin-top:26px">What differs from Windows</h3>' + ul(diffs) + '</div></div>')
+
+
 def download() -> str:
     body = ('<div class="cols"><div class="card">' + svg("record") + '<h3>1. The installer (easiest)</h3>'
             f'<div class="cta" style="margin:18px 0 12px"><a class="btn" href="{SETUP}">{DOWN}Download TTHostKit-Setup.exe</a></div>'
@@ -495,6 +530,7 @@ def download() -> str:
             '<div class="dialog"><b>Windows protected your PC</b><span>App: TTHostKit-Setup.exe<br>Publisher: Unknown publisher</span>'
             '<div class="r"><span class="k hit">Run anyway</span><span class="k">Don\'t run</span></div></div></div>'
             '<p class="small">A drawing of the two steps, not a screenshot: click <b>More info</b>, then <b>Run anyway</b>.</p>'
+            + mac_section() +
             '<div class="cols"><div class="card">' + svg("lock") + "<h3>Check your download</h3>"
             f'<p>Every release lists a SHA-256 checksum for each file in <code>SHA256SUMS.txt</code> on the <a href="{REPO}/releases/latest">release page</a>. '
             "Run this in PowerShell in the folder you saved the installer to, and compare the result with that file:</p>"

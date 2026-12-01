@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import paths
+from . import paths, plat
 
 log = logging.getLogger("tthostkit.tiktok")
 
 UA_SCRIPT_RE = re.compile(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', re.S)
-CREATE_NO_WINDOW = 0x08000000
+CREATE_NO_WINDOW = plat.NO_WINDOW
 
 
 class TikTokError(Exception):
@@ -259,9 +259,9 @@ class TikTokClient:
 
     # -- posts ---------------------------------------------------------------
     async def list_posts(self, handle: str, limit: int) -> list[dict]:
-        args = [str(paths.venv_script("yt-dlp")), "--flat-playlist", "-J", "--no-warnings",
+        args = [*plat.tool("yt-dlp"), "--flat-playlist", "-J", "--no-warnings",
                 "--playlist-end", str(limit), f"https://www.tiktok.com/@{handle}"]
-        args[1:1] = self._tool_args()
+        args[plat.TOOL_ARGS_AT:plat.TOOL_ARGS_AT] = self._tool_args()
         code, out, err = await run_proc(args, timeout=self.timeout * 4)
         if code != 0:
             raise TikTokError(f"yt-dlp list failed: {last_line(err)}")
@@ -270,8 +270,8 @@ class TikTokClient:
 
     async def list_stories(self, handle: str) -> list[dict]:
         """Current stories (they expire after 24 hours). Public, no login; listed with gallery-dl."""
-        args = [str(paths.venv_script("gallery-dl")), "-j", "--no-download", f"https://www.tiktok.com/@{handle}/stories"]
-        args[1:1] = self._tool_args()
+        args = [*plat.tool("gallery-dl"), "-j", "--no-download", f"https://www.tiktok.com/@{handle}/stories"]
+        args[plat.TOOL_ARGS_AT:plat.TOOL_ARGS_AT] = self._tool_args()
         code, out, err = await run_proc(args, timeout=self.timeout * 4)
         try:
             data = json.loads(out or "[]")
@@ -284,18 +284,18 @@ class TikTokClient:
     async def download_post(self, url: str, folder: Path, fmt: str, timeout: int, gallery_fallback: bool) -> dict:
         folder.mkdir(parents=True, exist_ok=True)
         tmpl = str(folder / "%(upload_date>%Y-%m-%d|0000-00-00)s_%(id)s.%(ext)s")
-        args = [str(paths.venv_script("yt-dlp")), "--no-warnings", "--no-progress", "-f", fmt,
+        args = [*plat.tool("yt-dlp"), "--no-warnings", "--no-progress", "-f", fmt,
                 "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg",
                 "--ffmpeg-location", str(Path(paths.find_ffmpeg()).parent),
                 "-o", tmpl, "--print", "after_move:filepath", url]
-        args[1:1] = self._tool_args()
+        args[plat.TOOL_ARGS_AT:plat.TOOL_ARGS_AT] = self._tool_args()
         code, out, err = await run_proc(args, timeout=timeout)
         if code == 0 and out.strip():
             fp = Path(out.strip().splitlines()[-1])
             return {"file": str(fp), "thumb": _sibling(fp, ".jpg"), "info": _sibling(fp, ".info.json")}
         if gallery_fallback:
-            gargs = [str(paths.venv_script("gallery-dl")), "-D", str(folder), "--write-metadata", url]
-            gargs[1:1] = self._tool_args()
+            gargs = [*plat.tool("gallery-dl"), "-D", str(folder), "--write-metadata", url]
+            gargs[plat.TOOL_ARGS_AT:plat.TOOL_ARGS_AT] = self._tool_args()
             gcode, gout, gerr = await run_proc(gargs, timeout=timeout)
             files = [l.strip().lstrip("# ").strip() for l in gout.splitlines() if l.strip()]
             files = [f for f in files if Path(f).exists() and not f.endswith(".json")]

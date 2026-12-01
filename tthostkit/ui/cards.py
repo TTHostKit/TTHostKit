@@ -16,7 +16,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen,
                            QRadialGradient)
 
-from .. import cards
+from .. import cards, plat
 
 log = logging.getLogger(__name__)
 
@@ -390,7 +390,7 @@ def render_video(ffmpeg: str, out: str | Path, frame_at, size: str = "9x16", sec
             proc = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra",
                                      "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
                                      "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
-                                    stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=0x08000000)
+                                    stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=plat.NO_WINDOW)
             try:
                 for i in range(n):
                     img = frame_at(i / (n - 1)).convertToFormat(QImage.Format_ARGB32)

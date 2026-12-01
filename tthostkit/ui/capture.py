@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
-from .. import capture
+from .. import capture, plat
 from . import icons, theme
 
 log = logging.getLogger(__name__)
@@ -273,13 +273,18 @@ class Recording:
         self.rec = AppRecording(ffmpeg, win)
         self.rec.finished.connect(self._done)
         want_sound = bool(win.settings.get("capture.sound"))
+        if plat.IS_MAC and not getattr(win, "_mac_rec_told", False):      # said once each time the app is opened
+            win._mac_rec_told = True
+            win.toast("Your Mac may ask to let TT HostKit record the screen. Allow it in System Settings, "
+                      "Privacy & Security, Screen Recording, then start the recording again.")
         if not self.rec.start(window, dest, sound=want_sound, size=cards.SIZES.get(shape), panel=panel,
                               brand=share.brand_for(win, acc) if acc else None):
             win.toast("Could not start recording: " + (self.rec._err or "this window cannot be recorded"), "danger")
             self.rec = None
             return False
         if want_sound and self.rec.sound is None:
-            win.toast("Recording without sound: the PC's sound could not be read")
+            win.toast("Recording without sound: the app's players could not be recorded" if plat.IS_MAC
+                      else "Recording without sound: the PC's sound could not be read")
         self.badge = RecBadge(self.stop)
         self.badge.place_on(window)
         self.badge.show()
@@ -372,7 +377,7 @@ def save_last_seconds(win) -> bool:
     def work() -> None:
         err = ""
         try:
-            r = subprocess.run(args, capture_output=True, text=True, creationflags=0x08000000, timeout=120)
+            r = subprocess.run(args, capture_output=True, text=True, creationflags=plat.NO_WINDOW, timeout=120)
             if r.returncode != 0 or not dest.exists() or dest.stat().st_size < 1024:
                 err = (r.stderr or "nothing could be cut yet").strip()[-200:]
         except Exception as e:  # noqa: BLE001 - reported to the user
@@ -553,6 +558,8 @@ def build_menu(win, parent: QWidget) -> QMenu:
     snd.setChecked(bool(win.settings.get("capture.sound")))
     snd.setEnabled(not rec.active)
     snd.toggled.connect(lambda on: win.settings.set("capture.sound", bool(on)))
+    if plat.IS_MAC:                                             # a Mac cannot read back its speakers; the app's own players are recorded
+        snd.setText("Record sound (the live, replay and post players only)")
     size = m.addMenu("Recording shape")
     size.setEnabled(not rec.active)
     for val, text in (("window", "As the window"), ("9x16", "9:16 vertical (TikTok, Reels, Shorts)"), ("1x1", "1:1 square (feed post)"),

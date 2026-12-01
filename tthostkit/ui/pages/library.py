@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QListView, QListWidget, Q
                                QStackedWidget, QStyle, QStyledItemDelegate, QTableWidget, QTableWidgetItem,
                                QTextBrowser, QVBoxLayout, QWidget, QHeaderView, QAbstractItemView)
 
+from ... import plat
 from ...logic import human_count
 from .. import icons, theme
 from ..widgets import Split, FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
@@ -304,7 +305,7 @@ class LibraryPanel(QWidget):
         self.body.setSpacing(12)
         self.search = SearchBox("Search this library")
         self.search.setFixedWidth(240)
-        self.folder_btn = button("Open folder", "folder-open", "", "Open this account's files in File Explorer")
+        self.folder_btn = button("Open folder", "folder-open", "", f"Open this account's files in {plat.FILES_APP}")
         bar = FlowLayout(spacing=10)
         self.summary = label("", "small")
         self.summary.setMinimumHeight(34)

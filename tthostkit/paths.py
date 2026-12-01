@@ -1,17 +1,19 @@
-"""Filesystem locations. Data root is configurable; settings live in %APPDATA%."""
+"""Filesystem locations. Data root is configurable; settings live in %APPDATA% (on a Mac, in
+~/Library/Application Support). What differs by system comes from plat."""
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
+
+from . import plat
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = PROJECT_DIR / "assets"
 APP_ICON = ASSETS_DIR / "app.ico"
 APP_PNG = ASSETS_DIR / "app.png"
 
-DEFAULT_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "TTHostKit" / "Data"
-OLD_DATA_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "TikTokWatch" / "Data"  # the default before 2.0.0
+DEFAULT_DATA_ROOT = plat.data_base() / "TTHostKit" / "Data"
+OLD_DATA_ROOT = plat.data_base() / "TikTokWatch" / "Data"  # the default before 2.0.0
 
 
 def env(name: str) -> str:
@@ -19,11 +21,7 @@ def env(name: str) -> str:
     return os.environ.get("TTHOSTKIT_" + name) or os.environ.get("TIKTOKWATCH_" + name) or ""
 
 
-FFMPEG_CANDIDATES = [
-    Path(r"C:\ProgramData\chocolatey\bin\ffmpeg.exe"),
-    Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe",
-    Path(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"),
-]
+FFMPEG_CANDIDATES = plat.ffmpeg_candidates()
 
 
 def find_ffmpeg(configured: str = "") -> str:
@@ -38,14 +36,14 @@ def find_ffmpeg(configured: str = "") -> str:
         if c.exists():
             return str(c)
     wg = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
-    if wg.exists():
+    if plat.IS_WIN and wg.exists():
         for hit in wg.glob("Gyan.FFmpeg*/**/bin/ffmpeg.exe"):
             return str(hit)
     return configured or "ffmpeg"
 
 
 def settings_dir() -> Path:
-    base = env("SETTINGS_DIR") or os.path.join(os.environ.get("APPDATA", str(Path.home())), "TTHostKit")
+    base = env("SETTINGS_DIR") or str(plat.settings_base() / "TTHostKit")
     p = Path(base)
     p.mkdir(parents=True, exist_ok=True)
     return p
@@ -56,16 +54,12 @@ def settings_file() -> Path:
 
 
 def venv_python(windowed: bool = False) -> Path:
-    exe = Path(sys.executable)
-    name = "pythonw.exe" if windowed else "python.exe"
-    cand = exe.with_name(name)
-    return cand if cand.exists() else exe
+    return plat.python(windowed)
 
 
 def venv_script(name: str) -> Path:
     """Path to a console script (yt-dlp.exe etc.) next to the interpreter."""
-    exe = Path(sys.executable).with_name(name + ".exe")
-    return exe
+    return plat.script(name)
 
 
 def folder_stats(folders) -> tuple[int, int]:
@@ -98,7 +92,7 @@ class DataPaths:
         self.cache = self.root / "Cache"
         self.avatars = self.cache / "avatars"
         self.viewer_pics = self.avatars / "viewers"  # gifters' pictures, for share cards
-        self.logs = self.root / "Logs"
+        self.logs = (not root and plat.default_logs("TTHostKit")) or self.root / "Logs"   # a Mac keeps logs in ~/Library/Logs
         self.log_file = self.logs / "tiktokwatch.log"
 
     def viewer_pic(self, user_id: str) -> Path:

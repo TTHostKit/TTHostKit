@@ -17,7 +17,7 @@ from typing import Any, Callable, Coroutine
 
 from PySide6.QtCore import QObject, Signal
 
-from . import logic, paths
+from . import logic, paths, plat
 from .db import Database
 from .live import LiveSession
 from .notifier import Notifier
@@ -69,10 +69,10 @@ class AccountWorker:
 def _seconds(ffmpeg: str, f: Path) -> float:
     """How long a video file plays, or 0 when it cannot be told (ffprobe sits beside ffmpeg)."""
     import subprocess
-    probe = Path(ffmpeg).with_name("ffprobe.exe")
+    probe = Path(ffmpeg).with_name("ffprobe" + plat.EXE)
     try:
         r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
-                           capture_output=True, text=True, timeout=60, creationflags=0x08000000, stdin=subprocess.DEVNULL)
+                           capture_output=True, text=True, timeout=60, creationflags=plat.NO_WINDOW, stdin=subprocess.DEVNULL)
         return float((r.stdout or "0").strip() or 0)
     except Exception:  # noqa: BLE001
         return 0.0
@@ -1282,7 +1282,7 @@ class Engine(QObject):
             try:
                 # below-normal priority: the encode yields to everything else on the PC
                 p = subprocess.run(shrink.ffmpeg_args(ffmpeg, out, tmp, todo["crf"], todo["side"], todo["codec"]), capture_output=True,
-                                   text=True, errors="replace", timeout=12 * 3600, creationflags=0x08000000 | 0x00004000, stdin=subprocess.DEVNULL)
+                                   text=True, errors="replace", timeout=12 * 3600, creationflags=plat.NO_WINDOW | plat.BELOW_NORMAL, stdin=subprocess.DEVNULL)
                 after = tmp.stat().st_size if tmp.exists() else 0
                 ok = p.returncode == 0 and shrink.worth_keeping(before, after, _seconds(ffmpeg, out), _seconds(ffmpeg, tmp))
                 if ok:

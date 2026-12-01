@@ -1,8 +1,13 @@
 """The rename from TikTok Watch to TT HostKit: what an earlier version left behind is carried over,
 and nothing of the user's is deleted."""
 import json
+import sys
+
+import pytest
 
 from tthostkit import APP_ID, migrate, paths, updater
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the rename only ever happened on Windows")
 
 
 def test_settings_folder_moves_once(tmp_path):

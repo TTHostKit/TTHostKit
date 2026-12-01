@@ -13,7 +13,7 @@ from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
-from .. import hostdata
+from .. import hostdata, plat
 from ..hostkit import CoPilot
 from ..logic import human_count, human_duration
 from . import icons
@@ -202,8 +202,7 @@ class CoPilotWindow(QWidget):
             return
         try:
             if kind == "chime":
-                import winsound
-                winsound.MessageBeep(winsound.MB_ICONASTERISK)
+                plat.beep()
             else:
                 from PySide6.QtWidgets import QApplication
                 QApplication.beep()

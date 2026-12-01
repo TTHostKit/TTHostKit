@@ -52,6 +52,36 @@ No TikTok login is needed. Signing in is optional and happens on TikTok's own pa
 
 If you like it, a ⭐ on this page helps other people find it.
 
+### Mac (beta, untested on a real Mac)
+
+The Mac version is built and tested on GitHub's Mac machines, but no person has run it on a real Mac yet. Open Terminal, paste this line and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.sh | sh
+```
+
+It downloads the newest release for your Mac's chip, checks it against the published checksum, and puts TT HostKit in `~/Applications`, where Launchpad and Spotlight find it. No password, no `sudo`, nothing else installed. Run the same line again to update.
+
+To remove it (recordings, data and settings are kept; add `--remove-data` to delete those too):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.sh | sh -s -- --uninstall
+```
+
+What your Mac will ask:
+
+- The first time you record the app, the Mac asks to let TT HostKit record the screen. Allow it in System Settings, Privacy & Security, Screen Recording, then start the recording again. After an update the Mac may ask again, because the app is not signed.
+- The first alert may ask to allow notifications from “Script Editor”. Allow it to see alerts.
+
+What differs from Windows:
+
+- Alerts show a title, text and sound, but no buttons and no picture, and the Mac lists them under “Script Editor”.
+- Recordings of the app carry the sound of the app's own players (live, replay, posts) only, not alert sounds or the built-in browser, and sound and picture timing has not been measured on a Mac.
+- The app lives in the menu bar at the top of the screen instead of the tray.
+- ffmpeg is not installed for you. Recording needs it; with Homebrew it is `brew install ffmpeg`.
+- There is no double-click installer yet. A disk image (.dmg) is built for the future, but it is not signed, so a Mac blocks it when it comes from a browser. Use the Terminal line.
+- Nothing from the old “TikTok Watch” is carried over: that version never existed on a Mac.
+
 ## See it
 
 ### Live now, or long over: it is all here
@@ -272,6 +302,8 @@ git clone https://github.com/tthostkit/tthostkit.git; cd tthostkit
 | Self-update from GitHub releases | `tthostkit/updater.py` |
 | Demo data and screenshots | `scripts/demo_seed.py`, `scripts/make_promo.py` |
 | The 30-second promo film and its music | `scripts/make_video.py` |
+| Everything that differs between Windows and the Mac | `tthostkit/plat.py` |
+| The Mac app build, and the Terminal installer | `mac/build_app.sh`, `get.sh`, `.github/workflows/build-mac.yml` |
 
 ## License
 

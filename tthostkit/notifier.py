@@ -6,12 +6,11 @@ import datetime as dt
 import logging
 import threading
 import time
-import winreg
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import AUMID, APP_NAME
+from . import AUMID, APP_NAME, plat
 from .settings import Settings
 
 log = logging.getLogger("tthostkit.notify")
@@ -89,6 +88,9 @@ def plan(settings: Settings, kind: str, overrides: dict | None = None, now: dt.d
 
 def register_aumid(icon_png: Path) -> None:
     """Register the AUMID under HKCU so toasts show our name and icon."""
+    if not plat.IS_WIN:
+        return
+    import winreg
     key = rf"Software\Classes\AppUserModelId\{AUMID}"
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
         winreg.SetValueEx(k, "DisplayName", 0, winreg.REG_SZ, APP_NAME)
@@ -185,6 +187,12 @@ class Notifier:
 
     def _show_toast(self, title: str, body: str, image: str = "", silent: bool = False,
                     buttons: list[tuple[str, str]] | None = None, launch: str = "", sound: str = "default", sound_file: str = "") -> None:
+        if not plat.IS_WIN:                              # a Mac alert: title, text and a sound; no picture, no buttons
+            how, what = ("silent", "") if silent else sound_for(sound, sound_file)
+            plat.mac_notify(title, body, "" if how in ("silent", "file") else plat.MAC_SOUNDS.get(what or "Default", "Glass"))
+            if how == "file":
+                plat.play_file(what)
+            return
         from windows_toasts import (AudioSource, Toast, ToastAudio, ToastButton, ToastDisplayImage,
                                     ToastImagePosition)
         t = Toast([title, body])
@@ -203,8 +211,7 @@ class Notifier:
         self._get_toaster().show_toast(t)
         if how == "file":
             try:
-                import winsound
-                winsound.PlaySound(what, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+                plat.play_file(what)
             except Exception as e:  # noqa: BLE001 - a sound must never stop an alert
                 log.warning("alert sound %s could not be played: %s", what, e)
 

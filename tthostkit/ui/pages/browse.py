@@ -103,6 +103,8 @@ class PlayerPanel(QFrame):
         self.audio = QAudioOutput(self)
         self.audio.setVolume(0.8)
         self.player.setAudioOutput(self.audio)
+        from .. import screenrec
+        screenrec.register_player(self.player, self.audio)   # so a Mac recording can carry this player's sound
         self.player.setVideoSink(self.video.sink)
         self.player.setLoops(QMediaPlayer.Infinite)
         self.player.positionChanged.connect(self._pos)

@@ -1,0 +1,176 @@
+# Builds and tests the Mac version (beta) on GitHub's own Mac machines: Apple silicon and Intel.
+# It runs for every version tag, for branches named mac-*, and can be started by hand.
+#
+# What it makes (kept as build artifacts, one set per chip):
+#   TTHostKit-<version>-mac-<arch>.tar.gz   the app, for the Terminal installer (get.sh)
+#   TTHostKit-<version>-mac-<arch>.dmg      the app as a disk image
+#   SHA256SUMS-mac-<arch>.txt               a checksum for each
+#
+# What it proves: the app builds, its tests pass on a Mac, it starts and draws every page without
+# an error, and the Terminal installer installs it, refuses a tampered download, and uninstalls it.
+# What it cannot prove: how the menu-bar icon, alerts, permission prompts and a real recording
+# look and behave in front of a person. No one has run this on a real Mac yet.
+#
+# SIGNING IS OFF. The app is signed "ad hoc" (no certificate), so a Mac will warn about a .dmg
+# that was downloaded in a browser; the Terminal installer avoids that warning. To switch real
+# signing and notarising on later, without changing any step:
+#   1. Join the Apple Developer Program (USD 99 a year) and make a "Developer ID Application" certificate.
+#   2. Add these repository secrets:
+#        MAC_CERT_P12_BASE64   the certificate and its key as a .p12 file, base64-encoded
+#        MAC_CERT_PASSWORD     the password of that .p12 file
+#        MAC_SIGN_IDENTITY     the certificate's name, e.g. "Developer ID Application: Name (TEAMID)"
+#        APPLE_ID              the Apple account's email
+#        APPLE_TEAM_ID         the team id
+#        APPLE_APP_PASSWORD    an app-specific password for that account
+#   3. Change MAC_SIGN below from 'false' to 'true'.
+# The signing steps have never run, so expect to adjust them the first time. One known follow-up:
+# a signed app must not change its own files, so the in-app updater will then have to replace
+# the whole app instead of updating inside it.
+name: Build and test for Mac
+on:
+  push:
+    tags: ["v*"]
+    branches: ["mac-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  MAC_SIGN: 'false'
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14          # Apple silicon
+          - runner: macos-15-intel    # Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Set up Python (only to fetch the build tool; the app carries its own Python)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12.10"
+      - name: Fetch the build tool
+        run: python -m pip install --quiet uv
+
+      # ---- signing, part 1: NOT ACTIVE (see the top of this file) --------------------------
+      - name: Put the signing certificate in a temporary keychain
+        if: env.MAC_SIGN == 'true'
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_SIGN_IDENTITY: ${{ secrets.MAC_SIGN_IDENTITY }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$MAC_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MAC_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/cert.p12"
+          echo "SIGN_IDENTITY=$MAC_SIGN_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build the app, the .tar.gz and the .dmg
+        run: bash mac/build_app.sh
+
+      # ---- signing, part 2: NOT ACTIVE ------------------------------------------------------
+      - name: Have Apple notarise the disk image, and attach the result to it
+        if: env.MAC_SIGN == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          DMG="$(ls dist/TTHostKit-*-mac-*.dmg)"
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$DMG"
+          xcrun stapler staple "dist/TT HostKit.app"
+          ARCH="$(uname -m)"
+          TAR="$(ls dist/TTHostKit-*-mac-*.tar.gz)"
+          tar -czf "$TAR" -C dist "TT HostKit.app"
+          (cd dist && shasum -a 256 "$(basename "$TAR")" "$(basename "$DMG")" > "SHA256SUMS-mac-$ARCH.txt")
+
+      - name: Keep the build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: TTHostKit-mac-${{ matrix.runner }}
+          path: |
+            dist/TTHostKit-*-mac-*.tar.gz
+            dist/TTHostKit-*-mac-*.dmg
+            dist/SHA256SUMS-mac-*.txt
+          if-no-files-found: error
+
+      # ---- proof that the built app works ---------------------------------------------------
+      - name: Run the app's tests with the app's own Python
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cd "dist/TT HostKit.app/Contents/Resources/app"
+          ../python/bin/python3 -X utf8 -c "import tthostkit, sys; print('built:', tthostkit.APP_NAME, tthostkit.__version__, sys.platform)"
+          ../python/bin/python3 -X utf8 -m pytest -q tests
+      - name: Start the app without a screen and draw every page (demo data)
+        timeout-minutes: 15
+        env:
+          QT_QPA_PLATFORM: offscreen
+          TTHOSTKIT_DEMO: "1"
+        run: |
+          APP="$PWD/dist/TT HostKit.app"
+          DEMO="$RUNNER_TEMP/demo"
+          (cd "$APP/Contents/Resources/app" && ../python/bin/python3 -X utf8 scripts/demo_seed.py "$DEMO")
+          export TTHOSTKIT_SETTINGS_DIR="$DEMO/settings"
+          "$APP/Contents/MacOS/TTHostKit" --no-engine --screenshots "$RUNNER_TEMP/pages"
+          n="$(ls "$RUNNER_TEMP/pages"/*.png | wc -l | tr -d ' ')"
+          echo "pages drawn: $n"
+          [ "$n" -ge 15 ] || { echo "too few pages were drawn"; exit 1; }
+          logs="$(find "$DEMO" "$HOME/Library/Logs/TTHostKit" -name 'tiktokwatch.log*' 2>/dev/null || true)"
+          [ -n "$logs" ] || { echo "the app wrote no log"; exit 1; }
+          echo "$logs" | while IFS= read -r f; do tail -n 40 "$f"; done
+          if echo "$logs" | tr '\n' '\0' | xargs -0 grep -l -E "CRITICAL|unhandled exception" >/dev/null 2>&1; then echo "the app logged an unhandled error"; exit 1; fi
+      - name: Open the app on the runner's real desktop and take a picture of the screen (best effort)
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          TTHOSTKIT_DEMO: "1"
+        run: |
+          export TTHOSTKIT_SETTINGS_DIR="$RUNNER_TEMP/demo/settings"
+          "dist/TT HostKit.app/Contents/MacOS/TTHostKit" --no-engine > "$RUNNER_TEMP/desktop-run.txt" 2>&1 &
+          pid=$!
+          sleep 40
+          screencapture -x "$RUNNER_TEMP/pages/_real_desktop.png" || true
+          if kill -0 "$pid" 2>/dev/null; then echo "the app was still running after 40 s (good)"; else echo "the app had stopped"; cat "$RUNNER_TEMP/desktop-run.txt"; exit 1; fi
+          kill "$pid" || true
+          cat "$RUNNER_TEMP/desktop-run.txt" | tail -n 30
+      - name: Keep the pictures of the pages
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: pages-${{ matrix.runner }}
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: warn
+
+      # ---- proof that the Terminal installer works ------------------------------------------
+      - name: Install with get.sh, check the copy, refuse a tampered download, uninstall
+        run: |
+          export TTHOSTKIT_APPS="$RUNNER_TEMP/Apps"
+          export TTHOSTKIT_FROM="$(ls "$PWD"/dist/TTHostKit-*-mac-*.tar.gz)"
+          export TTHOSTKIT_SUMS="$(ls "$PWD"/dist/SHA256SUMS-mac-*.txt)"
+          sh get.sh --no-launch
+          INSTALLED="$TTHOSTKIT_APPS/TT HostKit.app"
+          [ -x "$INSTALLED/Contents/MacOS/TTHostKit" ] || { echo "the app was not installed"; exit 1; }
+          (cd "$INSTALLED/Contents/Resources/app" && ../python/bin/python3 -X utf8 -c "import tthostkit.app, tthostkit.engine; print('installed:', tthostkit.__version__)")
+          codesign --verify --deep "$INSTALLED" && echo "signature intact after install" || echo "note: signature check did not pass (ad hoc)"
+          # a download that does not match its checksum must be refused and must leave the installed copy alone
+          cp "$TTHOSTKIT_FROM" "$RUNNER_TEMP/bad.tar.gz" && echo tampered >> "$RUNNER_TEMP/bad.tar.gz"
+          sed "s/$(basename "$TTHOSTKIT_FROM")/bad.tar.gz/" "$TTHOSTKIT_SUMS" > "$RUNNER_TEMP/bad-sums.txt"
+          if TTHOSTKIT_FROM="$RUNNER_TEMP/bad.tar.gz" TTHOSTKIT_SUMS="$RUNNER_TEMP/bad-sums.txt" sh get.sh --no-launch; then echo "a tampered download was accepted"; exit 1; fi
+          [ -d "$INSTALLED" ] || { echo "the refused download removed the installed app"; exit 1; }
+          sh get.sh --uninstall
+          [ ! -e "$INSTALLED" ] || { echo "the uninstaller left the app behind"; exit 1; }

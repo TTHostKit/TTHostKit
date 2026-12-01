@@ -537,6 +537,8 @@ class LiveViewer(QWidget):
         self.audio.setVolume(self.vol.value() / 100)
         self.audio.setMuted(bool(self.engine.settings.get("live.viewer_muted")))
         self.player.setAudioOutput(self.audio)
+        from . import screenrec
+        screenrec.register_player(self.player, self.audio)   # so a Mac recording can carry this player's sound
         self.player.setVideoSink(self.video.sink)
         self.player.errorOccurred.connect(self._player_error)
         self.player.mediaStatusChanged.connect(self._status)

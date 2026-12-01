@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import subprocess
 import time
 import webbrowser
@@ -13,7 +12,7 @@ from PySide6.QtGui import QCloseEvent, QDesktopServices, QIcon, QKeySequence, QS
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, BYLINE, __version__, paths
+from .. import APP_NAME, BYLINE, __version__, paths, plat
 from . import icons, theme
 from .tray import STATE_TEXT, Tray
 from .widgets import Toast, frozen, label
@@ -128,7 +127,7 @@ class MainWindow(QMainWindow):
         set_people_pictures(engine.dp)  # lists of people draw their saved pictures
         self._quitting = False
         self._hint_shown = False
-        self.setWindowTitle(f"{APP_NAME} — {BYLINE}")
+        self.setWindowTitle(f"{APP_NAME} — {BYLINE}" + (" · Mac beta" if plat.IS_MAC else ""))
         self.setWindowIcon(QIcon(str(paths.APP_ICON)))
         self.resize(1320, 860)
         self.setMinimumSize(1040, 680)
@@ -538,12 +537,12 @@ class MainWindow(QMainWindow):
         if p.is_dir():
             p.mkdir(parents=True, exist_ok=True)
         if p.exists():
-            os.startfile(str(p))  # noqa: S606 - opening a local file the user chose
+            plat.open_path(p)
 
     def reveal(self, p):
         p = Path(p)
         if p.exists():
-            subprocess.Popen(["explorer", "/select,", str(p)])
+            plat.reveal(p)
 
     def toggle_pause(self):
         self.engine.set_paused(not self.engine.paused)
@@ -689,7 +688,8 @@ class MainWindow(QMainWindow):
             self.hide()
             if not self._hint_shown:
                 self._hint_shown = True
-                self.tray.icon.showMessage(APP_NAME, "Still watching in the tray. Right-click the icon for options.",
+                self.tray.icon.showMessage(APP_NAME, "Still watching in the menu bar. Click the icon for options." if plat.IS_MAC
+                                           else "Still watching in the tray. Right-click the icon for options.",
                                            QIcon(str(paths.APP_ICON)), 4000)
             return
         e.ignore()

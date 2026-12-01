@@ -2,20 +2,18 @@
 from __future__ import annotations
 
 import argparse
-import ctypes
 import logging
 import logging.handlers
 import os
 import sys
-import winreg
 from pathlib import Path
 
-from . import APP_ID, APP_NAME, AUMID, OLD_APP_ID, __version__, paths
+from . import APP_ID, APP_NAME, AUMID, OLD_APP_ID, __version__, paths, plat
 
 log = logging.getLogger("tthostkit")
-RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-SERVER_NAME = f"{APP_ID}-{os.environ.get('USERNAME', 'user')}"
-OLD_SERVER_NAME = f"{OLD_APP_ID}-{os.environ.get('USERNAME', 'user')}"  # a copy from before 2.0.0 still running
+RUN_KEY = plat.RUN_KEY
+SERVER_NAME = f"{APP_ID}-{plat.user_name()}"
+OLD_SERVER_NAME = f"{OLD_APP_ID}-{plat.user_name()}"  # a copy from before 2.0.0 still running
 
 
 def launch_command(minimized: bool = True) -> str:
@@ -25,23 +23,11 @@ def launch_command(minimized: bool = True) -> str:
 
 
 def set_autostart(on: bool) -> None:
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE | winreg.KEY_QUERY_VALUE) as k:
-        if on:
-            winreg.SetValueEx(k, APP_ID, 0, winreg.REG_SZ, launch_command(True))
-        else:
-            try:
-                winreg.DeleteValue(k, APP_ID)
-            except FileNotFoundError:
-                pass
+    plat.set_autostart(on, APP_ID, launch_command(True), plat.launch_args(paths.PROJECT_DIR, ["--minimized"]))
 
 
 def autostart_enabled() -> bool:
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-            winreg.QueryValueEx(k, APP_ID)
-            return True
-    except FileNotFoundError:
-        return False
+    return plat.autostart_enabled(APP_ID)
 
 
 def setup_logging(dp: paths.DataPaths, level: str) -> None:
@@ -112,10 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         from .updater import wait_for_pid
         wait_for_pid(args.wait_pid, 60)
 
-    try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(AUMID)
-    except Exception:
-        pass
+    plat.set_app_id(AUMID)
     os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "1")
 
     from PySide6.QtCore import Qt
@@ -157,9 +140,9 @@ def main(argv: list[str] | None = None) -> int:
     from .ui import theme
 
     moved: list[str] = []
-    if not args.screenshots:  # what a version from before the rename left behind: settings, autostart, shortcuts
+    if plat.IS_WIN and not args.screenshots:  # what a version from before the rename left behind: settings, autostart, shortcuts
         from . import migrate
-        moved = migrate.run(Path(os.environ.get("APPDATA", str(Path.home()))), paths.OLD_DATA_ROOT, paths.DEFAULT_DATA_ROOT,
+        moved = migrate.run(plat.settings_base(), paths.OLD_DATA_ROOT, paths.DEFAULT_DATA_ROOT,
                             paths.PROJECT_DIR, launch_command(True), env_override=bool(paths.env("SETTINGS_DIR")))
     settings = Settings()
     dp = settings.data_paths().ensure()
