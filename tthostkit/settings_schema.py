@@ -285,6 +285,12 @@ SCHEMA: list[Section] = [
             _f(f"notify.ev.{kind}.priority", "int", _EVENT_DEFAULTS[kind][2], f"{label}: ntfy priority", "", 1, 5, 1, group="Events"),
         )
     ]),
+    Section("phone", "Phone app", "smartphone", [
+        _f("companion.enabled", "bool", False, "Phone app", "Lets a phone you have paired open TT HostKit in its browser, on your own network only."),
+        _f("companion.control", "bool", True, "Let the phone make changes", "Pause, check now, record, mark a moment, add an account. Off = the phone can only look."),
+        _f("companion.port", "int", 8787, "Port", "The number at the end of the phone's address. Change it only if another program uses it.", 1024, 65535, 1),
+        _f("companion.token", "secret", "", "Pairing key", "Made for you. It is inside the code a phone scans. 'New key' on this page unpairs every phone."),
+    ]),
     Section("capture", "Capture", "image", [
         _f("capture.hotkey", "str", "Ctrl+Shift+S", "Screenshot shortcut", "Works in every window of the app. Empty = no shortcut."),
         _f("capture.clipboard", "bool", True, "Copy each screenshot to the clipboard", "Ready to paste into a chat or an editor."),
@@ -438,6 +444,10 @@ HELP: dict[str, str] = {
     "postlive.moments": "How many of the live's best moments the digest lists.",
     "postlive.drops": "How many of the biggest falls in viewers the digest lists.",
     "postlive.supporters": "The digest names anyone new among this many top gifters.",
+    "companion.enabled": "Serves a phone-sized TT HostKit to phones you pair by scanning a code. Only on your own Wi-Fi; off by default.",
+    "companion.control": "On: a paired phone can pause, check, record and add accounts. Off: it can only look. It can never delete.",
+    "companion.port": "The port the phone app is served on. Windows may ask once to allow it on private networks: say yes.",
+    "companion.token": "The secret inside the pairing code. Anyone on your Wi-Fi who has it can open the phone app, so keep it private.",
     "overlay.rows": "How many gifters the leaderboard overlay shows.",
     "overlay.gifts": "How many of the latest gifts the recent-gifts overlay shows.",
     "copilot.auto_open": "Opens the co-pilot automatically when the account below goes live.",

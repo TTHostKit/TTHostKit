@@ -144,6 +144,37 @@ class Engine(QObject):
             self._started = True
             self.thread.start()
             self._start_overlay()
+            self.start_companion()
+
+    # -- the phone companion (phones on the local network that were paired with the code in Settings) ----
+    def start_companion(self) -> None:
+        """Start, restart or stop the phone app's server to match the settings."""
+        old = getattr(self, "companion", None)
+        if old is not None:
+            old.stop()
+        self.companion = None
+        if not self.settings.get("companion.enabled"):
+            return
+        from . import companion
+        if not self.settings.get("companion.token"):
+            self.settings.set("companion.token", companion.new_token())
+        if getattr(self, "companion_api", None) is None:
+            api = self.companion_api = companion.Api(self.db, self.settings, self.dp, self)
+            last = {"t": 0.0}
+
+            def refresh(*_a) -> None:                  # many small changes arrive together: tell phones once
+                now = time.time()
+                if now - last["t"] > 1.5:
+                    last["t"] = now
+                    api.push({"type": "refresh"})
+            self.event_added.connect(lambda ev: api.push({"type": "event", "kind": (ev or {}).get("kind", ""), "title": (ev or {}).get("title", "")}))
+            for sig in (self.live_changed, self.recording_changed, self.accounts_changed, self.state_changed):
+                sig.connect(refresh)
+        srv = companion.CompanionServer(int(self.settings.get("companion.port")), self.companion_api, str(self.settings.get("companion.token")))
+        if srv.start():
+            self.companion = srv
+        else:
+            self.companion_error = srv.error
 
     # -- overlays and triggers for other tools (this PC only) -------------------------------------------
     def _start_overlay(self) -> None:

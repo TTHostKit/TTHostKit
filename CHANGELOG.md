@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 - 2026-12-02
+
+- **Phone app.** Settings → Phone app serves TT HostKit to phones on your home network, paired by scanning a code: who is live with a live room, replays with the recording and chat in step, supporters, the full analytics, activity, search and storage. With control on, the phone can pause, check now, record, mark a moment and add an account. Off by default; it can never delete anything.
+- **Try it without a phone.** Settings → Phone app → **Try it on this PC** opens the phone app in a phone-sized window on the computer. Settings → Notifications → **See it on a phone** shows how alerts look on a phone's lock screen.
+- **Help.** A new guide, [TT HostKit on your phone](docs/phone.md), covers phone alerts and the phone app with pairing and fixes. Troubleshooting is rebuilt by where the problem is. Both are on the website.
+
 ## 2.0.6 - 2026-12-01
 
 - **Mac version (beta, untested on a real Mac).** One line in Terminal installs it; see the README. Built and tested on GitHub's Intel Mac machines.

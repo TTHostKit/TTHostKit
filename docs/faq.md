@@ -137,6 +137,27 @@ Accounts → pick the account → **Overrides** → **Notifications**. Switch **
 2. In Settings → **Notifications**, scan the QR code with your phone and tap Subscribe.
 3. Switch on **ntfy push to phone** and press **Send test to phone**.
 
+If the test does not arrive, see [Phone alerts: when something is wrong](phone.md#phone-alerts-when-something-is-wrong).
+
+### Can I use TT HostKit on my phone?
+Yes, on your home Wi-Fi. Settings → **Phone app** → switch on **Phone app**, then point your phone's camera at the code and open the link. Your phone's browser shows who is live, every saved live with its recording and chat, gifters and analytics, and can start a recording. Nothing is installed and nothing goes to the internet. The step-by-step guide is [TT HostKit on your phone](phone.md#part-2-the-phone-app).
+
+### How do I pair a phone?
+1. Settings → **Phone app** → switch on **Phone app**. If Windows Firewall asks, allow it on **Private** networks.
+2. Put the phone on the same Wi-Fi as the PC.
+3. Point the phone's camera at the code on that page and tap the link.
+
+To put it on the home screen: in Chrome tap **⋮** → **Add to Home screen**; in Safari tap **Share** → **Add to Home Screen**.
+
+### My phone cannot open the phone app. Why?
+Almost always one of three things: the phone is on mobile data or a guest Wi-Fi instead of the PC's Wi-Fi; Windows Firewall is blocking it (allow **Python** on **Private** networks); or a VPN on the PC is hiding it from your home network (switch on the VPN's "allow local network access"). Every case, with its fix, is in [The phone app: when something is wrong](phone.md#the-phone-app-when-something-is-wrong).
+
+### Can someone else open my phone app?
+Only with the pairing key, which is inside the code you scan, and only from your own network. Do not share a photo of the code. To unpair every phone, press **New key** in Settings → Phone app. The phone app can never delete anything, and with **Let the phone make changes** off it can only look.
+
+### How do I replay a live on my phone?
+In the phone app open **Replays**, tap a live marked **Recorded**, and press play. The chat, gifts and battles scroll in step with the video; tap any line, highlight or guest to jump there. Recordings saved as MP4 play on a phone.
+
 ### How do I choose what I get alerted about?
 Settings → Notifications has a row for each kind of event, with one switch for Windows pop-ups and one for your phone. The events are: went live, live ended, new post, new story, guest joined, a watched account is a guest elsewhere, a watched person spotted in an audience, a keyword said in chat, nickname, bio or avatar changed, follower milestone, recording finished, post downloaded, repeated errors, app update, weekly digest.
 

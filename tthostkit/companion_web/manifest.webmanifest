@@ -1,0 +1,14 @@
+{
+  "name": "TT HostKit",
+  "short_name": "TT HostKit",
+  "description": "Your TT HostKit, on your phone: who is live, replays with chat, gifters and analytics.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

@@ -261,6 +261,10 @@ Captures are saved in `Screenshots/<account>` under the data folder; clips in `C
 
 Every timer and switch, saved as you change it. Each has a one-line explanation, and the search box at the top finds a setting by name. Sections: General, Monitoring, Live, Guests & audience, Followers & following, Insights & clips, Live co-pilot, Weekly digest, Posts, Notifications, TikTok account, Network, Storage and Updates. See the [settings reference](settings.md).
 
+## The phone app
+
+**Settings → Phone app** switches on a phone-sized TT HostKit that your own PC serves to phones on your home network. Scan the code on that page with a phone's camera to pair it. The phone shows who is live, every saved live with its recording and chat, gifters and analytics, and (if **Let the phone make changes** is on) can pause, check now, record, mark a moment and add an account. It can never delete anything. **New key** unpairs every phone. Pairing, safety and fixes are in [TT HostKit on your phone](phone.md).
+
 ## Logs and About
 **Logs** shows what the app is doing, with a level filter. **About** has the version, **Check for updates**, **Update download tools**, **Open data folder**, **Manage data**, **Test with TikTok**, the tool versions and every file location.
 

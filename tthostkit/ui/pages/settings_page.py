@@ -244,6 +244,8 @@ class SettingsPage(Page):
             v.addWidget(self._ntfy_card())
         if s.id == "account":
             v.addWidget(self._account_card())
+        if s.id == "phone":
+            v.addWidget(self._phone_card())
         groups: "OrderedDict[str, list[Field]]" = OrderedDict()
         for f in s.fields:
             groups.setdefault(f.group or s.title, []).append(f)
@@ -424,7 +426,9 @@ class SettingsPage(Page):
         copy.clicked.connect(lambda: (QGuiApplication.clipboard().setText(self.settings.ntfy_url()),
                                       self.win.toast("Link copied")))
         regen.clicked.connect(self._regen)
-        for b in (test_n, test_t, copy, regen):
+        look = button("See it on a phone", "smartphone", "", "Show how alerts look on a phone's lock screen. No phone needed")
+        look.clicked.connect(self._alert_preview)
+        for b in (test_n, look, test_t, copy, regen):
             bh.addWidget(b)
         v.addLayout(bh)
         v.addStretch(1)
@@ -432,6 +436,109 @@ class SettingsPage(Page):
         c.add(h)
         self._render_qr()
         return c
+
+    def _phone_card(self) -> QWidget:
+        """Pairing a phone with the companion app: the code to scan, the address, and what to do if it does not open."""
+        c = Card(pad=20)
+        c.add(CardHeader("TT HostKit on your phone", "smartphone",
+                         "Who is live, replays with chat, gifters and analytics, in your phone's browser. Your own network only."))
+        h = QHBoxLayout()
+        h.setSpacing(10)
+        self.phone_qr = QLabel()
+        self.phone_qr.setFixedSize(176, 176)
+        self.phone_qr.setAlignment(Qt.AlignCenter)
+        self.phone_qr.setStyleSheet("background: white; color: #555; border-radius: 12px; padding: 8px;")
+        h.addWidget(self.phone_qr)
+        v = QVBoxLayout()
+        v.setSpacing(8)
+        v.addWidget(label("1.  Switch on “Phone app” below.", "", wrap=True))
+        v.addWidget(label("2.  Put the phone on the same Wi-Fi as this PC.", "", wrap=True))
+        v.addWidget(label("3.  Point the phone's camera at the code and open the link.", "", wrap=True))
+        v.addWidget(label("4.  In the phone's browser menu choose “Add to Home screen”.", "", wrap=True))
+        self.phone_link = ElideLabel("", "mono")
+        v.addSpacing(4)
+        v.addWidget(self.phone_link)
+        self.phone_state = label("", "small", wrap=True)
+        v.addWidget(self.phone_state)
+        bh = FlowLayout(spacing=8)
+        copy = button("Copy link", "copy", "", "Copy the pairing link, to send to your own phone")
+        regen = button("New key", "refresh-cw", "ghost", "Make a new pairing key. Every phone has to scan the new code again")
+        copy.clicked.connect(self._phone_copy)
+        regen.clicked.connect(self._phone_regen)
+        tryit = button("Try it on this PC", "smartphone", "primary", "Open the phone app in a phone-sized window on this computer. No phone needed")
+        tryit.clicked.connect(self._phone_try)
+        for b in (tryit, copy, regen):
+            bh.addWidget(b)
+        v.addLayout(bh)
+        v.addStretch(1)
+        h.addLayout(v, 1)
+        c.add(h)
+        self.settings.on_change(lambda keys: any(k.startswith("companion.") for k in keys) and QTimer.singleShot(300, self._render_phone))
+        self._render_phone()
+        return c
+
+    def _phone_url(self) -> str:
+        from ... import companion
+        return companion.pair_url(int(self.settings.get("companion.port")), str(self.settings.get("companion.token") or ""))
+
+    def _render_phone(self):
+        on = bool(self.settings.get("companion.enabled"))
+        srv = getattr(self.engine, "companion", None)
+        if not on:
+            self.phone_qr.setPixmap(QPixmap())
+            self.phone_qr.setText("Switch on\n“Phone app”\nbelow")
+            self.phone_link.setText("")
+            self.phone_state.setText("Off. Nothing is served until you switch it on.")
+            return
+        if srv is None:
+            self.phone_qr.setPixmap(QPixmap())
+            self.phone_qr.setText("Not running")
+            self.phone_link.setText("")
+            self.phone_state.setText("The phone app could not start on this port: " + (getattr(self.engine, "companion_error", "") or "it starts when checking starts")
+                                     + ". Try another port below.")
+            return
+        import qrcode
+        url = self._phone_url()
+        buf = io.BytesIO()
+        qrcode.make(url, box_size=8, border=1).save(buf, "PNG")
+        pm = QPixmap()
+        pm.loadFromData(buf.getvalue())
+        self.phone_qr.setText("")
+        self.phone_qr.setPixmap(pm.scaled(160, 160, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.phone_link.setText(url.split("?")[0] + "?k=…")
+        self.phone_state.setText("Running. If the phone cannot open it: check both are on the same Wi-Fi, and allow TT HostKit (Python) on "
+                                 "private networks if Windows Firewall asks. The code is a key: do not share a picture of it.")
+
+    def _phone_copy(self):
+        if not self.settings.get("companion.enabled"):
+            self.win.toast("Switch on “Phone app” first")
+            return
+        QGuiApplication.clipboard().setText(self._phone_url())
+        self.win.toast("Pairing link copied. Send it only to your own phone")
+
+    def _phone_try(self):
+        """The phone app in a phone-sized window on this computer, for trying it without a phone."""
+        if not self.settings.get("companion.enabled"):
+            self.win.toast("Switch on “Phone app” first")
+            return
+        if getattr(self.engine, "companion", None) is None:
+            self.win.toast("The phone app is not running. Try another port below", "danger")
+            return
+        from ... import companion
+        from .. import phone_preview
+        url = companion.pair_url(int(self.settings.get("companion.port")), str(self.settings.get("companion.token") or ""), "127.0.0.1")
+        how = phone_preview.open_phone_app(url, self.engine.dp.cache / "PhonePreview")
+        self.win.toast("Opened in a phone-sized window" if how == "window" else "Opened in your browser. Make the window narrow to see it as a phone does")
+
+    def _alert_preview(self):
+        from ... import paths
+        from .. import phone_preview
+        phone_preview.AlertPreview(self.settings, paths.ASSETS_DIR / "app_512.png", self).exec()
+
+    def _phone_regen(self):
+        from ... import companion
+        self.settings.set("companion.token", companion.new_token())
+        self.win.toast("New key made. Scan the new code on each phone")
 
     def _render_qr(self):
         import qrcode

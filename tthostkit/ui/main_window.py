@@ -583,6 +583,8 @@ class MainWindow(QMainWindow):
         if "general.start_with_windows" in keys:
             from ..app import set_autostart
             set_autostart(bool(self.settings.get("general.start_with_windows")))
+        if any(k.startswith("companion.") for k in keys):
+            self.engine.start_companion()                 # the phone app follows its settings at once
         if "general.log_level" in keys:
             logging.getLogger("tthostkit").setLevel(self.settings.get("general.log_level"))
         self.refresh_state()

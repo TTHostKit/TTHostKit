@@ -249,6 +249,15 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Monthly report ready | On | Off | 2 |
 | Digest after a live ready | On | Off | 2 |
 
+## Phone app
+
+| Setting | Default | Notes |
+|---|---|---|
+| Phone app | Off | Serves a phone-sized TT HostKit to phones you pair by scanning a code. Only on your own Wi-Fi; off by default. |
+| Let the phone make changes | On | On: a paired phone can pause, check, record and add accounts. Off: it can only look. It can never delete. |
+| Port | 8787 | The port the phone app is served on. Windows may ask once to allow it on private networks: say yes. |
+| Pairing key | auto | The secret inside the pairing code. Anyone on your Wi-Fi who has it can open the phone app, so keep it private. |
+
 ## Capture
 
 | Setting | Default | Notes |

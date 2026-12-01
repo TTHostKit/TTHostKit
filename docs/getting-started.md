@@ -64,7 +64,19 @@ From then on you're alerted about new posts, lives, name, bio and avatar changes
 2. In TT HostKit, open **Settings → Notifications** and scan the QR code with the ntfy app.
 3. Switch on **ntfy push to phone** and press **Send test to phone**.
 
-## 4. Everyday use
+If the test does not arrive, [Phone alerts: when something is wrong](phone.md#phone-alerts-when-something-is-wrong) lists every cause.
+
+## 4. Open TT HostKit on your phone (optional)
+
+At home, your phone's browser can show the whole app: who is live, replays with chat, gifters and analytics.
+
+1. Open **Settings → Phone app** and switch on **Phone app**. If Windows Firewall asks, allow it on **Private** networks.
+2. Put the phone on the same Wi-Fi as the PC.
+3. Point the phone's camera at the code and tap the link.
+
+Pairing, what the phone can do, and fixes for when it will not open are in [TT HostKit on your phone](phone.md).
+
+## 5. Everyday use
 
 | You want to… | Do this |
 |---|---|

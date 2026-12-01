@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TT HostKit on your phone: alerts and the phone app, with pairing and fixes</title>
+<meta name="description" content="Get TT HostKit alerts on your phone and open the app in your phone&#x27;s browser: pairing step by step, what each can do, and what to do when it does not work.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/phone.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="TT HostKit on your phone: alerts and the phone app, with pairing and fixes">
+<meta property="og:description" content="Get TT HostKit alerts on your phone and open the app in your phone&#x27;s browser: pairing step by step, what each can do, and what to do when it does not work.">
+<meta property="og:url" content="https://tthostkit.github.io/phone.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">Features</a><a href="guide.html">Guide</a><a href="help.html" class="keep">How do I…?</a><a href="privacy.html">Privacy</a><a href="download.html" class="dl">Download</a></nav>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">On your phone</span><h1>Phone alerts and the phone app</h1></div></section><section><div class="wrap"><div class="doc wide">
+<p>There are two separate things, and you can use either or both.</p>
+<div class="tablewrap"><table><thead><tr><th></th><th>Phone alerts</th><th>Phone app</th></tr></thead><tbody><tr><td>What it is</td><td>A message on your phone the moment something happens</td><td>TT HostKit itself, phone-sized, in your phone's browser</td></tr><tr><td>Use it for</td><td>"Nova is LIVE", new posts, a recording finished</td><td>Looking things up, replaying a live with its chat, gifters, analytics, starting a recording</td></tr><tr><td>Works where</td><td>Anywhere your phone has internet</td><td>At home, on the same Wi-Fi as your PC</td></tr><tr><td>Needs on the phone</td><td>The free <b>ntfy</b> app</td><td>Nothing to install: just the browser</td></tr><tr><td>Needs on the PC</td><td>TT HostKit running</td><td>TT HostKit running</td></tr><tr><td>Set up in</td><td>Settings → <b>Notifications</b></td><td>Settings → <b>Phone app</b></td></tr></tbody></table></div>
+<p>The PC does all the work in both cases. If the PC is off or asleep, or TT HostKit is closed, nothing is checked and neither one has anything to show.</p>
+<p>---</p>
+<h2 id="part-1-phone-alerts">Part 1. Phone alerts</h2>
+<p>Alerts are sent through <b>ntfy</b>, a free notification service. Your PC posts each alert to a private channel, and the ntfy app on your phone shows it.</p>
+<h3 id="set-it-up">Set it up</h3>
+<ol class="steps">
+<li>On your phone, install <b>ntfy</b> from the Play Store (Android) or the App Store (iPhone).</li>
+<li>On your PC, open TT HostKit → <b>Settings</b> → <b>Notifications</b>. A code is shown at the top.</li>
+<li>In the ntfy app, tap <b>+</b> and scan the code. If your phone's camera opens a web page instead, tap <b>Subscribe</b> on that page.</li>
+<li>Back on the PC, switch on <b>ntfy push to phone</b>.</li>
+<li>Press <b>Send test to phone</b>. Your phone should buzz within a few seconds.</li>
+</ol>
+<h3 id="see-it-without-a-phone">See it without a phone</h3>
+<p>Settings → Notifications → <b>See it on a phone</b> shows a phone's lock screen with examples of the alerts your switches would send, in the app's own words. Nothing is sent. The exact look depends on the phone; <b>Send test to phone</b> checks a real one.</p>
+<h3 id="choose-what-reaches-your-phone">Choose what reaches your phone</h3>
+<ul class="plain">
+<li><b>Which events.</b> Settings → Notifications has a row for every kind of event, with one switch for the PC and one for the phone.</li>
+<li><b>Which accounts.</b> Open an account → its own settings → <b>Alerts on</b>, to silence one account without touching the rest.</li>
+<li><b>When.</b> <b>Quiet hours</b> holds alerts back overnight; <b>Do not disturb</b> holds everything until you switch it off.</li>
+<li><b>How loud.</b> Each event has a priority from 1 to 5. The ntfy app can treat high priorities differently, for example letting them through your phone's own do-not-disturb.</li>
+</ul>
+<h3 id="keep-it-private">Keep it private</h3>
+<p>The channel name is long and random, and it works like a password: <b>anyone who knows it can read your alerts</b>. Do not post a screenshot of the code. If it may have leaked, press <b>New topic</b> in Settings → Notifications and scan the new code.</p>
+<p>Alerts travel through the ntfy.sh service on the internet. They contain what you see in the alert: the account's name and what happened. If you would rather not use a public service, ntfy can be run on your own server; put its address in <b>ntfy server</b>.</p>
+<h3 id="phone-alerts-when-something-is-wrong">Phone alerts: when something is wrong</h3>
+<div class="tablewrap"><table class="fix"><thead><tr><th>What you see</th><th>Why</th><th>What to do</th></tr></thead><tbody><tr><td>The test never arrives</td><td>The phone is not subscribed to this channel</td><td>Scan the code again in the ntfy app, and check the channel in the app's list matches the link shown on the PC.</td></tr><tr><td>The test arrives, real alerts do not</td><td>That event's phone switch is off, or the account's alerts are off</td><td>Settings → Notifications: switch on the phone column for the events you want. Check the account's own <b>Alerts on</b>.</td></tr><tr><td>Nothing arrives at certain times</td><td>Quiet hours or Do not disturb in TT HostKit</td><td>Settings → Notifications → <b>Quiet</b>. The bell at the bottom of the sidebar shows whether Do not disturb is on.</td></tr><tr><td>Alerts arrive late on Android</td><td>The phone is saving battery by putting ntfy to sleep</td><td>Android Settings → Apps → ntfy → Battery → <b>Unrestricted</b>. In ntfy, the channel's settings can also use "instant delivery".</td></tr><tr><td>Alerts arrive without sound</td><td>The phone's notification settings for ntfy</td><td>Phone Settings → Notifications → ntfy: allow sound. In ntfy, check the channel is not muted.</td></tr><tr><td>Nothing at all, and the PC shows "ntfy failed" in Logs</td><td>The PC cannot reach the ntfy server</td><td>Check the PC's internet. If you use a VPN or proxy, check it allows ntfy.sh.</td></tr><tr><td>Alerts stopped after "New topic"</td><td>The phone still listens to the old channel</td><td>Scan the new code. Remove the old channel in the ntfy app.</td></tr></tbody></table></div>
+<p>---</p>
+<h2 id="part-2-the-phone-app">Part 2. The phone app</h2>
+<p>Switch it on and your phone can open TT HostKit in its browser: no app store, nothing to install, and nothing is sent to the internet. Your phone talks only to your own PC.</p>
+<h3 id="what-you-can-do-in-it">What you can do in it</h3>
+<div class="gallery"><figure class="frame"><img src="img/phone_home.webp" alt="The phone app&#x27;s home: who is live now, quick buttons and recent activity" width="720" height="1505" loading="lazy"></figure><figure class="frame"><img src="img/phone_replay.webp" alt="A saved live on the phone: the recording with its chat in step" width="720" height="1505" loading="lazy"></figure><figure class="frame"><img src="img/phone_insights.webp" alt="Analytics on the phone: how gifting has gone over the period" width="720" height="1505" loading="lazy"></figure><figure class="frame"><img src="img/phone_supporters.webp" alt="Top supporters on the phone" width="720" height="1505" loading="lazy"></figure></div>
+<div class="tablewrap"><table><thead><tr><th>Tab</th><th>What is there</th></tr></thead><tbody><tr><td><b>Home</b></td><td>Who is live now, with a running clock. Check all, Pause and Quiet buttons. The latest activity.</td></tr><tr><td><b>Accounts</b></td><td>Every account you watch. Open one for its follower trend, lives, latest posts and its three switches: watch, alerts, record every live. Add an account with <b>+</b>.</td></tr><tr><td><b>Replays</b></td><td>Every saved live. Open one to <b>play the recording with its chat, gifts and battles scrolling in step</b>. Tap any chat line, highlight or guest to jump the video there.</td></tr><tr><td><b>Insights</b></td><td>The analytics from the PC: overview, goals, gifting, supporters, who to win back, gift timing, battles, what works, best length and more, for any period.</td></tr><tr><td><b>More</b></td><td>All activity with search, search across accounts and people, storage used, dark or light, and "Forget this phone".</td></tr></tbody></table></div>
+<p>When an account is live, tapping it on Home opens its <b>live room</b>: viewers, diamonds, likes and gifts as they change, the top gifters so far, the chat as it arrives, and buttons to <b>Record</b> and <b>Mark moment</b>.</p>
+<h3 id="what-you-need">What you need</h3>
+<ul class="plain">
+<li>TT HostKit 2.1 or newer, open on your PC.</li>
+<li>The phone and the PC on the <b>same Wi-Fi or home network</b>.</li>
+<li>Any modern phone browser: Chrome on Android, Safari on iPhone.</li>
+</ul>
+<h3 id="pair-your-phone">Pair your phone</h3>
+<ol class="steps">
+<li>On the PC: <b>Settings</b> → <b>Phone app</b> → switch on <b>Phone app</b>.</li>
+<li>If Windows shows a blue <b>Windows Defender Firewall</b> box, tick <b>Private networks</b> and press <b>Allow access</b>. This is what lets your phone reach the PC; leave "Public networks" unticked.</li>
+<li>A code appears at the top of that page. Point your phone's <b>camera</b> at it and tap the link that pops up.</li>
+<li>TT HostKit opens in the phone's browser. That phone is now paired and stays paired.</li>
+</ol>
+<p>Each phone is paired once. To pair another phone or a tablet, scan the same code on it.</p>
+<h3 id="try-it-on-the-pc-first">Try it on the PC first</h3>
+<p>Settings → Phone app → <b>Try it on this PC</b> opens the phone app in a phone-sized window on the computer, with your own data. No phone is needed, so it is a quick way to see what it does, and to tell a fault in the app from a fault in the network: if it works here but not on the phone, the cause is the Wi-Fi, the firewall or a VPN (see the table below).</p>
+<p>The window uses Edge or Chrome if one is installed, otherwise your usual browser.</p>
+<h3 id="put-it-on-your-home-screen">Put it on your home screen</h3>
+<p>It then opens full-screen from an icon, like any other app.</p>
+<ul class="plain">
+<li><b>Android (Chrome):</b> tap <b>⋮</b> at the top right → <b>Add to Home screen</b>.</li>
+<li><b>iPhone (Safari):</b> tap the <b>Share</b> button → <b>Add to Home Screen</b>.</li>
+</ul>
+<h3 id="look-only-or-look-and-control">Look only, or look and control</h3>
+<p>Settings → Phone app → <b>Let the phone make changes</b>.</p>
+<ul class="plain">
+<li><b>On:</b> the phone can pause and resume checking, check now, switch alerts quiet, start and stop a recording, mark a moment, add an account, and flip an account's three switches.</li>
+<li><b>Off:</b> the phone can only look.</li>
+</ul>
+<p>Either way, the phone <b>cannot delete anything</b>, cannot change the app's other settings, and cannot see your files: it is given only pictures and videos that TT HostKit itself saved.</p>
+<h3 id="how-it-is-kept-safe">How it is kept safe</h3>
+<ul class="plain">
+<li>It is <b>off</b> until you switch it on.</li>
+<li>It is reachable only from your own network, not from the internet.</li>
+<li>Nothing opens without the <b>pairing key</b>, which is inside the code you scan. Treat a photo of that code like a password.</li>
+<li>Ten wrong keys from one device lock that device out for ten minutes.</li>
+<li>To unpair one phone: on that phone, <b>More</b> → <b>Forget this phone</b>.</li>
+<li>To unpair every phone at once: on the PC, Settings → Phone app → <b>New key</b>. Then scan the new code on the phones you still want.</li>
+</ul>
+<p>One thing to know: inside your home network the connection is not encrypted, the same as a printer or a smart TV. Use it on a network you trust. Do not switch it on while the PC is on public Wi-Fi such as a café or hotel.</p>
+<h3 id="the-phone-app-when-something-is-wrong">The phone app: when something is wrong</h3>
+<div class="tablewrap"><table class="fix"><thead><tr><th>What you see</th><th>Why</th><th>What to do</th></tr></thead><tbody><tr><td>The page never loads ("site can't be reached")</td><td>The phone and PC are not on the same network</td><td>Put the phone on the same Wi-Fi as the PC. Mobile data will not work. A <b>guest</b> Wi-Fi network usually cannot reach other devices: use the main one.</td></tr><tr><td>It never loads, and both are on the same Wi-Fi</td><td>Windows Firewall is blocking it</td><td>On the PC: Start → type <b>Allow an app through Windows Firewall</b> → Change settings → find <b>Python</b> (TT HostKit runs on it) → tick <b>Private</b> → OK. Then try again.</td></tr><tr><td>It never loads, and the firewall is allowed</td><td>A VPN on the PC is cutting it off from the home network</td><td>In the VPN app, switch on "allow local network access" (it may be called LAN access or split tunnelling). Without that, a VPN hides the PC from your phone.</td></tr><tr><td>It worked, and now does not load</td><td>The PC went to sleep, TT HostKit was closed, or the router gave the PC a new address</td><td>Wake the PC and open TT HostKit. If it still fails, scan the code again: the address inside it is always the current one.</td></tr><tr><td>"Pair this phone" page appears</td><td>This phone has no key, or the key was changed with <b>New key</b></td><td>Scan the code in Settings → Phone app again.</td></tr><tr><td>"That code is no longer valid"</td><td>The code was scanned from an old photo or an old link</td><td>Scan the code as it is on the PC's screen now.</td></tr><tr><td>"Too many wrong tries"</td><td>Ten wrong keys came from this phone</td><td>Wait ten minutes, then scan the current code.</td></tr><tr><td>Settings says "could not start on this port"</td><td>Another program uses that port number</td><td>Settings → Phone app → <b>Port</b>: try 8788 or 8790. The code updates by itself; scan it again.</td></tr><tr><td>No code is shown</td><td>The phone app is switched off</td><td>Switch on <b>Phone app</b> on that page.</td></tr><tr><td>A replay shows chat but "No recording for this live"</td><td>That live was not recorded</td><td>Switch on <b>Record every live</b> for the account. Chat, gifts and numbers are always saved.</td></tr><tr><td>"The recording cannot play in a phone browser"</td><td>It was saved as MKV, which phones do not play</td><td>Settings → Live → <b>Recording format</b> → MP4. Recordings made from then on play on the phone.</td></tr><tr><td>The video is black or will not start, on an older phone</td><td>The recording uses a newer video format the phone cannot decode</td><td>Settings → Live → Smaller recordings → <b>Encode with</b> → <b>H.264: plays everywhere</b>, for recordings made from then on. Play this one on the PC.</td></tr><tr><td>Buttons such as Record are missing</td><td>Control is switched off</td><td>Settings → Phone app → <b>Let the phone make changes</b>.</td></tr><tr><td>The live room says "not connected to this live's chat"</td><td>The app has not joined that room</td><td>Settings → Live → <b>Auto-connect to live chat</b>, or open the live in the viewer on the PC.</td></tr><tr><td>Numbers look old</td><td>The page was in the background</td><td>Open it again; it refreshes by itself. Pull down or reopen the tab if not.</td></tr><tr><td>It does not work away from home</td><td>By design</td><td>The phone app is for your home network. Away from home, use phone alerts (Part 1).</td></tr></tbody></table></div>
+<p>Still stuck? See <a href="troubleshooting.html">Troubleshooting</a>, or <a href="https://github.com/tthostkit/tthostkit/issues/new/choose">open an issue</a> with what you tried.</p></div></div></section><section class="final"><div class="box"><h2>Your next live, saved and understood.</h2><p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Download for Windows</a><a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a></div><div class="small">Free and open source.</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
+<div><h4>What it does</h4><a href="record-tiktok-live-on-pc.html">Record any live, no login</a><a href="tiktok-live-replay-with-chat.html">Replay with chat</a><a href="top-gifters-tracker.html">Top gifters</a><a href="tiktok-live-analytics.html">Live analytics</a><a href="share-cards-and-clips.html">Share cards and clips</a><a href="obs-overlays.html">Overlays for OBS</a></div>
+<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="phone.html">On your phone</a><a href="troubleshooting.html">Troubleshooting</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Project</h4><a href="https://github.com/tthostkit/tthostkit">Source code</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Latest release</a><a href="https://github.com/tthostkit/tthostkit/issues">Report a problem</a><a href="code-signing-policy.html">Code signing policy</a></div>
+</div>
+<div class="legal">TT HostKit is free and open source (MIT), made by KIT (@kit.surii). Not affiliated with, endorsed by or sponsored by TikTok. TikTok is a trademark of its owner.</div>
+</div></footer>
+</body>
+</html>

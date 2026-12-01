@@ -137,11 +137,27 @@ Thank-you cards with your gifters' profile pictures, battle results, milestones 
 </tr>
 </table>
 
+## On your phone
+
+<table>
+<tr>
+<td><img src="docs/images/phone_home.png" alt="The phone app: who is live now"></td>
+<td><img src="docs/images/phone_replay.png" alt="A saved live on the phone, with its chat"></td>
+<td><img src="docs/images/phone_insights.png" alt="Analytics on the phone"></td>
+<td><img src="docs/images/phone_supporters.png" alt="Top supporters on the phone"></td>
+</tr>
+</table>
+
+Switch on **Settings → Phone app**, point your phone's camera at the code, and TT HostKit opens in the phone's browser: who is live, every saved live with its recording and chat, gifters, analytics, and a Record button. Your own PC serves it on your home network; nothing is installed and nothing goes to the internet. Away from home, alerts reach your phone through the free ntfy app.
+
+Pairing step by step, what the phone can and cannot do, and fixes for when it will not open: **[TT HostKit on your phone](docs/phone.md)**.
+
 ## What it does
 
 | | |
 |---|---|
 | 🔴 **Live alerts** | Know the moment someone goes live, on your PC and on your phone. |
+| 📱 **On your phone** | Open TT HostKit in your phone's browser at home: who is live, replays with chat, gifters, analytics, and a Record button. Pair by scanning a code. |
 | 🎥 **Watch and record** | Watch inside the app with chat, gifts, top gifters, TikTok's ranking, everyone seen, and guests. Record lives automatically. |
 | ⚔️ **Battle and game scores** | A score bar for battles, including team battles with each host's own points, and a board for multi-guest games. |
 | ⏪ **Replay any live** | Play a recording with its chat, gifts, scores and rankings moving in step. Click any moment to jump there. |
@@ -270,8 +286,9 @@ Found a problem or have an idea? [Open an issue](https://github.com/tthostkit/tt
 3. [User guide](docs/user-guide.md) — every page explained
 4. [Settings reference](docs/settings.md)
 5. [Updating](docs/updating.md)
-6. [Troubleshooting](docs/troubleshooting.md)
-7. [Changelog](CHANGELOG.md) — what is new in each version
+6. [TT HostKit on your phone](docs/phone.md) — phone alerts and the phone app: pairing step by step, and fixes
+7. [Troubleshooting](docs/troubleshooting.md) — what you see, why, and what to do
+8. [Changelog](CHANGELOG.md) — what is new in each version
 
 ## Good to know
 

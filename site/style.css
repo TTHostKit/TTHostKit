@@ -97,6 +97,13 @@ a.card{transition:border-color .15s,box-shadow .15s,transform .15s}
 .vids .get h3{margin:0 0 6px;font-size:18px}.vids .get p{margin:0 0 12px;font-size:15px;color:#cdcbd8}
 .vids .get a{display:block;color:#fff;font-weight:650;font-size:15px;margin-top:8px}
 @media (max-width:860px){.vids{grid-template-columns:1fr}}
+.phones{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:440px;margin:0 auto;width:100%}
+.phones .frame{border-radius:22px}
+.gallery img[src*="phone_"]{max-height:560px;width:auto;margin:0 auto}
+@media (max-width:640px){table.fix,table.fix tbody,table.fix tr,table.fix td{display:block;width:auto}table.fix thead{display:none}
+ table.fix tr{padding:14px 14px;border-bottom:1px solid var(--line)}table.fix td{border:0;padding:3px 0}
+ table.fix td:nth-child(1){font-weight:700;font-size:16px}table.fix td:nth-child(2){color:var(--muted,#5b647b);font-size:14.5px}
+ table.fix td:nth-child(2)::before{content:"Why: ";font-weight:650}table.fix td:nth-child(3)::before{content:"What to do: ";font-weight:700}}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
 .shield{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px}
 .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:0}

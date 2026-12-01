@@ -129,6 +129,13 @@ a.card{transition:border-color .15s,box-shadow .15s,transform .15s}
 .vids .get h3{margin:0 0 6px;font-size:18px}.vids .get p{margin:0 0 12px;font-size:15px;color:#cdcbd8}
 .vids .get a{display:block;color:#fff;font-weight:650;font-size:15px;margin-top:8px}
 @media (max-width:860px){.vids{grid-template-columns:1fr}}
+.phones{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:440px;margin:0 auto;width:100%}
+.phones .frame{border-radius:22px}
+.gallery img[src*="phone_"]{max-height:560px;width:auto;margin:0 auto}
+@media (max-width:640px){table.fix,table.fix tbody,table.fix tr,table.fix td{display:block;width:auto}table.fix thead{display:none}
+ table.fix tr{padding:14px 14px;border-bottom:1px solid var(--line)}table.fix td{border:0;padding:3px 0}
+ table.fix td:nth-child(1){font-weight:700;font-size:16px}table.fix td:nth-child(2){color:var(--muted,#5b647b);font-size:14.5px}
+ table.fix td:nth-child(2)::before{content:"Why: ";font-weight:650}table.fix td:nth-child(3)::before{content:"What to do: ";font-weight:700}}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
 .shield{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px}
 .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:0}
@@ -280,7 +287,7 @@ FEATURES = [
                         "The picture above shows the three overlays with made-up names, over a plain colour where your live would be."])],
      "layers", "Overlays for OBS", "A goal bar, a gifter leaderboard and a gift feed as browser sources that follow your live."),
 ]
-EXTRA_IMAGES = ["dark_dashboard.png", "dark_replay_whole.png", "dark_gifter_profile.png", "card_recap_square.png", "card_battle_wide.png", "dark_scorecard.png"]
+EXTRA_IMAGES = ["phone_home.png", "phone_replay.png", "dark_dashboard.png", "dark_replay_whole.png", "dark_gifter_profile.png", "card_recap_square.png", "card_battle_wide.png", "dark_scorecard.png"]
 
 
 def svg(name: str) -> str:
@@ -324,7 +331,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">{NAME}</a>
 <div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
 <div><h4>What it does</h4>{feat}</div>
-<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="phone.html">On your phone</a><a href="troubleshooting.html">Troubleshooting</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
 <div><h4>Project</h4><a href="{REPO}">Source code</a><a href="{REPO}/releases/latest">Latest release</a><a href="{REPO}/issues">Report a problem</a><a href="code-signing-policy.html">Code signing policy</a></div>
 </div>
 <div class="legal">{NAME} is free and open source (MIT), made by KIT (@kit.surii). {NOT_AFFILIATED} TikTok is a trademark of its owner.</div>
@@ -448,7 +455,20 @@ def home() -> str:
              '<div><h3>Free to post</h3><p>Take the tall one for TikTok, Reels and Shorts.</p>'
              f'<a href="{v}tiktok.mp4" download>↓ TikTok version (tall)</a><a href="{v}wide.mp4" download>↓ Wide version</a></div></div>'
              '</div></div></section>')
-    return hero + strip + key + watch + bento + rows + how + who + priv + note + final()
+    phone = ('<section id="phone"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
+             '<span class="eyebrow">New: on your phone</span>'
+             '<h2 style="margin-top:14px">Your lives in your pocket, at home</h2>'
+             f'<p>Switch on the phone app and scan a code. Your phone’s browser then shows {NAME} itself, served by your own PC: '
+             'nothing to install, and nothing sent to the internet.</p>'
+             '<ul><li>See who is live, with viewers, gifts and chat as they happen.</li>'
+             '<li>Replay any saved live with its chat and gifts in step with the video.</li>'
+             '<li>Top gifters and the full analytics, for any period.</li>'
+             '<li>Start a recording, mark a moment, or add an account from the sofa.</li>'
+             '<li>Away from home, alerts still reach your phone.</li></ul>'
+             '<p><a href="phone.html">Pairing, step by step, and fixes →</a></p></div>'
+             '<div class="phones"><figure class="frame">' + pic("phone_home.png", "The phone app: who is live now, quick buttons and recent activity")
+             + '</figure><figure class="frame">' + pic("phone_replay.png", "A saved live on the phone, with its chat in step with the video") + '</figure></div></div></div></section>')
+    return hero + strip + key + watch + bento + rows + how + phone + who + priv + note + final()
 
 
 def feature(f: tuple) -> str:
@@ -564,7 +584,7 @@ def privacy() -> str:
 
 # -- the help page, from docs/faq.md ----------------------------------------------------------
 # Where the help's links to other documents go on the site (the documents themselves live in the repo).
-DOC_LINKS = {"getting-started.md": "download.html", "troubleshooting.md": "help.html#16-when-something-is-wrong", "updating.md": "help.html#15-updates",
+DOC_LINKS = {"getting-started.md": "download.html", "troubleshooting.md": "troubleshooting.html", "phone.md": "phone.html", "updating.md": "help.html#15-updates",
              "user-guide.md": "guide.html", "settings.md": "settings.html", "../CHANGELOG.md": REPO + "/blob/main/CHANGELOG.md",
              "README.md": "help.html", "faq.md": "help.html", "code-signing-policy.md": "code-signing-policy.html"}
 
@@ -639,7 +659,8 @@ def markdown(text: str) -> str:
                 j += 1
             rows = [[c.strip() for c in r.strip().strip("|").split("|")] for r in lines[i:j]]
             body = rows[2:] if len(rows) > 1 and set("".join(rows[1])) <= set("-: ") else rows[1:]
-            out.append('<div class="tablewrap"><table><thead><tr>' + "".join(f"<th>{inline(c)}</th>" for c in rows[0]) + "</tr></thead><tbody>"
+            fix = ' class="fix"' if rows[0] and rows[0][0].strip() == "What you see" else ""   # problem, cause, fix: stacked on a phone
+            out.append(f'<div class="tablewrap"><table{fix}><thead><tr>'  + "".join(f"<th>{inline(c)}</th>" for c in rows[0]) + "</tr></thead><tbody>"
                        + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body) + "</tbody></table></div>")
             i = j
             continue
@@ -681,7 +702,7 @@ def help_page() -> str:
     return doc_page("faq.md", "Help", "How do I…?")
 
 
-DOCS = ["faq.md", "user-guide.md", "settings.md", "code-signing-policy.md"]
+DOCS = ["faq.md", "user-guide.md", "settings.md", "code-signing-policy.md", "phone.md", "troubleshooting.md"]
 SIZES: dict[str, tuple[int, int]] = {}
 
 
@@ -720,6 +741,12 @@ def main() -> None:
              ("help.html", f"How do I…? Every {NAME} task, answered", f"Short answers for {NAME}: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.", help_page()),
              ("guide.html", f"{NAME} user guide: every page of the app", f"A tour of {NAME}: dashboard, live viewer, replay, accounts, analytics, search, capture and share, settings and clean-up.",
               doc_page("user-guide.md", "User guide", "Every page of the app", wide=True)),
+             ("phone.html", f"{NAME} on your phone: alerts and the phone app, with pairing and fixes",
+              f"Get {NAME} alerts on your phone and open the app in your phone's browser: pairing step by step, what each can do, and what to do when it does not work.",
+              doc_page("phone.md", "On your phone", "Phone alerts and the phone app", wide=True)),
+             ("troubleshooting.html", f"{NAME} troubleshooting: what you see, why, and what to do",
+              f"Fixes for {NAME}, grouped by where the problem is: installing, TikTok, alerts, phone, recording, replay, storage, updating and Mac.",
+              doc_page("troubleshooting.md", "Help", "Troubleshooting", wide=True)),
              ("settings.html", f"Every {NAME} setting, explained", f"The full list of {NAME} settings with their defaults and what each one does.",
               doc_page("settings.md", "Reference", "Every setting, explained", wide=True)),
              ("code-signing-policy.html", f"Code signing policy | {NAME}", f"How {NAME} releases are built and signed, who approves them, and the privacy policy.",

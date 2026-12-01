@@ -131,6 +131,22 @@
 <li>In Settings → <b>Notifications</b>, scan the QR code with your phone and tap Subscribe.</li>
 <li>Switch on <b>ntfy push to phone</b> and press <b>Send test to phone</b>.</li>
 </ol>
+<p>If the test does not arrive, see <a href="phone.html#phone-alerts-when-something-is-wrong">Phone alerts: when something is wrong</a>.</p>
+<h3 id="can-i-use-tt-hostkit-on-my-phone">Can I use TT HostKit on my phone?</h3>
+<p>Yes, on your home Wi-Fi. Settings → <b>Phone app</b> → switch on <b>Phone app</b>, then point your phone's camera at the code and open the link. Your phone's browser shows who is live, every saved live with its recording and chat, gifters and analytics, and can start a recording. Nothing is installed and nothing goes to the internet. The step-by-step guide is <a href="phone.html#part-2-the-phone-app">TT HostKit on your phone</a>.</p>
+<h3 id="how-do-i-pair-a-phone">How do I pair a phone?</h3>
+<ol class="steps">
+<li>Settings → <b>Phone app</b> → switch on <b>Phone app</b>. If Windows Firewall asks, allow it on <b>Private</b> networks.</li>
+<li>Put the phone on the same Wi-Fi as the PC.</li>
+<li>Point the phone's camera at the code on that page and tap the link.</li>
+</ol>
+<p>To put it on the home screen: in Chrome tap <b>⋮</b> → <b>Add to Home screen</b>; in Safari tap <b>Share</b> → <b>Add to Home Screen</b>.</p>
+<h3 id="my-phone-cannot-open-the-phone-app-why">My phone cannot open the phone app. Why?</h3>
+<p>Almost always one of three things: the phone is on mobile data or a guest Wi-Fi instead of the PC's Wi-Fi; Windows Firewall is blocking it (allow <b>Python</b> on <b>Private</b> networks); or a VPN on the PC is hiding it from your home network (switch on the VPN's "allow local network access"). Every case, with its fix, is in <a href="phone.html#the-phone-app-when-something-is-wrong">The phone app: when something is wrong</a>.</p>
+<h3 id="can-someone-else-open-my-phone-app">Can someone else open my phone app?</h3>
+<p>Only with the pairing key, which is inside the code you scan, and only from your own network. Do not share a photo of the code. To unpair every phone, press <b>New key</b> in Settings → Phone app. The phone app can never delete anything, and with <b>Let the phone make changes</b> off it can only look.</p>
+<h3 id="how-do-i-replay-a-live-on-my-phone">How do I replay a live on my phone?</h3>
+<p>In the phone app open <b>Replays</b>, tap a live marked <b>Recorded</b>, and press play. The chat, gifts and battles scroll in step with the video; tap any line, highlight or guest to jump there. Recordings saved as MP4 play on a phone.</p>
 <h3 id="how-do-i-choose-what-i-get-alerted-about">How do I choose what I get alerted about?</h3>
 <p>Settings → Notifications has a row for each kind of event, with one switch for Windows pop-ups and one for your phone. The events are: went live, live ended, new post, new story, guest joined, a watched account is a guest elsewhere, a watched person spotted in an audience, a keyword said in chat, nickname, bio or avatar changed, follower milestone, recording finished, post downloaded, repeated errors, app update, weekly digest.</p>
 <h3 id="how-do-i-silence-alerts-for-a-while">How do I silence alerts for a while?</h3>
@@ -386,7 +402,7 @@
 <h3 id="how-do-i-reset-my-settings">How do I reset my settings?</h3>
 <p>Close the app, rename <code>%APPDATA%\TTHostKit\settings.json</code> and start the app again. Your data is not touched.</p>
 <h3 id="where-do-i-report-a-problem">Where do I report a problem?</h3>
-<p><a href="https://github.com/tthostkit/tthostkit/issues/new/choose">Open an issue</a> with the version from About, what you did, what happened, and the last lines of the log. Remove any usernames you do not want public. More fixes are in <a href="help.html#16-when-something-is-wrong">Troubleshooting</a>.</p>
+<p><a href="https://github.com/tthostkit/tthostkit/issues/new/choose">Open an issue</a> with the version from About, what you did, what happened, and the last lines of the log. Remove any usernames you do not want public. More fixes are in <a href="troubleshooting.html">Troubleshooting</a>.</p>
 <p>---</p>
 <h2 id="17-about-the-app">17. About the app</h2>
 <h3 id="can-it-watch-private-accounts">Can it watch private accounts?</h3>
@@ -490,7 +506,7 @@
 <div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">TT HostKit</a>
 <div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
 <div><h4>What it does</h4><a href="record-tiktok-live-on-pc.html">Record any live, no login</a><a href="tiktok-live-replay-with-chat.html">Replay with chat</a><a href="top-gifters-tracker.html">Top gifters</a><a href="tiktok-live-analytics.html">Live analytics</a><a href="share-cards-and-clips.html">Share cards and clips</a><a href="obs-overlays.html">Overlays for OBS</a></div>
-<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="phone.html">On your phone</a><a href="troubleshooting.html">Troubleshooting</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
 <div><h4>Project</h4><a href="https://github.com/tthostkit/tthostkit">Source code</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Latest release</a><a href="https://github.com/tthostkit/tthostkit/issues">Report a problem</a><a href="code-signing-policy.html">Code signing policy</a></div>
 </div>
 <div class="legal">TT HostKit is free and open source (MIT), made by KIT (@kit.surii). Not affiliated with, endorsed by or sponsored by TikTok. TikTok is a trademark of its owner.</div>
