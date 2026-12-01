@@ -1,7 +1,7 @@
 """Host intelligence: every calculation, with the thresholds passed in the way the settings pass them."""
 import time
 
-from tiktokwatch import hostintel as hi
+from tthostkit import hostintel as hi
 from tests.test_analytics import DAY, T0, U, chat, gift, live
 
 
@@ -130,7 +130,7 @@ def test_usual_hours_message_and_heatmap_measure():
 
 
 def test_copilot_helpers_are_each_optional_and_configurable():
-    from tiktokwatch.hostkit import CoPilot
+    from tthostkit.hostkit import CoPilot
     plain = CoPilot(known={}, goal_target=0)
     assert plain.feed({"t": "join", "user": U[1], "ts": 1.0}) == [] and plain.state()["alerts"] == []
     assert plain.feed({"t": "stats", "viewers": 500, "ts": 2.0}) == []

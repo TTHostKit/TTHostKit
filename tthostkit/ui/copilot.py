@@ -74,7 +74,7 @@ def build_pilot(win, handle: str) -> CoPilot:
     auto = (float(eng.acc_get(a, "goals.raise_step")), int(eng.acc_get(a, "goals.raise_cap"))) if eng.acc_get(a, "goals.auto_raise") else None
     return CoPilot(known=known, goal_kind=str(s.get("copilot.goal_kind")), goal_target=int(s.get("copilot.goal_target")),
                    question_window_s=int(s.get("copilot.question_window")), host_handle=handle, vip=vip, drop=drop, spam=spam,
-                   warn_words=__import__("tiktokwatch.logic", fromlist=["items"]).items(s.get("copilot.warn_words")), auto_goal=auto)
+                   warn_words=__import__("tthostkit.logic", fromlist=["items"]).items(s.get("copilot.warn_words")), auto_goal=auto)
 
 
 class GoalBar(QWidget):

@@ -3,7 +3,7 @@ import json
 import threading
 import urllib.request
 
-from tiktokwatch import overlay
+from tthostkit import overlay
 
 
 def test_state_for_the_pages():

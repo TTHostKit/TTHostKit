@@ -4,7 +4,7 @@
 
 Then render it with:
     set TTHOSTKIT_SETTINGS_DIR=<demo_dir>\\settings & set TTHOSTKIT_DEMO=1
-    .venv\\Scripts\\python -X utf8 -m tiktokwatch --no-engine --screenshots docs\\images
+    .venv\\Scripts\\python -X utf8 -m tthostkit --no-engine --screenshots docs\\images
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 
-from tiktokwatch.db import Database  # noqa: E402
+from tthostkit.db import Database  # noqa: E402
 
 ACCOUNTS = [
     ("nova.demo", "Nova Rivera", "Dance + daily vlogs. Bookings via link.", 48210, 1.9e6, 312, True),

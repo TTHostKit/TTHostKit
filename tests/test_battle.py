@@ -1,5 +1,5 @@
 """Battle scoreboard: parsing TikTok's messages (shape taken from a real capture, names invented)."""
-from tiktokwatch import battle
+from tthostkit import battle
 
 HOST, RIVAL = "1001", "2002"
 

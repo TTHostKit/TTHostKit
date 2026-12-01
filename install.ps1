@@ -25,7 +25,7 @@ $Venv = Join-Path $Root '.venv'
 $Py = Join-Path $Venv 'Scripts\python.exe'
 $PyW = Join-Path $Venv 'Scripts\pythonw.exe'
 $Launcher = Join-Path $Root 'launch.pyw'
-$Icon = Join-Path $Root 'assets\tiktokwatch.ico'
+$Icon = Join-Path $Root 'assets\tthostkit.ico'
 if (-not (Test-Path $Icon)) { $Icon = Join-Path $Root 'assets\app.ico' }
 $StartLnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'TT HostKit.lnk'
 $DeskLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TT HostKit.lnk'
@@ -49,7 +49,7 @@ function Warn($msg) { Write-Host "  ! $msg" -ForegroundColor Yellow }
 
 function Stop-App {
     Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
-        Where-Object { $_.CommandLine -like "*$Root*launch.pyw*" -or $_.CommandLine -like '*-m tiktokwatch*' } |
+        Where-Object { $_.CommandLine -like "*$Root*launch.pyw*" -or $_.CommandLine -like '*-m tthostkit*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Confirm:$false -ErrorAction SilentlyContinue }
 }
 
@@ -67,6 +67,9 @@ if ($Uninstall) {
 
 Write-Host ''
 Write-Host 'Installing TT HostKit' -ForegroundColor White
+# version 2.0.0 kept its code in a folder called 'tiktokwatch'; it is 'tthostkit' now, so the old folder would only be dead weight
+$Stale = Join-Path $Root 'tiktokwatch'
+if ((Test-Path (Join-Path $Root 'tthostkit')) -and (Test-Path $Stale)) { Remove-Item $Stale -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
 
 # --- Python -------------------------------------------------------------------
 function Find-Python {
@@ -105,7 +108,7 @@ if (-not (Test-Path $Icon)) {
 }
 
 # --- ffmpeg -------------------------------------------------------------------
-$ff = & $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); from tiktokwatch.paths import find_ffmpeg; print(find_ffmpeg())"
+$ff = & $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); from tthostkit.paths import find_ffmpeg; print(find_ffmpeg())"
 if (-not (Test-Path $ff)) {
     Step 'ffmpeg not found - installing it with winget (needed for recording)'
     try {
@@ -142,7 +145,7 @@ if (-not $NoAutostart) {
 }
 
 Step 'Adding the uninstall entry (Windows Settings > Apps)'
-$ver = (& $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); import tiktokwatch; print(tiktokwatch.__version__)")
+$ver = (& $Py -X utf8 -c "import sys; sys.path.insert(0, r'$Root'); import tthostkit; print(tthostkit.__version__)")
 New-Item -Path $UninstKey -Force | Out-Null
 $un = if (Test-Path $Setup) { "`"$Setup`" /uninstall" } else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Root 'install.ps1')`" -Uninstall" }
 foreach ($kv in @(@('DisplayName', 'TT HostKit'), @('DisplayVersion', "$ver"), @('Publisher', 'KIT'), @('InstallLocation', $Root),

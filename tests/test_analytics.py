@@ -1,6 +1,6 @@
 """Host scorecard, gifter leaderboard and the audience of one live."""
-from tiktokwatch import analytics
-from tiktokwatch import insights as ins
+from tthostkit import analytics
+from tthostkit import insights as ins
 
 DAY = 86400.0
 T0 = 1_700_000_000.0
@@ -83,7 +83,7 @@ def test_gifter_board_ranks_movers_and_retention():
     assert g["repeat_rate"] == 2 / 3                              # V1 and V4 gave in more than one live
     r0 = g["retention"][0]
     assert (r0["new_gifters"], r0["came_back"], r0["rate"]) == (1, 1, 1.0)
-    assert {r["segment"] for r in g["rows"]} <= {k for k, _n, _d in __import__("tiktokwatch.gifters", fromlist=["x"]).SEGMENTS}
+    assert {r["segment"] for r in g["rows"]} <= {k for k, _n, _d in __import__("tthostkit.gifters", fromlist=["x"]).SEGMENTS}
     assert analytics.gifter_board([])["rows"] == []
 
 
@@ -117,7 +117,7 @@ def test_live_summary_without_gifts():
 
 
 def test_drill_down_behind_the_numbers():
-    from tiktokwatch import drill
+    from tthostkit import drill
     b = live(0, [chat(10, 1), chat(20, 1), chat(25, 2), gift(30, 1, 600), gift(65, 1, 5, n=5), gift(700, 2, 300),
                  {"t": "gift", "ts": 705, "user": U[3], "gift": "Galaxy", "count": 1, "diamonds": 1000},
                  {"t": "follow", "ts": 40, "user": U[1]}])

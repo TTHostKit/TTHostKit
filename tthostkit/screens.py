@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer
 
-log = logging.getLogger("tiktokwatch.screens")
+log = logging.getLogger("tthostkit.screens")
 
 import os
 

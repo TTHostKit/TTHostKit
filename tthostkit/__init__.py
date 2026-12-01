@@ -1,9 +1,9 @@
 """TT HostKit - the live host's toolkit: a Windows tray app that watches public TikTok accounts.
 
-Until version 2.0.0 the app was called TikTok Watch; the Python package keeps the old name
-(tiktokwatch) so nothing that imports it has to change."""
+Until version 2.0.0 the app was called TikTok Watch, and until 2.0.1 this package was called
+tiktokwatch. The database and log files keep that name so existing data is found where it is."""
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 APP_NAME = "TT HostKit"
 APP_ID = "TTHostKit"
 AUMID = "Local.TTHostKit.App"

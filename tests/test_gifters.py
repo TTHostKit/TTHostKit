@@ -1,5 +1,5 @@
 """Gifter profile: one person's giving by live and over time."""
-from tiktokwatch import gifters
+from tthostkit import gifters
 
 DAY = 86400.0
 T0 = 1_700_000_000.0
@@ -77,7 +77,7 @@ def test_segments_cover_everyone_once():
 
 
 def test_search_filters_and_csv():
-    from tiktokwatch import search
+    from tthostkit import search
     bl = [dict(b, account_id=1, handle="host.demo") for b in lives()]
     everything = search.find(bl)
     assert len(everything["rows"]) == 12 + 2 and everything["lives"] == 5   # 10 gifts, 2 comments, a battle start and end

@@ -17,12 +17,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tiktokwatch import __version__, paths  # noqa: E402
-from tiktokwatch.db import Database  # noqa: E402
-from tiktokwatch.live import LiveSession  # noqa: E402
-from tiktokwatch.recorder import Recorder  # noqa: E402
-from tiktokwatch.settings import Settings  # noqa: E402
-from tiktokwatch.tiktok import TikTokClient  # noqa: E402
+from tthostkit import __version__, paths  # noqa: E402
+from tthostkit.db import Database  # noqa: E402
+from tthostkit.live import LiveSession  # noqa: E402
+from tthostkit.recorder import Recorder  # noqa: E402
+from tthostkit.settings import Settings  # noqa: E402
+from tthostkit.tiktok import TikTokClient  # noqa: E402
 
 
 async def step(out: dict, name: str, coro) -> None:

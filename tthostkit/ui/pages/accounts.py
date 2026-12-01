@@ -421,10 +421,15 @@ class AccountsPage(Page):
         self.posts_card = pc
         lib = button("All posts", "chevron-right", "ghost", "See every saved post and story for this account")
         lib.clicked.connect(lambda: self.open_library("posts"))
-        pc.add(CardHeader("Latest posts", "film", "Newest first", [lib]))
-        self.posts_box = QVBoxLayout()
-        self.posts_box.setSpacing(0)
-        pc.add(self.posts_box)
+        from .library import LatestPosts
+        self.latest = LatestPosts(self.win)
+        self.latest_view = Segmented([("grid", "Grid"), ("list", "List")], self.latest.mode())
+        self.latest_view.setToolTip("Small tiles, or one line a post")
+        self.latest_view.changed.connect(lambda m: self.latest.set_mode(m))
+        pc.add(CardHeader("Latest posts", "film", "Newest first", [self.latest_view, lib]))
+        self.latest_none = label("No posts recorded yet. The first check records existing posts silently as a baseline.", "muted", wrap=True)
+        pc.add(self.latest_none)
+        pc.add(self.latest)
         self.dv.addWidget(pc)
         self.library = LibraryPanel(self.win)
         self.library.setMinimumHeight(520)
@@ -666,67 +671,9 @@ class AccountsPage(Page):
         self._show_doing()
         self.d_status.setText(" · ".join(parts) or "Queued for the first check.")
         self._fill_chart()
-        while self.posts_box.count():
-            it = self.posts_box.takeAt(0)
-            if it.widget():
-                it.widget().hide()
-                it.widget().deleteLater()
-        posts = self.db.posts(a["id"], limit=6)
-        if not posts:
-            self.posts_box.addWidget(label("No posts recorded yet. The first check records existing posts "
-                                           "silently as a baseline.", "muted", wrap=True))
-        for i, p in enumerate(posts):
-            if i:
-                self.posts_box.addWidget(hsep())
-            self.posts_box.addWidget(self._post_row(dict(p)))
-
-    def _post_row(self, p: dict) -> QWidget:
-        w = QWidget()
-        w.setContextMenuPolicy(Qt.CustomContextMenu)
-        w.customContextMenuRequested.connect(
-            lambda pos, w=w, p=p: __import__("tiktokwatch.ui.pages.library", fromlist=["post_menu"]).post_menu(
-                self.win, w, p, w.mapToGlobal(pos)))
-        w.setToolTip("Right-click to save, open or copy the link")
-        h = QHBoxLayout(w)
-        h.setContentsMargins(0, 6, 0, 6)
-        h.setSpacing(12)
-        from PySide6.QtGui import QPixmap
-        from PySide6.QtWidgets import QLabel
-        th = QLabel()
-        th.setFixedSize(42, 56)
-        pm = QPixmap(p["thumb_path"]) if p.get("thumb_path") else QPixmap()
-        if not pm.isNull():
-            th.setPixmap(pm.scaled(42, 56, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation).copy(0, 0, 42, 56))
-        th.setStyleSheet("border-radius: 6px; background: rgba(127,127,127,40);")
-        h.addWidget(th)
-        v = QVBoxLayout()
-        v.setSpacing(2)
-        t = ElideLabel(flatten(p.get("title") or "(no caption)")[:90], "h3", Qt.ElideRight)
-        v.addWidget(t)
-        when = time.strftime("%d %b %Y", time.localtime(p.get("created_ts") or p.get("seen_ts") or 0))
-        meta = [when, p.get("kind") or "video"]
-        if p.get("views"):
-            meta.append(f"{human_count(p['views'])} views")
-        v.addWidget(ElideLabel(" · ".join(meta), "small", Qt.ElideRight))
-        h.addLayout(v, 1)
-        if p.get("downloaded"):
-            h.addWidget(Pill("Saved", "success"))
-            b = button("", "play", "ghost", "Open file")
-            b.clicked.connect(lambda: self.win.open_path(p["file_path"]))
-        elif p.get("baseline"):
-            h.addWidget(Pill("Baseline", "neutral"))
-            b = button("", "download", "ghost", "Download now")
-            b.clicked.connect(lambda: (self.engine.download_post(p["account_id"], p["id"]), self.win.toast("Downloading…")))
-        else:
-            if p.get("error"):
-                h.addWidget(Pill("Failed", "warning"))
-            b = button("", "download", "ghost", "Download now")
-            b.clicked.connect(lambda: (self.engine.download_post(p["account_id"], p["id"]), self.win.toast("Downloading…")))
-        h.addWidget(b)
-        o = button("", "compass", "ghost", "Open in the in-app browser")
-        o.clicked.connect(lambda: self.win.open_url(p["url"]))
-        h.addWidget(o)
-        return w
+        posts = [dict(p) for p in self.db.posts(a["id"], limit=12)]
+        self.latest_none.setVisible(not posts)
+        self.latest.set_posts(posts)
 
     def _fill_chart(self):
         if not self.selected:

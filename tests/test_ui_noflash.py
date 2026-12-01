@@ -35,11 +35,11 @@ def app():
 
 def test_no_stray_windows(app, tmp_path, monkeypatch):
     monkeypatch.setenv("TIKTOKWATCH_SETTINGS_DIR", str(tmp_path / "settings"))
-    from tiktokwatch.db import Database
-    from tiktokwatch.engine import Engine
-    from tiktokwatch.settings import Settings
-    from tiktokwatch.ui import theme
-    from tiktokwatch.ui.main_window import MainWindow
+    from tthostkit.db import Database
+    from tthostkit.engine import Engine
+    from tthostkit.settings import Settings
+    from tthostkit.ui import theme
+    from tthostkit.ui.main_window import MainWindow
 
     s = Settings(tmp_path / "settings" / "settings.json")
     s.set_many({"storage.data_root": str(tmp_path / "data"), "general.start_with_windows": False})

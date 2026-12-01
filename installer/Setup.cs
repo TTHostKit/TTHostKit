@@ -78,7 +78,7 @@ static class Program
 static class Installer
 {
     // The folders an install owns. They are replaced whole, so a file a new version dropped does not linger.
-    static readonly string[] Owned = { "tiktokwatch", "scripts", "tests", "docs", ".github" };
+    static readonly string[] Owned = { "tthostkit", "tiktokwatch", "scripts", "tests", "docs", ".github" };
 
     public static int Run(Action<string> show, bool desktop, bool autostart, bool removeOld)
     {
@@ -196,7 +196,7 @@ static class Uninstaller
             return 0;
         }
         dir = Program.Dir;
-        if (!File.Exists(Path.Combine(dir, "install.ps1")) || !Directory.Exists(Path.Combine(dir, "tiktokwatch"))) return 1;  // not an install: touch nothing
+        if (!File.Exists(Path.Combine(dir, "install.ps1")) || !Directory.Exists(Path.Combine(dir, "tthostkit"))) return 1;  // not an install: touch nothing
         if (!Program.NoRegister)  // a test install registered nothing, so there is nothing to take back
             Installer.RunHidden("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(dir, "install.ps1") + "\" -Uninstall",
                             Path.GetTempPath(), delegate(string s) { });

@@ -16,7 +16,7 @@ import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-log = logging.getLogger("tiktokwatch.overlay")
+log = logging.getLogger("tthostkit.overlay")
 
 PAGES = {"goal": "Goal bar", "leaderboard": "Gifter leaderboard", "gifts": "Recent gifts"}
 

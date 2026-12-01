@@ -15,7 +15,7 @@ from typing import Any
 
 from . import paths
 
-log = logging.getLogger("tiktokwatch.tiktok")
+log = logging.getLogger("tthostkit.tiktok")
 
 UA_SCRIPT_RE = re.compile(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', re.S)
 CREATE_NO_WINDOW = 0x08000000

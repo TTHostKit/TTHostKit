@@ -10,13 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from tiktokwatch import logic
-from tiktokwatch.db import Database, normalize_handle
-from tiktokwatch.live import find_users, pick_stream, user_info
-from tiktokwatch.notifier import in_quiet_hours, plan
-from tiktokwatch.settings import Settings, clean_overrides
-from tiktokwatch.settings_schema import FIELDS, PER_ACCOUNT_KEYS, SCHEMA, coerce, defaults
-from tiktokwatch.tiktok import NotFound, Profile, avatar_key, normalize_entry, parse_profile_html, tiktok_id_ts
+from tthostkit import logic
+from tthostkit.db import Database, normalize_handle
+from tthostkit.live import find_users, pick_stream, user_info
+from tthostkit.notifier import in_quiet_hours, plan
+from tthostkit.settings import Settings, clean_overrides
+from tthostkit.settings_schema import FIELDS, PER_ACCOUNT_KEYS, SCHEMA, coerce, defaults
+from tthostkit.tiktok import NotFound, Profile, avatar_key, normalize_entry, parse_profile_html, tiktok_id_ts
 
 
 # -- schema / settings ---------------------------------------------------------------
@@ -264,7 +264,7 @@ def test_network_errors_are_recognised():
 
 
 def test_relations_csv_export():
-    from tiktokwatch.relations_export import relations_csv
+    from tthostkit.relations_export import relations_csv
     text = relations_csv([
         {"user_id": "1", "handle": "ana.demo", "nickname": 'Ana "A", B', "followers": 12, "verified": 1,
          "first_seen": 1700000000, "last_seen": 1700003600, "gone_ts": None},

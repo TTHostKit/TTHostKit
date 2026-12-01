@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint  # noqa: E402
 from PySide6.QtWidgets import QApplication, QListWidget, QMenu, QVBoxLayout, QWidget  # noqa: E402
 
-from tiktokwatch.ui import export  # noqa: E402
+from tthostkit.ui import export  # noqa: E402
 
 
 class Win:
@@ -36,7 +36,7 @@ def app():
 
 def test_paged_table_exports_every_row_with_plain_numbers(tmp_path):
     app()
-    from tiktokwatch.ui.pages.insights import fill, make_table
+    from tthostkit.ui.pages.insights import fill, make_table
     host = QWidget()
     lay = QVBoxLayout(host)
     t = make_table(["Viewer", "Diamonds", "Share"])
@@ -57,7 +57,7 @@ def test_paged_table_exports_every_row_with_plain_numbers(tmp_path):
 
 def test_fast_ranking_table_exports_all_rows(tmp_path):
     app()
-    from tiktokwatch.ui import livetabs as lt
+    from tthostkit.ui import livetabs as lt
     q = lt.QuickTable(Win(tmp_path), ["#", "Gifter", "Diamonds"], {0: 44, 2: 96})
     q.export_name = "ranking"
     q.set_rows([((i, f"G{i}", f"{i * 1000:,}"), None) for i in range(1, 181)])
@@ -100,7 +100,7 @@ def test_hook_adds_export_to_a_lists_menu_but_not_to_navigation(tmp_path):
 
 def test_sorting_covers_the_whole_list_and_keeps_row_actions_right():
     app()
-    from tiktokwatch.ui.pages.insights import fill, make_table, sort_key
+    from tthostkit.ui.pages.insights import fill, make_table, sort_key
     assert sort_key("1,234") < sort_key("4.2K") and sort_key("12%") < sort_key("50%")
     assert sort_key("59:59") < sort_key("1:00:00") and sort_key("$3.50") < sort_key("$20.00")
     assert sort_key("") == sort_key("–") and sort_key("5")[0] < sort_key("abc")[0] < sort_key("")[0]
@@ -128,7 +128,7 @@ def test_sorting_covers_the_whole_list_and_keeps_row_actions_right():
 
 def test_a_dragged_column_width_is_kept():
     app()
-    from tiktokwatch.ui.pages.insights import fill, make_table
+    from tthostkit.ui.pages.insights import fill, make_table
     t = make_table(["Viewer", "Diamonds", "Share"])
     t.resize(600, 300)
     fill(t, [["A", "10", "5%"], ["B", "20", "9%"]])

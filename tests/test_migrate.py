@@ -2,7 +2,7 @@
 and nothing of the user's is deleted."""
 import json
 
-from tiktokwatch import APP_ID, migrate, paths, updater
+from tthostkit import APP_ID, migrate, paths, updater
 
 
 def test_settings_folder_moves_once(tmp_path):

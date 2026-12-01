@@ -32,7 +32,7 @@ Write-Host '  > Downloading' -ForegroundColor Cyan
 Invoke-WebRequest $zipUrl -OutFile $zip -Headers @{ 'User-Agent' = 'TTHostKit-get' }
 Expand-Archive $zip -DestinationPath (Join-Path $tmp 'x') -Force
 $src = Get-ChildItem (Join-Path $tmp 'x') -Recurse -Filter '__init__.py' |
-    Where-Object { $_.Directory.Name -eq 'tiktokwatch' } | Select-Object -First 1
+    Where-Object { $_.Directory.Name -eq 'tthostkit' } | Select-Object -First 1
 if (-not $src) { throw 'Downloaded archive does not contain TT HostKit.' }
 $srcRoot = $src.Directory.Parent.FullName
 

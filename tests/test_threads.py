@@ -3,7 +3,7 @@ import asyncio
 import threading
 import time
 
-from tiktokwatch.engine import Gate
+from tthostkit.engine import Gate
 
 
 def test_gate_limits_across_loops():
@@ -30,10 +30,10 @@ def test_gate_limits_across_loops():
 def test_engine_gives_each_account_a_thread(tmp_path, monkeypatch):
     monkeypatch.setenv("TIKTOKWATCH_SETTINGS_DIR", str(tmp_path / "settings"))
     from PySide6.QtWidgets import QApplication
-    from tiktokwatch import paths
-    from tiktokwatch.db import Database
-    from tiktokwatch.engine import Engine
-    from tiktokwatch.settings import Settings
+    from tthostkit import paths
+    from tthostkit.db import Database
+    from tthostkit.engine import Engine
+    from tthostkit.settings import Settings
     app = QApplication.instance() or QApplication([])  # noqa: F841
     s = Settings()
     s.set("storage.data_root", str(tmp_path / "data"))
@@ -64,7 +64,7 @@ def test_engine_gives_each_account_a_thread(tmp_path, monkeypatch):
 
 def test_relations_model_updates_in_place():
     from PySide6.QtWidgets import QApplication
-    from tiktokwatch.ui.pages.relations import RelationsModel
+    from tthostkit.ui.pages.relations import RelationsModel
     app = QApplication.instance() or QApplication([])  # noqa: F841
     m = RelationsModel()
     resets, inserts = [], []
@@ -85,7 +85,7 @@ def test_toggle_stays_in_place_when_switched_on():
     left edge of its row when turned on."""
     import time as _t
     from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QWidget
-    from tiktokwatch.ui.widgets import Toggle
+    from tthostkit.ui.widgets import Toggle
     app = QApplication.instance() or QApplication([])
     row = QWidget()
     h = QHBoxLayout(row)
@@ -111,10 +111,10 @@ def test_profile_checks_rest_when_tiktok_limits_them(tmp_path, monkeypatch):
     monkeypatch.setenv("TIKTOKWATCH_SETTINGS_DIR", str(tmp_path / "settings"))
     import asyncio as aio
     from PySide6.QtWidgets import QApplication
-    from tiktokwatch.db import Database
-    from tiktokwatch.engine import Engine
-    from tiktokwatch.settings import Settings
-    from tiktokwatch.tiktok import Limited
+    from tthostkit.db import Database
+    from tthostkit.engine import Engine
+    from tthostkit.settings import Settings
+    from tthostkit.tiktok import Limited
     app = QApplication.instance() or QApplication([])  # noqa: F841
     s = Settings()
     s.set("storage.data_root", str(tmp_path / "data"))

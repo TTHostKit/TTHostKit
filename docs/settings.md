@@ -1,6 +1,6 @@
 # Settings reference
 
-Every setting lives on the **Settings** page and saves as you change it. This page is generated from `tiktokwatch/settings_schema.py`.
+Every setting lives on the **Settings** page and saves as you change it. This page is generated from `tthostkit/settings_schema.py`.
 
 **Per-account** settings can be overridden for one account under **Accounts → Overrides**. **Restart** means the change applies after restarting the app.
 

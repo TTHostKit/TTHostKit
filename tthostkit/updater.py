@@ -23,13 +23,13 @@ from pathlib import Path
 
 from . import __version__, paths
 
-log = logging.getLogger("tiktokwatch.updater")
+log = logging.getLogger("tthostkit.updater")
 
 REPO = "tthostkit/tthostkit"
 API = f"https://api.github.com/repos/{REPO}"
 CREATE_NO_WINDOW = 0x08000000
 # Paths inside the project that an update may replace.
-MANAGED = ["tiktokwatch", "assets", "scripts", "tests", "docs", ".github", "LICENSE", "launch.pyw", "install.ps1", "run.ps1", "get.ps1",
+MANAGED = ["tthostkit", "assets", "scripts", "tests", "docs", ".github", "LICENSE", "launch.pyw", "install.ps1", "run.ps1", "get.ps1",
            "requirements.txt", "README.md", "CHANGELOG.md", "pytest.ini"]
 KEEP = {".venv", ".git", "docs/screenshots"}
 
@@ -85,7 +85,7 @@ def latest_release(proxy: str = "", include_prerelease: bool = False) -> Release
     if not data:
         return None
     zips = [a for a in data.get("assets", []) if a["name"].lower().endswith(".zip")]
-    asset = next((a["browser_download_url"] for want in ("tthostkit", "tiktokwatch")  # the new name first, then the old
+    asset = next((a["browser_download_url"] for want in ("tthostkit", "tthostkit")  # the new name first, then the old
                   for a in zips if a["name"].lower().startswith(want)), None)
     return Release(tag=data["tag_name"], name=data.get("name") or data["tag_name"], notes=data.get("body") or "",
                    zip_url=asset or data["zipball_url"], html_url=data["html_url"],
@@ -110,13 +110,13 @@ def _run(args: list[str], cwd: Path | None = None, timeout: int = 900) -> tuple[
 def _extract_root(zf: zipfile.ZipFile) -> str:
     """GitHub zipballs wrap everything in '<owner>-<repo>-<sha>/'. Find the folder holding the package."""
     for n in zf.namelist():
-        if n.endswith("tiktokwatch/__init__.py"):
-            return n[: -len("tiktokwatch/__init__.py")]
-    raise RuntimeError("downloaded archive does not contain the tiktokwatch package")
+        if n.endswith("tthostkit/__init__.py"):
+            return n[: -len("tthostkit/__init__.py")]
+    raise RuntimeError("downloaded archive does not contain the tthostkit package")
 
 
 def download_and_stage(rel: Release, proxy: str = "") -> Path:
-    stage = Path(tempfile.mkdtemp(prefix="tiktokwatch-update-"))
+    stage = Path(tempfile.mkdtemp(prefix="tthostkit-update-"))
     with _client(proxy) as c:
         r = c.get(rel.zip_url)
         r.raise_for_status()
@@ -132,7 +132,7 @@ def download_and_stage(rel: Release, proxy: str = "") -> Path:
             dest = stage / rel_path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(zf.read(n))
-    init = (stage / "tiktokwatch" / "__init__.py").read_text(encoding="utf-8")
+    init = (stage / "tthostkit" / "__init__.py").read_text(encoding="utf-8")
     if f'__version__ = "{rel.version}"' not in init:
         log.warning("release %s: package version line does not match tag", rel.tag)
     return stage
@@ -170,7 +170,7 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
         _run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", str(root / "requirements.txt")])
         return "updated with git pull"
     stage = download_and_stage(rel, proxy)
-    backup = Path(tempfile.mkdtemp(prefix="tiktokwatch-backup-"))
+    backup = Path(tempfile.mkdtemp(prefix="tthostkit-backup-"))
     try:
         _copy_tree(root, backup)
         _copy_tree(stage, root)
@@ -180,7 +180,7 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
         code, out = _run(args)
         if code != 0:
             raise RuntimeError("pip install failed: " + out.strip()[-300:])
-        code, out = _run([py, "-X", "utf8", "-c", "import tiktokwatch.app, tiktokwatch.engine, tiktokwatch.ui.main_window"],
+        code, out = _run([py, "-X", "utf8", "-c", "import tthostkit.app, tthostkit.engine, tthostkit.ui.main_window"],
                          cwd=root, timeout=120)
         if code != 0:
             raise RuntimeError("new version failed its import check: " + out.strip()[-300:])

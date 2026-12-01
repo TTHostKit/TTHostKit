@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from .. import session
 
-log = logging.getLogger("tiktokwatch.session")
+log = logging.getLogger("tthostkit.session")
 _INSTANCE = None
 
 

@@ -2,8 +2,8 @@
 import os
 import time
 
-from tiktokwatch import cleanup, paths
-from tiktokwatch.db import Database
+from tthostkit import cleanup, paths
+from tthostkit.db import Database
 
 DAY = 86400.0
 

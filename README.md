@@ -251,12 +251,12 @@ git clone https://github.com/tthostkit/tthostkit.git; cd tthostkit
 
 | Part | Where |
 |---|---|
-| Monitoring engine (asyncio, one thread per account, Qt signals to the UI) | `tiktokwatch/engine.py` |
-| Host and editor analytics (pure, unit tested) | `tiktokwatch/hostkit.py`, `tiktokwatch/insights.py`, `tiktokwatch/analytics.py`, `tiktokwatch/gifters.py` |
-| Battles, replay, search and clean-up (pure, unit tested) | `tiktokwatch/battle.py`, `tiktokwatch/replay.py`, `tiktokwatch/search.py`, `tiktokwatch/cleanup.py` |
-| One layout shared by the live viewer and Replay | `tiktokwatch/ui/livetabs.py`, `tiktokwatch/ui/viewer.py`, `tiktokwatch/ui/replay.py` |
-| Settings, generated from one schema | `tiktokwatch/settings_schema.py` |
-| Self-update from GitHub releases | `tiktokwatch/updater.py` |
+| Monitoring engine (asyncio, one thread per account, Qt signals to the UI) | `tthostkit/engine.py` |
+| Host and editor analytics (pure, unit tested) | `tthostkit/hostkit.py`, `tthostkit/insights.py`, `tthostkit/analytics.py`, `tthostkit/gifters.py` |
+| Battles, replay, search and clean-up (pure, unit tested) | `tthostkit/battle.py`, `tthostkit/replay.py`, `tthostkit/search.py`, `tthostkit/cleanup.py` |
+| One layout shared by the live viewer and Replay | `tthostkit/ui/livetabs.py`, `tthostkit/ui/viewer.py`, `tthostkit/ui/replay.py` |
+| Settings, generated from one schema | `tthostkit/settings_schema.py` |
+| Self-update from GitHub releases | `tthostkit/updater.py` |
 | Demo data and screenshots | `scripts/demo_seed.py`, `scripts/make_promo.py` |
 
 ## License

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import time
 
-from tiktokwatch import session
-from tiktokwatch.tiktok import TikTokClient
+from tthostkit import session
+from tthostkit.tiktok import TikTokClient
 
 
 def ck(name, value="v", domain=".tiktok.com", **kw):

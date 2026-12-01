@@ -11,7 +11,7 @@ from . import insights as ins
 from .recorder import safe_name
 from .tiktok import run_proc
 
-log = logging.getLogger("tiktokwatch.hostjobs")
+log = logging.getLogger("tthostkit.hostjobs")
 
 
 async def make_reel(engine, b: dict) -> tuple[str, str]:

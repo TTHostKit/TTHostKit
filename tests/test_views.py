@@ -1,7 +1,7 @@
 """Analytics views: every view answers its question from the saved lives."""
 import time
 
-from tiktokwatch import views
+from tthostkit import views
 from tests.test_analytics import DAY, T0, U, chat, gift, live
 
 

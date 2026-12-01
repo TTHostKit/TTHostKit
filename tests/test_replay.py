@@ -1,7 +1,7 @@
 """Replay timeline: chat and gifts lined up with a recording."""
 import time
 
-from tiktokwatch import replay
+from tthostkit import replay
 
 
 def u(i):
@@ -81,8 +81,8 @@ def test_part_for_maps_broadcast_time_to_a_file():
 def test_person_menu_items(tmp_path):
     import types
     from PySide6.QtWidgets import QApplication, QTableWidget, QTableWidgetItem
-    from tiktokwatch.db import Database
-    from tiktokwatch.ui import people
+    from tthostkit.db import Database
+    from tthostkit.ui import people
     app = QApplication.instance() or QApplication([])  # noqa: F841
     db = Database(tmp_path / "t.sqlite3")
     db.add_account("watched.demo")
@@ -116,8 +116,8 @@ def test_dive_menus(tmp_path):
     """The shared right-click menus offer the right ways in for an account, a past live and an event."""
     import types
     from PySide6.QtWidgets import QApplication
-    from tiktokwatch.db import Database
-    from tiktokwatch.ui import dive
+    from tthostkit.db import Database
+    from tthostkit.ui import dive
     app = QApplication.instance() or QApplication([])  # noqa: F841
     db = Database(tmp_path / "d.sqlite3")
     aid = db.add_account("host.demo")
@@ -159,8 +159,8 @@ def test_dive_menus(tmp_path):
 def test_people_tables_show_100_then_more():
     """Long people lists show 100 rows and a 'Show more' button that adds the next 100."""
     from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
-    from tiktokwatch.ui import people
-    from tiktokwatch.ui.pages.insights import PAGE, fill, make_table
+    from tthostkit.ui import people
+    from tthostkit.ui.pages.insights import PAGE, fill, make_table
     app = QApplication.instance() or QApplication([])  # noqa: F841
     host = QWidget()
     lay = QVBoxLayout(host)
@@ -188,7 +188,7 @@ def test_replay_list_stays_fast_with_a_huge_live():
     """A busy live has over 100,000 moments: finding the current line and moving it must not walk them all."""
     import time as _t
     from PySide6.QtWidgets import QApplication
-    from tiktokwatch.ui.replay import ReplayModel
+    from tthostkit.ui.replay import ReplayModel
     app = QApplication.instance() or QApplication([])  # noqa: F841
     items = [{"pos": i * 0.05, "ts": 1_000_000 + i * 0.05, "kind": "comment", "text": "hi", "diamonds": 0, "viewers": 0,
               "user": {"id": str(i % 900), "handle": "v", "nickname": "V"}} for i in range(150_000)]

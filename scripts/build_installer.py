@@ -27,10 +27,10 @@ CSC = [Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / f / "v4
 
 
 def version() -> str:
-    for line in (ROOT / "tiktokwatch" / "__init__.py").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "tthostkit" / "__init__.py").read_text(encoding="utf-8").splitlines():
         if line.startswith("__version__"):
             return line.split('"')[1]
-    raise SystemExit("no __version__ in tiktokwatch/__init__.py")
+    raise SystemExit("no __version__ in tthostkit/__init__.py")
 
 
 def files(untracked: bool) -> list[str]:

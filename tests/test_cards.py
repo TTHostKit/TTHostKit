@@ -1,5 +1,5 @@
 """Share cards: what is on them, their captions, brand colours and what the animations show."""
-from tiktokwatch import analytics, cards
+from tthostkit import analytics, cards
 from tests.test_analytics import U, chat, gift, live
 
 

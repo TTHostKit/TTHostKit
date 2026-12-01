@@ -24,7 +24,7 @@ from .recorder import Recorder, safe_name
 from .settings import Settings
 from .tiktok import Blocked, Hidden, Limited, NotFound, Throttled, TikTokClient, TikTokError, live_proxy_kwargs, run_proc
 
-log = logging.getLogger("tiktokwatch.engine")
+log = logging.getLogger("tthostkit.engine")
 
 
 class Gate:
@@ -1304,7 +1304,7 @@ class Engine(QObject):
         self.db.x("INSERT OR REPLACE INTO meta VALUES('last_app_check', ?)", (str(time.time()),))
         if not newer:
             self.app_update = None
-            self.app_update_status = f"You're up to date (v{__import__('tiktokwatch').__version__})" +                 (f" · latest release {rel.tag}" if rel else " · no releases published yet")
+            self.app_update_status = f"You're up to date (v{__import__('tthostkit').__version__})" +                 (f" · latest release {rel.tag}" if rel else " · no releases published yet")
             self.app_update_state.emit(self.app_update_status)
             return self.app_update_status
         self.app_update = rel

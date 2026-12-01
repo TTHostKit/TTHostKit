@@ -180,6 +180,84 @@ def save_copy(win, parent, d: dict) -> None:
         win.toast(f"Could not save: {e}", "danger")
 
 
+class LatestPosts(QListWidget):
+    """A short strip of posts drawn like the Posts tab: small tiles in a grid, or one line a post.
+    It is as tall as its posts need, so the page around it does the scrolling."""
+
+    def __init__(self, win, key: str = "accounts.latest.view"):
+        super().__init__()
+        from ..widgets import ui_state
+        self.win, self.key = win, key
+        self.delegate = PostDelegate(self)
+        self.setItemDelegate(self.delegate)
+        self.setResizeMode(QListView.Adjust)
+        self.setMovement(QListView.Static)
+        self.setUniformItemSizes(True)
+        self.setMouseTracking(True)
+        self.setFrameShape(QListWidget.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setStyleSheet("QListWidget { background: transparent; }")
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._menu)
+        self.itemDoubleClicked.connect(lambda it: self.win.open_post(it.data(Qt.UserRole)))
+        self.setProperty("exportName", "latest_posts")
+        self.setToolTip("Double-click to open. Right-click to save, open or copy the link.")
+        self.set_mode(ui_state().get(key, "grid"), save=False)
+
+    def mode(self) -> str:
+        return self.delegate.mode
+
+    def set_mode(self, mode: str, save: bool = True) -> None:
+        from ..widgets import save_ui_state, ui_state
+        mode = "list" if mode == "list" else "grid"
+        self.delegate.mode = mode
+        self.setViewMode(QListView.IconMode if mode == "grid" else QListView.ListMode)
+        self.setResizeMode(QListView.Adjust)
+        self.setMovement(QListView.Static)
+        self.setSpacing(2 if mode == "grid" else 0)
+        self.setWrapping(mode == "grid")
+        self.doItemsLayout()
+        self.fit()
+        if save:
+            ui_state()[self.key] = mode
+            save_ui_state()
+
+    def set_posts(self, rows: list[dict]) -> None:
+        sig = [(r["id"], r.get("downloaded"), r.get("thumb_path")) for r in rows]
+        if sig != getattr(self, "_sig", None):
+            self._sig = sig
+            self.clear()
+            for r in rows:
+                it = QListWidgetItem()
+                it.setData(Qt.UserRole, r)
+                it.setToolTip(flatten(r.get("title") or "")[:300])
+                self.addItem(it)
+        self.setVisible(bool(rows))
+        self.fit()
+
+    def fit(self) -> None:
+        """Exactly as tall as the posts: whole rows of tiles, or one line each."""
+        n = self.count()
+        if self.delegate.mode == "grid":
+            per = max(1, (max(self.viewport().width(), 200) - 4) // (TW + 8 + 4))
+            h = -(-n // per) * (TH + 8 + 4) + 6
+        else:
+            h = n * ROW + 4
+        if self.height() != h:
+            self.setFixedHeight(max(h, 0))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit()
+
+    def _menu(self, pos) -> None:
+        it = self.itemAt(pos)
+        if it is not None:
+            rows = [self.item(i).data(Qt.UserRole) for i in range(self.count())]
+            post_menu(self.win, self, it.data(Qt.UserRole), self.viewport().mapToGlobal(pos), rows)
+
+
 def post_menu(win, parent, d: dict, global_pos, siblings: list[dict] | None = None) -> None:
     """Right-click menu for a post or story, shared by the library grid and the account overview."""
     from PySide6.QtGui import QGuiApplication

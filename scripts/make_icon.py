@@ -72,7 +72,7 @@ def main() -> None:
     # Same icon under a second name for shortcuts: Windows caches shortcut icons by file path, so
     # shortcuts made for the old logo kept showing it. A new path makes Explorer load the new one.
     import shutil
-    shutil.copyfile(OUT / "app.ico", OUT / "tiktokwatch.ico")
+    shutil.copyfile(OUT / "app.ico", OUT / "tthostkit.ico")
     print("wrote", OUT / "app.ico")
 
 

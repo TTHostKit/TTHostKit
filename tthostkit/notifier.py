@@ -14,7 +14,7 @@ from typing import Callable
 from . import AUMID, APP_NAME
 from .settings import Settings
 
-log = logging.getLogger("tiktokwatch.notify")
+log = logging.getLogger("tthostkit.notify")
 
 LIVE_KINDS = {"live_start", "guest_watched"}
 

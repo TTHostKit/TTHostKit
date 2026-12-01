@@ -20,8 +20,8 @@ if ($LiveTest) { & $Py -X utf8 scripts\live_test.py; exit $LASTEXITCODE }
 if ($Tests) { & $Py -X utf8 -m pytest -q tests; exit $LASTEXITCODE }
 if ($E2E) { & $Py -X utf8 scripts\e2e_check.py $E2E; exit $LASTEXITCODE }
 if ($Screenshots) {
-    & $Py -X utf8 -m tiktokwatch --screenshots (Join-Path $Root 'docs\screenshots') --wait $Wait
+    & $Py -X utf8 -m tthostkit --screenshots (Join-Path $Root 'docs\screenshots') --wait $Wait
     exit $LASTEXITCODE
 }
-if ($Console) { & $Py -X utf8 -m tiktokwatch; exit $LASTEXITCODE }
+if ($Console) { & $Py -X utf8 -m tthostkit; exit $LASTEXITCODE }
 Start-Process -FilePath $PyW -ArgumentList @('-X', 'utf8', "`"$(Join-Path $Root 'launch.pyw')`"") -WorkingDirectory $Root

@@ -2,8 +2,8 @@
 import time
 from pathlib import Path
 
-from tiktokwatch import capture
-from tiktokwatch.paths import DataPaths
+from tthostkit import capture
+from tthostkit.paths import DataPaths
 
 T = time.mktime((2026, 12, 1, 14, 5, 9, 0, 0, -1))
 

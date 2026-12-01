@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .tiktok import CREATE_NO_WINDOW, run_proc
 
-log = logging.getLogger("tiktokwatch.recorder")
+log = logging.getLogger("tthostkit.recorder")
 
 
 def safe_name(s: str) -> str:

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tiktokwatch.settings_schema import EVENT_KINDS, SCHEMA  # noqa: E402
+from tthostkit.settings_schema import EVENT_KINDS, SCHEMA  # noqa: E402
 
 
 def fmt_default(f) -> str:
@@ -23,7 +23,7 @@ def fmt_default(f) -> str:
 def main() -> None:
     out = ["# Settings reference", "",
            "Every setting lives on the **Settings** page and saves as you change it. This page is generated from "
-           "`tiktokwatch/settings_schema.py`.", "",
+           "`tthostkit/settings_schema.py`.", "",
            "**Per-account** settings can be overridden for one account under **Accounts → Overrides**. "
            "**Restart** means the change applies after restarting the app.", ""]
     for s in SCHEMA:
@@ -43,7 +43,7 @@ def main() -> None:
                 out.append(f"| {f.label} | {fmt_default(f)} | {note} |")
             out.append("")
         if any(f.group == "Events" for f in s.fields):
-            from tiktokwatch.settings_schema import _EVENT_DEFAULTS
+            from tthostkit.settings_schema import _EVENT_DEFAULTS
             out += ["### Per-event notifications", "", "| Event | Windows toast | Phone (ntfy) | ntfy priority |",
                     "|---|---|---|---|"]
             for k, lab in EVENT_KINDS:

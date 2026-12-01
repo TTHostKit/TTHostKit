@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
-log = logging.getLogger("tiktokwatch.live")
+log = logging.getLogger("tthostkit.live")
 
 QUALITY_ORDER = ["FULL_HD1", "HD1", "SD1", "SD2"]
 

@@ -1,10 +1,10 @@
 import json
 import time
 
-from tiktokwatch import insights as ins
-from tiktokwatch.settings_schema import EVENT_KINDS, _EVENT_DEFAULTS
-from tiktokwatch.tiktok import parse_stories
-from tiktokwatch.ui.rows import EVENT_STYLE
+from tthostkit import insights as ins
+from tthostkit.settings_schema import EVENT_KINDS, _EVENT_DEFAULTS
+from tthostkit.tiktok import parse_stories
+from tthostkit.ui.rows import EVENT_STYLE
 
 T0 = time.mktime((2026, 3, 2, 20, 0, 0, 0, 0, -1))  # a Monday, 20:00 local
 
@@ -171,7 +171,7 @@ def test_every_notifying_event_has_defaults_and_a_style():
 
 
 def test_account_library_folders(tmp_path):
-    from tiktokwatch.paths import DataPaths, folder_stats
+    from tthostkit.paths import DataPaths, folder_stats
     dp = DataPaths(tmp_path)
     for root in (dp.downloads, dp.chatlogs, dp.clips):
         (root / "some.one" / "Stories").mkdir(parents=True)
@@ -185,8 +185,8 @@ def test_account_library_folders(tmp_path):
 
 
 def test_relations_cache_tracks_who_joined_and_left(tmp_path):
-    from tiktokwatch.db import Database
-    from tiktokwatch.tiktok import parse_relations_page
+    from tthostkit.db import Database
+    from tthostkit.tiktok import parse_relations_page
     page = {"userList": [{"user": {"id": 1, "uniqueId": "one", "nickname": "One", "avatarThumb": "a", "verified": True},
                           "stats": {"followerCount": 50}}, {"user": {"id": 2, "uniqueId": "two"}}, {"user": {}}, None],
             "hasMore": True, "minCursor": 170, "maxCursor": 0}

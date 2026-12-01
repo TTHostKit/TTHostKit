@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 - 2026-12-01
+
+- **Install this one fresh.** The app's code folder took the new name too, so a copy of 2.0.0 cannot update itself to this version: run the installer (or the PowerShell line) once more. Settings, data and recordings are kept, and updates work as usual from here on.
+- **Latest posts as tiles.** On Accounts → Overview the latest posts are the same small tiles as the Posts tab, with a Grid / List switch that is remembered.
+- **Overlays pictured.** The website's OBS page shows the three overlays themselves.
+
 ## 2.0.0 - 2026-12-01
 
 - **The app is now called TT HostKit.** It was TikTok Watch. Only the name changes: every feature, setting and recording is as it was. TT HostKit is not affiliated with, endorsed by or sponsored by TikTok.

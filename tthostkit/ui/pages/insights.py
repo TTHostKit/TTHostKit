@@ -1,5 +1,5 @@
 """Insights: broadcast reports, highlight moments with clip export, supporters and best times.
-Everything is computed from saved chat logs by tiktokwatch.insights."""
+Everything is computed from saved chat logs by tthostkit.insights."""
 from __future__ import annotations
 
 import os

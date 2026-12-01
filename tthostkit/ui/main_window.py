@@ -18,7 +18,7 @@ from . import icons, theme
 from .tray import STATE_TEXT, Tray
 from .widgets import Toast, frozen, label
 
-log = logging.getLogger("tiktokwatch.ui")
+log = logging.getLogger("tthostkit.ui")
 
 NAV = [("dashboard", "Dashboard", "dashboard"), ("live", "Live", "radio"), ("browse", "Browse", "compass"),
        ("accounts", "Accounts", "users"),
@@ -568,7 +568,7 @@ class MainWindow(QMainWindow):
             from ..app import set_autostart
             set_autostart(bool(self.settings.get("general.start_with_windows")))
         if "general.log_level" in keys:
-            logging.getLogger("tiktokwatch").setLevel(self.settings.get("general.log_level"))
+            logging.getLogger("tthostkit").setLevel(self.settings.get("general.log_level"))
         self.refresh_state()
 
     def apply_theme(self):

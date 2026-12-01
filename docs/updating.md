@@ -44,7 +44,7 @@ irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex
 yt-dlp, gallery-dl and TikTokLive update on the same schedule, because TikTok changes often. TikTokLive is held to 7.x by default, since a new major version changes the event API the app reads. A TikTokLive update takes effect after a restart.
 
 ## For maintainers: publishing a release
-1. Bump `__version__` in `tiktokwatch/__init__.py` and add a section to `CHANGELOG.md`.
+1. Bump `__version__` in `tthostkit/__init__.py` and add a section to `CHANGELOG.md`.
 2. Commit, then tag and push: `git tag v1.2.0 && git push --tags`.
 3. Create the release with `gh release create v1.2.0 --notes-file <notes>`.
 

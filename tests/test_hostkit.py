@@ -3,8 +3,8 @@ import time
 
 import pytest
 
-from tiktokwatch import hostkit as hk
-from tiktokwatch import insights as ins
+from tthostkit import hostkit as hk
+from tthostkit import insights as ins
 
 T0 = time.mktime((2026, 3, 2, 20, 0, 0, 0, 0, -1))  # a Monday, 20:00 local
 DAY = 86400

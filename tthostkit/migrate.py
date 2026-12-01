@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import APP_ID, APP_NAME, AUMID
 
-log = logging.getLogger("tiktokwatch.migrate")
+log = logging.getLogger("tthostkit.migrate")
 
 OLD_ID, OLD_NAME, OLD_AUMID = "TikTokWatch", "TikTok Watch", "Local.TikTokWatch.App"
 

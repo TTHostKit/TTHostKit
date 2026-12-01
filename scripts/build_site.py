@@ -126,14 +126,14 @@ FEATURES = [
      "Add a live goal bar, a top gifters leaderboard and a recent gifts feed to OBS as browser sources, driven by your TikTok live. Free, on your own PC.",
      "Overlays for OBS, fed by your live",
      "Three browser sources that update as your live goes on: a goal bar, the top gifters and the latest gifts, with a see-through background.",
-     "battle_bars.png", "Battle bars showing each side's score during team battles",
+     "overlays.png", "The goal bar, top gifters and latest gifts overlays over a stand-in for the live picture",
      [("How to use them", ["Switch overlays on in Settings (they are off until you do).",
                            "In OBS, add a Browser source and paste the address the app shows for the goal bar, leaderboard or recent gifts.",
                            "Go live. The overlay follows your live by itself.",
                            "Other tools can read the same numbers, and get a signal when a gift reaches a size you choose."]),
       ("Good to know", ["The overlays are served on your own PC only. Nothing outside it can reach them.",
                         "They use your brand colours from the app.",
-                        "The picture above shows the app's battle bars; the overlays themselves are a goal bar, a leaderboard and a gift feed."])]),
+                        "The picture above shows the three overlays with made-up names, over a plain colour where your live would be."])]),
 ]
 
 HOME_CARDS = [(f[0], f[3], f[4]) for f in FEATURES]
@@ -298,7 +298,7 @@ def images() -> None:
 
 def main() -> None:
     if OUT.exists():
-        shutil.rmtree(OUT)
+        shutil.rmtree(OUT, ignore_errors=True)  # a synced folder can hold on to an emptied directory for a moment
     images()
     (OUT / "style.css").write_text(CSS.strip() + "\n", encoding="utf-8")
     pages = [("index.html", f"{NAME}: record, replay and analyse your TikTok lives (free, Windows)",

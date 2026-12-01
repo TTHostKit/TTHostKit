@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import APP_ID, APP_NAME, AUMID, OLD_APP_ID, __version__, paths
 
-log = logging.getLogger("tiktokwatch")
+log = logging.getLogger("tthostkit")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 SERVER_NAME = f"{APP_ID}-{os.environ.get('USERNAME', 'user')}"
 OLD_SERVER_NAME = f"{OLD_APP_ID}-{os.environ.get('USERNAME', 'user')}"  # a copy from before 2.0.0 still running
@@ -46,7 +46,7 @@ def autostart_enabled() -> bool:
 
 def setup_logging(dp: paths.DataPaths, level: str) -> None:
     dp.logs.mkdir(parents=True, exist_ok=True)
-    root = logging.getLogger("tiktokwatch")
+    root = logging.getLogger("tthostkit")
     root.setLevel(level)
     fh = logging.handlers.RotatingFileHandler(dp.log_file, maxBytes=5_000_000, backupCount=5, encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))

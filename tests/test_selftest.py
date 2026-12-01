@@ -1,5 +1,5 @@
 """Self-test result rows: what the user sees after 'Test with TikTok'."""
-from tiktokwatch import selftest
+from tthostkit import selftest
 
 
 def test_unreachable_stops_early():
