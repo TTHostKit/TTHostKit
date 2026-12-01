@@ -487,7 +487,8 @@ def mac_section() -> str:
              "ffmpeg is not installed for you. Recording needs it; with Homebrew it is: brew install ffmpeg",
              "There is no double-click installer yet. A disk image (.dmg) is built for the future, but it is not signed, so a Mac blocks it when it "
              "comes from a browser. Use the Terminal line.",
-             "Nothing from the old “TikTok Watch” is carried over: that version never existed on a Mac."]
+             "Nothing from the old “TikTok Watch” is carried over: that version never existed on a Mac.",
+             "The build is for Intel Macs. An Apple-silicon Mac runs it through Rosetta, which Apple offers to install."]
     return ('<h2 style="margin-top:56px" id="mac">Mac (beta, untested on a real Mac)</h2>'
             '<p class="lead">The Mac version is built and tested on GitHub’s Mac machines, but no person has run it on a real Mac yet. '
             'Treat it as a beta and tell us what you find.</p>'
@@ -501,7 +502,7 @@ def mac_section() -> str:
             f'<pre>{MAC_LINE} -s -- --uninstall</pre>'
             '<p>Your recordings, data and settings are kept. Add <code>--remove-data</code> to the end to delete those too.</p>'
             '<h3 style="margin-top:26px">What you need</h3>'
-            + ul(["macOS 12 or later, on Apple silicon or Intel.", "An internet connection that can reach TikTok.",
+            + ul(["macOS 12 or later. The build is for Intel Macs; an Apple-silicon Mac runs it through Rosetta, which Apple offers to install.", "An internet connection that can reach TikTok.",
                   "About 1.5 GB of disk space for the app, plus room for your recordings."])
             + '</div><div class="card">' + svg("eye") + '<h3>What your Mac will ask</h3>' + ul(asks)
             + '<h3 style="margin-top:26px">What differs from Windows</h3>' + ul(diffs) + '</div></div>')

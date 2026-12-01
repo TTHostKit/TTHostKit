@@ -80,6 +80,16 @@ else
   urls="$(grep -o '"browser_download_url": *"[^"]*"' "$TMP/release.json" | sed 's/.*"\(https[^"]*\)"/\1/')"
   TAR_URL="$(printf '%s\n' "$urls" | grep -- "-mac-$ARCH\.tar\.gz$" | head -1 || true)"
   SUMS_URL="$(printf '%s\n' "$urls" | grep "SHA256SUMS-mac-$ARCH\.txt$" | head -1 || true)"
+  if [ -z "$TAR_URL" ] && [ "$ARCH" = "arm64" ]; then
+    # no Apple-silicon build in this release: the Intel build runs on these Macs through Apple's Rosetta
+    ARCH="x86_64"
+    TAR_URL="$(printf '%s\n' "$urls" | grep -- "-mac-$ARCH\.tar\.gz$" | head -1 || true)"
+    SUMS_URL="$(printf '%s\n' "$urls" | grep "SHA256SUMS-mac-$ARCH\.txt$" | head -1 || true)"
+    if [ -n "$TAR_URL" ]; then
+      echo "  ! This release has no Apple-silicon build yet, so the Intel build will be installed."
+      echo "    It needs Apple's Rosetta. If the app does not open, run:  softwareupdate --install-rosetta"
+    fi
+  fi
   [ -n "$TAR_URL" ] && [ -n "$SUMS_URL" ] || fail "The latest release has no Mac download for this chip ($ARCH) yet. See https://tthostkit.github.io/download.html"
   TAR="$TMP/$(basename "$TAR_URL")"
   SUMS="$TMP/sums.txt"

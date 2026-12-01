@@ -81,6 +81,7 @@ What differs from Windows:
 - ffmpeg is not installed for you. Recording needs it; with Homebrew it is `brew install ffmpeg`.
 - There is no double-click installer yet. A disk image (.dmg) is built for the future, but it is not signed, so a Mac blocks it when it comes from a browser. Use the Terminal line.
 - Nothing from the old “TikTok Watch” is carried over: that version never existed on a Mac.
+- The build is for Intel Macs. An Apple-silicon Mac runs it through Rosetta, which Apple offers to install; a build made for Apple silicon will follow when GitHub provides those machines to the project.
 
 ## See it
 

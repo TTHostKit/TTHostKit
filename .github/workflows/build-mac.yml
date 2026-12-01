@@ -42,9 +42,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14          # Apple silicon
-          - runner: macos-15-intel    # Intel
+          - runner: macos-15-intel    # Intel. This build also runs on Apple-silicon Macs, through Apple's Rosetta.
+            optional: false
+          # Apple silicon. In December 2026 GitHub answered "The configuration 'macos-14-arm64-us-default' is not
+          # supported" for this organisation, so this job cannot run yet. It is kept, and allowed to fail, so that
+          # the Apple-silicon build appears by itself on the day GitHub gives the organisation those machines.
+          - runner: macos-14
+            optional: true
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional }}
     timeout-minutes: 60
     steps:
       - name: Check out the source
