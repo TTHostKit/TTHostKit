@@ -36,7 +36,9 @@ Three things work almost everywhere and are worth learning first:
 ## 1. Getting set up
 
 ### How do I install it?
-Paste this into PowerShell and press Enter:
+The easiest way: download [TTHostKit-Setup.exe](https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe), open it and press **Install**. Windows shows a blue warning because the file is not signed with a paid certificate: click **More info**, then **Run anyway**.
+
+Or paste this into PowerShell and press Enter:
 
 ```powershell
 irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex

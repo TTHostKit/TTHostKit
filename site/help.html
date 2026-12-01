@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How do I…? Every TT HostKit task, answered</title>
+<meta name="description" content="Short answers for TT HostKit: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.">
+<link rel="canonical" href="https://tthostkit.github.io/help.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="How do I…? Every TT HostKit task, answered">
+<meta property="og:description" content="Short answers for TT HostKit: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.">
+<meta property="og:url" content="https://tthostkit.github.io/help.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="privacy.html">Privacy</a><a href="help.html">How do I…?</a></nav>
+</div></header>
+<main class="wrap">
+<div class="doc"><h1 class="doc">FAQ: how do I…?</h1>
+<p>Short answers, grouped by what you are trying to do. Each one says where to click.</p>
+<p>Three things work almost everywhere and are worth learning first:</p>
+<ol class="steps">
+<li><b>Right-click</b> any account, person, past live or activity entry for every way into it.</li>
+<li><b>Ctrl+K</b> jumps to any account, viewer, follower, page or action by typing a few letters.</li>
+<li><b>Hover</b> over any button or setting for a plain-English tip.</li>
+</ol>
+<h2 id="contents">Contents</h2>
+<ol class="steps">
+<li><a href="#1-getting-set-up">Getting set up</a></li>
+<li><a href="#2-accounts">Accounts</a></li>
+<li><a href="#3-alerts">Alerts</a></li>
+<li><a href="#4-watching-a-live">Watching a live</a></li>
+<li><a href="#5-recording">Recording</a></li>
+<li><a href="#6-battles-and-games">Battles and games</a></li>
+<li><a href="#7-replaying-a-past-live">Replaying a past live</a></li>
+<li><a href="#8-people-gifters-viewers-and-followers">People: gifters, viewers and followers</a></li>
+<li><a href="#9-numbers-for-hosts">Numbers for hosts</a></li>
+<li><a href="#10-searching">Searching</a></li>
+<li><a href="#11-posts-and-stories">Posts and stories</a></li>
+<li><a href="#12-clips-reels-and-exports">Clips, reels and exports</a></li>
+<li><a href="#13-getting-around">Getting around</a></li>
+<li><a href="#14-storage-clean-up-and-privacy">Storage, clean-up and privacy</a></li>
+<li><a href="#15-updates">Updates</a></li>
+<li><a href="#16-when-something-is-wrong">When something is wrong</a></li>
+<li><a href="#17-about-the-app">About the app</a></li>
+<li><a href="#18-capturing-and-sharing">Capturing and sharing</a></li>
+<li><a href="#19-analytics-and-reports">Analytics and reports</a></li>
+<li><a href="#20-live-helpers-and-host-tools">Live helpers and host tools</a></li>
+</ol>
+<p>---</p>
+<h2 id="1-getting-set-up">1. Getting set up</h2>
+<h3 id="how-do-i-install-it">How do I install it?</h3>
+<p>The easiest way: download <a href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe">TTHostKit-Setup.exe</a>, open it and press <b>Install</b>. Windows shows a blue warning because the file is not signed with a paid certificate: click <b>More info</b>, then <b>Run anyway</b>.</p>
+<p>Or paste this into PowerShell and press Enter:</p>
+<pre>irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex</pre>
+<p>It installs the app, puts an icon on the desktop and in the Start menu, and starts it. See <a href="download.html">Getting started</a>.</p>
+<h3 id="do-i-need-a-tiktok-account">Do I need a TikTok account?</h3>
+<p>No. Everything works on public pages without logging in. Signing in is optional; see <a href="#how-do-i-sign-in-to-tiktok">How do I sign in to TikTok?</a></p>
+<h3 id="how-do-i-make-it-start-with-windows">How do I make it start with Windows?</h3>
+<p>Settings → General → <b>Start with Windows</b>. <b>Start minimised to tray</b> decides whether the window opens or it starts quietly in the tray.</p>
+<h3 id="how-do-i-keep-it-running-when-i-close-the-window">How do I keep it running when I close the window?</h3>
+<p>Settings → General → <b>Close button hides to tray</b>. With this off, closing the window quits the app. To quit from the tray, right-click the tray icon and choose <b>Quit</b>.</p>
+<h3 id="how-do-i-switch-between-dark-and-light">How do I switch between dark and light?</h3>
+<p>Click the sun or moon at the bottom of the sidebar, or choose Settings → General → <b>Theme</b>.</p>
+<h3 id="how-do-i-hide-or-pin-the-sidebar">How do I hide or pin the sidebar?</h3>
+<p>Click the pin at the top of the sidebar. Unpinned, it shrinks to icons and slides open when you hover.</p>
+<h3 id="tiktok-only-works-for-me-through-a-vpn-anything-to-set">TikTok only works for me through a VPN. Anything to set?</h3>
+<p>Connect the VPN and the app uses it. If you use a proxy instead, enter it in Settings → Network → <b>Proxy</b>. When TikTok cannot be reached the sidebar says <b>Offline</b> and checks wait instead of failing.</p>
+<h3 id="how-do-i-sign-in-to-tiktok">How do I sign in to TikTok?</h3>
+<ol class="steps">
+<li>Go to Settings → <b>TikTok account</b> and press <b>Sign in to TikTok</b>.</li>
+<li>Sign in on TikTok's own page, which opens inside the app. The app never sees or stores your password.</li>
+<li>Optional: switch on <b>Use my sign-in for checks</b> so downloads and checks use your session.</li>
+</ol>
+<p>Sign out again from the same place.</p>
+<p>---</p>
+<h2 id="2-accounts">2. Accounts</h2>
+<h3 id="how-do-i-add-an-account-to-watch">How do I add an account to watch?</h3>
+<ol class="steps">
+<li>Open <b>Accounts</b> and press <b>Add account</b>.</li>
+<li>Paste an @username or a profile link. You can paste several at once.</li>
+</ol>
+<p>The first check is silent: existing posts are noted, not announced.</p>
+<h3 id="how-do-i-add-someone-i-see-in-a-list">How do I add someone I see in a list?</h3>
+<p>Right-click them anywhere (a gifter, a follower, a guest, a chat name) and choose <b>Start watching this account</b>.</p>
+<h3 id="how-do-i-stop-watching-an-account">How do I stop watching an account?</h3>
+<ol class="steps">
+<li>To pause it, open the account and switch <b>Monitoring</b> off, or right-click it and choose <b>Pause monitoring</b>.</li>
+<li>To remove it, open the account and press the bin icon. Its saved files go to the Recycle Bin.</li>
+</ol>
+<h3 id="how-do-i-check-an-account-right-now">How do I check an account right now?</h3>
+<p>Open it and press <b>Check now</b>, or right-click it and choose <b>Check now</b>. <b>F5</b> checks every account.</p>
+<h3 id="how-do-i-give-one-account-its-own-settings">How do I give one account its own settings?</h3>
+<p>Open the account and press <b>Overrides</b>. You can set its own check times, recording, downloads and alerts. Settings marked <b>per account</b> on the Settings page are the ones you can override.</p>
+<h3 id="how-do-i-see-an-accounts-follower-history">How do I see an account's follower history?</h3>
+<p>Open the account. The <b>Overview</b> tab has the follower chart; choose 24 hours, 7 days, 30 days or all.</p>
+<h3 id="why-does-an-account-show-issue">Why does an account show "Issue"?</h3>
+<p>Open it and read the line under the buttons. The usual causes are a wrong username, an account that went private or was removed, or TikTok limiting checks for a while. See <a href="#16-when-something-is-wrong">When something is wrong</a>.</p>
+<p>---</p>
+<h2 id="3-alerts">3. Alerts</h2>
+<h3 id="how-do-i-get-alerts-on-my-phone">How do I get alerts on my phone?</h3>
+<ol class="steps">
+<li>Install the free <b>ntfy</b> app from the Play Store or App Store.</li>
+<li>In Settings → <b>Notifications</b>, scan the QR code with your phone and tap Subscribe.</li>
+<li>Switch on <b>ntfy push to phone</b> and press <b>Send test to phone</b>.</li>
+</ol>
+<h3 id="how-do-i-choose-what-i-get-alerted-about">How do I choose what I get alerted about?</h3>
+<p>Settings → Notifications has a row for each kind of event, with one switch for Windows pop-ups and one for your phone. The events are: went live, live ended, new post, new story, guest joined, a watched account is a guest elsewhere, a watched person spotted in an audience, a keyword said in chat, nickname, bio or avatar changed, follower milestone, recording finished, post downloaded, repeated errors, app update, weekly digest.</p>
+<h3 id="how-do-i-silence-alerts-for-a-while">How do I silence alerts for a while?</h3>
+<p>Click the bell at the bottom of the sidebar, or right-click the tray icon and choose <b>Do not disturb</b>. Checks carry on; only the alerts stop.</p>
+<h3 id="how-do-i-get-an-alert-when-a-word-is-said-in-a-live-chat">How do I get an alert when a word is said in a live chat?</h3>
+<p>Settings → Live → <b>Chat keywords to alert on</b>. Enter words separated by commas, for example your name or "collab".</p>
+<h3 id="how-do-i-get-an-alert-when-a-particular-person-turns-up-in-someones-live">How do I get an alert when a particular person turns up in someone's live?</h3>
+<p>Settings → <b>Guests &amp; audience</b> → <b>Extra people to spot</b>. Enter their @usernames. People you already watch are spotted automatically. The app sees people who chat, gift, like, follow, share or rank; it cannot see silent viewers by name unless TikTok reports them joining.</p>
+<h3 id="how-do-i-get-an-alert-when-someone-joins-a-live-as-a-guest">How do I get an alert when someone joins a live as a guest?</h3>
+<p>Guests of watched hosts are detected automatically. To be told about every guest, switch on Settings → Guests &amp; audience → <b>Alert on every guest</b>.</p>
+<h3 id="how-do-i-change-how-fast-it-notices-things">How do I change how fast it notices things?</h3>
+<p>Settings → <b>Monitoring</b>. By default lives are checked every 2 minutes, profiles every 15, posts every 20 and stories every 30. Shorter times across many accounts risk TikTok limiting you.</p>
+<h3 id="i-get-no-pop-ups-on-windows-why">I get no pop-ups on Windows. Why?</h3>
+<p>Check Windows Settings → System → Notifications → TT HostKit, and turn off Do Not Disturb or Focus. Then press <b>Test Windows toast</b> in Settings → Notifications.</p>
+<p>---</p>
+<h2 id="4-watching-a-live">4. Watching a live</h2>
+<h3 id="how-do-i-watch-a-live">How do I watch a live?</h3>
+<ol class="steps">
+<li>Open <b>Live</b>. People who are live are at the top of the list.</li>
+<li>Click one. The video plays on the left with tabs on the right.</li>
+</ol>
+<p>A <b>Watch</b> button also appears on the Dashboard, in the alert, and in every right-click menu while someone is live.</p>
+<h3 id="what-are-the-tabs-beside-the-video">What are the tabs beside the video?</h3>
+<h3 id="how-do-i-see-the-top-gifters-and-full-numbers-for-a-whole-recorded-live">How do I see the top gifters and full numbers for a whole recorded live?</h3>
+<p>Open the replay and choose the <b>Whole live</b> tab. It has the final numbers, the full gifter ranking, how gifting was spread, the biggest gifts, gift types, battles, games and the most active chatters. On the <b>Top gifters</b> tab, switch from <b>Up to this moment</b> to <b>Whole live</b> for the final ranking.</p>
+<h3 id="why-is-top-gifters-different-from-ranking">Why is Top gifters different from Ranking?</h3>
+<p>They measure different things. <b>Top gifters</b> is the app's own count of diamonds from gifts it saw after it connected. <b>Ranking</b> is TikTok's leaderboard in TikTok's points, which can include giving from before the app joined. TikTok sends only its current top few; the app keeps everyone it has ranked.</p>
+<h3 id="can-i-see-everyone-who-is-watching">Can I see everyone who is watching?</h3>
+<p>No tool can list every silent viewer. The <b>People</b> tab lists everyone TikTok reports: people who chat, gift, like, follow, share, join or rank. Filter it by Gifters, Chatters, Followed or shared, Likers, or Only watched.</p>
+<h3 id="how-do-i-look-someone-up-from-the-chat">How do I look someone up from the chat?</h3>
+<p>Click or right-click their name in the chat. The menu offers their profile, their Gifter profile, their comments and gifts, and Start watching.</p>
+<h3 id="how-do-i-mark-a-moment-to-come-back-to">How do I mark a moment to come back to?</h3>
+<p>Press <b>Mark</b> in the viewer, or <b>Ctrl+M</b>. Marks show as highlights for that live.</p>
+<h3 id="how-do-i-open-their-tiktok-page">How do I open their TikTok page?</h3>
+<p>Press <b>Profile</b>, or the compass button in the viewer. It opens in the app's own browser (the <b>Browse</b> page).</p>
+<h3 id="how-do-i-have-the-viewer-open-by-itself-when-someone-goes-live">How do I have the viewer open by itself when someone goes live?</h3>
+<p>Settings → Live → <b>Auto-open live viewer</b>. Use Overrides to do this for one account only.</p>
+<p>---</p>
+<h2 id="5-recording">5. Recording</h2>
+<h3 id="how-do-i-record-a-live">How do I record a live?</h3>
+<p>Press <b>Record</b> in the viewer. The button shows clearly when recording is on. Press it again to stop.</p>
+<h3 id="how-do-i-record-every-live-automatically">How do I record every live automatically?</h3>
+<p>Settings → Live → <b>Auto-record lives</b>. To record only some accounts, leave this off and switch it on in each account's <b>Overrides</b>.</p>
+<h3 id="where-do-recordings-go">Where do recordings go?</h3>
+<p><code>Recordings\&lt;username&gt;</code> inside your data folder. In the app: open the account → <b>Recordings</b>, or About → Locations.</p>
+<h3 id="what-do-i-need-for-recording">What do I need for recording?</h3>
+<p>ffmpeg. If recording does not start, run <code>winget install Gyan.FFmpeg</code>, or set the path in Settings → Live → <b>ffmpeg</b>.</p>
+<h3 id="how-do-i-stop-recordings-filling-my-disk">How do I stop recordings filling my disk?</h3>
+<ol class="steps">
+<li>Settings → Live → <b>Maximum recording length</b> and <b>Stop recording below free space</b>.</li>
+<li><a href="#how-do-i-free-up-space">Data management</a> can remove recordings older than a number of days, or keep recordings under a size.</li>
+</ol>
+<h3 id="can-i-restart-the-app-while-it-is-recording">Can I restart the app while it is recording?</h3>
+<p>Yes. Quitting from the tray, or restarting after an update, finishes the recording file first. A new file starts when the app reconnects, and Replay joins both on one timeline.</p>
+<p>---</p>
+<h2 id="6-battles-and-games">6. Battles and games</h2>
+<h3 id="how-do-i-see-the-score-of-a-battle">How do I see the score of a battle?</h3>
+<p>Open the live. When the host is in a battle a score bar appears above the video with both scores, the time left and each side's top supporters. It shows the result when the battle ends.</p>
+<h3 id="what-about-team-battles">What about team battles?</h3>
+<p>The bar treats each team as one side, named by its hosts, with the team totals and each host's own points underneath. With three or more hosts or teams it becomes a ranked list. TikTok names the hosts when a battle starts, so if you join mid-battle an unnamed host shows as "Host" with the end of their id until the next battle begins.</p>
+<h3 id="what-is-the-board-in-a-multi-guest-live">What is the board in a multi-guest live?</h3>
+<p>When several people are on screen, TikTok gives each of them points. The app shows them as a ranked board above the video: everyone on screen, best first, with the host marked.</p>
+<h3 id="are-scores-saved">Are scores saved?</h3>
+<p>Yes, with the chat, from version 1.4.0 (battles) and 1.5.0 (multi-guest points). Replay shows them at the moment being played, and a past live's <b>Stats</b> tab lists its battles and games. Lives saved by older versions have no saved scores.</p>
+<p>---</p>
+<h2 id="7-replaying-a-past-live">7. Replaying a past live</h2>
+<h3 id="how-do-i-replay-a-past-live">How do I replay a past live?</h3>
+<ol class="steps">
+<li>Open <b>Live</b> and pick the account (offline accounts are listed under the live ones).</li>
+<li>Choose <b>Past lives</b> and click the live.</li>
+<li>The <b>Replay</b> tab plays the recording with the chat and gifts moving in step.</li>
+</ol>
+<p>You can also double-click a recording in an account's <b>Recordings</b>, or right-click any past live and choose <b>Replay with chat and gifts</b>.</p>
+<h3 id="what-can-i-do-in-replay">What can I do in Replay?</h3>
+<ol class="steps">
+<li>Click any line to jump the video there.</li>
+<li>Use the timeline: purple is recorded, yellow ticks are the biggest gifts, blue are guest arrivals, red marks a battle starting or ending.</li>
+<li>Use the same tabs as a live. Each shows the live as it stood at the moment being played, so Top gifters and Ranking fill up as the recording plays.</li>
+<li>Filter the chat by kind, or search it.</li>
+<li>Change speed up to 4×. <b>Space</b> plays and pauses; <b>Left</b> and <b>Right</b> move 10 seconds.</li>
+</ol>
+<h3 id="what-if-the-live-was-not-recorded">What if the live was not recorded?</h3>
+<p>Replay still works. It steps through the chat and gifts on their own clock, without video.</p>
+<h3 id="where-is-the-top-gifters-list-for-a-whole-live">Where is the top gifters list for a whole live?</h3>
+<p>Open the past live and click the <b>Gifts</b> tab beside Replay. <b>Top gifters</b> is the first table. In Replay itself, the <b>Top gifters</b> tab shows the ranking up to the moment being played.</p>
+<h3 id="how-do-i-jump-straight-to-a-gift-a-guest-or-a-highlight">How do I jump straight to a gift, a guest or a highlight?</h3>
+<p>Double-click it in the past live's <b>Gifts</b>, <b>People</b> or <b>Stats</b> tab. Replay opens at that moment.</p>
+<h3 id="how-do-i-see-a-past-lives-numbers">How do I see a past live's numbers?</h3>
+<p>The past live's <b>Stats</b> tab: time live, peak viewers, comments, diamonds, estimated earnings, new followers, a minute-by-minute chart, battles, games and highlights.</p>
+<p>---</p>
+<h2 id="8-people-gifters-viewers-and-followers">8. People: gifters, viewers and followers</h2>
+<h3 id="how-do-i-learn-everything-about-one-gifter">How do I learn everything about one gifter?</h3>
+<p>Right-click them in any list and choose <b>Gifter profile</b>. It shows:</p>
+<ol class="steps">
+<li>their segment (whale, regular, new, lapsed, one-time, occasional) and whether their giving is rising or fading;</li>
+<li>diamonds, estimated value, rank and share, lives they gave in, average per live and biggest gift;</li>
+<li>when in a live they usually give, and how much during battles or with a guest on screen;</li>
+<li>a live-by-live table and their favourite gifts.</li>
+</ol>
+<p>Choose <b>All time</b>, 90, 30 or 7 days, or <b>One live</b> at the top; every number follows.</p>
+<h3 id="how-do-i-see-who-my-biggest-supporters-are">How do I see who my biggest supporters are?</h3>
+<p>Analytics → <b>Gifters</b> lists every gifter with segment and trend; filter by segment or search by name. Analytics → <b>Supporters</b> lists everyone who gifted or chatted.</p>
+<h3 id="how-do-i-see-who-is-giving-more-and-who-is-slipping-away">How do I see who is giving more, and who is slipping away?</h3>
+<p>Analytics → Gifters → Gifters has <b>Rising</b>, <b>Slipping away</b> and <b>New gifters</b> lists, and <b>Who comes back</b>: of each live's first-time gifters, how many gave again.</p>
+<h3 id="how-do-i-find-supporters-who-stopped-coming">How do I find supporters who stopped coming?</h3>
+<p>Analytics → Gifters → Supporters → <b>Gone quiet</b> lists top supporters who missed your recent lives. Set how many in Settings → Insights &amp; clips → <b>Gone quiet after</b>.</p>
+<h3 id="how-do-i-keep-a-private-note-about-a-viewer">How do I keep a private note about a viewer?</h3>
+<p>Analytics → Gifters → Supporters → double-click the viewer and type in the note box. Notes stay on your PC.</p>
+<h3 id="how-do-i-see-an-accounts-followers-and-following">How do I see an account's followers and following?</h3>
+<p>Open the account and choose <b>Followers</b> or <b>Following</b>. The list shows 100 at a time with <b>Show more</b>, and <b>Search</b> reaches the whole list. <b>No longer listed</b> shows people who left.</p>
+<h3 id="how-do-i-export-followers-to-a-spreadsheet">How do I export followers to a spreadsheet?</h3>
+<p>Open the account → Followers (or Following) → <b>Export CSV</b>.</p>
+<h3 id="why-does-the-follower-list-hold-fewer-people-than-the-profile-says">Why does the follower list hold fewer people than the profile says?</h3>
+<p>TikTok hands out only part of a big list, and a different part each time. The app keeps everyone it has been given. For that reason nobody is marked "no longer listed" unless nearly the whole list came back.</p>
+<h3 id="how-do-i-open-someones-tiktok-profile">How do I open someone's TikTok profile?</h3>
+<p>Right-click them and choose <b>View profile</b> (inside the app) or <b>Open profile in web browser</b>. Double-clicking a follower or a ranked viewer does the same.</p>
+<h3 id="how-do-i-see-everything-one-person-said-or-sent">How do I see everything one person said or sent?</h3>
+<p>Right-click them and choose <b>Find their comments and gifts</b>. Search opens on that person across every saved live.</p>
+<p>---</p>
+<h2 id="9-numbers-for-hosts">9. Numbers for hosts</h2>
+<p>Everything here is worked out from lives the app was connected to. Watch your own account to get your own numbers.</p>
+<h3 id="how-do-i-see-how-my-lives-are-going-overall">How do I see how my lives are going overall?</h3>
+<p>Analytics → <b>Scorecard</b>. It gives the takeaways in plain sentences, eight key numbers with recent-against-earlier change, a live-by-live chart you can switch between nine measures, every live in one table, audience loyalty and your battle record.</p>
+<h3 id="how-do-i-see-one-lives-report">How do I see one live's report?</h3>
+<p>Analytics → <b>Broadcasts</b> → click the live. Or open it from Live → Past lives.</p>
+<h3 id="how-do-i-see-what-gifts-i-receive">How do I see what gifts I receive?</h3>
+<p>Analytics → <b>Gifts</b>: totals and value, top gifters, gift types, biggest gifts, gift sizes, when gifts arrive, streaks and gifter segments.</p>
+<h3 id="how-do-i-set-what-a-diamond-is-worth">How do I set what a diamond is worth?</h3>
+<p>Settings → Insights &amp; clips → <b>Value of one diamond</b> and <b>Currency symbol</b>. Earnings shown are estimates.</p>
+<h3 id="how-do-i-see-which-live-or-post-brought-followers">How do I see which live or post brought followers?</h3>
+<p>Analytics → <b>Followers</b>. Each gain or loss is credited to the last live or post before it. The follower list is re-read about once a day, so a change is known only to within that time.</p>
+<h3 id="how-do-i-see-how-a-post-is-doing">How do I see how a post is doing?</h3>
+<p>Analytics → <b>Posts</b>. Views and likes are sampled over time, so the curves build up from the day you start.</p>
+<h3 id="how-do-i-see-which-guests-help">How do I see which guests help?</h3>
+<p>Analytics → <b>Guests</b> compares each guest's time on screen with the rest of the same live, and shows the audience shared between hosts you watch.</p>
+<h3 id="how-do-i-find-my-best-time-to-go-live">How do I find my best time to go live?</h3>
+<p>Analytics → <b>Best times</b>: a week-by-hour heatmap. An hour needs at least 10 minutes of live time to count.</p>
+<h3 id="how-do-i-use-the-co-pilot-during-my-own-live">How do I use the co-pilot during my own live?</h3>
+<p>Press <b>Co-pilot</b> in Analytics, or the eye button in the viewer. A small window stays on top showing unanswered questions, returning supporters, first-time chatters and your goal. Click a question once you have answered it. Set your goal in Settings → <b>Live co-pilot</b>.</p>
+<h3 id="how-do-i-get-the-weekly-digest">How do I get the weekly digest?</h3>
+<p>Press <b>Weekly digest</b> in Analytics to make it now. It is also made on the day and time in Settings → <b>Weekly digest</b>, and the headline can go to your phone.</p>
+<p>---</p>
+<h2 id="10-searching">10. Searching</h2>
+<h3 id="how-do-i-find-a-comment-gift-or-person-in-any-saved-live">How do I find a comment, gift or person in any saved live?</h3>
+<p>Open <b>Search</b>. Type words, then narrow it:</p>
+<ol class="steps">
+<li>by kind: chat, gifts, follows, guests or battles;</li>
+<li>by account and by period;</li>
+<li>by person (<b>From</b>);</li>
+<li>by gift size (<b>gifts of N diamonds or more</b>).</li>
+</ol>
+<p>Double-click a result to replay that exact moment. <b>Export CSV</b> saves the results.</p>
+<h3 id="how-do-i-find-the-biggest-gifts-across-all-my-lives">How do I find the biggest gifts across all my lives?</h3>
+<p>Search → <b>Gifts</b> → set <b>gifts of 500 diamonds or more</b> (or any size).</p>
+<h3 id="how-do-i-search-what-the-app-noticed-not-what-was-said">How do I search what the app noticed, not what was said?</h3>
+<p>Open <b>Activity</b> and use its filters and search box. Right-click an entry for <b>Replay this moment of the live</b>.</p>
+<h3 id="how-do-i-jump-to-an-account-or-page-quickly">How do I jump to an account or page quickly?</h3>
+<p>Press <b>Ctrl+K</b> and type. It finds accounts, viewers, followers, pages and actions.</p>
+<p>---</p>
+<h2 id="11-posts-and-stories">11. Posts and stories</h2>
+<h3 id="how-do-i-save-new-posts-automatically">How do I save new posts automatically?</h3>
+<p>It is on by default: Settings → Posts → <b>Auto-download new posts</b> and <b>Auto-download stories</b>. Stories vanish after 24 hours, so every story found is saved.</p>
+<h3 id="how-do-i-save-posts-that-existed-before-i-added-the-account">How do I save posts that existed before I added the account?</h3>
+<p>Settings → Posts → <b>Download existing posts at first check</b>, before adding the account. For an account already added, right-click any post and choose <b>Download all not yet saved</b>.</p>
+<h3 id="how-do-i-save-or-open-one-post">How do I save or open one post?</h3>
+<p>Right-click it for <b>Open</b>, <b>Save a copy to…</b>, <b>Show in folder</b>, <b>Download now</b>, <b>Open in browser tab</b> and <b>Copy link</b>.</p>
+<h3 id="how-do-i-watch-a-post-inside-the-app">How do I watch a post inside the app?</h3>
+<p>Open <b>Browse</b>, pick the account and click a video. It plays in the panel on the right.</p>
+<h3 id="where-are-saved-posts">Where are saved posts?</h3>
+<p><code>Downloads\&lt;username&gt;</code> in your data folder, or the account's <b>Posts &amp; stories</b> tab.</p>
+<p>---</p>
+<h2 id="12-clips-reels-and-exports">12. Clips, reels and exports</h2>
+<h3 id="how-do-i-cut-a-clip-from-a-live">How do I cut a clip from a live?</h3>
+<p>Analytics → Host → Broadcasts → pick the live → press <b>Clip</b> beside a highlight. The live must have been recorded. Set the lead-in and lead-out in Settings → Insights &amp; clips.</p>
+<h3 id="how-do-i-make-a-highlight-reel">How do I make a highlight reel?</h3>
+<p>Analytics → Host → Broadcasts → pick the live → <b>Highlight reel</b>. It cuts the best moments into one vertical video. Set its length and captions in Settings → Insights &amp; clips.</p>
+<h3 id="what-can-i-export-from-a-live">What can I export from a live?</h3>
+<p>Analytics → Host → Broadcasts → <b>Export</b>: the broadcast report (HTML), a chapter list, highlight markers (CSV), DaVinci Resolve markers (EDL), the chat as subtitles (SRT) and the chat and gifts (CSV).</p>
+<h3 id="how-do-i-export-a-list">How do I export a list?</h3>
+<p>Right-click any list or table in the app and choose <b>Export this list (CSV)</b>. The whole list is saved, including rows behind "Show more". <b>Copy this list</b> puts it on the clipboard, ready to paste into a spreadsheet. Top gifters, Ranking, People and the Whole live tables also have an <b>Export</b> button.</p>
+<h3 id="how-do-i-export-the-chat-and-gifts-of-a-replay">How do I export the chat and gifts of a replay?</h3>
+<p>In Replay, right-click the Chat list or the Gifts list → <b>Export this list (CSV)</b>. Each row has the time into the live, the date and time, who, what and the diamonds. The Chat list exports what its filter and search are showing.</p>
+<h3 id="where-do-exports-go">Where do exports go?</h3>
+<p>The <code>Exports</code> folder in your data folder. The app opens the folder when an export finishes.</p>
+<p>---</p>
+<h2 id="13-getting-around">13. Getting around</h2>
+<h3 id="what-does-right-click-do">What does right-click do?</h3>
+<h3 id="what-are-the-keyboard-shortcuts">What are the keyboard shortcuts?</h3>
+<h3 id="what-is-in-the-tray-menu">What is in the tray menu?</h3>
+<p>Right-click the tray icon for: open the app, who is live, recent posts, check all now, pause monitoring, do not disturb, open downloads, settings and quit.</p>
+<h3 id="a-list-stops-at-100-people-how-do-i-see-the-rest">A list stops at 100 people. How do I see the rest?</h3>
+<p>Press <b>Show more</b> under the list for the next 100.</p>
+<p>---</p>
+<h3 id="how-do-i-sort-a-list">How do I sort a list?</h3>
+<p>Click a column heading. Click again to reverse, and a third time for the original order. The whole list is sorted, including rows behind "Show more".</p>
+<h3 id="how-do-i-make-a-column-or-a-panel-wider">How do I make a column or a panel wider?</h3>
+<p>Drag the edge of a column heading; double-click it to fit. Drag the gap between two panels (the list and what it opens) to resize them; the app remembers where you left it.</p>
+<h3 id="how-do-i-see-what-is-behind-a-number">How do I see what is behind a number?</h3>
+<p>Right-click the row → <b>Details</b>. On a person: every gift, comment and follow of theirs in the live or lives on show. On a gift type: who sent it. On a gift size band, a highlight or a battle: everything inside it. Double-click a row in Details to play that moment.</p>
+<h2 id="14-storage-clean-up-and-privacy">14. Storage, clean-up and privacy</h2>
+<h3 id="where-are-my-files">Where are my files?</h3>
+<p>About → Locations lists every folder. The default data folder is <code>%LOCALAPPDATA%\TTHostKit\Data</code>; change it in Settings → Storage. Settings live in <code>%APPDATA%\TTHostKit\settings.json</code>.</p>
+<h3 id="how-do-i-free-up-space">How do I free up space?</h3>
+<ol class="steps">
+<li>Open About → <b>Manage data</b> (or Ctrl+K and type "manage").</li>
+<li>Tick a kind of data and say how old it may get. You can also cap the space recordings take.</li>
+<li>Read <b>Would be removed</b>, then press <b>Clean up now</b>.</li>
+</ol>
+<p>Files go to the Recycle Bin. Temporary files, logs and database entries are deleted for good. Files being written are never touched.</p>
+<h3 id="how-do-i-clean-up-automatically">How do I clean up automatically?</h3>
+<p>In <b>Manage data</b>, set the rules, press <b>Save these rules</b> and switch on <b>Automatic clean-up</b>. It is off until you switch it on, and it removes only what your saved rules say.</p>
+<h3 id="how-do-i-clean-up-one-account-only">How do I clean up one account only?</h3>
+<p>In Manage data, choose the account under <b>Apply to</b>.</p>
+<h3 id="how-do-i-delete-saved-chats">How do I delete saved chats?</h3>
+<p>Open the account → <b>Chat logs</b>, select one or more and press Delete, or use the menu to remove old ones or all of them. They go to the Recycle Bin. Removing a live's chat removes it from Replay, Search and Analytics.</p>
+<h3 id="what-is-saved-for-each-live">What is saved for each live?</h3>
+<p>Every comment, gift, follow and share; likes per person; guest changes; battle and game scores; TikTok's ranking; the viewer count over time; and everyone seen in the room. People joining one by one are not saved unless you switch on Settings → Live → <b>Log viewer joins</b>.</p>
+<h3 id="does-anything-leave-my-pc">Does anything leave my PC?</h3>
+<p>Only these:</p>
+<ol class="steps">
+<li>requests to TikTok;</li>
+<li>requests to GitHub for update checks;</li>
+<li>alerts you choose to send to ntfy.</li>
+</ol>
+<p>There is no telemetry.</p>
+<p>---</p>
+<h2 id="15-updates">15. Updates</h2>
+<h3 id="how-do-i-update-the-app">How do I update the app?</h3>
+<p>About → <b>Check for updates</b>, then <b>Install update</b>. Your data and settings are kept. The app can also check by itself: Settings → Updates.</p>
+<h3 id="how-do-i-update-the-download-tools">How do I update the download tools?</h3>
+<p>About → <b>Update download tools</b>. This fixes most problems that appear after TikTok changes its site.</p>
+<h3 id="how-do-i-see-what-changed">How do I see what changed?</h3>
+<p>Read the <a href="https://github.com/tthostkit/tthostkit/blob/main/CHANGELOG.md">changelog</a> or the <a href="https://github.com/tthostkit/tthostkit/releases">releases page</a>.</p>
+<p>---</p>
+<h2 id="16-when-something-is-wrong">16. When something is wrong</h2>
+<h3 id="how-do-i-check-that-everything-works">How do I check that everything works?</h3>
+<p>About → <b>Test with TikTok</b>. It checks every account, connects to a live if one is on, and records for a short while. It needs TikTok to be reachable.</p>
+<h3 id="the-sidebar-says-offline-what-do-i-do">The sidebar says Offline. What do I do?</h3>
+<p>TikTok cannot be reached. Connect your VPN or check your proxy. The app retries by itself and carries on when TikTok answers.</p>
+<h3 id="it-says-tiktok-is-limiting-checks-what-does-that-mean">It says TikTok is limiting checks. What does that mean?</h3>
+<p>TikTok is answering without data for now, usually because too many requests came from your connection. The app rests those checks, for longer each time, and tries again by itself. Lives, chat and recording usually keep working. Raising the check times in Settings → Monitoring helps.</p>
+<h3 id="a-guest-shows-as-a-number-why">A guest shows as a number. Why?</h3>
+<p>TikTok sends guests as user ids. The name fills in once they chat, like or rank, and is remembered for later lives.</p>
+<h3 id="where-do-i-see-what-the-app-is-doing">Where do I see what the app is doing?</h3>
+<p>Open <b>Logs</b>. The files are in <code>Logs</code> in your data folder.</p>
+<h3 id="how-do-i-reset-my-settings">How do I reset my settings?</h3>
+<p>Close the app, rename <code>%APPDATA%\TTHostKit\settings.json</code> and start the app again. Your data is not touched.</p>
+<h3 id="where-do-i-report-a-problem">Where do I report a problem?</h3>
+<p><a href="https://github.com/tthostkit/tthostkit/issues/new/choose">Open an issue</a> with the version from About, what you did, what happened, and the last lines of the log. Remove any usernames you do not want public. More fixes are in <a href="help.html#16-when-something-is-wrong">Troubleshooting</a>.</p>
+<p>---</p>
+<h2 id="17-about-the-app">17. About the app</h2>
+<h3 id="can-it-watch-private-accounts">Can it watch private accounts?</h3>
+<p>No. A private account is reported as private, and nothing about it can be read.</p>
+<h3 id="is-the-money-figure-exact">Is the money figure exact?</h3>
+<p>No. It multiplies diamonds by the value you set, as an estimate. TikTok's payout to a creator is different.</p>
+<h3 id="do-the-numbers-cover-a-whole-live">Do the numbers cover a whole live?</h3>
+<p>They cover what the app saw while it was connected. Anything before it joined, or while it was disconnected, is missing.</p>
+<h3 id="is-this-affiliated-with-tiktok">Is this affiliated with TikTok?</h3>
+<p>No. It is an independent tool. Use it responsibly, and respect creators' rights and privacy.</p>
+<h2 id="18-capturing-and-sharing">18. Capturing and sharing</h2>
+<h3 id="how-do-i-take-a-screenshot-of-the-app">How do I take a screenshot of the app?</h3>
+<p>Press <b>Ctrl+Shift+S</b> in any window of the app, or click the camera at the bottom of the sidebar → <b>Screenshot</b>. The window in front is saved as a PNG in <code>Screenshots/&lt;account&gt;</code> and copied to the clipboard.</p>
+<h3 id="how-do-i-record-the-app-with-sound">How do I record the app with sound?</h3>
+<p>Press <b>Ctrl+Shift+R</b>, or camera → <b>Record</b>. A small red badge with a timer and a stop button appears over the title bar; it is not in the recording. Press the shortcut again or the stop button to finish. The MP4 is saved beside the screenshots. Sound is whatever the PC is playing; switch it off with camera → <b>Record sound</b>.</p>
+<h3 id="how-do-i-record-in-tiktoks-shape">How do I record in TikTok's shape?</h3>
+<p>Camera → <b>Recording shape</b> → 9:16. For a picture that fills the frame, turn on <b>Presentation mode</b> first.</p>
+<h3 id="what-is-presentation-mode">What is presentation mode?</h3>
+<p>Camera → <b>Presentation mode</b>, or <b>Ctrl+Shift+P</b>. The sidebar goes, the text gets bigger and the window becomes 9:16, so a recording is already TikTok-shaped and readable on a phone. <b>Esc</b> leaves it.</p>
+<h3 id="how-do-i-capture-just-one-panel">How do I capture just one panel?</h3>
+<p>Right-click any board (Top gifters, a chart, the scorecard) → <b>Save as image</b> or <b>Record this</b>. Nothing else on the screen is in the result.</p>
+<h3 id="how-do-i-make-a-thank-you-card-for-my-top-gifters">How do I make a thank-you card for my top gifters?</h3>
+<p>Analytics → Host → Broadcasts → pick the live → <b>Export</b> → <b>Share card</b> → <b>Top gifters card</b>. The picture is saved, shown in a preview, and copied to the clipboard together with a drafted caption. Gifters appear with their profile pictures.</p>
+<h3 id="what-other-cards-are-there">What other cards are there?</h3>
+<p><b>Battle result</b>, <b>Live recap</b> and <b>Milestone</b> (a follower milestone, or a new peak-viewer record). <b>Animated card</b> makes short videos: a leaderboard race, a diamond count-up and a battle score replay.</p>
+<h3 id="how-do-i-get-everything-for-a-post-in-one-go">How do I get everything for a post in one go?</h3>
+<p>Export → <b>End-of-live pack</b>. One folder with the recap card, the top gifters card, the captions and, when the live was recorded, the highlight reel.</p>
+<h3 id="how-do-i-change-the-size-of-cards">How do I change the size of cards?</h3>
+<p>Settings → Capture → <b>Card size</b>: 9:16 for TikTok, Reels and Shorts, 1:1 for a feed post, 16:9 for YouTube.</p>
+<h3 id="how-do-i-put-my-colours-and-credit-on-everything">How do I put my colours and credit on everything?</h3>
+<p>Settings → Capture → <b>Brand kit</b>: two colours, your editor's credit and the hashtags for captions. Each account can have its own (Accounts → the account → its own settings). Screenshots, panel pictures and recordings of that host get a slim strip with the host's picture, handle and your credit.</p>
+<h3 id="what-is-the-tiktok-safe-zone-guide">What is the TikTok safe-zone guide?</h3>
+<p>It marks where TikTok's own buttons and caption sit on a vertical video. Turn it on from the camera menu or on a card preview. It is a guide only and is never in a saved file. The zones are approximate: TikTok publishes no exact figures.</p>
+<h3 id="how-do-i-save-the-moment-that-just-happened-in-a-live">How do I save the moment that just happened in a live?</h3>
+<p>Press <b>Ctrl+Shift+L</b> (camera → <b>Save the last 30 seconds</b>). It cuts the last 30 seconds out of the recording that is already running into <code>Clips/&lt;account&gt;</code>. The live must be being recorded; the app says so when it is not. The length is in Settings → Capture.</p>
+<h3 id="where-are-gifters-pictures-from">Where are gifters' pictures from?</h3>
+<p>The app saves each gifter's picture as their gift arrives. For lives saved before version 1.9.0 it tries TikTok's link from that time; those links expire after a few days, so older gifters may show an initial instead.</p>
+<h2 id="19-analytics-and-reports">19. Analytics and reports</h2>
+<h3 id="how-is-the-analytics-page-laid-out">How is the Analytics page laid out?</h3>
+<p>Five lenses along the top: <b>Overview</b>, <b>Host</b>, <b>Gifters</b>, <b>Audience</b> and <b>Reports</b>, each with its own views underneath. Every view has the same shape: the question, the answer in a sentence or two, the headline numbers, one chart, then the tables.</p>
+<h3 id="how-do-i-look-at-one-period-or-compare-two">How do I look at one period, or compare two?</h3>
+<p>Pick the period beside the lenses (all time, the last 7, 30 or 90 days, this month, last month, this year, or <b>Custom dates…</b> for any two dates). <b>Compared with the period before</b> adds each number's change against the period just before it. Every view on the page follows both.</p>
+<h3 id="how-do-i-see-gifting-over-a-period-for-one-account-or-all-of-them">How do I see gifting over a period, for one account or all of them?</h3>
+<p>Analytics → Gifters → <b>Over time</b>. Pick the period on the bar. You get diamonds, value, gifts and gifters by day, week or month (<b>Steps</b> changes the cut), the top gifter of each step, and who gave across the period. <b>All accounts together</b> adds every account up, and the two tables at the bottom put every account you have added side by side. It counts the gifts the app saw while connected to each live.</p>
+<h3 id="how-do-i-change-what-a-diamond-is-worth">How do I change what a diamond is worth?</h3>
+<p>Click the <b>$0.005 a diamond</b> button on the Analytics bar. Set the value and the currency symbol, for every account or only for the one on show. Every money figure in the app uses it. It is an estimate: TikTok's real payout varies.</p>
+<h3 id="how-do-i-set-a-monthly-goal">How do I set a monthly goal?</h3>
+<p>Analytics → <b>Goal</b>. Set diamonds and new followers for the month. Overview → <b>Goals</b> then shows where you are, where the month will end at this rate, and how many more lives it takes.</p>
+<h3 id="who-should-i-try-to-win-back">Who should I try to win back?</h3>
+<p>Analytics → Gifters → <b>Win back</b>: regular gifters who have missed the last three lives or more, ranked by what they used to give. <b>Lifecycle</b> shows how long gifters stay and when they tend to stop.</p>
+<h3 id="when-do-gifts-come-and-what-are-battles-worth">When do gifts come, and what are battles worth?</h3>
+<p>Gifters → <b>Gift timing</b> shows the best part of a live and how much came during battles or with a guest on screen. Host → <b>Battles</b> compares diamonds a minute in and out of battles, by opponent, and lists gifters who give only in battles.</p>
+<h3 id="is-my-audience-building-or-churning">Is my audience building or churning?</h3>
+<p>Audience → <b>Loyalty</b>: of the people first seen in a week, how many were back the weeks after. <b>Funnel</b> shows how many viewers chat, follow and gift. <b>New followers</b> shows how many people who followed came back.</p>
+<h3 id="what-should-i-repeat-and-how-long-should-i-go-live">What should I repeat, and how long should I go live?</h3>
+<p>Host → <b>What to repeat</b> ranks your lives by day, time of day, length, and whether there was a battle or a guest. <b>Length</b> shows where diamonds a minute fall away.</p>
+<h3 id="what-do-people-talk-about-in-chat">What do people talk about in chat?</h3>
+<p>Host → <b>Chat topics</b>: the words used most (by at least two people) and the questions asked, with what is rising against the period before.</p>
+<h3 id="how-do-i-compare-several-hosts">How do I compare several hosts?</h3>
+<p>Reports → <b>Hosts side by side</b>: one row per watched host on the same measures, each with its own diamond value.</p>
+<h3 id="how-do-i-get-a-report-to-send">How do I get a report to send?</h3>
+<p>Reports → <b>Make the report</b> opens a one-page report for the account and period on the bar; <b>Save as PDF</b> saves it as a PDF. A monthly report is also made by itself early each month (Settings → Goals &amp; reports).</p>
+<h3 id="what-are-the-alerts-about-unusual-lives">What are the alerts about unusual lives?</h3>
+<p>After a live the app tells you if it was a record, far below your usual, or brought a top gifter back after a gap. Choose which you get in Settings → Notifications.</p>
+<h3 id="how-far-back-do-these-go-and-what-do-they-miss">How far back do these go, and what do they miss?</h3>
+<p>They cover every saved live in the period. Numbers cover only what the app saw while connected. Loyalty and New followers need lives in at least two different weeks before they say anything.</p>
+<h2 id="20-live-helpers-and-host-tools">20. Live helpers and host tools</h2>
+<h3 id="why-are-an-accounts-followers-not-syncing-and-how-do-i-see-what-it-is-doing">Why are an account's followers not syncing, and how do I see what it is doing?</h3>
+<p>Open the account → Followers. The line under the count says what is happening: reading now (with a spinner, a running count and a progress bar), when the next read is due, or why it is waiting (TikTok cannot be reached, TikTok is limiting list reads, monitoring is paused, the list is switched off or private). Lists are re-read once a day by default; <b>Sync</b> reads now. The sidebar and the account header show the same while any check is running.</p>
+<h3 id="how-do-i-get-warned-when-the-room-is-emptying">How do I get warned when the room is emptying?</h3>
+<p>The co-pilot's <b>Alerts</b> panel warns when viewers or the chat rate fall by a set share within a set time. Settings → Live helpers → Drop alerts sets the share, the time, the quiet period after a warning, and whether to watch viewers, chat or both.</p>
+<h3 id="how-do-i-know-when-a-top-supporter-arrives">How do I know when a top supporter arrives?</h3>
+<p>The co-pilot says so once when someone in the segments you chose joins or first speaks, with an optional sound. Settings → Live helpers → Supporter arrives. TikTok does not send every join in a large room, so an arrival can show at their first comment or gift instead.</p>
+<h3 id="what-is-the-line-under-the-battle-bar">What is the line under the battle bar?</h3>
+<p>The gap, how fast each side is scoring, and what you need a minute to draw level. The closing seconds are highlighted. Settings → Live helpers → Battles sets the length of that window.</p>
+<h3 id="what-do-i-get-after-every-live">What do I get after every live?</h3>
+<p>A digest: the top moments, the biggest drops in viewers, anyone new among your top gifters and up to five suggestions. It is saved in Exports and appears on Activity. Settings → Live helpers → After a live.</p>
+<h3 id="how-do-i-put-a-goal-bar-leaderboard-or-recent-gifts-in-obs">How do I put a goal bar, leaderboard or recent gifts in OBS?</h3>
+<p>Settings → Live helpers → <b>Overlays for OBS</b>, then restart the app. Open <code>http://127.0.0.1:8765/</code> for the three addresses and add one as a Browser source. They work on this PC only and use your brand colours.</p>
+<h3 id="how-do-i-see-what-i-keep-after-the-platform-and-my-agency">How do I see what I keep after the platform and my agency?</h3>
+<p>Settings → Goals &amp; reports → Take-home: set the platform's share and the agency's fee. Analytics → Overview then shows take-home beside estimated value.</p>
+<h3 id="can-the-live-goal-move-up-by-itself">Can the live goal move up by itself?</h3>
+<p>Yes. Settings → Goals &amp; reports → "Raise the live goal when it is reached", with the step and an optional limit.</p>
+<h3 id="how-do-i-message-a-supporter-who-has-gone-quiet">How do I message a supporter who has gone quiet?</h3>
+<p>Right-click them → <b>Copy a message for them</b>. Your own template is filled in and copied; paste it where you want to send it. The app does not send anything.</p>
+<h3 id="do-posts-lift-the-next-live-and-what-gap-works-best">Do posts lift the next live, and what gap works best?</h3>
+<p>Analytics → Host → <b>Posts and lives</b> compares the live after each post with your usual, and shows which gap between posting and going live has gone best, with how many posts that rests on.</p>
+<h3 id="how-do-i-compare-myself-with-one-other-host">How do I compare myself with one other host?</h3>
+<p>Analytics → Reports → <b>Rival</b>. Choose the rival in Settings → Goals &amp; reports, or leave it empty for the watched host you share most viewers with. It also lists their gifters who have never been seen in your lives.</p>
+<h3 id="what-is-the-forecast">What is the forecast?</h3>
+<p>Analytics → Overview → <b>Forecast</b> estimates diamonds for the hours you plan to go live, from your recent lives, with a likely range. It is an estimate, not a promise.</p>
+<h3 id="how-do-i-hide-spam-and-flag-words-in-the-co-pilot">How do I hide spam and flag words in the co-pilot?</h3>
+<p>Settings → Live helpers → Spam and warn words. A message repeated too often is kept out of the lists. "My warn words" is your own list; it says nothing about TikTok's rules.</p>
+<h3 id="what-is-moderator-view">What is moderator view?</h3>
+<p>The co-pilot without money figures, for someone helping in the room. You can also choose which panels it shows.</p>
+<h3 id="can-other-tools-react-to-big-gifts">Can other tools react to big gifts?</h3>
+<p>Settings → Live helpers → Gift-tier triggers. A line is written to <code>Triggers/events.jsonl</code> in the data folder when a gift reaches a tier, and sent to <code>/api/events</code> when overlays are on. This PC only.</p></div><h2>Get it</h2><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe">Download for Windows</a><a class="btn ghost" href="download.html">Other ways to install</a></div><p class="small">Free. Windows 10 and 11. No TikTok login needed. </p>
+</main>
+<footer><div class="wrap">
+<div class="links"><a href="record-tiktok-live-on-pc.html">Record your TikTok live on your PC, automatically</a><a href="tiktok-live-replay-with-chat.html">Replay any saved live, with its chat</a><a href="top-gifters-tracker.html">Know your top gifters, live by live</a><a href="tiktok-live-analytics.html">Live analytics a host can act on</a><a href="share-cards-and-clips.html">Share cards and clips, ready to post</a><a href="obs-overlays.html">Overlays for OBS, fed by your live</a></div>
+<div class="links"><a href="download.html">Download</a><a href="help.html">How do I…?</a><a href="privacy.html">Privacy</a><a href="https://github.com/tthostkit/tthostkit">Source code on GitHub</a><a href="https://github.com/tthostkit/tthostkit/issues">Report a problem</a></div>
+<div>TT HostKit is free and open source (MIT), made by KIT (@kit.surii). Not affiliated with, endorsed by or sponsored by TikTok. TikTok is a trademark of its owner.</div>
+</div></footer>
+</body>
+</html>
