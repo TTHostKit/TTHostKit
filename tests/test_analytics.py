@@ -85,3 +85,32 @@ def test_gifter_board_ranks_movers_and_retention():
     assert (r0["new_gifters"], r0["came_back"], r0["rate"]) == (1, 1, 1.0)
     assert {r["segment"] for r in g["rows"]} <= {k for k, _n, _d in __import__("tiktokwatch.gifters", fromlist=["x"]).SEGMENTS}
     assert analytics.gifter_board([])["rows"] == []
+
+
+def test_live_summary_covers_the_whole_live():
+    b = live(0, [chat(10, 1), chat(20, 1), chat(25, 2), gift(30, 1, 600), gift(700, 2, 300), gift(710, 3, 100, n=5),
+                 {"t": "follow", "ts": 40, "user": U[3]}, {"t": "share", "ts": 60, "user": U[4]},
+                 {"t": "stats", "ts": 50, "viewers": 100, "likes": 500, "total_viewers": 900},
+                 {"t": "stats", "ts": 800, "viewers": 140, "likes": 700, "total_viewers": 1500}])
+    s = analytics.live_summary(b, rate=0.005)
+    t = s["totals"]
+    assert (t["diamonds"], t["gifters"], t["gifts"], t["gift_events"]) == (1000, 3, 7, 3)
+    assert (t["comments"], t["chatters"], t["follows"], t["shares"]) == (3, 2, 1, 1)
+    assert (t["peak_viewers"], t["total_viewers"], t["likes"], t["value"]) == (140, 1500, 700, 5.0)
+    assert t["people"] == 4 and t["gifter_rate"] == 0.75 and t["median_per_gifter"] == 300
+    g = s["gifters"]
+    assert [(r["rank"], r["nickname"], r["diamonds"]) for r in g] == [(1, "V1", 600), (2, "V2", 300), (3, "V3", 100)]
+    assert g[0]["share"] == 0.6 and round(g[1]["cum_share"], 2) == 0.9 and g[0]["comments"] == 2
+    assert g[1]["first"] == 700 and g[0]["biggest_gift"]["diamonds"] == 600
+    assert s["biggest_gifts"][0]["pos"] == 30 and s["timing"]["first_gift"] == 30
+    assert s["timing"]["busiest"] == {"pos": 0, "diamonds": 600} and s["timing"]["battle_share"] is None
+    assert s["chatters"][0]["comments"] == 2
+    text = " ".join(s["takeaways"])
+    assert "Top gifter: V1 with 600 diamonds, 60% of the live." in text
+    assert "Half of the diamonds came from 1 person." in text
+
+
+def test_live_summary_without_gifts():
+    s = analytics.live_summary(live(0, [chat(10, 1)]))
+    assert s["gifters"] == [] and s["totals"]["diamonds"] == 0
+    assert s["takeaways"][0] == "No gifts were seen in this live."

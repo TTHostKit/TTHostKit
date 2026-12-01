@@ -176,6 +176,7 @@ class SettingsPage(Page):
         h = QHBoxLayout()
         h.setSpacing(12)
         self.nav = QListWidget()
+        self.nav.setProperty("noExport", True)
         self.nav.setFixedWidth(210)
         self.nav.setIconSize(QSize(18, 18))
         t = theme.current()

@@ -30,6 +30,8 @@ Every page of TikTok Watch, top to bottom of the sidebar. For task-by-task answe
 
 Long lists show 100 rows at a time with **Show more** underneath. Pages reflow to fit a small window: rows of buttons wrap and side-by-side panels stack.
 
+**Export any list.** Right-click any list or table and choose **Export this list (CSV)** or **Copy this list**. The whole list is saved, not only the rows on show, into the `Exports` folder. Many lists also have an **Export** button.
+
 ## Dashboard
 ![Dashboard](images/dark_dashboard.png)
 
@@ -99,6 +101,18 @@ Replay is laid out like the live viewer, with the same seven tabs in the same or
 5. **No recording at all?** Replay steps through the chat and gifts on their own clock.
 
 ![Top gifters at the moment being played](images/dark_replay_gifters.png)
+
+**Whole live.** The last tab is the one that does not move with the video. It covers the live from start to finish:
+
+1. Ten numbers: time live, peak and total viewers, diamonds and their estimated value, gifts, gifters, comments, new follows and likes.
+2. **What stands out**: the top gifter and their share, how few people gave half the diamonds, the biggest gift, the busiest minute, and how much was given during battles.
+3. **Top gifters, whole live**: everyone who gifted, ranked, with share, gifts, biggest gift and first gift.
+4. **How gifting was spread**: the share of the top 1, 5 and 10 gifters, gifts by size, and the share given in the first and last ten minutes.
+5. **Biggest gifts**, **Gift types**, the minute-by-minute chart, **Battles**, **Games on screen**, **Most active in chat** and **Highlights**.
+
+Double-click a row to play that moment. On the Top gifters tab, switch between **Up to this moment** and **Whole live**.
+
+![The whole live, start to finish](images/dark_replay_whole.png)
 
 Replay stays quick on very busy lives: one with over 100,000 saved moments opens in under a second.
 

@@ -42,6 +42,8 @@ class ActivityPage(Page):
         self.list.itemDoubleClicked.connect(self._open)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
+        self.list.setProperty("exportName", "activity")
+        self.list.export_rows = self._export_rows
         self.list.setToolTip("Double-click to open. Right-click to replay the moment, see the person or the account.")
         card.add(self.list)
         self.empty = EmptyState("activity", "Nothing here yet",
@@ -82,6 +84,15 @@ class ActivityPage(Page):
     def _more(self):
         self.limit += self.PAGE
         self.refresh()
+
+    def _export_rows(self) -> tuple[list[str], list[list]]:
+        """Everything that matches the filters on show, not only the rows loaded so far."""
+        d = self.days.currentData() or 0
+        evs = self.db.events(kinds_for(self.cat.value()), self.acc.currentData(), self.search.text().strip(),
+                             time.time() - d * 86400 if d else 0, 200000)
+        return (["Date and time", "Account", "Kind", "What", "Detail", "Link"],
+                [[time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(e["ts"])), e["handle"] or "", e["kind"], e["title"] or "",
+                  e["body"] or "", e["url"] or ""] for e in evs])
 
     def _menu(self, pos) -> None:
         it = self.list.itemAt(pos)

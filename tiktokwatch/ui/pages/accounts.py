@@ -162,6 +162,7 @@ class OverridesDialog(QDialog):
         body = QHBoxLayout()
         body.setSpacing(10)
         self.nav = QListWidget()
+        self.nav.setProperty("noExport", True)
         self.nav.setFixedWidth(220)
         self.nav.setIconSize(QSize(18, 18))
         body.addWidget(self.nav)

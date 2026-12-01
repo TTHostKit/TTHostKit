@@ -20,8 +20,8 @@ class Page(QWidget):
         outer.setSpacing(0)
         body = QWidget()
         self.body = QVBoxLayout(body)
-        self.body.setContentsMargins(20, 14, 20, 14)
-        self.body.setSpacing(12)
+        self.body.setContentsMargins(14, 10, 14, 10)
+        self.body.setSpacing(8)
         self.header = PageHeader(title, subtitle, actions)
         self.body.addWidget(self.header)
         if scroll:

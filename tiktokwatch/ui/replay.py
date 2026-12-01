@@ -212,6 +212,9 @@ class ReplayPanel(QWidget):
         self.title_text = f"Replay · {name} · {when} - {APP_NAME}"
 
         _a, events = hostdata.load_broadcast(b)
+        self._a = _a
+        self._whole = None
+        self._g_full = None
         self.items = replay.build_timeline(events, b["start"])
         from ..battle import battles_from_events
         self.battles = battles_from_events(events)
@@ -434,6 +437,11 @@ class ReplayPanel(QWidget):
         gv.addWidget(self.gift_list, 1)
 
         top, tv2 = box()
+        self.top_scope = Segmented([("now", "Up to this moment"), ("whole", "Whole live")], "now")
+        self.top_scope.setToolTip("Up to this moment: the ranking as it stood at the moment being played. "
+                                  "Whole live: the final ranking for the whole live.")
+        self.top_scope.changed.connect(lambda _k: self._sync_tabs(force=True))
+        tv2.addWidget(self.top_scope, 0, Qt.AlignLeft)
         self.top_lbl = label("", "small", wrap=True)
         tv2.addWidget(self.top_lbl)
         self.top = lt.gifter_table(self.win, self.open_gifter)
@@ -467,7 +475,16 @@ class ReplayPanel(QWidget):
         for key, text, icon in lt.TABS:  # the same tabs in the same order as the live viewer
             self.rtabs.addTab(pages[key], icons.icon(icon, t.text2, 16), text)
             self._tab_keys.append(key)
+        self.whole_host, _wv = box()  # Replay only: the whole live, start to finish; built when first opened
+        self.rtabs.addTab(self.whole_host, icons.icon("sparkles", t.text2, 16), "Whole live")
+        self.rtabs.setTabToolTip(self.rtabs.count() - 1, "Complete numbers for the whole live: top gifters, how gifting "
+                                                         "was spread, biggest gifts, gift types, battles and chat")
+        self._tab_keys.append("whole")
         self.rtabs.currentChanged.connect(lambda _i: self._sync_tabs(force=True))
+        self.list.setProperty("exportName", "replay_chat_and_gifts")
+        self.list.export_rows = lambda: self._export_items(self.model.items)
+        self.gift_list.setProperty("exportName", "replay_gifts")
+        self.gift_list.export_rows = lambda: self._export_items(self.gift_items)
         right = self.rtabs
         split.addWidget(right)
         split.setSizes([640, 500])
@@ -486,6 +503,30 @@ class ReplayPanel(QWidget):
         v.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         v.setSelectionMode(QAbstractItemView.NoSelection)
         v.setStyleSheet("QListView::item { padding: 2px 8px; border-radius: 6px; border: none; }")
+
+    def _export_items(self, items: list[dict]) -> tuple[list[str], list[list]]:
+        """Moments of the live as spreadsheet rows (the whole list, whatever the video position)."""
+        heads = ["Time into live", "Date and time", "Kind", "Name", "Username", "What", "Diamonds", "Viewers then"]
+        return heads, [[replay.clock(it["pos"]), time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(it["ts"])), it["kind"],
+                        it["user"].get("nickname") or "", it["user"].get("handle") or "", it["text"],
+                        it["diamonds"] or "", it.get("viewers") or ""] for it in items]
+
+    def _gifters_whole(self) -> list[dict]:
+        """Top gifters of the whole live (worked out once)."""
+        if self._g_full is None:
+            tot: dict[str, dict] = {}
+            for it in self.gift_items:
+                u = it["user"]
+                k = u.get("id") or u.get("handle") or u.get("nickname") or "?"
+                r = tot.get(k)
+                if r is None:
+                    r = tot[k] = {"id": u.get("id") or "", "handle": u.get("handle") or "",
+                                  "nickname": u.get("nickname") or "", "diamonds": 0, "gifts": 0}
+                r["diamonds"] += it["diamonds"]
+                r["gifts"] += 1
+                r["handle"] = r["handle"] or u.get("handle") or ""
+            self._g_full = sorted(tot.values(), key=lambda r: -r["diamonds"])
+        return self._g_full
 
     # -- the tabs: each shows the live as it stood at the moment being played ------------------
     def _gifters_at(self, pos: float) -> list[dict]:
@@ -518,6 +559,18 @@ class ReplayPanel(QWidget):
         if name == "gifts":
             self.feed.set_pos(self.pos)
             self.gift_lbl.setText(f"{self.feed.n:,} of {len(self.gift_items):,} gifts so far · newest first")
+        elif name == "gifters" and self.top_scope.value() == "whole":
+            if self._g_shown != -9 or force:
+                self._g_shown = -9
+                rows = self._gifters_whole()
+                self.top.set_rows(lt.gifter_rows(rows))
+                self.top_lbl.setText(f"{len(rows):,} people gifted {sum(r['diamonds'] for r in rows):,} diamonds in the "
+                                     "whole live. The Whole live tab has the full analysis.")
+        elif name == "whole":
+            if self._whole is None:
+                from .wholelive import WholeLive
+                self._whole = WholeLive(self, self.b, self._a, self._events_all, lambda pos: self.seek(max(0.0, pos - 3)))
+                self.whole_host.layout().addWidget(self._whole)
         elif name == "gifters":
             n = bisect.bisect_right(self._gift_pos, self.pos)
             if (n != self._g_shown and now - self._top_at >= 1.0) or force:

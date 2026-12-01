@@ -40,29 +40,38 @@ class FitTable(QTableWidget):
     stretch_col = 0
     fixed_cols: dict[int, int] = {}  # column -> width, for columns that hold buttons (their size is not measured)
 
+    STRETCH_MIN = 140  # room kept for the column that takes the rest (usually the name)
+
     def fit_columns(self) -> None:
+        """Size every column from what it holds, measured now. (Leaving it to the header's own
+        'resize to contents' went wrong for a table filled before it was on screen: the widths it
+        reported were stale, and columns with room to spare stayed cut short.)"""
         hh = self.horizontalHeader()
+        want: dict[int, int] = {}
+        used, has_stretch = 0, False
         for i in range(self.columnCount()):
             if i in self.fixed_cols:
                 hh.setSectionResizeMode(i, QHeaderView.Fixed)
                 hh.resizeSection(i, self.fixed_cols[i])
+                used += self.fixed_cols[i]
+            elif i == self.stretch_col:
+                hh.setSectionResizeMode(i, QHeaderView.Stretch)
+                has_stretch = True
             else:
-                hh.setSectionResizeMode(i, QHeaderView.Stretch if i == self.stretch_col else QHeaderView.ResizeToContents)
-        self._squeeze()
-
-    def _squeeze(self) -> None:
-        hh = self.horizontalHeader()
-        for _ in range(self.columnCount()):
-            over = hh.length() - self.viewport().width()
-            if over <= 0 or self.viewport().width() < 50:
-                return
-            cols = [i for i in range(self.columnCount())
-                    if i != self.stretch_col and i not in self.fixed_cols and hh.sectionSize(i) > 48]
-            if not cols:
-                return
-            i = max(cols, key=hh.sectionSize)
-            hh.setSectionResizeMode(i, QHeaderView.Interactive)
-            hh.resizeSection(i, max(48, hh.sectionSize(i) - over))
+                hh.setSectionResizeMode(i, QHeaderView.Interactive)
+                want[i] = max(self.sizeHintForColumn(i), hh.sectionSizeHint(i), 40)
+        width = self.viewport().width()
+        if width >= 50:  # too wide for the card: the widest columns give way, their text shortens with ...
+            room = width - used - (self.STRETCH_MIN if has_stretch else 0)
+            for _ in range(len(want) * 4):
+                over = sum(want.values()) - room
+                wide = [i for i in want if want[i] > 48]
+                if over <= 0 or not wide:
+                    break
+                i = max(wide, key=lambda k: want[k])
+                want[i] = max(48, want[i] - over)
+        for i, w in want.items():
+            hh.resizeSection(i, w)
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
@@ -71,6 +80,7 @@ class FitTable(QTableWidget):
 
 
 def make_table(headers: list[str], stretch: int = 0, row_h: int = 30) -> QTableWidget:
+    row_h = max(24, row_h - 5)  # dense rows everywhere
     t = FitTable(0, len(headers))
     t.stretch_col = stretch
     t.setTextElideMode(Qt.ElideRight)
@@ -593,7 +603,7 @@ class InsightsPage(Page):
         if r < 0 or not self.cur_a:
             return
         h = self.cur_a["highlights"][r]
-        m = QMenu(self)
+        m = QMenu(self.hl)
         can = self._rec_for(h) is not None
         m.addAction("Export clip", lambda: self._clip(h)).setEnabled(can)
         m.addAction("Export clip, frame-accurate", lambda: self._clip(h, "exact")).setEnabled(can)

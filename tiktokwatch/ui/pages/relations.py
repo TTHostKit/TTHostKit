@@ -10,7 +10,7 @@ from ...logic import human_ago, human_count
 from ..widgets import Card, FlowLayout, SearchBox, Segmented, button, flatten, label
 
 SHOWN = 100  # people shown at first; "Show more" adds the next 100, search reaches the whole cache
-ROW_H = 30
+ROW_H = 25
 VISIBLE = 14  # rows shown before the list scrolls inside its card
 
 

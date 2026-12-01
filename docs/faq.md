@@ -146,6 +146,9 @@ A **Watch** button also appears on the Dashboard, in the alert, and in every rig
 | Guests | Who is on screen with the host |
 | Stats | Watching now, peak, total viewers, time, comments, gifts, diamonds, gifters, follows, likes |
 
+### How do I see the top gifters and full numbers for a whole recorded live?
+Open the replay and choose the **Whole live** tab. It has the final numbers, the full gifter ranking, how gifting was spread, the biggest gifts, gift types, battles, games and the most active chatters. On the **Top gifters** tab, switch from **Up to this moment** to **Whole live** for the final ranking.
+
 ### Why is Top gifters different from Ranking?
 They measure different things. **Top gifters** is the app's own count of diamonds from gifts it saw after it connected. **Ranking** is TikTok's leaderboard in TikTok's points, which can include giving from before the app joined. TikTok sends only its current top few; the app keeps everyone it has ranked.
 
@@ -364,6 +367,12 @@ Insights → Broadcasts → pick the live → **Highlight reel**. It cuts the be
 
 ### What can I export from a live?
 Insights → Broadcasts → **Export**: the broadcast report (HTML), a chapter list, highlight markers (CSV), DaVinci Resolve markers (EDL), the chat as subtitles (SRT) and the chat and gifts (CSV).
+
+### How do I export a list?
+Right-click any list or table in the app and choose **Export this list (CSV)**. The whole list is saved, including rows behind "Show more". **Copy this list** puts it on the clipboard, ready to paste into a spreadsheet. Top gifters, Ranking, People and the Whole live tables also have an **Export** button.
+
+### How do I export the chat and gifts of a replay?
+In Replay, right-click the Chat list or the Gifts list → **Export this list (CSV)**. Each row has the time into the live, the date and time, who, what and the diamonds. The Chat list exports what its filter and search are showing.
 
 ### Where do exports go?
 The `Exports` folder in your data folder. The app opens the folder when an export finishes.

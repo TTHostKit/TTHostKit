@@ -1,0 +1,185 @@
+"""Export for every list in the app.
+
+Any table or list can be saved as a spreadsheet file (CSV) or copied, from its right-click menu:
+ExportHook adds the two entries to whatever menu a list opens, and shows a small menu of its own
+on lists that have none. The whole list is exported, not only the rows on show."""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QPoint, Qt, QTimer
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QHeaderView, QLabel, QListWidget, QMenu, QTableView, QTableWidget,
+                               QWidget)
+
+from . import icons, theme
+
+NO_EXPORT = "noExport"      # set on lists that are navigation, not data
+EXPORT_NAME = "exportName"  # optional: the file name stem for a list
+_GROUPED = re.compile(r"^-?\d{1,3}(,\d{3})+$")
+
+
+def _clean(v) -> str:
+    s = " ".join(str(v if v is not None else "").split())
+    return s.replace(",", "") if _GROUPED.match(s) else s  # 1,234 -> 1234 so a spreadsheet reads a number
+
+
+def _owner(view: QWidget):
+    """The widget that knows the whole list behind a view (a paged table shows only part of it)."""
+    if hasattr(view, "export_rows"):
+        return view
+    p = view.parentWidget()
+    return p if p is not None and hasattr(p, "export_rows") else None
+
+
+def table_of(view: QAbstractItemView) -> tuple[list[str], list[list[str]]]:
+    """(headers, rows) for the whole list behind a view."""
+    own = _owner(view)
+    if own is not None:
+        heads, rows = own.export_rows()
+        return list(heads), [[_clean(c) for c in r] for r in rows]
+    model = view.model()
+    heads: list[str] = []
+    cols = 0
+    if model is not None:
+        try:
+            cols = model.columnCount(QModelIndex())
+        except TypeError:  # a plain list model keeps its column count private: it has one
+            cols = 1
+    if isinstance(view, (QTableWidget, QTableView)) and model is not None:
+        heads = [str(model.headerData(c, Qt.Horizontal) or "") for c in range(cols)]
+    all_rows = getattr(view, "_all", None)  # a table filled by fill(): every row, not only those on show
+    if all_rows is not None:
+        return heads, [[_clean(c) for c in r] for r in all_rows[0]]
+    rows: list[list[str]] = []
+    if model is None:
+        return heads, rows
+    for r in range(model.rowCount(QModelIndex())):
+        row = [_clean(model.index(r, c).data(Qt.DisplayRole)) for c in range(cols)]
+        if not any(row) and isinstance(view, QListWidget):  # a row drawn by its own widget: use its texts
+            w = view.itemWidget(view.item(r))
+            if w is not None:
+                row = [t for t in (_clean(lb.text()) for lb in w.findChildren(QLabel)) if t]
+        if any(row):
+            rows.append(row)
+    if heads and not heads[-1] and all(len(r) == len(heads) and not r[-1] for r in rows):
+        heads, rows = heads[:-1], [r[:-1] for r in rows]  # a last column of buttons
+    return heads, rows
+
+
+def to_csv(heads: list[str], rows: list[list[str]]) -> str:
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\r\n")
+    if any(heads):
+        w.writerow(heads)
+    w.writerows(rows)
+    return out.getvalue()
+
+
+def _stem(view: QAbstractItemView, heads: list[str]) -> str:
+    name = view.property(EXPORT_NAME) or (getattr(_owner(view), "export_name", "") if _owner(view) is not None else "")
+    if not name:
+        named = [h for h in heads if h and h != "#"]
+        name = "_".join(named[:2]) if named else "list"
+    return re.sub(r"[^A-Za-z0-9]+", "_", str(name)).strip("_").lower() or "list"
+
+
+def export_view(win, view: QAbstractItemView) -> Path | None:
+    """Save the whole list behind a view to the Exports folder. Returns the file, or None when it is empty."""
+    heads, rows = table_of(view)
+    if not rows:
+        win.toast("This list is empty: nothing to export")
+        return None
+    folder = Path(win.engine.dp.exports)
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / f"{_stem(view, heads)}_{time.strftime('%Y-%m-%d_%H-%M-%S')}.csv"
+    dest.write_text(to_csv(heads, rows), encoding="utf-8-sig", newline="")  # BOM so Excel reads names right
+    win.toast(f"Exported {len(rows):,} rows to {dest.name}", "success")
+    win.reveal(dest)
+    return dest
+
+
+def copy_view(win, view: QAbstractItemView) -> int:
+    """Copy the whole list, tab-separated, ready to paste into a spreadsheet."""
+    heads, rows = table_of(view)
+    lines = (["\t".join(heads)] if any(heads) else []) + ["\t".join(r) for r in rows]
+    QGuiApplication.clipboard().setText("\n".join(lines))
+    win.toast(f"Copied {len(rows):,} rows" if rows else "This list is empty")
+    return len(rows)
+
+
+def attach(menu: QMenu, win, view: QAbstractItemView) -> None:
+    """Add 'Export this list' and 'Copy this list' to a menu, once."""
+    if menu.property("exportAdded"):
+        return
+    menu.setProperty("exportAdded", True)
+    t = theme.current()
+    if menu.actions():
+        menu.addSeparator()
+    menu.addAction(icons.icon("download", t.text2, 16), "Export this list (CSV)", lambda: export_view(win, view))
+    menu.addAction(icons.icon("copy", t.text2, 16), "Copy this list", lambda: copy_view(win, view))
+
+
+def export_button(win, view_of, tip: str = "Save this whole list as a spreadsheet file (CSV)"):
+    """A small Export button for a list. view_of: the view, or a function returning it."""
+    from .widgets import button
+    b = button("Export", "download", "ghost", tip)
+    b.clicked.connect(lambda: export_view(win, view_of() if callable(view_of) else view_of))
+    return b
+
+
+def _view_of(obj) -> QAbstractItemView | None:
+    w = obj
+    for _ in range(3):  # the menu's parent, the viewport that was clicked, or a row widget inside it
+        if isinstance(w, QHeaderView):
+            w = w.parentWidget()
+            continue
+        if isinstance(w, QAbstractItemView):
+            return None if w.property(NO_EXPORT) else w
+        w = w.parentWidget() if isinstance(w, QWidget) else None
+        if w is None:
+            break
+    return None
+
+
+class ExportHook(QObject):
+    """Gives every list an export entry in its right-click menu, with no code in the list itself."""
+
+    def __init__(self, app: QApplication):
+        super().__init__(app)
+        self.win = None  # the main window, set once it exists
+        self._last = 0.0
+        app.installEventFilter(self)
+
+    def eventFilter(self, obj, ev) -> bool:
+        if self.win is None:
+            return False
+        kind = ev.type()
+        if kind == QEvent.Show and isinstance(obj, QMenu):
+            view = _view_of(obj.parentWidget())
+            if view is not None:
+                attach(obj, self.win, view)
+        elif kind == QEvent.ContextMenu and isinstance(obj, QWidget):
+            view = _view_of(obj)
+            if view is not None and time.time() - self._last > 0.3:
+                self._last = time.time()
+                gpos = QPoint(ev.globalPos())
+                # after the list has had its turn: if it opened no menu of its own, open ours
+                QTimer.singleShot(0, lambda: self._fallback(view, gpos))
+        return False
+
+    def _fallback(self, view: QAbstractItemView, gpos: QPoint) -> None:
+        if QApplication.activePopupWidget() is not None:
+            return
+        try:
+            if not view.isVisible():
+                return
+        except RuntimeError:  # the list went away meanwhile
+            return
+        m = QMenu(view)
+        attach(m, self.win, view)
+        m.exec(gpos)

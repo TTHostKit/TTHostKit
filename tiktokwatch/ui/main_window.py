@@ -254,8 +254,8 @@ class MainWindow(QMainWindow):
         self._side_open = True
         self._side_anim = None
         sv = QVBoxLayout(side)
-        sv.setContentsMargins(14, 18, 14, 14)
-        sv.setSpacing(3)
+        sv.setContentsMargins(10, 12, 10, 10)
+        sv.setSpacing(1)
         brand = QHBoxLayout()
         logo = QLabel()
         from PySide6.QtGui import QPixmap

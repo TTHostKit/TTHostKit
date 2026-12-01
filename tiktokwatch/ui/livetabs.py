@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from .people import ROLE, as_person, enable_people
@@ -76,7 +76,7 @@ class QuickTable(QWidget):
         t.setHorizontalHeaderLabels(headers)
         t.verticalHeader().hide()
         t.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
-        t.verticalHeader().setDefaultSectionSize(30)
+        t.verticalHeader().setDefaultSectionSize(25)
         t.setShowGrid(False)
         t.setEditTriggers(QAbstractItemView.NoEditTriggers)
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -99,7 +99,19 @@ class QuickTable(QWidget):
         self.more = button("Show 100 more", "chevron-right", "ghost", "Show the next 100")
         self.more.clicked.connect(self._more)
         self.more.hide()
-        v.addWidget(self.more, 0, Qt.AlignLeft)
+        from .export import export_button
+        foot = QHBoxLayout()
+        foot.setSpacing(8)
+        foot.addWidget(self.more)
+        foot.addStretch(1)
+        foot.addWidget(export_button(win, t))
+        v.addLayout(foot)
+        self.headers = headers
+        self.export_name = ""
+
+    def export_rows(self) -> tuple[list[str], list[tuple]]:
+        """The whole ranking, not only the rows on show."""
+        return self.headers, [cells for cells, _p in self.rows]
 
     def _more(self) -> None:
         self.shown += 100
@@ -152,13 +164,17 @@ def rank_rows(rows: list[dict]) -> list[tuple[tuple, dict]]:
 
 
 def gifter_table(win, gifter: Callable[[dict], None] | None = None) -> QuickTable:
-    return QuickTable(win, ["#", "Gifter", "Diamonds", "Gifts", "Share"], {0: 44, 2: 96, 3: 64, 4: 64}, 1, gifter,
-                      "Who has given most. Double-click for their profile, right-click for their Gifter profile and more.")
+    q = QuickTable(win, ["#", "Gifter", "Diamonds", "Gifts", "Share"], {0: 44, 2: 96, 3: 64, 4: 64}, 1, gifter,
+                   "Who has given most. Double-click for their profile, right-click for their Gifter profile and more.")
+    q.export_name = "top_gifters"
+    return q
 
 
 def rank_table(win, gifter: Callable[[dict], None] | None = None) -> QuickTable:
-    return QuickTable(win, ["#", "Viewer", "TikTok points"], {0: 44, 2: 120}, 1, gifter,
-                      "TikTok's own leaderboard for this room, in TikTok's points.")
+    q = QuickTable(win, ["#", "Viewer", "TikTok points"], {0: 44, 2: 120}, 1, gifter,
+                   "TikTok's own leaderboard for this room, in TikTok's points.")
+    q.export_name = "tiktok_ranking"
+    return q
 
 
 RANK_NOTE = ("TikTok's own leaderboard for this room. TikTok sends only its current top few; everyone it has ranked is "

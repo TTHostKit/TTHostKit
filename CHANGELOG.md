@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0 - 2026-12-01
+
+- **Whole live in Replay.** A new last tab covers the live from start to finish and does not move with the video: ten headline numbers, what stands out in plain sentences, the full gifter ranking, how gifting was spread, biggest gifts, gift types, a minute-by-minute chart, battles, games, most active chatters and highlights. Double-click a row to play that moment.
+- **Top gifters for the whole live.** The Top gifters tab in Replay switches between "Up to this moment" and "Whole live".
+- **Export every list.** Right-click any list or table for "Export this list (CSV)" and "Copy this list". The whole list is saved, including rows behind "Show more". Top gifters, Ranking, People and the Whole live tables also have an Export button; Replay chat and gifts, Activity and Saved posts export with full columns.
+- **Denser everywhere.** Smaller and lighter type, tighter cards, tables, tabs, sidebar and page margins. Number tiles take two lines instead of three.
+- **Fix: table columns cut short.** A table built before it was on screen could show columns shortened with "…" although there was room.
+- **Freeze reports.** If the window stops responding for 30 seconds, the app saves what it was doing to `Logs/hang_<time>.txt`, so the cause can be found.
+
 ## 1.7.1 - 2026-12-01
 
 - **Team battles in any combination.** A battle of teams now shows each team as one side with its total, and each host's own points beside their name, whether it is two against two, three teams, or uneven teams. Before, every host was drawn as a side of their own.

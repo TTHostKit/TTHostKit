@@ -264,6 +264,7 @@ class Palette(QDialog):
         self.edit.textChanged.connect(self.fill)
         v.addWidget(self.edit)
         self.list = QListWidget()
+        self.list.setProperty("noExport", True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.itemActivated.connect(self._run)
         self.list.itemClicked.connect(self._run)

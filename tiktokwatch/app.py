@@ -62,6 +62,40 @@ def setup_logging(dp: paths.DataPaths, level: str) -> None:
     sys.excepthook = hook
 
 
+def _watch_for_hangs(app, folder):
+    """If the window stops responding for 30 seconds, write what every thread was doing to
+    Logs/hang_<time>.txt, once per freeze. That file is what tells us why it froze."""
+    import faulthandler
+    import threading
+    import time
+    from PySide6.QtCore import QTimer
+    beat = {"t": time.time()}
+    timer = QTimer(app)
+    timer.setInterval(2000)
+    timer.timeout.connect(lambda: beat.__setitem__("t", time.time()))
+    timer.start()
+
+    def watch() -> None:
+        dumped = 0.0
+        while True:
+            time.sleep(5)
+            last = beat["t"]
+            if time.time() - last > 30 and dumped != last:
+                dumped = last
+                try:
+                    path = Path(folder) / f"hang_{time.strftime('%Y-%m-%d_%H-%M-%S')}.txt"
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(f"The window stopped responding at {time.strftime('%H:%M:%S', time.localtime(last))}." + os.linesep * 2)
+                        f.flush()
+                        faulthandler.dump_traceback(file=f, all_threads=True)
+                    log.error("the window has not responded for 30 s; thread states saved to %s", path.name)
+                except Exception:  # noqa: BLE001 - a watchdog must never be the thing that fails
+                    pass
+
+    threading.Thread(target=watch, name="hang-watch", daemon=True).start()
+    return timer
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="tiktokwatch")
     ap.add_argument("--minimized", action="store_true", help="start hidden in the tray")
@@ -98,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)
     from .ui.widgets import SmoothScroll
     app._smooth_scroll = SmoothScroll(app)  # one natural wheel feel everywhere
+    from .ui.export import ExportHook
+    app._export_hook = ExportHook(app)  # every list can be exported from its right-click menu
 
     # -- single instance --------------------------------------------------------
     server = None
@@ -138,6 +174,9 @@ def main(argv: list[str] | None = None) -> int:
     if note:
         db.add_event("update", f"Updated to TikTok Watch {note.get('to')}", f"from {note.get('from')}")
     win = MainWindow(app, settings, db, engine)
+    app._export_hook.win = win
+    if not args.screenshots:
+        app._hang_watch = _watch_for_hangs(app, dp.logs)
 
     if server is not None:
         def on_conn():

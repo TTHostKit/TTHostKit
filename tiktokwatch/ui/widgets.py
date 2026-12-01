@@ -72,8 +72,8 @@ class Card(QFrame):
         super().__init__(parent)
         self.setProperty("card", "flat" if flat else "true")
         # compact density: every card in the app is tighter by the same proportion
-        pad = max(8, round(pad * 0.7))
-        spacing = max(4, round(spacing * 0.75))
+        pad = max(7, round(pad * 0.55))
+        spacing = max(4, round(spacing * 0.6))
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(pad, pad, pad, pad)
         self.lay.setSpacing(spacing)
@@ -102,12 +102,12 @@ class CardHeader(QWidget):
         super().__init__()
         h = QBoxLayout(QBoxLayout.LeftToRight, self)
         h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(10)
+        h.setSpacing(8)
         head = QHBoxLayout()
-        head.setSpacing(10)
+        head.setSpacing(7)
         if icon:
             ic = QLabel()
-            ic.setPixmap(icons.pixmap(icon, T().accent, 18))
+            ic.setPixmap(icons.pixmap(icon, T().accent, 15))
             head.addWidget(ic)
         v = QVBoxLayout()
         v.setSpacing(1)
@@ -348,27 +348,32 @@ class Avatar(QWidget):
 
 class StatCard(Card):
     def __init__(self, icon: str, title: str, tone: str = "accent"):
-        super().__init__(pad=16, spacing=6)
+        super().__init__(pad=14, spacing=4)
         t = T()
         col = {"accent": t.accent, "live": t.live, "success": t.success, "warning": t.warning, "info": t.info}[tone]
+        # dense: icon and caption on one line, the number and its note on the next
         top = QHBoxLayout()
+        top.setSpacing(6)
         chip = QLabel()
-        chip.setFixedSize(26, 26)
+        chip.setFixedSize(20, 20)
         chip.setAlignment(Qt.AlignCenter)
         soft = QColor(col)
         soft.setAlpha(40)
-        chip.setStyleSheet(f"background: rgba({soft.red()},{soft.green()},{soft.blue()},{soft.alpha()}); border-radius: 9px;")
-        chip.setPixmap(icons.pixmap(icon, col, 15))
+        chip.setStyleSheet(f"background: rgba({soft.red()},{soft.green()},{soft.blue()},{soft.alpha()}); border-radius: 6px;")
+        chip.setPixmap(icons.pixmap(icon, col, 13))
         top.addWidget(chip)
-        top.addStretch(1)
-        self.trend = label("", "small")
-        top.addWidget(self.trend)
-        self.add(top)
-        self.value = label("–", "stat")
-        self.add(self.value)
         self.caption = label(title, "statlabel")
-        self.add(self.caption)
-        self.setMinimumHeight(84)
+        top.addWidget(self.caption, 1)
+        self.add(top)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.value = label("–", "stat")
+        row.addWidget(self.value)
+        self.trend = ElideLabel("", "small", Qt.ElideRight)
+        self.trend.setAlignment(Qt.AlignRight | Qt.AlignBottom)
+        row.addWidget(self.trend, 1)
+        self.add(row)
+        self.setMinimumHeight(52)
 
     def set(self, value, trend: str = "") -> None:
         self.value.setText(str(value))
@@ -946,8 +951,8 @@ class TileLayout(QLayout):
     def __init__(self, parent=None, min_width: int = 170, spacing: int = 14, max_cols: int = 0):
         super().__init__(parent)
         self._items: list = []
-        self._min = min_width
-        self._gap = spacing
+        self._min = max(110, round(min_width * 0.85))
+        self._gap = max(6, round(spacing * 0.6))
         self._max = max_cols
         self.setContentsMargins(0, 0, 0, 0)
 

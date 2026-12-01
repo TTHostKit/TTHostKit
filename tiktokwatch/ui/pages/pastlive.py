@@ -104,9 +104,9 @@ class BroadcastView(QWidget):
             tiles.addWidget(c)
         v.addLayout(tiles)
         cc = Card()
-        self.metric = Segmented(METRICS, "comments")
-        self.metric.changed.connect(lambda _k: self._draw())
-        cc.add(CardHeader("Minute by minute", "activity", "", [self.metric]))
+        self.metric_sel = Segmented(METRICS, "comments")
+        self.metric_sel.changed.connect(lambda _k: self._draw())
+        cc.add(CardHeader("Minute by minute", "activity", "", [self.metric_sel]))
         self.chart = AreaChart()
         self.chart.setMinimumHeight(170)
         self.chart.floor = 0
@@ -166,7 +166,7 @@ class BroadcastView(QWidget):
         return scrolling(w)
 
     def _draw(self) -> None:
-        key = self.metric.value()
+        key = self.metric_sel.value()
         pts = [(s["t"], s[key]) for s in self.a["series"] if s[key] is not None]
         self.chart.empty_text = "No viewer counts were saved for this live" if key == "viewers" else "Nothing recorded"
         self.chart.set_points(pts if len(pts) > 1 else [], dict(METRICS)[key])

@@ -217,6 +217,8 @@ class LibraryPanel(QWidget):
         self.grid.itemDoubleClicked.connect(lambda it: self.win.open_post(it.data(Qt.UserRole)))
         self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._post_menu)
+        self.grid.setProperty("exportName", "posts")
+        self.grid.export_rows = self._export_posts
         pc.add(self.grid, 1)
         self.posts_empty = EmptyState("film", "No saved posts yet",
                                       "New posts from watched accounts are downloaded here automatically. "
@@ -301,12 +303,23 @@ class LibraryPanel(QWidget):
         mine = root / safe_name(self._handle())
         self.win.open_path(mine if self._handle() and mine.exists() else root)
 
+    def _export_posts(self) -> tuple[list[str], list[list]]:
+        def when(ts) -> str:
+            return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else ""
+
+        rows = [self.grid.item(i).data(Qt.UserRole) for i in range(self.grid.count())]
+        return (["Account", "Published", "First seen", "Kind", "Caption", "Views", "Likes", "Seconds", "Saved", "Link"],
+                [[p.get("handle") or "", when(p.get("created_ts")), when(p.get("seen_ts")), p.get("kind") or "",
+                  p.get("title") or "", p.get("views") if p.get("views") is not None else "",
+                  p.get("likes") if p.get("likes") is not None else "", round(p["duration"]) if p.get("duration") else "",
+                  "yes" if p.get("downloaded") else "no", p.get("url") or ""] for p in rows if isinstance(p, dict)])
+
     def _post_menu(self, pos):
         it = self.grid.itemAt(pos)
         if not it:
             return
         rows = [self.grid.item(i).data(Qt.UserRole) for i in range(self.grid.count())]
-        post_menu(self.win, self, it.data(Qt.UserRole), self.grid.viewport().mapToGlobal(pos), rows)
+        post_menu(self.win, self.grid, it.data(Qt.UserRole), self.grid.viewport().mapToGlobal(pos), rows)
 
     def _replay_rec(self, path: str) -> None:
         """Replay a recording together with its chat and gifts; plain playback when no saved live matches."""
@@ -321,7 +334,7 @@ class LibraryPanel(QWidget):
             return
         path = it.data(Qt.UserRole)
         t = theme.current()
-        m = QMenu(self)
+        m = QMenu(self.rec)
         m.addAction(icons.icon("play", t.text2, 16), "Replay with chat and gifts", lambda: self._replay_rec(path))
         m.addAction(icons.icon("external-link", t.text2, 16), "Open in your video player", lambda: self.win.open_path(path))
         m.addAction(icons.icon("folder-open", t.text2, 16), "Show in folder", lambda: self.win.reveal(path))

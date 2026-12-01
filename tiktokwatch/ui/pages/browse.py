@@ -227,6 +227,7 @@ class BrowsePage(Page):
         home.clicked.connect(lambda: self._open(None))
         rail.add(home)
         self.rail = AutoList()
+        self.rail.setProperty("noExport", True)
         self.rail.itemClicked.connect(lambda it: self._open(it.data(Qt.UserRole)))
         rail.add(self.rail)
         self.sign_btn = button("  Sign in to TikTok", "user", "ghost",

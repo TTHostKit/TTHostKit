@@ -260,8 +260,11 @@ class AudiencePanel(QWidget):
         self.search.setMinimumWidth(180)
         self.search.textChanged.connect(lambda _t: self._fill())
         bar.addWidget(self.search)
+        from ..export import export_button
+        bar.addWidget(export_button(page.win, lambda: self.table, "Save the people listed here as a spreadsheet file (CSV)"))
         v.addLayout(bar)
         self.table = make_table(["Person", "Role", "Diamonds", "Gifts", "Comments", "Likes", "Joined", "Follow / share"])
+        self.table.setProperty("exportName", "people")
         v.addWidget(self.table)
         self.max_rows = 12
 

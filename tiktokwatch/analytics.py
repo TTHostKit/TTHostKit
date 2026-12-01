@@ -320,3 +320,125 @@ def gifter_board(broadcasts: list[dict], recent: int = 3) -> dict:
     return {"rows": rows, "movers_up": up[:50], "movers_down": down[:50], "at_risk": risk[:100], "newcomers": new[:100],
             "repeat_rate": _safe_div(sum(1 for r in rows if r["lives"] >= 2), len(rows)), "retention": retention,
             "gifters": len(rows), "diamonds": grand}
+
+
+# -- one whole live ---------------------------------------------------------------------------
+def _pct(x: float) -> str:
+    return f"{x * 100:.0f}%"
+
+
+def live_summary(b: dict, rate: float = 0.005) -> dict:
+    """Everything about one live from start to finish, for the 'Whole live' view.
+
+    b: {start, end, events, a (insights.analyse of it)}. Returns {
+     "totals": {duration, peak_viewers, avg_viewers, total_viewers, people, comments, chatters, gifts, gift_events,
+                diamonds, value, gifters, follows, shares, likes, gifter_rate, chatter_rate, diamonds_per_hour,
+                per_gifter, median_per_gifter, avg_gift},
+     "gifters": [{rank, id, handle, nickname, diamonds, gifts, share, cum_share, biggest_gift, first, last
+                  (seconds into the live), comments}] best first, everyone,
+     "concentration": {top1_share, top5_share, top10_share}, "size_buckets", "by_gift",
+     "biggest_gifts": [{pos, ts, nickname, handle, gift, count, diamonds}],
+     "timing": {first_gift (seconds in, or None), busiest: {pos, diamonds} or None, first10_share, last10_share,
+                battle_share (share of diamonds given while a battle ran; None without battles)},
+     "chatters": [{id, handle, nickname, comments}], "roles": {role: people},
+     "battles": [...], "games": [...], "takeaways": [plain sentences]}."""
+    from . import hostkit
+    from . import insights as ins
+    from .battle import final_scores
+    events = b.get("events") or []
+    start = b.get("start") or 0
+    a = b.get("a") or ins.analyse(events, start, b.get("end") or 0)
+    start, end = a["start"], a["end"]
+    one = {"start": start, "end": end, "title": "", "key": b.get("key") or "", "events": events}
+    g = hostkit.gift_analysis([one], rate, 100000)
+    people = audience(events)
+    by_key = {_key(r): r for r in people}
+    stats = [e for e in events if e.get("t") == "stats"]
+    total_viewers = max((int(e.get("total_viewers") or 0) for e in stats), default=0)
+    shares = sum(1 for e in events if e.get("t") == "share")
+    likes = max(a.get("likes") or 0, sum(r["likes"] for r in people))
+    d, n_g = a["diamonds"], len(g["top_gifters"])
+    per = sorted(r["diamonds"] for r in g["top_gifters"])
+    hours = (end - start) / 3600.0
+    gifters_rows, cum = [], 0.0
+    for i, r in enumerate(g["top_gifters"], 1):
+        cum += r["share"]
+        seen = by_key.get(_key(r)) or {}
+        gifters_rows.append({"rank": i, "id": r["id"], "handle": r["handle"], "nickname": r["nickname"],
+                             "diamonds": r["diamonds"], "gifts": r["gifts"], "share": r["share"], "cum_share": min(1.0, cum),
+                             "biggest_gift": r["biggest_gift"], "first": r["first_ts"] - start, "last": r["last_ts"] - start,
+                             "comments": seen.get("comments", 0)})
+    bins = [s for s in a["series"] if s["diamonds"]]
+    busiest = max(bins, key=lambda s: s["diamonds"]) if bins else None
+    battles = battles_from_events(events)
+    battle_share = None
+    if battles and d:
+        spans = [(x["start"], x["end"]) for x in battles]
+        in_b = sum(int(e.get("diamonds") or 0) for e in events if e.get("t") == "gift"
+                   and any(s <= e["ts"] <= t for s, t in spans))
+        battle_share = in_b / d
+    gift_ts = [e["ts"] for e in events if e.get("t") == "gift"]
+    totals = {"duration": end - start, "peak_viewers": a.get("peak_viewers"), "avg_viewers": a.get("avg_viewers"),
+              "total_viewers": total_viewers, "people": len(people), "comments": a["comments"], "chatters": a["chatters"],
+              "gifts": a["gifts"], "gift_events": g["totals"]["events"], "diamonds": d, "value": round(d * rate, 2),
+              "gifters": n_g, "follows": a["follows"], "shares": shares, "likes": likes,
+              "gifter_rate": _safe_div(n_g, len(people)), "chatter_rate": _safe_div(a["chatters"], len(people)),
+              "diamonds_per_hour": round(_safe_div(d, hours), 1), "per_gifter": round(_safe_div(d, n_g), 1),
+              "median_per_gifter": float(statistics.median(per)) if per else 0.0,
+              "avg_gift": g["totals"]["avg_gift_diamonds"]}
+    res = {"totals": totals, "gifters": gifters_rows, "concentration": g["concentration"], "size_buckets": g["size_buckets"],
+           "by_gift": g["by_gift"],
+           "biggest_gifts": [dict(x, pos=x["ts"] - start) for x in g["biggest_gifts"][:100]],
+           "timing": {"first_gift": (min(gift_ts) - start) if gift_ts else None,
+                      "busiest": {"pos": busiest["t"] - start, "diamonds": busiest["diamonds"]} if busiest else None,
+                      "first10_share": g["timing"]["share_in_first_10_min"],
+                      "last10_share": g["timing"]["share_in_last_10_min"], "battle_share": battle_share},
+           "chatters": a["top_chatters"], "roles": audience_summary(people)["roles"],
+           "battles": battles, "games": final_scores(events)}
+    res["takeaways"] = live_takeaways(res)
+    return res
+
+
+def _mmss(seconds: float) -> str:
+    s = int(max(0, seconds))
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
+
+
+def live_takeaways(s: dict) -> list[str]:
+    """What stands out in one live, as plain sentences. Only what the numbers support."""
+    t, out = s["totals"], []
+    gs = s["gifters"]
+    if not gs:
+        out.append("No gifts were seen in this live.")
+    else:
+        top = gs[0]
+        name = top["nickname"] or ("@" + top["handle"] if top["handle"] else "A viewer")
+        out.append(f"Top gifter: {name} with {top['diamonds']:,} diamonds, {_pct(top['share'])} of the live.")
+        c = s["concentration"]
+        if len(gs) >= 5:
+            out.append(f"The top 5 gifters gave {_pct(c['top5_share'])} of all diamonds; {len(gs):,} people gifted in all.")
+        half = next((r["rank"] for r in gs if r["cum_share"] >= 0.5), len(gs))
+        if len(gs) >= 3:
+            out.append(f"Half of the diamonds came from {half} {'person' if half == 1 else 'people'}.")
+        if s["biggest_gifts"]:
+            bg = s["biggest_gifts"][0]
+            out.append(f"Biggest single gift: {bg['gift']} ×{bg['count']} ({bg['diamonds']:,} diamonds) from "
+                       f"{bg['nickname'] or '@' + bg['handle']} at {_mmss(bg['pos'])}.")
+        tm = s["timing"]
+        if tm["busiest"]:
+            out.append(f"Busiest minute for gifts: {_mmss(tm['busiest']['pos'])}, with {tm['busiest']['diamonds']:,} diamonds.")
+        if tm["first_gift"] is not None:
+            out.append(f"The first gift came {_mmss(tm['first_gift'])} into the live.")
+        if tm["battle_share"] is not None:
+            out.append(f"{_pct(tm['battle_share'])} of the diamonds were given while a battle was running.")
+        if t["people"]:
+            out.append(f"{_pct(t['gifter_rate'])} of the {t['people']:,} people seen sent a gift; "
+                       f"a gifter gave {t['per_gifter']:,.0f} diamonds on average (middle gifter: {t['median_per_gifter']:,.0f}).")
+    if s["battles"]:
+        won = sum(1 for x in s["battles"] if x["result"] == "won")
+        lost = sum(1 for x in s["battles"] if x["result"] == "lost")
+        out.append(f"{len(s['battles'])} battle{'s' if len(s['battles']) != 1 else ''}: {won} won, {lost} lost.")
+    if s["chatters"]:
+        ch = s["chatters"][0]
+        out.append(f"Most active in chat: {ch['nickname'] or '@' + ch['handle']} with {ch['comments']:,} comments.")
+    return out
