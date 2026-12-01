@@ -23,7 +23,7 @@
 <nav><a href="index.html#features">Features</a><a href="guide.html">Guide</a><a href="help.html" class="keep">How do I…?</a><a href="privacy.html">Privacy</a><a href="download.html" class="dl">Download</a></nav>
 </div></header>
 <main>
-<section class="page"><div class="wrap"><span class="eyebrow">Help</span><h1>Troubleshooting</h1></div></section><section><div class="wrap"><div class="doc wide">
+<section class="page"><div class="wrap"><span class="eyebrow">Help</span><h1>Troubleshooting</h1></div></section><section><div class="wrap"><div class="doc wide"><div class="docsearch" data-page="troubleshooting.html" hidden><label for="q">Search the help</label><input id="q" type="search" placeholder="Type a word, such as record, phone or update" autocomplete="off" spellcheck="false"><div class="status" aria-live="polite"></div><div class="others"></div></div><div class="toc" id="top"><h2>On this page</h2><div class="tiles"><a href="#start-here-three-checks-that-solve-most-problems"><b>Start here: three checks that solve most problems</b></a><a href="#installing-and-starting"><b>Installing and starting</b></a><a href="#connecting-to-tiktok"><b>Connecting to TikTok</b></a><a href="#alerts-on-the-pc"><b>Alerts on the PC</b></a><a href="#alerts-on-your-phone"><b>Alerts on your phone</b></a><a href="#the-phone-app"><b>The phone app</b></a><a href="#recording"><b>Recording</b></a><a href="#watching-and-replay"><b>Watching and replay</b></a><a href="#people-lists-and-numbers"><b>People, lists and numbers</b></a><a href="#storage"><b>Storage</b></a><a href="#updating"><b>Updating</b></a><a href="#on-a-mac"><b>On a Mac</b></a><a href="#reset-the-settings"><b>Reset the settings</b></a><a href="#report-a-problem"><b>Report a problem</b></a></div></div>
 <h2 id="start-here-three-checks-that-solve-most-problems">Start here: three checks that solve most problems</h2>
 <ol class="steps">
 <li><b>Look at Logs.</b> The <b>Logs</b> page in the app says what failed and why, in plain words. The files are in <code>&lt;data folder&gt;\Logs</code>.</li>
@@ -31,21 +31,7 @@
 <li><b>Check the version.</b> <b>About</b> shows it and has the update button. Many faults are already fixed in the newest version.</li>
 </ol>
 <p>Find your problem below by where it happens. Each row says what you see, why, and what to do.</p>
-<ul class="plain">
-<li><a href="#installing-and-starting">Installing and starting</a></li>
-<li><a href="#connecting-to-tiktok">Connecting to TikTok</a></li>
-<li><a href="#alerts-on-the-pc">Alerts on the PC</a></li>
-<li><a href="#alerts-on-your-phone">Alerts on your phone</a></li>
-<li><a href="#the-phone-app">The phone app</a></li>
-<li><a href="#recording">Recording</a></li>
-<li><a href="#watching-and-replay">Watching and replay</a></li>
-<li><a href="#people-lists-and-numbers">People, lists and numbers</a></li>
-<li><a href="#storage">Storage</a></li>
-<li><a href="#updating">Updating</a></li>
-<li><a href="#on-a-mac">On a Mac</a></li>
-<li><a href="#reset-the-settings">Reset the settings</a></li>
-<li><a href="#report-a-problem">Report a problem</a></li>
-</ul>
+
 <h2 id="installing-and-starting">Installing and starting</h2>
 <div class="tablewrap"><table class="fix"><thead><tr><th>What you see</th><th>Why</th><th>What to do</th></tr></thead><tbody><tr><td>A blue box: <b>Windows protected your PC</b></td><td>The installer is not signed with a paid certificate, so Windows warns about it like any new program from a small developer</td><td>Click <b>More info</b>, then <b>Run anyway</b>. You can check the file first: see "Check your download" on the <a href="https://tthostkit.github.io/download.html">download page</a>.</td></tr><tr><td>The install seems stuck for minutes</td><td>The first install downloads the parts the app runs on</td><td>Leave it. It needs the internet and usually takes a few minutes.</td></tr><tr><td>The app will not start</td><td>Its files or packages are damaged</td><td>Run the installer again; it repairs the app and keeps your data and settings. Then look at <code>Logs\tiktokwatch.log</code>.</td></tr><tr><td>The Desktop icon does nothing, or there are two</td><td>Your Desktop is shared between PCs by OneDrive, and the icon was made on another PC</td><td>Use the icon named <b>TT HostKit (this PC's name)</b>, or the Start menu entry. From version 2.0.6 the installer gives each PC its own icon.</td></tr><tr><td>The app opens but shows no accounts or data</td><td>It is reading a different data folder</td><td>Settings → Storage → <b>Data folder</b>: empty means the default. Point it back at the folder that holds your data and restart.</td></tr><tr><td>The window closes but the app is still running</td><td>That is the setting <b>Close button hides to tray</b></td><td>Right-click the tray icon → <b>Quit</b>, or switch the setting off in Settings → General.</td></tr></tbody></table></div>
 <h2 id="connecting-to-tiktok">Connecting to TikTok</h2>
@@ -80,7 +66,7 @@
 <li>Windows or Mac, and its version;</li>
 <li>what you did, what you expected, and what happened instead;</li>
 <li>the last 50 lines of <code>Logs\tiktokwatch.log</code>. Remove any usernames you do not want public.</li>
-</ol></div></div></section><section class="final"><div class="box"><h2>Your next live, saved and understood.</h2><p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Download for Windows</a><a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a></div><div class="small">Free and open source.</div></div></section>
+</ol><p class="up"><a href="#top">↑ Back to the contents</a></p><script src="search.js" defer></script></div></div></section><section class="final"><div class="box"><h2>Your next live, saved and understood.</h2><p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Download for Windows</a><a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a></div><div class="small">Free and open source.</div></div></section>
 </main>
 <footer><div class="wrap">
 <div class="fcols">

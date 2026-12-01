@@ -1,7 +1,8 @@
 """Build the website into site/ (published at tthostkit.github.io by the workflow in the
 tthostkit/tthostkit.github.io repository, which copies this folder).
 
-Plain pages: no scripts, no trackers, no fonts or files from other sites; every effect is CSS, and
+Plain pages: no trackers, no cookies, no fonts or files from other sites. The only script is the search box
+on the help pages (scripts/site_search.js), which runs in the browser and sends nothing. Every effect is CSS, and
 it is switched off for people who ask their device for less motion. Every link inside the site is
 relative, so it keeps working if a domain is added later; only the sitemap, the canonical address
 and the link-preview image need the full address (BASE below). Pictures come from docs/images,
@@ -12,6 +13,7 @@ which are made from demo data (scripts/demo_seed.py).
 from __future__ import annotations
 
 import html
+import json
 import re
 import shutil
 import time
@@ -158,6 +160,28 @@ pre{background:var(--dark);border-radius:6px;padding:14px 16px;overflow-x:auto;c
 .dialog .k{border:2px solid #fff;padding:4px 14px}.dialog .hit{background:#fff;color:#1f6fd0;font-weight:700}
 
 /* documents: help, guide, settings, policy */
+.docsearch{position:sticky;top:8px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 22px;box-shadow:0 6px 22px rgba(21,8,75,.08)}
+.docsearch[hidden]{display:none}
+.docsearch label{display:block;font-size:12.8px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--grey);margin-bottom:8px}
+.docsearch input{width:100%;font:inherit;font-size:17px;padding:11px 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--cream);color:var(--text)}
+.docsearch input:focus{outline:3px solid rgba(10,121,219,.25);border-color:var(--bluefill);background:#fff}
+.docsearch .status{font-size:14.5px;color:var(--grey);margin-top:8px}.docsearch .status:empty{display:none}
+.docsearch .others{display:grid;gap:2px;margin-top:8px;max-height:38vh;overflow:auto}.docsearch .others:empty{display:none}
+.docsearch .oh{font-size:12.8px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--grey);margin:6px 0 2px}
+.docsearch .others a{display:flex;justify-content:space-between;gap:14px;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--blue);font-weight:600}
+.docsearch .others a:hover{background:var(--cream)}.docsearch .others a span{color:var(--grey);font-weight:400;white-space:nowrap}
+.toc h2{border:0;padding:0;margin:0 0 14px;font-size:22px}
+.toc .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.toc .tiles a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:#fff}
+.toc .tiles a:hover{border-color:var(--bluefill);background:var(--cream)}
+.toc .tiles b{font-weight:600}.toc .tiles span{font-size:13.5px;color:var(--grey)}
+.toc details{margin-top:14px}.toc summary{cursor:pointer;font-weight:600;color:var(--blue);padding:6px 0}
+.toc .qs{columns:2;column-gap:36px;margin-top:8px}.toc .qs div{break-inside:avoid;margin-bottom:16px}
+.toc .qs h4{margin:0 0 4px;font-size:15px}.toc .qs h4 a{color:var(--ink);text-decoration:none}
+.toc .qs div>a{display:block;padding:2px 0;font-size:15px;text-decoration:none}.toc .qs div>a:hover{text-decoration:underline}
+.doc h2,.doc h3{scroll-margin-top:130px}
+.up{margin-top:40px}.up a{text-decoration:none;font-weight:600}
+@media (max-width:700px){.toc .qs{columns:1}.docsearch{position:static}}
 .doc{max-width:860px}.doc.wide{max-width:1040px}
 .doc h2{font-size:clamp(22px,2.6vw,30px);border-top:1px solid var(--line);padding-top:30px;margin-top:44px}
 .doc h3{font-size:18px;margin:26px 0 4px}.doc p{margin:6px 0 12px}
@@ -570,7 +594,7 @@ def privacy() -> str:
                   "If you choose to sign in to TikTok inside the app's browser, that sign-in is kept on your PC like in any browser. The app never sees or stores your password. Signing in is optional."])
             + '</div><div class="card">' + svg("eye") + "<h3>What it does not do</h3>"
             + ul(["No telemetry, analytics or crash reports are sent to anyone.", "No adverts.", "Nothing is posted to TikTok on your behalf.",
-                  "This website has no trackers, cookies or scripts."]) + "</div></div>"
+                  "This website has no trackers or cookies. Its only script is the search box on the help pages: it runs in your browser, loads nothing from other sites and sends nothing anywhere."]) + "</div></div>"
             '<div class="card" style="margin-top:16px">' + svg("layers") + "<h3>What the app connects to</h3>"
             + ul(["TikTok, to check the accounts you added, play and record lives, and read live chat. This is the same public information a viewer sees.",
                   "A signing service (Euler Stream) used by the open-source TikTokLive library to open the live chat connection. It receives the username of the live being connected to.",
@@ -651,7 +675,7 @@ def markdown(text: str) -> str:
         elif ln.startswith("> "):
             flush()
             out.append('<div class="note">' + inline(ln[2:]) + "</div>")
-        elif not ln.strip():
+        elif not ln.strip() or ln.strip() == "---":
             flush()
         elif ln.startswith("|"):                       # a table: a heading row, a ruler, then the rows
             flush()
@@ -690,17 +714,74 @@ def markdown(text: str) -> str:
     return chr(10).join(out)
 
 
-def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False) -> str:
+INDEX: list[dict] = []                            # what the search box can find on the other help pages
+SEARCHED = {"faq.md", "user-guide.md", "settings.md", "phone.md", "troubleshooting.md"}
+
+
+def text_of(fragment: str) -> str:
+    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def contents(body: str) -> tuple[str, str]:
+    """The page's own contents list, made from its headings: one tile per section, and under it every question.
+    The list a document carries for GitHub's benefit is taken out, so the page does not show two."""
+    body = re.sub(r'<h2 id="contents">.*?</h2>', "", body, count=1)
+    body = re.sub(r'<(ol|ul) class="[a-z]+">\s*(?:<li><a href="#[^"]*">[^<]*</a></li>\s*)+</\1>', "", body)
+    secs: list[tuple[str, str, list[tuple[str, str]]]] = []
+    for n, anchor, inner_html in re.findall(r'<h([23]) id="([^"]*)">(.*?)</h\1>', body):
+        title = text_of(inner_html)
+        if n == "2":
+            secs.append((anchor, title, []))
+        elif secs:
+            secs[-1][2].append((anchor, title))
+    if len(secs) < 3:
+        return "", body
+    e = html.escape
+    tiles = "".join(f'<a href="#{e(a)}"><b>{e(re.sub(r"^[0-9]+[.] ", "", t))}</b>'
+                    + (f'<span>{len(qs)} answer{"" if len(qs) == 1 else "s"}</span>' if len(qs) > 2 else "") + "</a>" for a, t, qs in secs)
+    every = ""
+    total = sum(len(qs) for _a, _t, qs in secs)
+    if total > 12:
+        groups = "".join(f'<div><h4><a href="#{e(a)}">{e(t)}</a></h4>' + "".join(f'<a href="#{e(qa)}">{e(qt)}</a>' for qa, qt in qs) + "</div>"
+                         for a, t, qs in secs if qs)
+        every = f'<details><summary>Show all {total} questions</summary><div class="qs">{groups}</div></details>'
+    return f'<div class="toc" id="top"><h2>On this page</h2><div class="tiles">{tiles}</div>{every}</div>', body
+
+
+def index_page(file: str, label: str, body: str) -> None:
+    """One entry per question, or per section that has none, for the search box on the other pages."""
+    parts = re.split(r'(<h[23] id="[^"]*">.*?</h[23]>)', body)
+    sec = ""
+    for i in range(1, len(parts), 2):
+        m = re.match(r'<h([23]) id="([^"]*)">(.*?)</h', parts[i])
+        title, text = text_of(m.group(3)), text_of(parts[i + 1])
+        if m.group(1) == "2":
+            sec = title
+            if not text:
+                continue
+        INDEX.append({"p": file, "a": m.group(2), "t": title, "s": label, "x": f"{sec} {title} {text}".lower()})
+
+
+def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False, file: str = "") -> str:
     """One of the documents in docs/, as a page of the site."""
     body = markdown((ROOT / "docs" / name).read_text(encoding="utf-8"))
     body = re.sub(r"<h1>.*?</h1>", "", body, count=1)
     body = body.replace("This page is generated from <code>tthostkit/settings_schema.py</code>.", "")
+    search = ""
+    if name in SEARCHED:
+        toc, body = contents(body)
+        index_page(file, heading, body)
+        # hidden until the script shows it, so a browser without scripts sees no box that does nothing
+        search = (f'<div class="docsearch" data-page="{html.escape(file)}" hidden><label for="q">Search the help</label>'
+                  '<input id="q" type="search" placeholder="Type a word, such as record, phone or update" autocomplete="off" spellcheck="false">'
+                  '<div class="status" aria-live="polite"></div><div class="others"></div></div>')
+        body = search + toc + body + '<p class="up"><a href="#top">↑ Back to the contents</a></p><script src="search.js" defer></script>'
     top = f'<section class="page"><div class="wrap"><span class="eyebrow">{html.escape(eyebrow)}</span><h1>{html.escape(heading)}</h1></div></section>'
     return top + f'<section><div class="wrap"><div class="doc{" wide" if wide else ""}">{body}</div></div></section>' + final()
 
 
 def help_page() -> str:
-    return doc_page("faq.md", "Help", "How do I…?")
+    return doc_page("faq.md", "Help", "How do I…?", file="help.html")
 
 
 DOCS = ["faq.md", "user-guide.md", "settings.md", "code-signing-policy.md", "phone.md", "troubleshooting.md"]
@@ -741,15 +822,15 @@ def main() -> None:
              ("download.html", f"Download {NAME} for Windows", f"Download {NAME} free for Windows 10 and 11: a double-click installer or one line in PowerShell, with checksums.", download()),
              ("help.html", f"How do I…? Every {NAME} task, answered", f"Short answers for {NAME}: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.", help_page()),
              ("guide.html", f"{NAME} user guide: every page of the app", f"A tour of {NAME}: dashboard, live viewer, replay, accounts, analytics, search, capture and share, settings and clean-up.",
-              doc_page("user-guide.md", "User guide", "Every page of the app", wide=True)),
+              doc_page("user-guide.md", "User guide", "Every page of the app", wide=True, file="guide.html")),
              ("phone.html", f"{NAME} on your phone: alerts and the phone app, with pairing and fixes",
               f"Get {NAME} alerts on your phone and open the app in your phone's browser: pairing step by step, what each can do, and what to do when it does not work.",
-              doc_page("phone.md", "On your phone", "Phone alerts and the phone app", wide=True)),
+              doc_page("phone.md", "On your phone", "Phone alerts and the phone app", wide=True, file="phone.html")),
              ("troubleshooting.html", f"{NAME} troubleshooting: what you see, why, and what to do",
               f"Fixes for {NAME}, grouped by where the problem is: installing, TikTok, alerts, phone, recording, replay, storage, updating and Mac.",
-              doc_page("troubleshooting.md", "Help", "Troubleshooting", wide=True)),
+              doc_page("troubleshooting.md", "Help", "Troubleshooting", wide=True, file="troubleshooting.html")),
              ("settings.html", f"Every {NAME} setting, explained", f"The full list of {NAME} settings with their defaults and what each one does.",
-              doc_page("settings.md", "Reference", "Every setting, explained", wide=True)),
+              doc_page("settings.md", "Reference", "Every setting, explained", wide=True, file="settings.html")),
              ("code-signing-policy.html", f"Code signing policy | {NAME}", f"How {NAME} releases are built and signed, who approves them, and the privacy policy.",
               doc_page("code-signing-policy.md", "Trust", "Code signing policy")),
              ("privacy.html", f"Privacy: what {NAME} keeps and what it connects to", f"{NAME} keeps your recordings and data on your own PC. No account, no telemetry. Exactly what it connects to.", privacy())]
@@ -761,6 +842,9 @@ def main() -> None:
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
+    # the search box of the help pages: one script of our own and the list of answers it looks through
+    shutil.copy2(ROOT / "scripts" / "site_search.js", OUT / "search.js")
+    (OUT / "search.json").write_text(json.dumps(INDEX, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     # Google Search Console checks this file to confirm who owns the site; it must stay at the top level
     (OUT / GOOGLE_VERIFY).write_text(f"google-site-verification: {GOOGLE_VERIFY}", encoding="utf-8")
     total =sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
