@@ -1,4 +1,4 @@
-"""Build the website into site/ (served by GitHub Pages from the repo, see .github/workflows/pages.yml).
+"""Build the website into site/ (published at tthostkit.github.io by the workflow in the tthostkit/tthostkit.github.io repository, which copies this folder).
 
 Plain pages: no scripts, no trackers, no fonts or files from other sites. Every link inside the
 site is relative, so it keeps working if a domain is added later; only the sitemap, the canonical

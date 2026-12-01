@@ -3,11 +3,12 @@
 Until version 2.0.0 the app was called TikTok Watch, and until 2.0.1 this package was called
 tiktokwatch. The database and log files keep that name so existing data is found where it is."""
 
-__version__ = "2.0.1"
+__version__ = "2.0.2"
 APP_NAME = "TT HostKit"
 APP_ID = "TTHostKit"
 AUMID = "Local.TTHostKit.App"
 OLD_APP_ID = "TikTokWatch"  # the name before 2.0.0, for moving what an earlier version left behind
+WEBSITE = "https://tthostkit.github.io/"          # help, downloads and what the app does
 DISCLAIMER = "Not affiliated with, endorsed by or sponsored by TikTok."
 AUTHOR = "KIT"
 AUTHOR_HANDLE = "kit.surii"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.2 - 2026-12-01
+
+- **A home of its own.** The project now lives at `github.com/tthostkit/tthostkit` and the website at `tthostkit.github.io`. Old links are redirected, and the app checks the new place for updates.
+- **Help on the website.** "How do I…?" is a page on the site, and About has a Website button.
+
 ## 2.0.1 - 2026-12-01
 
 - **Install this one fresh.** The app's code folder took the new name too, so a copy of 2.0.0 cannot update itself to this version: run the installer (or the PowerShell line) once more. Settings, data and recordings are kept, and updates work as usual from here on.

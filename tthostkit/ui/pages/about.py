@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
-from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, DISCLAIMER, __version__, paths
+from ... import APP_NAME, AUTHOR, AUTHOR_HANDLE, BYLINE, DISCLAIMER, WEBSITE, __version__, paths
 from ..widgets import ElideLabel, FlowLayout, Card, CardHeader, button, hsep, label
 from .base import Page
 
@@ -83,7 +83,9 @@ class AboutPage(Page):
         manage = button("Manage data", "trash", "", "See what is stored and remove old recordings, chats, posts and more - "
                         "by hand or automatically")
         manage.clicked.connect(self.win.open_data_manager)
-        for b in (self.app_chk, self.app_inst, self.upd, data, manage, sett):
+        web = button("Website", "compass", "", "Open the website in your browser: how-to answers, downloads and what the app does")
+        web.clicked.connect(lambda: self.win.open_url(WEBSITE))
+        for b in (self.app_chk, self.app_inst, self.upd, data, manage, sett, web):
             bh.addWidget(b)
         bh2 = QHBoxLayout()
         bh2.setSpacing(8)
@@ -97,7 +99,7 @@ class AboutPage(Page):
         bh = bh2
         v.addSpacing(8)
         v.addLayout(bh)
-        self.app_msg = label(self.engine.app_update_status or "Updates come from github.com/tthostkit/tthostkit releases.",
+        self.app_msg = label(self.engine.app_update_status or f"Updates come from the {APP_NAME} releases on GitHub. Website: {WEBSITE.split('//')[1].rstrip('/')}",
                              "small", wrap=True)
         v.addWidget(self.app_msg)
         self.upd_msg = label("", "small", wrap=True)

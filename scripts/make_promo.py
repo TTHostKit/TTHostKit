@@ -131,7 +131,7 @@ def vertical() -> Image.Image:
     # footer
     d.rounded_rectangle((70, 1690, W - 70, 1830), 36, fill=(255, 255, 255, 235))
     d.text((110, 1712), "FREE for Windows  ·  no login needed", font=font(40, "black"), fill=INK)
-    d.text((110, 1768), "github.com/tthostkit/tthostkit", font=font(34, "semi"), fill=(70, 60, 190))
+    d.text((110, 1768), "tthostkit.github.io", font=font(34, "semi"), fill=(70, 60, 190))
     return c.convert("RGB")
 
 
