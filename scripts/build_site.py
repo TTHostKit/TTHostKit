@@ -121,6 +121,11 @@ a.card{transition:border-color .15s,box-shadow .15s,transform .15s}
 .frame{border-radius:10px;border:1px solid var(--line);overflow:hidden;background:#0a0322;box-shadow:0 30px 60px -36px rgba(21,8,75,.6);margin:0}
 .frame.narrow{max-width:340px;margin:0 auto}
 
+.vids{display:grid;grid-template-columns:3.16fr 1fr;gap:24px;margin-top:40px;align-items:start}
+.vids video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#0c0429}
+.vids figcaption{margin-top:12px;font-size:15px;color:#cdcbd8}.vids figcaption a{color:#fff;font-weight:650}
+.vids figure{margin:0;min-width:0}
+@media (max-width:760px){.vids{grid-template-columns:1fr}.vids figure.tall{max-width:300px;margin:0 auto}}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
 .shield{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px}
 .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:0}
@@ -402,10 +407,11 @@ def home() -> str:
            '<div class="card step reveal"><b>2</b><h3>Add any @username</h3><p>No TikTok login is needed. Add your own account or anyone whose lives are public.</p></div>'
            '<div class="card step reveal"><b>3</b><h3>They go live, it records</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
            '</div></div></section>')
-    who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">One app for the whole team</h2></div><div class="grid3">'
+    who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">For the people behind a live, and the people who love them</h2></div><div class="shield">'
            f'<div class="card reveal">{svg("user")}<h3>Hosts</h3><p>Never lose a live. Know your top gifters, your best times and whether you are on pace for the month.</p></div>'
            f'<div class="card reveal">{svg("share")}<h3>Editors</h3><p>Get the recording, the moments worth clipping and ready-made share cards without asking the host for anything.</p></div>'
            f'<div class="card reveal">{svg("eye")}<h3>Moderators and managers</h3><p>Follow several accounts from one place, with a view that leaves the money out.</p></div>'
+           f'<div class="card reveal">{svg("lock")}<h3>Friends and family</h3><p>Never miss a live from someone you care about. If you were at work or asleep when they went live, it is saved for you to watch later.</p></div>'
            '</div></div></section>')
     priv = ('<section class="cream"><div class="wrap"><div class="center reveal"><span class="eyebrow">Yours, on your PC</span>'
             '<h2 style="margin-top:14px">Private by design</h2><p class="lead">There is no TT HostKit account and no server of ours. What the app saves stays with you.</p></div>'
@@ -429,7 +435,17 @@ def home() -> str:
            '<p><a href="record-tiktok-live-on-pc.html">How recording works →</a></p></div>'
            '<figure class="frame">' + pic("dark_live.png", "A live being watched and recorded, with its chat beside it") + '</figure></div></div></section>')
     rows = rows.replace('<section class="cream">', '<section>', 1)
-    return hero + strip + key + bento + rows + how + who + priv + note + final()
+
+    def film(shape: str, w: int, h: int, label: str) -> str:
+        f = f"video/tthostkit_promo_{shape}"
+        return (f'<figure class="{"tall" if h > w else "wide"}"><video controls playsinline preload="none" width="{w}" height="{h}" poster="{f}.jpg">'
+                f'<source src="{f}.mp4" type="video/mp4"></video>'
+                f'<figcaption>{label} · <a href="{f}.mp4" download>Download MP4</a></figcaption></figure>')
+    watch = ('<section class="dark" id="video"><div class="wrap"><span class="eyebrow">See it in 30 seconds</span>'
+             f'<h2 style="margin-top:14px">What {NAME} does, with the sound on</h2>'
+             '<p class="lead">Free to download and post. The tall one is made for TikTok, Reels and Shorts.</p>'
+             '<div class="vids">' + film("wide", 1920, 1080, "Wide, 1920 × 1080") + film("tiktok", 1080, 1920, "For TikTok, 1080 × 1920") + '</div></div></section>')
+    return hero + strip + key + watch + bento + rows + how + who + priv + note + final()
 
 
 def feature(f: tuple) -> str:
@@ -646,6 +662,10 @@ def images() -> None:
     ban = Image.open(ROOT / "docs" / "promo" / "tthostkit_banner.png").convert("RGB")   # 1600x640 -> the 1200x630 link-preview shape
     ban = ban.resize((round(ban.width * 630 / ban.height), 630), Image.LANCZOS).crop((0, 0, 1200, 630))
     ban.save(OUT / "img" / "preview.png", optimize=True)
+    (OUT / "video").mkdir(exist_ok=True)                      # the promo film, made by scripts/make_video.py
+    for f in sorted((ROOT / "docs" / "promo").glob("tthostkit_promo_*.*")):
+        if f.suffix in (".mp4", ".jpg"):
+            shutil.copy2(f, OUT / "video" / f.name)
 
 
 def main() -> None:

@@ -211,7 +211,18 @@ Watch your own account and the app turns every live into answers.
 
 ## Share it
 
-Like it? Star this page and post about it. Here is a ready-made vertical image for TikTok:
+Like it? Star this page and post about it. Here is a 30-second film with sound, free to download and post:
+
+<div align="center">
+<a href="https://tthostkit.github.io/#video"><img src="docs/promo/tthostkit_promo_wide.jpg" width="640" alt="TT HostKit in 30 seconds: watch the film"></a>
+</div>
+
+| Version | Size | Download |
+|---|---|---|
+| Wide, for websites and YouTube | 1920×1080, 30 s | [tthostkit_promo_wide.mp4](https://github.com/tthostkit/tthostkit/raw/main/docs/promo/tthostkit_promo_wide.mp4) |
+| Tall, for TikTok, Reels and Shorts | 1080×1920, 30 s | [tthostkit_promo_tiktok.mp4](https://github.com/tthostkit/tthostkit/raw/main/docs/promo/tthostkit_promo_tiktok.mp4) |
+
+The music was made for it by `scripts/make_video.py`, so there is nothing to credit or clear. And a ready-made vertical image for TikTok:
 
 <div align="center">
 <a href="docs/promo/tthostkit_promo_vertical.png"><img src="docs/promo/tthostkit_promo_vertical.png" width="300" alt="Promo image for TikTok"></a>
@@ -260,6 +271,7 @@ git clone https://github.com/tthostkit/tthostkit.git; cd tthostkit
 | Settings, generated from one schema | `tthostkit/settings_schema.py` |
 | Self-update from GitHub releases | `tthostkit/updater.py` |
 | Demo data and screenshots | `scripts/demo_seed.py`, `scripts/make_promo.py` |
+| The 30-second promo film and its music | `scripts/make_video.py` |
 
 ## License
 
