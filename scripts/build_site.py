@@ -193,20 +193,22 @@ NAV = [("index.html#features", "Features", ""), ("guide.html", "Guide", ""), ("h
 # One page per thing a host searches for:
 # (file, title, description, h1, lead, picture, alt, sections, icon, short name, one line for the front page)
 FEATURES = [
-    ("record-tiktok-live-on-pc.html", "How to record your TikTok live on a PC, automatically",
-     "Record your own TikTok lives on a Windows PC without pressing anything: TT HostKit starts when you go live and saves the video with its chat.",
-     "Record your TikTok live on your PC, automatically",
-     "Add your account once. When you go live, the recording starts by itself and stops when you end, so every live is saved even when you forget.",
+    ("record-tiktok-live-on-pc.html", "Record any TikTok live on your PC, without logging in",
+     "Record any public TikTok live on a Windows PC, yours or anyone else's, automatically and without a TikTok login. The chat, gifts and battle scores are saved with it.",
+     "Record any TikTok live, without logging in",
+     "Add any public account, yours or someone else's. When they go live the recording starts by itself and stops when they end. No TikTok login, no account, nothing to press.",
      "dark_live.png", "The Live page with a live playing and its chat, gifts and viewers beside it",
-     [("How it works", ["Install the app and add your @username. No TikTok login is needed.",
-                        "Leave it running in the tray, by the clock. It checks whether you are live.",
-                        "When you go live it tells you, starts recording, and saves the chat, gifts, follows and battle scores next to the video.",
-                        "When the live ends you get an MP4 on your own PC, ready to replay, clip or hand to your editor."]),
+     [("How it works", ["Install the app and add any @username: your own, a host you manage, or anyone whose lives are public. No TikTok login is needed.",
+                        "Leave it running in the tray, by the clock. It checks each account for a live.",
+                        "When one goes live it tells you, starts recording, and saves the chat, gifts, follows and battle scores next to the video.",
+                        "When the live ends you get an MP4 on your own PC, ready to replay, clip or hand to an editor."]),
       ("Good to know", ["Recording uses ffmpeg, a free tool the installer fetches for you.",
                         "The video is the public stream TikTok sends to viewers, at the quality TikTok offers.",
                         "The app checks on a timer, so a very short live can be missed and the first seconds may not be caught.",
-                        "It is made for your own lives and the ones you work on as an editor or moderator. Respect other creators' rights."])],
-     "record", "Automatic recording", "Go live and it records by itself, with the chat, gifts and battle scores saved beside the video."),
+                        "It records as many accounts at once as you add, and each can be switched on or off for recording.",
+                        "Only public lives can be recorded: a private account's live is not available without being let in.",
+                        "A recording of someone else's live is their work. Keep it to yourself or ask before you share it."])],
+     "record", "Record any live, no login", "Add any public account, yours or anyone's. Their lives are recorded by themselves, with chat, gifts and battle scores, and no TikTok login."),
     ("tiktok-live-replay-with-chat.html", "TikTok live replay with chat, gifts and battle scores",
      "Watch a past TikTok live again on your PC with the chat, gifts and battle scores playing back in time with the video.",
      "Replay any saved live, with its chat",
@@ -325,7 +327,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 
 
 def cta(ticks: bool = True) -> str:
-    t = ('<ul class="ticks"><li>Free, no account</li><li>Windows 10 and 11</li><li>No TikTok login needed</li><li>Stays on your PC</li></ul>' if ticks else "")
+    t = ('<ul class="ticks"><li>Records any public live</li><li>No TikTok login</li><li>Free, Windows 10 and 11</li><li>Stays on your PC</li></ul>' if ticks else "")
     return (f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
             f'<a class="btn ghost" href="download.html">Other ways to install</a></div>{t}')
 
@@ -342,7 +344,7 @@ def ul(items: list[str], cls: str = "plain", tag: str = "ul") -> str:
 
 def final() -> str:
     return ('<section class="final"><div class="box"><h2>Your next live, saved and understood.</h2>'
-            '<p class="lead">Install it once. It does the rest from the tray, and what it saves stays on your PC.</p>'
+            '<p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p>'
             f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
             '<a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a></div>'
             '<div class="small">Free and open source.</div></div></section>')
@@ -364,15 +366,16 @@ def home() -> str:
                 f'<div class="frame {glow}{" narrow" if narrow else ""}">{pic(image, alt)}</div></div>')
 
     hero = ('<section class="hero"><div class="wrap"><div class="grid"><div>'
-            '<span class="eyebrow">Free Windows app · for TikTok live hosts and editors</span>'
+            '<span class="eyebrow">Free Windows app · records any public TikTok live · no login</span>'
             '<h1>The live host&#39;s toolkit.<br><span class="grad">Record, replay and grow.</span></h1>'
-            f'<p class="lead">{NAME} saves every live with its chat, gifts and battle scores, plays it back, and shows who gives, when to go live and what to repeat.</p>'
+            f'<p class="lead"><b style="font-weight:600;color:#fff">Records any public TikTok live, yours or anyone else&#39;s, without logging in.</b> '
+            f'{NAME} saves it with its chat, gifts and battle scores, plays it back, and shows who gives, when to go live and what to repeat.</p>'
             + cta()
             + '</div><div class="window"><div class="bar"><i></i><i></i><i></i><span>TT HostKit</span></div>'
             + pic("dark_dashboard.png", f"The {NAME} dashboard: who is live, follower growth and recent activity", lazy=False)
             + '</div></div></div></section>')
-    strip = ('<div class="strip"><div class="wrap nums"><div><b>Every live</b><span>recorded by itself</span></div><div><b>Every gift</b><span>counted and credited</span></div>'
-             '<div><b>No account</b><span>nothing to sign up for</span></div><div><b>All yours</b><span>saved on your own PC</span></div></div></div>')
+    strip = ('<div class="strip"><div class="wrap nums"><div><b>Any public live</b><span>recorded by itself, yours or anyone&#39;s</span></div><div><b>Every gift</b><span>counted and credited</span></div>'
+             '<div><b>No login</b><span>no TikTok sign-in, no account</span></div><div><b>All yours</b><span>saved on your own PC</span></div></div></div>')
     bento = ('<section id="features"><div class="wrap"><div class="center reveal"><span class="eyebrow">Everything in one app</span>'
              '<h2 style="margin-top:14px">Built for the way hosts <span class="grad">actually work</span></h2>'
              '<p class="lead">From the moment you go live to the clip you post the next morning.</p></div><div class="bento">'
@@ -396,8 +399,8 @@ def home() -> str:
     how = ('<section class="dark"><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:14px">Set it up once</h2></div>'
            '<div class="grid3">'
            '<div class="card step reveal"><b>1</b><h3>Install</h3><p>Download the installer and press Install. No administrator rights, no account.</p></div>'
-           '<div class="card step reveal"><b>2</b><h3>Add your @username</h3><p>No TikTok login is needed. Add the accounts you host, edit or moderate.</p></div>'
-           '<div class="card step reveal"><b>3</b><h3>Go live</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
+           '<div class="card step reveal"><b>2</b><h3>Add any @username</h3><p>No TikTok login is needed. Add your own account or anyone whose lives are public.</p></div>'
+           '<div class="card step reveal"><b>3</b><h3>They go live, it records</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
            '</div></div></section>')
     who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">One app for the whole team</h2></div><div class="grid3">'
            f'<div class="card reveal">{svg("user")}<h3>Hosts</h3><p>Never lose a live. Know your top gifters, your best times and whether you are on pace for the month.</p></div>'
@@ -414,7 +417,19 @@ def home() -> str:
             '</div><p class="center" style="margin-top:26px"><a href="privacy.html" style="font-weight:650">Read exactly what the app connects to →</a></p></div></section>')
     note = (f'<div class="wrap"><div class="note" style="margin-top:44px">{NAME} was called TikTok Watch before version 2.0. If you have the old one, install {NAME}: '
             'the installer removes the old program, and your recordings and data stay where they are.</div></div>')
-    return hero + strip + bento + rows + how + who + priv + note + final()
+    key = ('<section class="cream" id="record"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
+           '<span class="eyebrow">The feature people ask for first</span>'
+           '<h2 style="margin-top:14px">Record any TikTok live. <span class="grad" style="color:#a35200">No login.</span></h2>'
+           '<p>Type in a username and that is it. The app watches the account from your tray and records every public live it does, '
+           'whether it is your own account, a host you manage or someone you follow.</p>'
+           '<ul><li>No TikTok login, no password, no account to create.</li>'
+           '<li>Starts and stops by itself, for as many accounts as you add.</li>'
+           '<li>Saves the chat, gifts, guests and battle scores with the video.</li>'
+           '<li>The file is an ordinary MP4 on your own PC.</li></ul>'
+           '<p><a href="record-tiktok-live-on-pc.html">How recording works →</a></p></div>'
+           '<figure class="frame">' + pic("dark_live.png", "A live being watched and recorded, with its chat beside it") + '</figure></div></div></section>')
+    rows = rows.replace('<section class="cream">', '<section>', 1)
+    return hero + strip + key + bento + rows + how + who + priv + note + final()
 
 
 def feature(f: tuple) -> str:
@@ -638,9 +653,9 @@ def main() -> None:
         shutil.rmtree(OUT, ignore_errors=True)  # a synced folder can hold on to an emptied directory for a moment
     images()
     (OUT / "style.css").write_text(CSS.strip() + "\n", encoding="utf-8")
-    pages = [("index.html", f"{NAME}: record, replay and analyse your TikTok lives (free, Windows)",
-              f"{NAME} is a free Windows app for TikTok live hosts and editors: automatic recording, replay with chat and gifts, top gifters, analytics, "
-              "share cards and OBS overlays.", home()),
+    pages = [("index.html", f"{NAME}: record any TikTok live without logging in, replay and analyse it (free, Windows)",
+              f"{NAME} is a free Windows app that records any public TikTok live without logging in, replays it with chat and gifts, and gives hosts "
+              "top gifters, analytics, share cards and OBS overlays.", home()),
              ("download.html", f"Download {NAME} for Windows", f"Download {NAME} free for Windows 10 and 11: a double-click installer or one line in PowerShell, with checksums.", download()),
              ("help.html", f"How do I…? Every {NAME} task, answered", f"Short answers for {NAME}: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.", help_page()),
              ("guide.html", f"{NAME} user guide: every page of the app", f"A tour of {NAME}: dashboard, live viewer, replay, accounts, analytics, search, capture and share, settings and clean-up.",

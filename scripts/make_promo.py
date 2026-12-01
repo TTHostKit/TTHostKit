@@ -117,7 +117,7 @@ def vertical() -> Image.Image:
     # hook
     d.text((70, 300), "Record, replay", font=font(118, "black"), fill=WHITE)
     gradient_text(c, (70, 428), "and grow.", font(118, "black"))
-    d.text((72, 578), "Your lives, gifts and fans. One free app.", font=font(42, "semi"), fill=CHROME)
+    d.text((72, 578), "Records any public TikTok live. No login.", font=font(46, "bold"), fill=WHITE)
     # screenshots
     paste_shot(c, IMG / "dark_dashboard.png", (150, 700, 1010), angle=-4)
     paste_shot(c, IMG / "dark_insights_gifts.png", (-90, 1010, 860), angle=5)
@@ -125,16 +125,16 @@ def vertical() -> Image.Image:
     f = font(36, "bold")
     y = 1470
     x = 70
-    for text, col in (("LIVE alerts", BLUE), ("Auto-record", PANEL), ("Gift analysis", BLUE)):
+    for text, col in (("Record any live", BLUE), ("No login", PANEL), ("Replay with chat", BLUE)):
         w, h = pill(c, (x, y), text, f, col)
         x += w + 18
     x, y = 70, y + 86
-    for text, col in (("Top supporters", PANEL), ("Highlight reels", BLUE), ("Live co-pilot", PANEL)):
+    for text, col in (("Top gifters", PANEL), ("Live analytics", BLUE), ("Share cards", PANEL)):
         w, h = pill(c, (x, y), text, f, col)
         x += w + 18
     # footer
     d.rounded_rectangle((70, 1690, W - 70, 1830), 36, fill=(255, 255, 255, 235))
-    d.text((110, 1712), "FREE for Windows  ·  no login needed", font=font(40, "black"), fill=INK)
+    d.text((110, 1712), "FREE for Windows  ·  no TikTok login", font=font(40, "black"), fill=INK)
     d.text((110, 1768), "tthostkit.github.io", font=font(34, "semi"), fill=BLUE_TEXT)
     return c.convert("RGB")
 
@@ -148,8 +148,8 @@ def banner() -> Image.Image:
     d.text((218, 152), "by KIT  ·  @kit.surii", font=font(28, "semi"), fill=CHROME)
     d.text((70, 250), "Record, replay", font=font(84, "black"), fill=WHITE)
     gradient_text(c, (70, 342), "and grow.", font(84, "black"))
-    d.text((72, 462), "Live alerts · recording · gift analysis · supporters", font=font(30, "semi"), fill=CHROME)
-    pill(c, (70, 528), "FREE for Windows · no login needed", font(28, "bold"), (255, 255, 255, 235), INK)
+    d.text((72, 462), "Records any public TikTok live. No login.", font=font(34, "bold"), fill=WHITE)
+    pill(c, (70, 528), "FREE for Windows · replay with chat · top gifters", font(26, "bold"), (255, 255, 255, 235), INK)
     paste_shot(c, IMG / "dark_dashboard.png", (800, 90, 900), angle=-3)
     return c.convert("RGB")
 

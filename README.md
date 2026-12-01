@@ -7,7 +7,8 @@
 ### by KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
 
 **The live host's toolkit: record, replay and grow.**<br>
-**Every live, gift, battle and fan — caught, saved and replayable, in one free Windows app.**
+**Records any public TikTok live, yours or anyone else's, without logging in.**<br>
+**Every live, gift, battle and fan, saved and replayable, in one free Windows app.**
 
 [![Download](https://img.shields.io/github/v/release/tthostkit/tthostkit?label=download&color=7C6CFF&style=for-the-badge)](https://github.com/tthostkit/tthostkit/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge)
@@ -25,10 +26,11 @@
 ## Why TT HostKit
 
 1. **You stop missing things.** The moment someone you follow goes live or posts, you know, on your PC and on your phone.
-2. **Nothing disappears.** Lives are recorded, and every comment, gift, battle score and guest is saved with them. Stories and posts are saved before they are gone.
-3. **You can go back to any moment.** Replay a live with its chat, gifts and scores moving in step, or search every saved live for one comment and jump straight to it.
-4. **Hosts get real answers.** Who your gifters are, who is slipping away, what brought followers, and how each live compares with the last.
-5. **It is yours.** Free, no account, no cloud, no tracking. No TikTok login needed. Everything stays on your PC.
+2. **It records any public live, with no login.** Add a username, yours or anyone's, and their lives are recorded by themselves. No TikTok sign-in, no password, no account.
+3. **Nothing disappears.** Every comment, gift, battle score and guest is saved with the recording. Stories and posts are saved before they are gone.
+4. **You can go back to any moment.** Replay a live with its chat, gifts and scores moving in step, or search every saved live for one comment and jump straight to it.
+5. **Hosts get real answers.** Who your gifters are, who is slipping away, what brought followers, and how each live compares with the last.
+6. **It is yours.** Free, no account, no cloud, no tracking. Everything stays on your PC.
 
 ## Install
 
