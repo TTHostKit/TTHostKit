@@ -61,6 +61,22 @@
 <p>Or paste this into PowerShell and press Enter:</p>
 <pre>irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex</pre>
 <p>It installs the app, puts an icon on the desktop and in the Start menu, and starts it. See <a href="download.html">Getting started</a>.</p>
+<h3 id="can-i-use-it-on-a-mac">Can I use it on a Mac?</h3>
+<p>Yes, as a <b>beta that has not been tried on a real Mac yet</b>. It is built and tested on GitHub's Mac machines only, so please report what you find. Open <b>Terminal</b>, paste this line and press Return:</p>
+<pre>curl -fsSL https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.sh | sh</pre>
+<p>It puts TT HostKit in the Applications folder of your own user, where Launchpad and Spotlight find it. It asks for no password and installs nothing else. Run the same line again to update. To remove it, add <code> -s -- --uninstall</code> to the end of the line; your recordings, data and settings are kept.</p>
+<p>What is different on a Mac:</p>
+<ul class="plain">
+<li>It sits in the <b>menu bar</b> at the top of the screen, not in a tray.</li>
+<li>Alerts have a title, text and sound, but no buttons or picture, and the Mac lists them under "Script Editor". The first alert may ask you to allow notifications.</li>
+<li>Recording needs <b>ffmpeg</b>, which is not installed for you. With Homebrew: <code>brew install ffmpeg</code>.</li>
+<li>Recordings of the app itself carry the sound of the live, replay and post players only.</li>
+<li>The first time you record the app, the Mac asks to let TT HostKit record the screen: allow it in System Settings → Privacy &amp; Security → Screen Recording, then start the recording again.</li>
+<li>The build is for Intel Macs. An Apple-silicon Mac runs it through Rosetta, which Apple offers to install.</li>
+<li><b>Start with Windows</b> is called <b>Start at login</b>.</li>
+</ul>
+<h3 id="i-have-two-tt-hostkit-icons-on-my-desktop-or-the-icon-does-nothing-why">I have two "TT HostKit" icons on my Desktop, or the icon does nothing. Why?</h3>
+<p>Your Desktop is shared between your PCs by OneDrive. An icon made on one PC points at that PC's files, so it does nothing on the other. From version 2.0.6 the installer leaves the other PC's icon alone and gives each PC its own, named <b>TT HostKit (name of the PC)</b>. Use the one with this PC's name, or the Start menu entry, which is never shared.</p>
 <h3 id="do-i-need-a-tiktok-account">Do I need a TikTok account?</h3>
 <p>No. Everything works on public pages without logging in. Signing in is optional; see <a href="#how-do-i-sign-in-to-tiktok">How do I sign in to TikTok?</a></p>
 <h3 id="how-do-i-make-it-start-with-windows">How do I make it start with Windows?</h3>

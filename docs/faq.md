@@ -46,6 +46,28 @@ irm https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.ps1 | iex
 
 It installs the app, puts an icon on the desktop and in the Start menu, and starts it. See [Getting started](getting-started.md).
 
+### Can I use it on a Mac?
+Yes, as a **beta that has not been tried on a real Mac yet**. It is built and tested on GitHub's Mac machines only, so please report what you find. Open **Terminal**, paste this line and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.sh | sh
+```
+
+It puts TT HostKit in the Applications folder of your own user, where Launchpad and Spotlight find it. It asks for no password and installs nothing else. Run the same line again to update. To remove it, add ` -s -- --uninstall` to the end of the line; your recordings, data and settings are kept.
+
+What is different on a Mac:
+
+- It sits in the **menu bar** at the top of the screen, not in a tray.
+- Alerts have a title, text and sound, but no buttons or picture, and the Mac lists them under "Script Editor". The first alert may ask you to allow notifications.
+- Recording needs **ffmpeg**, which is not installed for you. With Homebrew: `brew install ffmpeg`.
+- Recordings of the app itself carry the sound of the live, replay and post players only.
+- The first time you record the app, the Mac asks to let TT HostKit record the screen: allow it in System Settings → Privacy & Security → Screen Recording, then start the recording again.
+- The build is for Intel Macs. An Apple-silicon Mac runs it through Rosetta, which Apple offers to install.
+- **Start with Windows** is called **Start at login**.
+
+### I have two "TT HostKit" icons on my Desktop, or the icon does nothing. Why?
+Your Desktop is shared between your PCs by OneDrive. An icon made on one PC points at that PC's files, so it does nothing on the other. From version 2.0.6 the installer leaves the other PC's icon alone and gives each PC its own, named **TT HostKit (name of the PC)**. Use the one with this PC's name, or the Start menu entry, which is never shared.
+
 ### Do I need a TikTok account?
 No. Everything works on public pages without logging in. Signing in is optional; see [How do I sign in to TikTok?](#how-do-i-sign-in-to-tiktok)
 

@@ -25,6 +25,16 @@ The installer:
 3. installs ffmpeg with winget if it is missing (needed only for recording);
 4. creates **Desktop** and **Start Menu** shortcuts, turns on start-with-Windows, and opens the app.
 
+On a Desktop that OneDrive shares between your PCs, a "TT HostKit" shortcut made on another PC is left alone and this PC gets one named **TT HostKit (name of the PC)**.
+
+**On a Mac (beta, not yet tried on a real Mac).** Open **Terminal** and paste:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tthostkit/tthostkit/main/get.sh | sh
+```
+
+It puts the app in `~/Applications` with no password and no `sudo`. Recording needs ffmpeg (`brew install ffmpeg`). See [Can I use it on a Mac?](faq.md#can-i-use-it-on-a-mac) for what differs from Windows and how to remove it.
+
 If you'd rather install from a clone:
 
 ```powershell
