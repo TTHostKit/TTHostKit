@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.6 - 2026-12-01
 
 - **Mac version (beta, untested on a real Mac).** One line in Terminal installs it; see the README. Built and tested on GitHub's Intel Mac machines.
 - A Desktop shared between PCs by OneDrive: the installer no longer overwrites another PC's shortcut and gives this PC one with its own name; uninstalling removes only this PC's shortcut.
