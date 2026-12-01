@@ -261,7 +261,11 @@ git clone https://github.com/tthostkit/tthostkit.git; cd tthostkit
 
 ## License
 
-[MIT](LICENSE) © 2026 KIT ([@kit.surii](https://www.tiktok.com/@kit.surii))
+[MIT](LICENSE) © 2026 KIT ([@kit.surii](https://www.tiktok.com/@kit.surii)). What the app is built on, and each part's licence, is in the [third-party notices](THIRD-PARTY-NOTICES.md).
+
+## Code signing policy
+
+Releases are not signed yet; each one lists SHA-256 checksums. The project is preparing to apply for free code signing from the SignPath Foundation. How releases are built, who approves them and the privacy policy are in the [code signing policy](docs/code-signing-policy.md).
 
 ## Disclaimer
 

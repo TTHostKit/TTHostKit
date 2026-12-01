@@ -1,0 +1,94 @@
+# Builds the installer from the source in this repository, with no manual step, on a GitHub-hosted
+# Windows runner. It runs for every version tag (v2.0.4 and so on) and can be started by hand.
+#
+# What it makes (kept as build artifacts):
+#   TTHostKit-Setup.exe      the double-click installer (not signed)
+#   TTHostKit-<version>.zip  the app's files
+#   SHA256SUMS.txt           a checksum for each
+#
+# The build needs nothing but this repository: scripts/build_installer.py zips the files git
+# tracks and compiles installer/Setup.cs with the C# compiler that ships with Windows. The steps
+# after the build prove the installer works: they install it into a scratch folder, check the
+# installed version and run the app's own tests there.
+#
+# Every action is pinned to an exact commit, and the runner image and Python version are fixed,
+# so the same tag always builds the same way.
+name: Build installer
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12.10"
+      - name: Build the zip and the installer
+        run: python scripts/build_installer.py
+      - name: Show the checksums
+        shell: pwsh
+        run: Get-Content dist/SHA256SUMS.txt
+      - name: Keep the unsigned build
+        id: unsigned
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: TTHostKit-unsigned
+          path: |
+            dist/TTHostKit-Setup.exe
+            dist/TTHostKit-*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      # ---- proof that the installer installs and the app runs ------------------------------
+      - name: Install into a scratch folder (no shortcuts, no start-up entry)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'tthostkit-install'
+          $p = Start-Process -FilePath dist/TTHostKit-Setup.exe -ArgumentList '/quiet', '/noregister', '/nolaunch', "/dir=$dir" -Wait -PassThru
+          Get-Content (Join-Path $env:TEMP 'TTHostKit-Setup.log') -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "The installer ended with code $($p.ExitCode)" }
+          "INSTALL_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Check the installed copy and run its tests
+        shell: pwsh
+        run: |
+          $py = Join-Path $env:INSTALL_DIR '.venv\Scripts\python.exe'
+          Push-Location $env:INSTALL_DIR
+          & $py -X utf8 -c "import tthostkit; print('installed:', tthostkit.APP_NAME, tthostkit.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw 'The installed app does not import' }
+          & $py -X utf8 -m pytest -q tests
+          if ($LASTEXITCODE -ne 0) { throw 'The installed copy fails its tests' }
+          Pop-Location
+      - name: Uninstall the scratch copy
+        shell: pwsh
+        run: |
+          Start-Process -FilePath (Join-Path $env:INSTALL_DIR 'TTHostKit-Setup.exe') -ArgumentList '/uninstall', '/quiet', '/noregister' -Wait
+          Start-Sleep -Seconds 20
+          if (Test-Path $env:INSTALL_DIR) { throw 'The uninstaller left the folder behind' }
+
+      # ---- code signing: NOT ACTIVE --------------------------------------------------------
+      # To be switched on only after SignPath Foundation accepts the project. It needs three
+      # things that do not exist until then: the SignPath organisation id, the project slug and
+      # an API token kept as a repository secret. Until then every release is unsigned.
+      # See docs/code-signing-policy.md. When the time comes, replace the placeholders, remove
+      # the leading '#' marks, and add 'id-token: write' and 'actions: read' to the permissions.
+      #
+      # - name: Ask SignPath to sign the installer (a team member approves each request by hand)
+      #   uses: signpath/github-action-submit-signing-request@<pin to a commit>
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: <SignPath organisation id>
+      #     project-slug: <SignPath project slug>
+      #     signing-policy-slug: release-signing
+      #     github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: signed

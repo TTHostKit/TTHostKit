@@ -311,7 +311,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
 <div><h4>What it does</h4>{feat}</div>
 <div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
-<div><h4>Project</h4><a href="{REPO}">Source code</a><a href="{REPO}/releases/latest">Latest release</a><a href="{REPO}/issues">Report a problem</a></div>
+<div><h4>Project</h4><a href="{REPO}">Source code</a><a href="{REPO}/releases/latest">Latest release</a><a href="{REPO}/issues">Report a problem</a><a href="code-signing-policy.html">Code signing policy</a></div>
 </div>
 <div class="legal">{NAME} is free and open source (MIT), made by KIT (@kit.surii). {NOT_AFFILIATED} TikTok is a trademark of its owner.</div>
 </div></footer>
@@ -459,7 +459,8 @@ def download() -> str:
             '<div class="cols"><div class="card">' + svg("lock") + "<h3>Check your download</h3>"
             f'<p>Every release lists a SHA-256 checksum for each file in <code>SHA256SUMS.txt</code> on the <a href="{REPO}/releases/latest">release page</a>. '
             "Run this in PowerShell in the folder you saved the installer to, and compare the result with that file:</p>"
-            "<pre>Get-FileHash .\\TTHostKit-Setup.exe -Algorithm SHA256</pre></div>"
+            "<pre>Get-FileHash .\\TTHostKit-Setup.exe -Algorithm SHA256</pre>"
+            '<p>How releases are built, and the plan to sign them, is in the <a href="code-signing-policy.html">code signing policy</a>.</p></div>'
             '<div class="card">' + svg("replay") + "<h3>Coming from TikTok Watch?</h3>"
             f"<p>{NAME} is the new name of TikTok Watch, and the old versions have been withdrawn. Install {NAME}; the installer offers to remove the old program for you. "
             "Your recordings and data stay where they are, and your settings are carried over the first time the new app starts.</p></div></div>")
@@ -489,7 +490,7 @@ def privacy() -> str:
 # Where the help's links to other documents go on the site (the documents themselves live in the repo).
 DOC_LINKS = {"getting-started.md": "download.html", "troubleshooting.md": "help.html#16-when-something-is-wrong", "updating.md": "help.html#15-updates",
              "user-guide.md": "guide.html", "settings.md": "settings.html", "../CHANGELOG.md": REPO + "/blob/main/CHANGELOG.md",
-             "README.md": "help.html", "faq.md": "help.html"}
+             "README.md": "help.html", "faq.md": "help.html", "code-signing-policy.md": "code-signing-policy.html"}
 
 
 def slug(text: str) -> str:
@@ -603,7 +604,7 @@ def help_page() -> str:
     return doc_page("faq.md", "Help", "How do I…?")
 
 
-DOCS = ["faq.md", "user-guide.md", "settings.md"]
+DOCS = ["faq.md", "user-guide.md", "settings.md", "code-signing-policy.md"]
 SIZES: dict[str, tuple[int, int]] = {}
 
 
@@ -640,6 +641,8 @@ def main() -> None:
               doc_page("user-guide.md", "User guide", "Every page of the app", wide=True)),
              ("settings.html", f"Every {NAME} setting, explained", f"The full list of {NAME} settings with their defaults and what each one does.",
               doc_page("settings.md", "Reference", "Every setting, explained", wide=True)),
+             ("code-signing-policy.html", f"Code signing policy | {NAME}", f"How {NAME} releases are built and signed, who approves them, and the privacy policy.",
+              doc_page("code-signing-policy.md", "Trust", "Code signing policy")),
              ("privacy.html", f"Privacy: what {NAME} keeps and what it connects to", f"{NAME} keeps your recordings and data on your own PC. No account, no telemetry. Exactly what it connects to.", privacy())]
     pages += [(f[0], f"{f[1]} | {NAME}", f[2], feature(f)) for f in FEATURES]
     for file, title, desc, body in pages:

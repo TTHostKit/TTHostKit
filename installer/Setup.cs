@@ -27,6 +27,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("TT HostKit Setup")]
 [assembly: AssemblyProduct("TT HostKit")]
 [assembly: AssemblyCompany("KIT")]
+[assembly: AssemblyDescription("TT HostKit Setup")]
+[assembly: AssemblyCopyright("MIT licence. github.com/tthostkit/tthostkit")]
+[assembly: AssemblyInformationalVersion("@VERSION@")]
 [assembly: AssemblyVersion("@VERSION4@")]
 [assembly: AssemblyFileVersion("@VERSION4@")]
 
@@ -230,7 +233,7 @@ class SetupForm : Form
     {
         Text = Program.Name + " Setup";
         Font = new Font("Segoe UI", 9.5f);
-        ClientSize = new Size(560, 440);
+        ClientSize = new Size(560, 464);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -256,12 +259,18 @@ class SetupForm : Form
         removeOld = Box("Remove the old TikTok Watch program (its data and settings are kept)", 200, true);
         removeOld.Visible = Program.OldInstallFound();
 
+        // what the app connects to, said before anything is installed
+        LinkLabel privacy = new LinkLabel();
+        privacy.Text = "No account and no telemetry. See what the app connects to: tthostkit.github.io/privacy.html";
+        privacy.LinkArea = new LinkArea(59, 32);
+        privacy.SetBounds(24, 228, 514, 20);
+        privacy.LinkClicked += delegate { try { Process.Start("https://tthostkit.github.io/privacy.html"); } catch { } };
         status = new Label();
-        status.SetBounds(24, 232, 514, 20);
+        status.SetBounds(24, 256, 514, 20);
         status.Text = "Ready to install to " + Program.Dir;
         status.AutoEllipsis = true;
         bar = new ProgressBar();
-        bar.SetBounds(24, 256, 512, 10);
+        bar.SetBounds(24, 280, 512, 10);
         bar.Style = ProgressBarStyle.Continuous;
         log = new TextBox();
         log.Multiline = true;
@@ -269,18 +278,18 @@ class SetupForm : Form
         log.ScrollBars = ScrollBars.Vertical;
         log.Font = new Font("Consolas", 8.5f);
         log.BackColor = Color.White;
-        log.SetBounds(24, 274, 512, 110);
+        log.SetBounds(24, 298, 512, 110);
 
         go = new Button();
         go.Text = upgrade ? "Update" : "Install";
-        go.SetBounds(346, 396, 92, 30);
+        go.SetBounds(346, 420, 92, 30);
         go.Click += delegate { Start(); };
         close = new Button();
         close.Text = "Cancel";
-        close.SetBounds(444, 396, 92, 30);
+        close.SetBounds(444, 420, 92, 30);
         close.Click += delegate { Close(); };
         AcceptButton = go;
-        Controls.AddRange(new Control[] { title, sub, what, desktop, autostart, removeOld, status, bar, log, go, close });
+        Controls.AddRange(new Control[] { title, sub, what, desktop, autostart, removeOld, privacy, status, bar, log, go, close });
         FormClosing += delegate(object o, FormClosingEventArgs e) { if (busy) e.Cancel = true; };
     }
 
