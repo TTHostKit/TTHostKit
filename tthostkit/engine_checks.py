@@ -61,6 +61,8 @@ class AccountWorker:
         self.next_at = {k: 0.0 for k in kinds}
         self.last_live_true = 0.0
         self.not_live_since = 0.0  # when a check first said "not live" while the account was live (0 = no doubt)
+        self.usual_starts: list[float] = []  # when its lives of the last weeks began, for checking more often near that time
+        self.usual_read = 0.0
 
 
 class ChecksMixin:
@@ -339,11 +341,15 @@ class ChecksMixin:
                 interval = float(self.acc_get(acc, f"monitor.{kind}_interval"))
                 if kind == "live" and acc["handle"] in self.sessions and self.sessions[acc["handle"]].connected:
                     interval = max(interval, 300)  # the room connection already tells us
+                elif kind == "live" and self.settings.get("monitor.live_fast_near_usual"):
+                    interval = logic.live_check_interval(interval, logic.near_usual_start(self._usual_starts(w), time.time()))
                 delay = logic.next_delay(interval, float(self.settings.get("monitor.jitter_pct")), w.fails[kind],
                                          float(self.settings.get("monitor.backoff_base")),
                                          float(self.settings.get("monitor.backoff_max")))
                 if self.offline:
                     delay = float(self.settings.get("network.offline_retry"))
+                if kind == "live" and not ok and w.fails[kind] == 1:
+                    delay = min(delay, 15.0)   # one failed look is usually a hiccup: look again at once, not an interval later
                 if kind == "live" and w.not_live_since:
                     # a check said "not live": look again once the grace period is over, not a whole interval later
                     left = w.not_live_since + float(self.settings.get("live.end_grace")) - time.time()
@@ -354,6 +360,19 @@ class ChecksMixin:
             except asyncio.TimeoutError:
                 pass
             w.wake[kind].clear()
+
+    def _usual_starts(self, w) -> list[float]:
+        """When this account's lives of the last four weeks began (read from the database once an hour)."""
+        now = time.time()
+        if now - w.usual_read > 3600:
+            w.usual_read = now
+            try:
+                rows = self.db.q("SELECT started_ts FROM live_sessions WHERE account_id=? AND started_ts>?",
+                                 (w.account_id, now - 28 * 86400))
+                w.usual_starts = [float(r["started_ts"]) for r in rows if r["started_ts"]]
+            except Exception:  # noqa: BLE001 - without the history the set interval is used
+                w.usual_starts = []
+        return w.usual_starts
 
     async def _note_offline(self, why: str) -> None:
         if not self.settings.get("network.connectivity_check"):

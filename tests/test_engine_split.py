@@ -30,7 +30,7 @@ METHODS = {
         "_on_toast_action", "state"),
     "engine_checks": (
         "_start_worker", "_stop_worker", "_supervisor", "_wait", "_relations_due_in", "_relations_throttled", "_save_backoff",
-        "_restore_backoff", "_loop_for", "_loop_body", "_note_offline", "_offline_probe"),
+        "_restore_backoff", "_loop_for", "_loop_body", "_usual_starts", "_note_offline", "_offline_probe"),
     "engine_posts": (
         "check_profile", "want_viewer_pic", "fetch_viewer_pics", "_fetch_viewer_pic", "_fetch_avatar", "_sample_posts",
         "check_posts", "check_relations", "check_stories", "_fetch_thumb", "post_folder", "_download", "playable_file",

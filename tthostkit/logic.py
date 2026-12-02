@@ -32,6 +32,33 @@ def next_delay(interval: float, jitter_pct: float, fails: int, backoff_base: flo
     return max(5.0, d + rng.uniform(-j, j))
 
 
+def near_usual_start(starts, now: float, before: float = 1800.0, after: float = 3600.0,
+                     days: float = 28.0, need: int = 2) -> bool:
+    """Whether now is close to the time of day at which this account usually goes live: from `before` seconds
+    ahead of it to `after` seconds past it. `starts` are the moments its past lives began. Only the last
+    `days` days count, and at least `need` of them must have begun around this time of day, on different days."""
+    seen: set[int] = set()
+    for s in starts or ():
+        try:
+            s = float(s)
+        except (TypeError, ValueError):
+            continue
+        if not 0 < now - s <= days * 86400:
+            continue
+        ahead = (s - now) % 86400          # how far ahead of now that live's time of day is, 0 to a day
+        if ahead > 43200:
+            ahead -= 86400                 # nearer behind than ahead
+        if -after <= ahead <= before:
+            seen.add(int(s // 86400))
+    return len(seen) >= need
+
+
+def live_check_interval(interval: float, near_usual: bool, floor: float = 30.0) -> float:
+    """Seconds between live checks: half the set interval near the account's usual time (never under `floor`,
+    and never longer than what was set)."""
+    return min(interval, max(floor, interval / 2.0)) if near_usual else interval
+
+
 def profile_changes(old: dict, new: Any, milestone: int) -> list[dict]:
     """Compare a stored account row with a fresh Profile. Returns event dicts.
     No events on the first fetch (old has no user_id yet) - that is the baseline."""

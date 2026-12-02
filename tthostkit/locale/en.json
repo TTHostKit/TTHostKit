@@ -4,7 +4,7 @@
   "name": "English",
   "english": "English",
   "about": "The list of every text in the app. Written by scripts/i18n_extract.py: do not edit by hand.",
-  "count": 4829
+  "count": 4831
  },
  "strings": {
   "  Jump to…   Ctrl+K": {
@@ -1893,6 +1893,11 @@
    ],
    "note": "a badge: lives will be recorded by themselves"
   },
+  "Around the time of day an account usually goes live, checks run twice as often (never under 30 seconds).": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "As the window": {
    "files": [
     "tthostkit/settings_schema.py",
@@ -3108,6 +3113,11 @@
   "Check it for lives, posts and changes": {
    "files": [
     "tthostkit/companion_web/app.js"
+   ]
+  },
+  "Check more often near usual live times": {
+   "files": [
+    "tthostkit/settings_schema.py"
    ]
   },
   "Check now": {

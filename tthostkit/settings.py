@@ -14,6 +14,17 @@ from . import paths
 from .settings_schema import FIELDS, PER_ACCOUNT_KEYS, coerce, defaults
 
 SETUP_DONE_KEY = "setup.done"  # kept in the settings file beside the settings; not in the schema
+DEFAULTS_KEY = "defaults.rev"  # which of the changes below this file has had; kept beside the settings, not in the schema
+# A default that a later version changed. The settings file holds every value, also the ones nobody chose, so a
+# new default would never reach a PC that has a file. Each change is made once: a value that is still the old
+# default becomes the new one; a value the person set to something else is left alone.
+DEFAULT_CHANGES: list[dict[str, tuple[Any, Any]]] = [
+    {  # 2.2.1: lives are noticed sooner
+        "monitor.live_interval": (120, 60),
+        "monitor.backoff_max": (3600, 600),
+        "network.offline_retry": (60, 20),
+    },
+]
 
 
 class Settings:
@@ -41,6 +52,17 @@ class Settings:
             for k, v in data.items():
                 self._values[k] = coerce(k, v)
             changed = False
+            try:
+                had = int(data.get(DEFAULTS_KEY, 0)) if data else len(DEFAULT_CHANGES)   # a new file starts with today's defaults
+            except (TypeError, ValueError):
+                had = 0
+            for step in DEFAULT_CHANGES[max(0, had):]:
+                for k, (old, new) in step.items():
+                    if k in data and self._values.get(k) == old:
+                        self._values[k] = new
+            if had != len(DEFAULT_CHANGES) or DEFAULTS_KEY not in data:
+                self._values[DEFAULTS_KEY] = len(DEFAULT_CHANGES)
+                changed = True
             if not self._values.get("notify.ntfy_topic"):
                 self._values["notify.ntfy_topic"] = "tthostkit-" + secrets.token_hex(8)
                 changed = True

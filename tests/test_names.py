@@ -139,3 +139,67 @@ def test_a_move_file_made_by_2_1_is_still_imported(tmp_path, monkeypatch):
     assert dp2.db.name == "tthostkit.sqlite3" and [a["handle"] for a in Database(dp2.db).accounts()] == ["nova"]
     with zipfile.ZipFile(out) as zf:
         assert not any("tiktokwatch" in n.lower() for n in zf.namelist())
+
+
+def big_and_small(tmp_path):
+    """A real database of some size, closed cleanly, and the side files a new empty one leaves when its app is killed."""
+    import shutil
+    import sqlite3
+    real = tmp_path / "Data" / paths.DB_FILE
+    real.parent.mkdir()
+    db = Database(real)
+    db.add_account("nova")
+    c = db.conn()
+    c.execute("CREATE TABLE filler(x)")
+    c.executemany("INSERT INTO filler VALUES(?)", [("y" * 2000,) for _ in range(600)])
+    c.commit()
+    db.close()
+    other = tmp_path / "other" / paths.DB_FILE
+    other.parent.mkdir()
+    c2 = sqlite3.connect(other)
+    c2.execute("PRAGMA journal_mode=WAL")
+    c2.execute("PRAGMA wal_autocheckpoint=0")
+    c2.execute("CREATE TABLE t(a)")
+    c2.execute("INSERT INTO t VALUES(1)")
+    c2.commit()
+    for ext in ("-wal", "-shm"):                                   # copied while it is open: as a killed app leaves them
+        shutil.copy2(str(other) + ext, str(real) + ext)
+    c2.close()
+    return real
+
+
+def test_side_files_of_another_database_are_set_aside_not_applied(tmp_path):
+    real = big_and_small(tmp_path)
+    size = real.stat().st_size
+    assert size > 1_000_000 and paths.foreign_wal(real)
+    db, what = open_database(real, real.parent / "Backups", None)
+    assert what == "" and [a["handle"] for a in db.accounts()] == ["nova"]
+    assert db.conn().execute("SELECT count(*) FROM filler").fetchone()[0] == 600
+    db.close()
+    assert real.stat().st_size >= size
+    kept = list((real.parent / "Backups").glob("side-files-of-another-database-*/*"))
+    assert sorted(f.name for f in kept) == [paths.DB_FILE + "-shm", paths.DB_FILE + "-wal"]      # moved, never deleted
+
+
+def test_the_databases_own_side_files_are_left_alone(tmp_path):
+    import shutil
+    import sqlite3
+    real = tmp_path / paths.DB_FILE
+    db = Database(real)
+    db.add_account("nova")
+    db.close()
+    c = sqlite3.connect(real)
+    c.execute("PRAGMA wal_autocheckpoint=0")
+    c.execute("INSERT INTO accounts(handle) VALUES('orion')")
+    c.commit()                                                     # this write is only in the -wal file so far
+    crash = tmp_path / "crash"
+    crash.mkdir()
+    for ext in ("", "-wal", "-shm"):
+        shutil.copy2(str(real) + ext, str(crash / paths.DB_FILE) + ext)
+    c.close()
+    left = crash / paths.DB_FILE
+    assert Path(str(left) + "-wal").stat().st_size > 0 and not paths.foreign_wal(left)
+    assert paths.set_aside_foreign_wal(left, crash / "Backups") is None and not (crash / "Backups").exists()
+    db2, _ = open_database(left, crash / "Backups", None)
+    assert sorted(a["handle"] for a in db2.accounts()) == ["nova", "orion"]                       # nothing saved last is lost
+    assert not paths.foreign_wal(tmp_path / "missing.sqlite3")

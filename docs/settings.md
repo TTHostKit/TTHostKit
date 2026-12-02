@@ -31,13 +31,14 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Posts check interval | 1200 s | How often to look for new videos and photo posts. _(per-account)_ |
 | Stories check interval | 1800 s | How often to look for new stories. Stories vanish after 24 hours, so every 30 minutes is plenty. _(per-account)_ |
 | Follower / following list interval | 86400 s | How often to re-read follower and following lists. These are big, so once a day is sensible. _(per-account)_ |
-| Live check interval | 120 s | How often to check whether someone has gone live. Shorter means faster alerts but more traffic. _(per-account)_ |
+| Live check interval | 60 s | How often to check whether someone has gone live. Shorter means faster alerts but more traffic. _(per-account)_ |
+| Check more often near usual live times | On | Around the time of day an account usually goes live, checks run twice as often (never under 30 seconds). _(per-account)_ |
 | Jitter | 20 % | Adds a little randomness to each check time so the app behaves less like a robot. |
 | Stagger between accounts | 8 s | Spreads out the first checks when the app starts, instead of checking everyone at once. |
 | Concurrent requests | 3 | How many checks may run at the same time. Lower is gentler on your connection. |
 | Request timeout | 30 s | How long to wait for TikTok to answer before giving up on that check. |
 | Backoff base | 60 s | After a failed check, wait this long before trying again. The wait doubles each time it fails. |
-| Backoff ceiling | 3600 s | The longest the app will wait between retries when something keeps failing. |
+| Backoff ceiling | 600 s | The longest the app will wait between retries when something keeps failing. |
 | Alert after consecutive failures | 5 | Tells you when an account has failed this many checks in a row. |
 | Follower milestone step | 1000 | Alerts when followers pass a round number, e.g. every 1,000. Set 0 to turn it off. _(per-account)_ |
 | Minimum gap between history points | 600 s | How often a point is saved to the follower chart when nothing changed. Changes are always saved. |
@@ -327,7 +328,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Proxy | auto | Leave empty if your VPN covers the whole PC. Only fill this in if you use a proxy app. _(restart)_ |
 | Browser impersonation | Chrome | Which browser the app pretends to be when it talks to TikTok. Chrome works best. |
 | Pause checks while offline | On | If TikTok can't be reached (for example the VPN is off), pause checks instead of piling up errors. |
-| Offline retry | 60 s | While offline, how often to test whether TikTok is reachable again. |
+| Offline retry | 20 s | While offline, how often to test whether TikTok is reachable again. |
 
 ## Storage
 

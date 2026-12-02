@@ -97,6 +97,11 @@ def open_database(path: Path, backups: Path, tell=None):
 
     from .db import Database, UpgradeFailed
 
+    aside_wal = paths.set_aside_foreign_wal(path, backups)
+    if aside_wal:
+        log.warning("side files of another, smaller database lay beside the database; they were moved to %s "
+                    "and the database was opened without them", aside_wal)
+
     def try_open():
         db = Database(path)
         state = db.check()

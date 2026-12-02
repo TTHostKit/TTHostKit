@@ -145,6 +145,69 @@ def daily_copies(folder: Path | str, *stems: str) -> list[Path]:
     return sorted(found, key=lambda f: (f.stem[-10:], f.name))
 
 
+def foreign_wal(db: Path | str) -> bool:
+    """Whether the -wal file beside a database belongs to another, much smaller database, so that opening the
+    two together would cut the database down to a fraction of itself. It happens when a second copy of the
+    app that saw an empty data folder left its side files where the real database is. Only what the files
+    themselves say is used: the size the database has on disk, and the size the last complete write in the
+    -wal file says it should have. A -wal file that would leave at least half of the database is never
+    called foreign."""
+    import struct
+    db = Path(db)
+    wal = Path(str(db) + "-wal")
+    try:
+        if not db.is_file() or not wal.is_file() or wal.stat().st_size < 56:
+            return False
+        with open(db, "rb") as f:
+            head = f.read(100)
+        if len(head) < 100 or head[:16] != b"SQLite format 3" + bytes(1):
+            return False
+        page = struct.unpack(">H", head[16:18])[0] or 65536
+        if page == 1:
+            page = 65536
+        have = db.stat().st_size // page
+        with open(wal, "rb") as f:
+            wh = f.read(32)
+            if len(wh) < 32 or struct.unpack(">I", wh[:4])[0] not in (0x377F0682, 0x377F0683):
+                return False
+            if struct.unpack(">I", wh[8:12])[0] != page:
+                return True                      # written for a database with pages of another size
+            salts = wh[16:24]
+            says = 0
+            while True:
+                fh = f.read(24)
+                if len(fh) < 24 or fh[8:16] != salts:
+                    break
+                size_after = struct.unpack(">I", fh[4:8])[0]
+                if len(f.read(page)) < page:
+                    break
+                if size_after:
+                    says = size_after
+        return bool(says) and have > 64 and says * 2 < have
+    except OSError:
+        return False
+
+
+def set_aside_foreign_wal(db: Path | str, backups: Path | str) -> Path | None:
+    """Move a foreign -wal file (see foreign_wal) and its -shm out of the way, into the backups folder. Nothing
+    is deleted. Returns the folder they went to, or None when there was nothing to do or it could not be done
+    (the caller then goes on as before)."""
+    import time
+    db = Path(db)
+    if not foreign_wal(db):
+        return None
+    dest = Path(backups) / ("side-files-of-another-database-" + time.strftime("%Y-%m-%d_%H-%M-%S"))
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+        for ext in ("-wal", "-shm"):
+            side = Path(str(db) + ext)
+            if side.exists():
+                os.replace(side, dest / side.name)
+    except OSError:
+        return None
+    return dest
+
+
 def adopt_names(dp: "DataPaths") -> list[str]:
     """Give the database and the log of a version up to 2.1 their names of today. Called once at every
     start, before the log and the database are opened. Returns what was renamed, for the log.

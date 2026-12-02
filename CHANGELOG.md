@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.1 - 2026-12-02
+
+- **Lives are noticed sooner.** Each account is checked for a live every 60 seconds instead of 120. Around the time of day an account usually goes live (from half an hour before to an hour after, going by its lives of the last four weeks) the checks run twice as often, never under 30 seconds; switch this off with **Settings → Monitoring → Check more often near usual live times**. A single failed look is tried again after 15 seconds, the longest wait after repeated failures is 10 minutes instead of an hour, and while TikTok cannot be reached the app tests every 20 seconds instead of 60. More checks mean more traffic to TikTok; if it starts limiting you, raise the interval.
+- **Your settings move to the new values once**, where they were still the old defaults (120 s, 3600 s, 60 s). A value you chose yourself is left alone, and you can set the old values back.
+
+- **Side files of another database are never applied to yours.** If a second copy of the app that saw an empty data folder leaves its side files beside your database, the app now moves them into `Backups` and opens your database without them. Before, opening the two together could empty the database. Nothing is deleted, and the database's own side files are left alone.
+
 ## 2.2.0 - 2026-12-02
 
 The app in 26 languages, a new home screen and menu, a Recordings page, post analytics, tools for running a live, and a phone app that a team can share. Each line says what you get, and what it does not do.
