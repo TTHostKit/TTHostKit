@@ -16,6 +16,8 @@ from .. import hostdata
 from ..logic import who
 from . import icons, theme
 from .people import as_person, build_menu as person_build, profile_url
+from ..i18n import tr, N_
+from .. import i18n
 
 
 def _act(m: QMenu, icon: str, text: str, fn: Callable[[], None], enabled: bool = True):
@@ -64,33 +66,38 @@ def account_build(win, parent, acc: dict | None) -> QMenu | None:
     aid, handle, live = acc["id"], acc["handle"], bool(acc["is_live"])
     eng = win.engine
     m = QMenu(parent)
-    _title(m, who(acc.get("nickname"), handle) + ("  · LIVE" if live else ""))
+    name = who(acc.get("nickname"), handle)
+    _title(m, tr("{name}  · LIVE", name=name) if live else name)  # i18n: the title of a menu: the account, and that it is live now
     if live:
-        _act(m, "play", "Watch live", lambda: win.watch(handle))
+        _act(m, "play", tr("Watch live"), lambda: win.watch(handle))
         rec = handle in eng.recorders
-        _act(m, "video", "Stop recording" if rec else "Record this live", lambda: eng.toggle_recording(handle))
-    _act(m, "clock", "Past lives and replays", lambda: goto_live(win, aid))
+        _act(m, "video", tr("Stop recording") if rec else tr("Record this live"), lambda: eng.toggle_recording(handle))
+    _act(m, "clock", tr("Past lives and replays"), lambda: goto_live(win, aid))
     m.addSeparator()
-    _act(m, "users", "Account details", lambda: goto_account(win, aid, "overview"))
-    _act(m, "film", "Posts and stories", lambda: goto_account(win, aid, "posts"))
-    _act(m, "user-plus", "Followers", lambda: goto_account(win, aid, "followers"))
-    _act(m, "trending-up", "Analytics", lambda: goto_insights(win, aid, "overview"))
-    _act(m, "gift", "Gift analysis", lambda: goto_insights(win, aid, "gifts"))
+    _act(m, "users", tr("Account details"), lambda: goto_account(win, aid, "overview"))
+    _act(m, "film", tr("Posts and stories"), lambda: goto_account(win, aid, "posts"))
+    _act(m, "user-plus", tr("Followers"), lambda: goto_account(win, aid, "followers"))
+    _act(m, "trending-up", tr("Analytics"), lambda: goto_insights(win, aid, "overview"))
+    _act(m, "gift", tr("Gift analysis"), lambda: goto_insights(win, aid, "gifts"))
     m.addSeparator()
-    _act(m, "user", "View profile", lambda: win.browse(handle))
-    _act(m, "external-link", "Open profile in web browser", lambda: webbrowser.open(profile_url(handle)))
-    _act(m, "copy", "Copy @username",
-         lambda: (QGuiApplication.clipboard().setText("@" + handle), win.toast("Username copied")))
+    _act(m, "user", tr("View profile"), lambda: win.browse(handle))
+    _act(m, "external-link", tr("Open profile in web browser"), lambda: webbrowser.open(profile_url(handle)))
+    _act(m, "copy", tr("Copy @username"),
+         lambda: (QGuiApplication.clipboard().setText("@" + handle), win.toast(tr("Username copied"))))
     m.addSeparator()
-    _act(m, "refresh-cw", "Check now", lambda: (eng.check_now(aid), win.toast(f"Checking @{handle}…")))
+    _act(m, "refresh-cw", tr("Check now"), lambda: (eng.check_now(aid), win.toast(tr("Checking @{handle}…", handle=handle))))
     on = bool(acc["enabled"])
 
     def flip() -> None:
         win.db.update_account(aid, enabled=0 if on else 1)
         eng.accounts_changed.emit()
-        win.toast(f"@{handle}: monitoring {'paused' if on else 'resumed'}")
+        win.toast(tr("@{handle}: monitoring paused", handle=handle) if on else tr("@{handle}: monitoring resumed", handle=handle))
 
-    _act(m, "pause" if on else "play", "Pause monitoring" if on else "Resume monitoring", flip)
+    _act(m, "pause" if on else "play", tr("Pause monitoring") if on else tr("Resume monitoring"), flip)
+    from ..logic import pinned_ids, set_pinned
+    pinned = aid in pinned_ids(win.db)
+    _act(m, "pin-off" if pinned else "pin", tr("Unpin") if pinned else tr("Pin to the top of every list"),
+         lambda: (set_pinned(win.db, aid, not pinned), eng.accounts_changed.emit()))
     return m
 
 
@@ -106,25 +113,25 @@ def broadcast_build(win, parent, b: dict | None) -> QMenu | None:
         return None
     aid, key = b["account_id"], b["key"]
     m = QMenu(parent)
-    _title(m, time.strftime("Live of %a %d %b %Y, %H:%M", time.localtime(b["start"])))
-    _act(m, "play", "Replay with chat and gifts", lambda: goto_live(win, aid, key, "replay"))
-    _act(m, "trending-up", "Numbers and minute-by-minute", lambda: goto_live(win, aid, key, "stats"))
-    _act(m, "gift", "Gifts and gifters", lambda: goto_live(win, aid, key, "gifts"))
-    _act(m, "users", "People: chatters, guests, followers", lambda: goto_live(win, aid, key, "people"))
+    _title(m, tr("Live of {date}", date=i18n.fmt_date(b["start"], "full_datetime")))
+    _act(m, "play", tr("Replay with chat and gifts"), lambda: goto_live(win, aid, key, "replay"))
+    _act(m, "trending-up", tr("Numbers and minute-by-minute"), lambda: goto_live(win, aid, key, "stats"))
+    _act(m, "gift", tr("Gifts and gifters"), lambda: goto_live(win, aid, key, "gifts"))
+    _act(m, "users", tr("People: chatters, guests, followers"), lambda: goto_live(win, aid, key, "people"))
     m.addSeparator()
 
     def popout() -> None:
         from .replay import open_replay
         open_replay(win, b)
 
-    _act(m, "external-link", "Replay in its own window", popout)
-    _act(m, "download", "Report, clips and exports (Analytics)", lambda: goto_insights(win, aid, "broadcasts"))
+    _act(m, "external-link", tr("Replay in its own window"), popout)
+    _act(m, "download", tr("Report, clips and exports (Analytics)"), lambda: goto_insights(win, aid, "broadcasts"))
     from .. import replay as rp
     from ..recorder import safe_name
     end = time.time() if b.get("open") else b.get("end") or b["start"]
     recs = rp.find_recordings(win.engine.dp.recordings / safe_name(b.get("handle") or "x"), b["start"], end,
                               b.get("recordings", []))
-    _act(m, "folder-open", "Show the recording in its folder", lambda: win.reveal(recs[0]["path"]), bool(recs))
+    _act(m, "folder-open", tr("Show the recording in its folder"), lambda: win.reveal(recs[0]["path"]), bool(recs))
     return m
 
 
@@ -176,10 +183,10 @@ def event_build(win, parent, ev: dict | None) -> QMenu | None:
     kind = ev.get("kind") or ""
     aid = ev.get("account_id")
     acc = win.db.account(aid) if aid else (win.db.account(handle=ev["handle"]) if ev.get("handle") else None)
-    _title(m, (ev.get("title") or "Event")[:60])
+    _title(m, (ev.get("title") or tr("Event"))[:60])
     if acc and kind in LIVE_KINDS:
         if acc["is_live"]:
-            _act(m, "play", "Watch the live now", lambda: win.watch(acc["handle"]))
+            _act(m, "play", tr("Watch the live now"), lambda: win.watch(acc["handle"]))
         b = broadcast_at(win, acc["id"], ev.get("ts") or 0)
         if b is not None:
             pos = max(0.0, (ev.get("ts") or b["start"]) - b["start"])
@@ -190,32 +197,32 @@ def event_build(win, parent, ev: dict | None) -> QMenu | None:
                 if view is not None:
                     view.jump(pos)
 
-            _act(m, "clock", "Replay this moment of the live", at_moment)
-            _act(m, "gift", "This live's gifts and people", lambda: goto_live(win, acc["id"], b["key"], "gifts"))
-    if kind in ("new_post", "new_story", "download_done") and d.get("post_id"):
+            _act(m, "clock", tr("Replay this moment of the live"), at_moment)
+            _act(m, "gift", tr("This live's gifts and people"), lambda: goto_live(win, acc["id"], b["key"], "gifts"))
+    if kind in ("new_post", "new_story", "download_done", "post_takeoff") and d.get("post_id"):
         row = win.db.one("SELECT * FROM posts WHERE id=?", (d["post_id"],))
         if row is not None:
-            _act(m, "film", "Open the post", lambda: win.open_post(dict(row)))
+            _act(m, "film", tr("Open the post"), lambda: win.open_post(dict(row)))
     if d.get("file"):
-        _act(m, "video", "Open the file", lambda: win.open_path(d["file"]))
-        _act(m, "folder-open", "Show in folder", lambda: win.reveal(d["file"]))
+        _act(m, "video", tr("Open the file"), lambda: win.open_path(d["file"]))
+        _act(m, "folder-open", tr("Show in folder"), lambda: win.reveal(d["file"]))
     if ev.get("url"):
-        _act(m, "external-link", "Open the link", lambda: win.open_url(ev["url"]))
-    _act(m, "copy", "Copy the text",
+        _act(m, "external-link", tr("Open the link"), lambda: win.open_url(ev["url"]))
+    _act(m, "copy", tr("Copy the text"),
          lambda: (QGuiApplication.clipboard().setText(f"{ev.get('title') or ''}\n{ev.get('body') or ''}".strip()),
-                  win.toast("Copied")))
+                  win.toast(tr("Copied"))))
     person = event_person(ev)
     if person is not None:
         sub = person_build(win, m, person)
         if sub is not None:
-            sub.setTitle("The person: " + (person["nickname"] or "@" + person["handle"] or "viewer"))
+            sub.setTitle(tr("The person: {name}", name=person["nickname"] or "@" + person["handle"] or tr("viewer")))
             sub.setIcon(icons.icon("user", theme.current().text2, 16))
             m.addSeparator()
             m.addMenu(sub)
     if acc:
         sub = account_build(win, m, acc)
         if sub is not None:
-            sub.setTitle("The account: @" + acc["handle"])
+            sub.setTitle(tr("The account: @{handle}", handle=acc["handle"]))
             sub.setIcon(icons.icon("users", theme.current().text2, 16))
             if person is None:
                 m.addSeparator()
@@ -236,10 +243,12 @@ def on_right_click(widget: QWidget, show: Callable[[QPoint], None]) -> None:
 
 
 # -- Ctrl+K: jump to anything ------------------------------------------------------------------
-PAGES = [("dashboard", "Dashboard", "dashboard"), ("live", "Live and past lives", "radio"), ("browse", "Browse TikTok", "compass"),
-         ("accounts", "Accounts", "users"), ("activity", "Activity", "activity"), ("insights", "Analytics", "trending-up"),
-         ("search", "Search comments, gifts and people", "search"),
-         ("settings", "Settings", "settings"), ("logs", "Logs", "list"), ("about", "About and updates", "info")]
+PAGES = [("dashboard", N_("Dashboard"), "dashboard"), ("live", N_("Live and past lives"), "radio"),
+         ("browse", N_("Browse TikTok"), "compass"),
+         ("accounts", N_("Accounts"), "users"), ("recordings", N_("Recordings of every account"), "video"),
+         ("activity", N_("Activity"), "activity"), ("insights", N_("Analytics"), "trending-up"),
+         ("search", N_("Search comments, gifts and people"), "search"),
+         ("settings", N_("Settings"), "settings"), ("logs", N_("Logs"), "list"), ("about", N_("About and updates"), "info")]
 
 
 class Palette(QDialog):
@@ -260,7 +269,7 @@ class Palette(QDialog):
         v.setContentsMargins(1, 1, 1, 1)
         v.setSpacing(0)
         self.edit = QLineEdit()
-        self.edit.setPlaceholderText("Jump to an account, a viewer, a page or an action…")
+        self.edit.setPlaceholderText(tr("Jump to an account, a viewer, a page or an action…"))
         self.edit.textChanged.connect(self.fill)
         v.addWidget(self.edit)
         self.list = QListWidget()
@@ -284,21 +293,27 @@ class Palette(QDialog):
                 live = bool(a["is_live"])
                 out.append({"icon": "radio" if live else "user", "kind": "account", "acc": a,
                             "text": who(a.get("nickname"), a["handle"]),
-                            "hint": "live now · watch" if live else "account · past lives",
+                            "hint": tr("live now · watch") if live else tr("account · past lives"),
                             "run": (lambda a=a: win.watch(a["handle"])) if live else (lambda a=a: goto_live(win, a["id"])),
                             "rank": 0 if live else 1})
+        hidden = getattr(win, "page_hidden", lambda _k: False)  # pages switched off under "Hide what I don't use"
         for key, text, icon in PAGES:
-            if not q or q in text.lower() or q in key:
-                out.append({"icon": icon, "kind": "page", "text": text, "hint": "page", "run": lambda k=key: win.go(k), "rank": 3})
-        actions = [("Check every account now", "refresh-cw", lambda: (win.engine.check_now(), win.toast("Checking all accounts…"))),
-                   ("Add an account", "user-plus", lambda: (win.go("accounts"), win.page("accounts").add_dialog())),
-                   ("Resume monitoring" if win.engine.paused else "Pause monitoring", "pause",
+            if hidden(key):
+                continue
+            shown = tr(text)  # found by its name in the language in use, and by its English name too
+            if not q or q in shown.lower() or q in text.lower() or q in key:
+                # i18n: in the Ctrl+K list, after the name of a page of the app: what kind of thing the line is
+                out.append({"icon": icon, "kind": "page", "text": shown, "hint": tr("page"), "run": lambda k=key: win.go(k), "rank": 3})
+        actions = [(tr("Check every account now"), "refresh-cw", lambda: (win.engine.check_now(), win.toast(tr("Checking all accounts…")))),
+                   (tr("Add an account"), "user-plus", lambda: (win.go("accounts"), win.page("accounts").add_dialog())),
+                   (tr("Resume monitoring") if win.engine.paused else tr("Pause monitoring"), "pause",
                     lambda: win.engine.set_paused(not win.engine.paused)),
-                   ("Open the data folder", "folder-open", lambda: win.open_path(win.engine.dp.root)),
-                   ("Manage data: clean up old recordings, chats and more", "trash", lambda: win.open_data_manager())]
+                   (tr("Open the data folder"), "folder-open", lambda: win.open_path(win.engine.dp.root)),
+                   (tr("Manage data: clean up old recordings, chats and more"), "trash", lambda: win.open_data_manager())]
         for text, icon, fn in actions:
             if not q or q in text.lower():
-                out.append({"icon": icon, "kind": "action", "text": text, "hint": "action", "run": fn, "rank": 4})
+                # i18n: in the Ctrl+K list, after something the app can do ("Add an account"): what kind of thing the line is
+                out.append({"icon": icon, "kind": "action", "text": text, "hint": tr("action"), "run": fn, "rank": 4})
         if len(q) >= 2:  # viewers seen in any live
             watched = {a["handle"].lower() for a in db.accounts()}
             for r in db.q("SELECT user_id, handle, nickname FROM users_cache WHERE handle LIKE ? OR nickname LIKE ? "
@@ -307,7 +322,7 @@ class Palette(QDialog):
                     continue
                 u = {"id": r["user_id"], "handle": r["handle"], "nickname": r["nickname"] or ""}
                 out.append({"icon": "eye", "kind": "person", "user": u, "text": who(u["nickname"], u["handle"]),
-                            "hint": "viewer · profile", "run": lambda u=u: win.browse(u["handle"]), "rank": 2})
+                            "hint": tr("viewer · profile"), "run": lambda u=u: win.browse(u["handle"]), "rank": 2})
             seen = {e["user"]["handle"].lower() for e in out if e["kind"] == "person"}
             by_id = {a["id"]: a["handle"] for a in db.accounts()}
             for r in db.q("SELECT account_id, kind, user_id, handle, nickname FROM relations WHERE gone_ts IS NULL AND "
@@ -317,9 +332,10 @@ class Palette(QDialog):
                     continue
                 seen.add(h)
                 u = {"id": r["user_id"], "handle": r["handle"], "nickname": r["nickname"] or ""}
-                rel = "follower of" if r["kind"] == "followers" else "followed by"
+                of = by_id.get(r["account_id"], "?")
                 out.append({"icon": "user-plus", "kind": "person", "user": u, "text": who(u["nickname"], u["handle"]),
-                            "hint": f"{rel} @{by_id.get(r['account_id'], '?')} · profile",
+                            "hint": (tr("follower of @{handle} · profile", handle=of) if r["kind"] == "followers"
+                                     else tr("followed by @{handle} · profile", handle=of)),
                             "run": lambda u=u: win.browse(u["handle"]), "rank": 2})
         out.sort(key=lambda e: e["rank"])
         return out[:60]
@@ -334,7 +350,8 @@ class Palette(QDialog):
                 ic = person_icon(dict(e["acc"]) if e["kind"] == "account" else e["user"], 44)
             else:
                 ic = icons.icon(e["icon"], t.accent if e["rank"] == 0 else t.text2, 18)
-            it = QListWidgetItem(ic, f"{e['text']}    ·    {e['hint']}")
+            name = i18n.isolate(e["text"]) if e["kind"] in ("account", "person") else e["text"]
+            it = QListWidgetItem(ic, f"{name}    ·    {e['hint']}")
             self.list.addItem(it)
         if self.rows:
             self.list.setCurrentRow(0)

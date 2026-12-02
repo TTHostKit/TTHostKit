@@ -150,7 +150,7 @@ jobs:
           rc=0
           "$APP/Contents/MacOS/TTHostKit" --no-engine --screenshots "$RUNNER_TEMP/pages" || rc=$?
           echo "the app ended with code $rc"
-          find "$DEMO" "$HOME/Library/Logs/TTHostKit" -name 'tiktokwatch.log*' 2>/dev/null > "$RUNNER_TEMP/logs.txt" || true
+          find "$DEMO" "$HOME/Library/Logs/TTHostKit" -name 'tthostkit.log*' 2>/dev/null > "$RUNNER_TEMP/logs.txt" || true
           while IFS= read -r f; do echo "--- $f"; tail -n 60 "$f"; done < "$RUNNER_TEMP/logs.txt"
           n="$(ls "$RUNNER_TEMP/pages"/*.png 2>/dev/null | wc -l | tr -d ' ')"
           echo "pages drawn: $n"
@@ -171,7 +171,7 @@ jobs:
           screencapture -x "$RUNNER_TEMP/pages/_real_desktop.png" || true
           osascript -e 'tell application "System Events" to get name of every process whose background only is false' || true
           pgrep -fl "TT HostKit.app/Contents/Resources" || { echo "the app is not running"; exit 1; }
-          find "$RUNNER_TEMP/demo" "$HOME/Library/Logs/TTHostKit" -name 'tiktokwatch.log*' 2>/dev/null | while IFS= read -r f; do echo "--- $f"; tail -n 15 "$f"; done
+          find "$RUNNER_TEMP/demo" "$HOME/Library/Logs/TTHostKit" -name 'tthostkit.log*' 2>/dev/null | while IFS= read -r f; do echo "--- $f"; tail -n 15 "$f"; done
           pkill -f "TT HostKit.app/Contents/Resources" || true
       - name: Keep the pictures of the pages
         if: always()
@@ -221,11 +221,31 @@ jobs:
       - name: Make the draft if it is not there, and attach the files
         env:
           GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_KEY_NEXT: ${{ secrets.UPDATE_SIGNING_KEY_NEXT }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name TTHostKit-mac-macos-15-intel --dir out
           (cd out && sha256sum -c SHA256SUMS-mac-*.txt)
+          # Sign each Mac checksum list with the project's key, exactly as build-installer.yml signs
+          # SHA256SUMS.txt, so the .tar.gz and the .dmg are tied to the project like the Windows files.
+          # (The app's own updates on a Mac use the Windows job's zip and its signed SHA256SUMS.txt.)
+          # get.sh still checks the checksum only; the signature is for anyone who wants to check by hand:
+          #   python scripts/check_release_sig.py SHA256SUMS-mac-x86_64.txt SHA256SUMS-mac-x86_64.txt.sig
+          umask 077
+          SIGS=""
+          for SUMS in out/SHA256SUMS-mac-*.txt; do
+            for KEY in "$UPDATE_SIGNING_KEY" "$UPDATE_SIGNING_KEY_NEXT"; do
+              [ -n "$KEY" ] || continue
+              printf '%s\n' "$KEY" > "$RUNNER_TEMP/k.pem"
+              openssl pkeyutl -sign -inkey "$RUNNER_TEMP/k.pem" -rawin -in "$SUMS" | base64 -w0 >> "$SUMS.sig"
+              echo >> "$SUMS.sig"
+              rm -f "$RUNNER_TEMP/k.pem"
+            done
+            python3 scripts/check_release_sig.py "$SUMS" "$SUMS.sig"
+            [ -s "$SUMS.sig" ] && SIGS="$SIGS $SUMS.sig"
+          done
           python3 scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "TT HostKit ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             || gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber out/TTHostKit-*-mac-*.tar.gz out/TTHostKit-*-mac-*.dmg out/SHA256SUMS-mac-*.txt
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber out/TTHostKit-*-mac-*.tar.gz out/TTHostKit-*-mac-*.dmg out/SHA256SUMS-mac-*.txt $SIGS

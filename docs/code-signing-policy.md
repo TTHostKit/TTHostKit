@@ -1,9 +1,14 @@
 # Code signing policy
 
-**Status: releases are not signed yet.** TT HostKit is preparing to apply to the SignPath Foundation
-for free code signing for open-source projects. Until that is accepted, `TTHostKit-Setup.exe` is
-unsigned, Windows shows its "Windows protected your PC" warning, and every release publishes
-SHA-256 checksums so a download can be checked.
+**Status: the installer is not signed for Windows yet.** TT HostKit is preparing to apply to the
+SignPath Foundation for free code signing for open-source projects. Until that is accepted,
+`TTHostKit-Setup.exe` is unsigned, Windows shows its "Windows protected your PC" warning, and
+every release publishes SHA-256 checksums so a download can be checked.
+
+Separately, from version 2.2.0 the app checks its own updates: the release's list of checksums is
+signed with a key that belongs to this project, and the app refuses an update whose list is not
+signed with it. That is not a Windows code-signing certificate and does not remove the warning.
+See [The project's own update key](#the-projects-own-update-key).
 
 Once the project is accepted, releases will carry this statement:
 
@@ -19,6 +24,22 @@ Only `TTHostKit-Setup.exe`, the installer, built from the source in
 files and nothing from anyone else; the full list is in the
 [third-party notices](https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md).
 
+## The project's own update key
+
+`SHA256SUMS.txt`, the list of checksums for the Windows files of a release, is signed in the build
+with an Ed25519 key. The signature is published beside it as `SHA256SUMS.txt.sig`. The private
+half is a secret of the GitHub repository, used only by the build; the public half is in the app
+(`tthostkit/update_key.py`). Before installing an update the app checks the signature on the
+list, then the download against the list, and installs nothing if either fails.
+
+From version 2.2.0 the checksum list of the Mac files (`SHA256SUMS-mac-*.txt`) is signed in the
+same way, with its signature beside it. Nothing checks that signature for you: it is there for
+anyone who wants to check a Mac download by hand.
+
+What this does not cover: the installer a person downloads by hand, the Windows and Mac install
+lines (they check the checksum only), and a git clone. It also cannot protect against someone who
+has taken over the repository itself.
+
 ## How a release is built
 
 1. A version tag (for example `v2.0.4`) is pushed to the repository.
@@ -29,8 +50,8 @@ files and nothing from anyone else; the full list is in the
 4. After acceptance, the same run will send the installer to SignPath. A signing request is
    approved by hand for every release, and SignPath checks that the file came from this build of
    this repository.
-5. The same run attaches the installer, the zip and their SHA-256 checksums to a draft GitHub
-   release for the tag. The one step done by a person is reading that draft and publishing it;
+5. The same run attaches the installer, the zip, their SHA-256 checksums, the signature of
+   that list and the install scripts to a draft GitHub release for the tag. The one step done by a person is reading that draft and publishing it;
    no file is downloaded and uploaded again by hand.
 
 ## Team roles
@@ -58,6 +79,11 @@ To do its job it connects to the following, and to nothing else:
   off in Settings → Updates. Also the Python package index (PyPI): when the app updates itself, and
   once a day by default to keep the download tools current, which can be switched off in the same place.
 - **ntfy.sh**, only if the user switches on phone notifications. It is off by default.
+- **Discord or Telegram**, only if the user sets up alerts for a team with their own webhook or
+  bot. It is off by default, and only the text of the chosen alerts is sent.
+
+The phone app, also off by default, is served by the user's own PC to devices on the user's own
+network and sends nothing to the internet.
 
 The full statement is on the [privacy page](https://tthostkit.github.io/privacy.html), and the
 installer links to it before anything is installed.

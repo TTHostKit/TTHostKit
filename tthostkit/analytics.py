@@ -13,9 +13,10 @@ import statistics
 import time
 from collections import Counter
 
-from . import gifters
+from . import gifters, i18n
 from .battle import battles_from_events
 from .battle import in_battle as during_battle
+from .i18n import N_, ntr, tr
 
 FIELDS = ("comments", "gifts", "diamonds", "likes", "follows", "shares", "joins")
 
@@ -210,7 +211,7 @@ def host_scorecard(broadcasts: list[dict], rate: float = 0.005) -> dict:
                for k in ("peak", "avg_viewers", "comments", "diamonds", "follows", "people", "diamonds_per_hour",
                          "comments_per_viewer_hour", "gift_conversion")}
     best = {k: max(lives, key=lambda x: x[k]) for k in ("peak", "diamonds", "comments", "follows")} if lives else {}
-    buckets = [("Came once", 1, 1), ("2 to 3 lives", 2, 3), ("4 to 9 lives", 4, 9), ("10 or more lives", 10, 10 ** 9)]
+    buckets = [(tr("Came once"), 1, 1), (tr("2 to 3 lives"), 2, 3), (tr("4 to 9 lives"), 4, 9), (tr("10 or more lives"), 10, 10 ** 9)]
     loyalty = []
     for label, lo, hi in buckets:
         c = sum(1 for v in attended.values() if lo <= v <= hi)
@@ -229,33 +230,42 @@ def host_takeaways(sc: dict) -> list[str]:
     out: list[str] = []
     n = sc["totals"]["lives"]
     if n == 0:
-        return ["No saved lives yet for this account."]
+        return [tr("No saved lives yet for this account.")]
     ch = sc["changes"]
 
-    def moved(key: str, what: str) -> None:
+    def moved(key: str, up: str, down: str) -> None:
         v = ch.get(key)
         if v is not None and abs(v) >= 0.15:
-            out.append(f"{what} {'up' if v > 0 else 'down'} {abs(v):.0%} in your recent lives against the earlier ones.")
+            out.append(tr(up if v > 0 else down, pct=f"{abs(v):.0%}"))
 
-    moved("diamonds", "Diamonds per live are")
-    moved("avg_viewers", "Average viewers are")
-    moved("comments_per_viewer_hour", "Chat per viewer is")
-    moved("follows", "New followers per live are")
+    moved("diamonds", N_("Diamonds per live are up {pct} in your recent lives against the earlier ones."),
+          N_("Diamonds per live are down {pct} in your recent lives against the earlier ones."))
+    moved("avg_viewers", N_("Average viewers are up {pct} in your recent lives against the earlier ones."),
+          N_("Average viewers are down {pct} in your recent lives against the earlier ones."))
+    moved("comments_per_viewer_hour", N_("Chat per viewer is up {pct} in your recent lives against the earlier ones."),
+          N_("Chat per viewer is down {pct} in your recent lives against the earlier ones."))
+    moved("follows", N_("New followers per live are up {pct} in your recent lives against the earlier ones."),
+          N_("New followers per live are down {pct} in your recent lives against the earlier ones."))
     if n < 4:
-        out.append(f"Only {n} saved live{'s' if n != 1 else ''} so far: trends appear from four lives on.")
+        out.append(ntr("Only {n} saved live so far: trends appear from four lives on.",
+                       "Only {n} saved lives so far: trends appear from four lives on.", n))
     if sc["totals"]["people"]:
-        out.append(f"{sc['returning_share']:.0%} of the {sc['totals']['people']:,} people seen came to more than one live.")
+        out.append(tr("{returning_share:.0%} of the {people} people seen came to more than one live.", returning_share=sc['returning_share'], people=i18n.fmt_int(sc['totals']['people'])))
     conv = sc["averages"]["gift_conversion"]
     if conv:
-        out.append(f"On average {conv:.0%} of the people who take part in a live send a gift.")
+        out.append(tr("On average {conv:.0%} of the people who take part in a live send a gift.", conv=conv))
     bt = sc["battles"]
     if bt["played"]:
-        out.append(f"Battles: {bt['won']} won, {bt['lost']} lost" + (f", {bt['draw']} drawn" if bt["draw"] else "") +
-                   f"; {bt['share_in']:.0%} of all diamonds arrived during battles.")
+        if bt["draw"]:
+            out.append(tr("Battles: {won} won, {lost} lost, {drawn} drawn; {pct} of all diamonds arrived during battles.",
+                          won=bt['won'], lost=bt['lost'], drawn=bt['draw'], pct=f"{bt['share_in']:.0%}"))
+        else:
+            out.append(tr("Battles: {won} won, {lost} lost; {pct} of all diamonds arrived during battles.",
+                          won=bt['won'], lost=bt['lost'], pct=f"{bt['share_in']:.0%}"))
     best = sc["best"].get("diamonds")
     if best and n > 1:
-        out.append("Best live for diamonds: " + time.strftime("%a %d %b", time.localtime(best["start"])) +
-                   f" with {best['diamonds']:,}.")
+        out.append(tr("Best live for diamonds: {date} with {diamonds}.", date=i18n.strftime("%a %d %b", best["start"]),
+                      diamonds=i18n.fmt_int(best['diamonds'])))
     return out
 
 
@@ -411,36 +421,34 @@ def live_takeaways(s: dict) -> list[str]:
     t, out = s["totals"], []
     gs = s["gifters"]
     if not gs:
-        out.append("No gifts were seen in this live.")
+        out.append(tr("No gifts were seen in this live."))
     else:
         top = gs[0]
-        name = top["nickname"] or ("@" + top["handle"] if top["handle"] else "A viewer")
-        out.append(f"Top gifter: {name} with {top['diamonds']:,} diamonds, {_pct(top['share'])} of the live.")
+        name = top["nickname"] or ("@" + top["handle"] if top["handle"] else tr("A viewer"))
+        out.append(tr("Top gifter: {name} with {diamonds} diamonds, {pct} of the live.", name=name, diamonds=i18n.fmt_int(top['diamonds']), pct=_pct(top['share'])))
         c = s["concentration"]
         if len(gs) >= 5:
-            out.append(f"The top 5 gifters gave {_pct(c['top5_share'])} of all diamonds; {len(gs):,} people gifted in all.")
+            out.append(tr("The top 5 gifters gave {pct} of all diamonds; {count} people gifted in all.", pct=_pct(c['top5_share']), count=i18n.fmt_int(len(gs))))
         half = next((r["rank"] for r in gs if r["cum_share"] >= 0.5), len(gs))
         if len(gs) >= 3:
-            out.append(f"Half of the diamonds came from {half} {'person' if half == 1 else 'people'}.")
+            out.append(ntr("Half of the diamonds came from {n} person.", "Half of the diamonds came from {n} people.", half, n=half))
         if s["biggest_gifts"]:
             bg = s["biggest_gifts"][0]
-            out.append(f"Biggest single gift: {bg['gift']} ×{bg['count']} ({bg['diamonds']:,} diamonds) from "
-                       f"{bg['nickname'] or '@' + bg['handle']} at {_mmss(bg['pos'])}.")
+            out.append(tr("Biggest single gift: {gift} ×{count} ({diamonds} diamonds) from {value} at {mmss}.", gift=bg['gift'], count=bg['count'], diamonds=i18n.fmt_int(bg['diamonds']), value=bg['nickname'] or '@' + bg['handle'], mmss=_mmss(bg['pos'])))
         tm = s["timing"]
         if tm["busiest"]:
-            out.append(f"Busiest minute for gifts: {_mmss(tm['busiest']['pos'])}, with {tm['busiest']['diamonds']:,} diamonds.")
+            out.append(tr("Busiest minute for gifts: {mmss}, with {diamonds} diamonds.", mmss=_mmss(tm['busiest']['pos']), diamonds=i18n.fmt_int(tm['busiest']['diamonds'])))
         if tm["first_gift"] is not None:
-            out.append(f"The first gift came {_mmss(tm['first_gift'])} into the live.")
+            out.append(tr("The first gift came {mmss} into the live.", mmss=_mmss(tm['first_gift'])))
         if tm["battle_share"] is not None:
-            out.append(f"{_pct(tm['battle_share'])} of the diamonds were given while a battle was running.")
+            out.append(tr("{pct} of the diamonds were given while a battle was running.", pct=_pct(tm['battle_share'])))
         if t["people"]:
-            out.append(f"{_pct(t['gifter_rate'])} of the {t['people']:,} people seen sent a gift; "
-                       f"a gifter gave {t['per_gifter']:,.0f} diamonds on average (middle gifter: {t['median_per_gifter']:,.0f}).")
+            out.append(tr("{pct} of the {people} people seen sent a gift; a gifter gave {per_gifter} diamonds on average (middle gifter: {median_per_gifter}).", pct=_pct(t['gifter_rate']), people=i18n.fmt_int(t['people']), per_gifter=i18n.fmt_num(t['per_gifter'], 0), median_per_gifter=i18n.fmt_num(t['median_per_gifter'], 0)))
     if s["battles"]:
         won = sum(1 for x in s["battles"] if x["result"] == "won")
         lost = sum(1 for x in s["battles"] if x["result"] == "lost")
-        out.append(f"{len(s['battles'])} battle{'s' if len(s['battles']) != 1 else ''}: {won} won, {lost} lost.")
+        out.append(ntr("{n} battle: {won} won, {lost} lost.", "{n} battles: {won} won, {lost} lost.", len(s['battles']), won=won, lost=lost))
     if s["chatters"]:
         ch = s["chatters"][0]
-        out.append(f"Most active in chat: {ch['nickname'] or '@' + ch['handle']} with {ch['comments']:,} comments.")
+        out.append(tr("Most active in chat: {value} with {comments} comments.", value=ch['nickname'] or '@' + ch['handle'], comments=i18n.fmt_int(ch['comments'])))
     return out

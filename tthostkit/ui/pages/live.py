@@ -1,32 +1,45 @@
 """Live: every watched account on the left (live ones first, then offline). On the right, the
 stream of someone who is on now, and for anyone their past lives with replay, numbers,
-gifts and people."""
+gifts and people. With nobody chosen, a live that is on opens by itself; when nobody is live the
+right side lists the latest saved lives of every account, one click from a replay."""
 from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QListWidget, QListWidgetItem, QStackedWidget,
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QFontMetrics
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 from ... import hostdata, replay
 from ... import insights as ins
-from ...logic import human_ago, human_count, human_duration, who
+from ...logic import human_ago, human_count, human_duration, pinned_ids, who
 from ...recorder import safe_name
-from .. import theme
+from .. import icons, theme
+from ..livetools import checklist_button
 from ..viewer import LiveViewer
 from ..widgets import (Split, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented,
                        button, flatten, label)
 from .base import Page
 from .insights import fill, make_table
 from .pastlive import BroadcastView, scrolling
+from ... import i18n
+from ...i18n import tr, ntr
 
 HEADER = Qt.UserRole + 7  # marks the "LIVE NOW" / "OFFLINE" rows of the list
 
 
+def pin_mark() -> QLabel:
+    """The small pin beside a pinned account's name."""
+    m = QLabel()
+    m.setPixmap(icons.pixmap("pin", theme.current().muted, 12))
+    m.setFixedSize(14, 14)
+    m.setToolTip(tr("Pinned: stays at the top of every list of accounts"))
+    return m
+
+
 class LiveRow(QWidget):
-    def __init__(self, a: dict, connected: bool, recording: bool, viewers: int | None):
+    def __init__(self, a: dict, connected: bool, recording: bool, viewers: int | None, pinned: bool = False):
         super().__init__()
         h = QHBoxLayout(self)
         h.setContentsMargins(6, 1, 8, 1)
@@ -37,19 +50,21 @@ class LiveRow(QWidget):
         v = QVBoxLayout()
         v.setSpacing(0)
         v.addWidget(ElideLabel(flatten(a.get("nickname") or a["handle"])[:40], "h3", Qt.ElideRight))
-        sub = f"@{a['handle']} · {human_duration(time.time() - (a.get('live_since') or time.time()))}"
+        parts = [i18n.isolate(f"@{a['handle']}"), human_duration(time.time() - (a.get('live_since') or time.time()))]
         if viewers:
-            sub += f" · {human_count(viewers)} watching"
-        v.addWidget(ElideLabel(sub, "small", Qt.ElideRight))
+            parts.append(tr("{n} watching", n=human_count(viewers)))   # i18n: {n} people are watching the live
+        v.addWidget(ElideLabel(" · ".join(parts), "small", Qt.ElideRight))
         h.addLayout(v, 1)
+        if pinned:
+            h.addWidget(pin_mark())
         if recording:
-            h.addWidget(Pill("REC", "live", dot=True))
+            h.addWidget(Pill(tr("REC"), "live", dot=True))   # i18n: short for "recording", on a live that is being recorded
         elif connected:
-            h.addWidget(Pill("connected", "accent"))
+            h.addWidget(Pill(tr("connected"), "accent"))     # i18n: a badge: the app is reading this live's chat and gifts
 
 
 class OfflineRow(QWidget):
-    def __init__(self, a: dict, info: dict | None):
+    def __init__(self, a: dict, info: dict | None, pinned: bool = False):
         super().__init__()
         h = QHBoxLayout(self)
         h.setContentsMargins(6, 1, 8, 1)
@@ -61,11 +76,124 @@ class OfflineRow(QWidget):
         v.setSpacing(0)
         v.addWidget(ElideLabel(flatten(a.get("nickname") or a["handle"])[:40], "h3", Qt.ElideRight))
         if info:
-            sub = f"last live {human_ago(time.time() - info['last'])} · {info['count']} saved"
+            # i18n: {ago} is "3 h ago"; {count} lives of this account are saved
+            sub = tr("last live {ago} · {count} saved", ago=human_ago(time.time() - info['last']), count=info['count'])
         else:
-            sub = f"@{a['handle']} · no lives saved yet"
+            sub = tr("@{handle} · no lives saved yet", handle=a['handle'])
         v.addWidget(ElideLabel(sub, "small", Qt.ElideRight))
         h.addLayout(v, 1)
+        if pinned:
+            h.addWidget(pin_mark())
+
+
+class IdlePanel(QWidget):
+    """What the right side shows while no account is chosen: who is on (or that nobody is), and the latest
+    saved lives of every account, each one click from its replay."""
+
+    def __init__(self, page: "LivePage"):
+        super().__init__()
+        self.page = page
+        self.rows: list[dict] = []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 6, 0)
+        v.setSpacing(12)
+        top = Card(pad=16)
+        th = QHBoxLayout()
+        th.setSpacing(12)
+        t = theme.current()
+        ic = QLabel()
+        ic.setFixedSize(40, 40)
+        ic.setAlignment(Qt.AlignCenter)
+        ic.setStyleSheet(f"background: {t.accent_soft}; border-radius: 20px;")
+        ic.setPixmap(icons.pixmap("radio", t.accent if not t.dark else "#B9B0FF", 20))
+        th.addWidget(ic, 0, Qt.AlignTop)
+        tv = QVBoxLayout()
+        tv.setSpacing(3)
+        self.title = label(tr("Nobody is live right now"), "h2")
+        self.text = label("", "muted", wrap=True)
+        tv.addWidget(self.title)
+        tv.addWidget(self.text)
+        th.addLayout(tv, 1)
+        top.add(th)
+        v.addWidget(top)
+        c = Card()
+        self.card = c
+        self.head = CardHeader(tr("Latest lives"), "clock", tr("Every account, newest first"))
+        c.add(self.head)
+        self.table = make_table([tr("Account"), tr("When"), tr("Length"), tr("Viewers"), tr("Diamonds")])
+        self.table.setCursor(Qt.PointingHandCursor)
+        self.table.setAccessibleName(tr("Latest lives"))
+        self.table.setToolTip(tr("Click a live to replay it with its chat, gifts and numbers. The three dots at the end of a row open more."))
+        self.table.on_click(lambda r, _c: self._open(r))
+        self.table.cellActivated.connect(lambda r, _c: self._open(self.table.src(r)))  # Enter on the chosen row
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._menu)
+        c.add(self.table)
+        add = button(tr("Add account"), "user-plus", "primary", tr("Watch a public TikTok account - paste an @username or profile link"))
+        add.setAccessibleName(tr("Add account"))
+        add.clicked.connect(self._add)
+        self.no_accounts = EmptyState("users", tr("Nobody to watch yet"),
+                                      tr("Add a public TikTok account. When it goes live, the live opens here with its chat, "
+                                      "gifts and guests, and every live is saved so you can replay it later."), add, compact=True)
+        c.add(self.no_accounts)
+        self.no_lives = EmptyState("clock", tr("No lives saved yet"),
+                                   tr("The first live of an account you watch is saved here with its chat and gifts, ready to "
+                                   "replay. Turn on auto-record in Settings → Live to keep the video too."), compact=True)
+        c.add(self.no_lives)
+        v.addWidget(c)
+        v.addStretch(1)
+
+    def _add(self) -> None:
+        self.page.win.go("accounts")
+        self.page.win.page("accounts").add_dialog()
+
+    def _open(self, row: int) -> None:
+        if 0 <= row < len(self.rows):
+            b = self.rows[row]
+            self.page.open_past(b["account_id"], b["key"])
+
+    def _menu(self, pos) -> None:
+        r = self.table.src(self.table.rowAt(pos.y()))
+        if 0 <= r < len(self.rows):
+            from ..dive import broadcast_menu
+            broadcast_menu(self.page.win, self.table, self.rows[r], self.table.viewport().mapToGlobal(pos))
+
+    def fill(self, accounts: list[dict], broadcasts: list[dict], live: list[dict]) -> None:
+        names = {a["id"]: who(a.get("nickname"), a["handle"]) for a in accounts}
+        if live:
+            n = len(live)
+            self.title.setText(ntr("{n} account is live now", "{n} accounts are live now", n))
+            self.text.setText(tr("Choose one on the left to watch it with its chat, gifts and guests."))
+        else:
+            self.title.setText(tr("Nobody is live right now"))
+            self.text.setText(tr("When someone you watch goes live, their live opens here by itself. Until then, "
+                              "replay a saved live below, or choose an account on the left to see all of its lives.")
+                              if accounts else tr("Add an account to watch and its lives will show here."))
+        done = [b for b in broadcasts if b.get("account_id") in names and not b.get("open")]
+        from .insights import rows_that_fit
+        self.rows = done[:max(8, min(60, rows_that_fit(self, 330)))]
+        year = time.localtime().tm_year
+
+        def when(ts: float) -> str:  # the year only when it is not this one: the date must fit a narrow panel whole
+            return i18n.fmt_date(ts, "weekday_time" if time.localtime(ts).tm_year == year else "datetime")
+
+        fill(self.table, [[names[b["account_id"]], when(b["start"]),
+                           human_duration((b.get("end") or b["start"]) - b["start"]),
+                           i18n.fmt_int(b['peak_viewers']) if b.get("peak_viewers") else "–",
+                           i18n.fmt_int(b.get('diamonds') or 0)] for b in self.rows],
+             max_rows=len(self.rows) or 1)
+        self.table.horizontalHeaderItem(3).setToolTip(tr("The most people watching at one moment"))
+        self.table.setVisible(bool(self.rows))
+        self.no_accounts.setVisible(not accounts)
+        self.no_lives.setVisible(bool(accounts) and not self.rows)
+        more = len(done) - len(self.rows)
+        if not self.rows:
+            self.head.sub.setText("")
+        elif more > 0:
+            self.head.sub.setText(tr("Every account, newest first · click one to replay it · {n} older ones are under each account",
+                                     n=i18n.fmt_int(more)))
+        else:
+            self.head.sub.setText(tr("Every account, newest first · click one to replay it"))
 
 
 class AccountPane(QWidget):
@@ -91,19 +219,22 @@ class AccountPane(QWidget):
         head.addWidget(nm)
         self.pill = Pill(dot=True)
         head.addWidget(self.pill)
-        self.mode = Segmented([("watch", "Watch live"), ("past", "Past lives")], "watch")
+        self.mode = Segmented([("watch", tr("Watch live")), ("past", tr("Past lives"))], "watch")
         self.mode.changed.connect(self.show_mode)
-        self.mode.setVisible(bool(acc["is_live"]))
+        if not acc["is_live"]:
+            self.mode.hide()  # (never "show" here: it has no parent yet, and would flash up as a window of its own)
         head.addWidget(self.mode)
-        prof = button("Profile", "user", "ghost", "Open their TikTok profile in the in-app browser")
+        prof = button(tr("Profile"), "user", "ghost", tr("Open their TikTok profile in the in-app browser"))
         prof.clicked.connect(lambda: self.win.browse(self.handle))
         head.addWidget(prof)
+        head.addWidget(checklist_button(self.win, acc["id"]))  # "Before you go live"
         v.addLayout(head)
         self.stack = QStackedWidget()
         v.addWidget(self.stack, 1)
         self.past = self._build_past()
         self.stack.addWidget(self.past)
-        self.pill.set("LIVE" if acc["is_live"] else "Offline", "live" if acc["is_live"] else "neutral")
+        # i18n: a badge beside the account's name: it is live now, or it is not
+        self.pill.set(tr("LIVE") if acc["is_live"] else tr("Offline"), "live" if acc["is_live"] else "neutral")
         self.show_mode("watch" if acc["is_live"] else "past")
 
     def _build_past(self) -> QWidget:
@@ -112,24 +243,26 @@ class AccountPane(QWidget):
         v.setContentsMargins(0, 0, 6, 0)
         v.setSpacing(12)
         c = Card()
-        self.past_head = CardHeader("Past lives", "clock", "Click one to replay it with its chat, gifts and numbers")
+        self.past_head = CardHeader(tr("Past lives"), "clock", tr("Click one to replay it with its chat, gifts and numbers"))
         c.add(self.past_head)
-        self.table = make_table(["When", "Length", "Peak viewers", "Comments", "Diamonds", "Recording"])
+        self.table = make_table([tr("When"), tr("Length"), tr("Peak viewers"), tr("Comments"), tr("Diamonds"), tr("Recording")])
         self.table.setCursor(Qt.PointingHandCursor)
         self.table.on_click(lambda r, _c: self.open_broadcast(r))
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._past_menu)
-        self.table.setToolTip("Click to replay. Right-click for numbers, gifts, people, exports and the recording.")
+        self.table.setToolTip(tr("Click to replay. The three dots at the end of a row open numbers, gifts, people, exports and the recording."))
         c.add(self.table)
-        self.past_empty = EmptyState("clock", "No lives saved yet",
-                                     "When this account goes live and the app connects, the live is saved here with "
-                                     "its chat and gifts. Turn on auto-record in Settings → Live to keep the video too.",
+        self.past_empty = EmptyState("clock", tr("No lives saved yet"),
+                                     tr("When this account goes live and the app connects, the live is saved here with "
+                                     "its chat and gifts. Turn on auto-record in Settings → Live to keep the video too."),
                                      compact=True)
         c.add(self.past_empty)
         v.addWidget(c)
         v.addStretch(1)
         self.fill_past()
         return scrolling(w)
+
+    LISTED = 80   # rows in the Past lives table
 
     def _past_menu(self, pos) -> None:
         r = self.table.src(self.table.rowAt(pos.y()))
@@ -138,23 +271,31 @@ class AccountPane(QWidget):
             broadcast_menu(self.win, self.table, self.blist[r], self.table.viewport().mapToGlobal(pos))
 
     def fill_past(self) -> None:
-        self.blist = hostdata.grouped(self.page.db, self.acc["id"])[:80]
+        # Every saved live can be opened here (open_past finds any of them by its key); the table lists the
+        # newest LISTED, because each row looks in the recordings folder for its files.
+        self.blist = hostdata.grouped(self.page.db, self.acc["id"])
         folder = self.page.engine.dp.recordings / safe_name(self.handle)
         rows = []
-        for b in self.blist:
+        for b in self.blist[:self.LISTED]:
             end = time.time() if b["open"] else b["end"]
             recs = replay.find_recordings(folder, b["start"], end, b.get("recordings", []))
-            rows.append([time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"]))
-                         + ("  · on now" if b["open"] and self.acc["is_live"] else ""),
-                         human_duration(end - b["start"]), f"{b['peak_viewers']:,}" if b["peak_viewers"] else "–",
-                         f"{b['comments']:,}", f"{b['diamonds']:,}",
-                         (f"{len(recs)} file{'s' if len(recs) != 1 else ''}" if recs else "chat only")])
+            when = i18n.fmt_date(b["start"], "full_datetime")
+            if b["open"] and self.acc["is_live"]:
+                when = tr("{when}  · on now", when=when)   # i18n: {when} is the date and time a live began; it is still going on
+            rows.append([when,
+                         human_duration(end - b["start"]), i18n.fmt_int(b['peak_viewers']) if b["peak_viewers"] else "–",
+                         i18n.fmt_int(b['comments']), i18n.fmt_int(b['diamonds']),
+                         # i18n: in the Recording column: how many video files this live has, or that only its chat was saved
+                         (ntr("{n} file", "{n} files", len(recs)) if recs else tr("chat only"))])
         from .insights import rows_that_fit
         fill(self.table, rows, max_rows=rows_that_fit(self, 300))  # as many as the window has room for
         self.table.setVisible(bool(rows))
         self.past_empty.setVisible(not rows)
         n = len(self.blist)
-        self.past_head.sub.setText(f"{n} saved · click one to replay it with its chat, gifts and numbers" if n else "")
+        if n > self.LISTED:
+            self.past_head.sub.setText(tr("{n} saved · the newest {listed} are listed here; every one is under Analytics → Host → Broadcasts", n=i18n.fmt_int(n), listed=self.LISTED))
+        else:
+            self.past_head.sub.setText(tr("{n} saved · click one to replay it with its chat, gifts and numbers", n=n) if n else "")
 
     def show_mode(self, key: str) -> None:
         if key == "watch" and self.acc["is_live"]:
@@ -213,8 +354,8 @@ class AccountPane(QWidget):
 
 class LivePage(Page):
     def __init__(self, win):
-        self.search = SearchBox("Search accounts")
-        super().__init__(win, "Live", "Watch who is on now, and replay past lives with chat, gifts and numbers",
+        self.search = SearchBox(tr("Search accounts"))
+        super().__init__(win, tr("Live"), tr("Watch who is on now, and replay past lives with chat, gifts and numbers"),
                          [self.search], scroll=False)
         self.search.textChanged.connect(lambda _t: self.refresh(force=True))
         h = Split("live", need=640, stacked_first=170)  # the list moves above the live when the window is narrow
@@ -226,25 +367,17 @@ class LivePage(Page):
         self.people.currentItemChanged.connect(self._picked)
         self.people.setContextMenuPolicy(Qt.CustomContextMenu)
         self.people.customContextMenuRequested.connect(self._people_menu)
-        self.people.setToolTip("Right-click an account for every way in")
+        self.people.setToolTip(tr("Right-click an account for every way in"))
         lc.add(self.people, 1)
-        self.none = EmptyState("users", "No accounts yet", "Add an account on the Accounts page to see it here.",
+        self.none = EmptyState("users", tr("No accounts yet"), tr("Add an account on the Accounts page to see it here."),
                                compact=True)
         lc.add(self.none)
         lc.setMinimumWidth(200)
         lc.setMaximumWidth(560)
         h.addWidget(lc)
         self.stack = QStackedWidget()
-        card = Card()
-        card.add(EmptyState("video", "Pick an account",
-                            "Choose someone on the left. If they are live you can watch with chat, gifts and guests; "
-                            "for anyone you can replay their past lives.", compact=True))
-        card.setMinimumHeight(230)
-        self.placeholder = QWidget()  # card sized to its content; no tall empty box
-        pv = QVBoxLayout(self.placeholder)
-        pv.setContentsMargins(0, 0, 0, 0)
-        pv.addWidget(card)
-        pv.addStretch(1)
+        self.idle = IdlePanel(self)       # nobody chosen: who is on, and the latest saved lives of every account
+        self.placeholder = scrolling(self.idle)
         self.stack.addWidget(self.placeholder)
         h.addWidget(self.stack)
         h.setStretchFactor(1, 1)
@@ -253,6 +386,20 @@ class LivePage(Page):
         self.pane: AccountPane | None = None
         self.selected: int | None = None
         self._filling = False
+        self._auto_wait = False  # a look for a live to open by itself is on its way
+
+    def _auto_pick(self) -> None:
+        """Nobody is chosen and someone is live: open that live (the first one when several are on).
+        Never when an account is already chosen - the user's own choice is not taken away."""
+        self._auto_wait = False
+        try:
+            if self.selected is not None or self.search.text().strip():
+                return
+            live = [a for a in self.db.accounts() if a["is_live"] and a["enabled"]]
+            if live:
+                self.select(live[0]["id"], mode="watch")
+        except RuntimeError:
+            pass  # the page went meanwhile
 
     @property
     def viewer(self) -> LiveViewer | None:
@@ -338,7 +485,7 @@ class LivePage(Page):
         f.setPointSizeF(max(7.5, f.pointSizeF() - 1.5))
         it.setFont(f)
         it.setForeground(QColor(theme.current().muted))
-        it.setSizeHint(QSize(100, 22))
+        it.setSizeHint(QSize(100, max(22, QFontMetrics(f).height() + 4)))   # taller for a script that stands taller than Latin
         self.people.addItem(it)
 
     def refresh(self, force: bool = False) -> None:
@@ -351,17 +498,21 @@ class LivePage(Page):
                 if not q or q in a["handle"].lower() or q in (a.get("nickname") or "").lower()]
         info: dict[int, dict] = {}
         live_now = {a["id"]: a.get("room_id") or "" for a in accs if a["is_live"]}   # only these can have a live in progress
-        for b in ins.group_broadcasts(self.db.sessions(3000), live=live_now):
+        every = self.db.accounts() if q else accs
+        blist = ins.group_broadcasts(self.db.sessions(3000), live=live_now)
+        for b in blist:
             d = info.setdefault(b["account_id"], {"count": 0, "last": 0.0})
             d["count"] += 1
             d["last"] = max(d["last"], b["end"] or b["start"])
         live = [a for a in accs if a["is_live"]]
-        off = sorted((a for a in accs if not a["is_live"]), key=lambda a: -(info.get(a["id"], {}).get("last") or 0))
+        pins = {aid: i for i, aid in enumerate(pinned_ids(self.db))}  # pinned accounts lead each group, in pin order
+        off = sorted((a for a in accs if not a["is_live"]),
+                     key=lambda a: (pins.get(a["id"], len(pins)), -(info.get(a["id"], {}).get("last") or 0)))
         self._filling = True
         try:
             bar = self.people.verticalScrollBar().value()
             self.people.clear()
-            for title, group in ((f"LIVE NOW · {len(live)}", live), (f"OFFLINE · {len(off)}", off)):
+            for title, group in ((tr("LIVE NOW · {count}", count=len(live)), live), (tr("OFFLINE · {count}", count=len(off)), off)):
                 if not group:
                     continue
                 self._header(title)
@@ -371,9 +522,9 @@ class LivePage(Page):
                     if a["is_live"]:
                         s = self.engine.sessions.get(a["handle"])
                         w = LiveRow(a, bool(s and s.connected), a["handle"] in self.engine.recorders,
-                                    s.stats.viewers if s and s.connected else None)
+                                    s.stats.viewers if s and s.connected else None, a["id"] in pins)
                     else:
-                        w = OfflineRow(a, info.get(a["id"]))
+                        w = OfflineRow(a, info.get(a["id"]), a["id"] in pins)
                     it.setSizeHint(QSize(100, w.sizeHint().height()))
                     self.people.addItem(it)
                     self.people.setItemWidget(it, w)
@@ -393,6 +544,12 @@ class LivePage(Page):
                 self.stack.setCurrentWidget(self.placeholder)
             elif bool(now["is_live"]) != bool(self.pane.acc["is_live"]) and self.pane.view is None:
                 self.select(now["id"])
+        if self.selected is None:
+            on_now = [a for a in every if a["is_live"] and a["enabled"]]
+            self.idle.fill(every, blist, on_now)
+            if on_now and not q and not self._auto_wait:
+                self._auto_wait = True
+                QTimer.singleShot(0, self._auto_pick)  # after whoever asked for this page has said which account they want
 
     def shutdown(self) -> None:
         if self.pane is not None:

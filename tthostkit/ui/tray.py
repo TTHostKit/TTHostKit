@@ -9,9 +9,10 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from .. import APP_NAME, BYLINE, paths
 from . import icons, theme
+from ..i18n import N_, tr
 
-STATE_TEXT = {"ok": "Watching", "live": "Someone is live", "recording": "Recording", "paused": "Paused",
-              "offline": "Offline - TikTok unreachable", "dnd": "Do not disturb"}
+STATE_TEXT = {"ok": N_("Watching"), "live": N_("Someone is live"), "recording": N_("Recording"), "paused": N_("Paused"),
+              "offline": N_("Offline - TikTok unreachable"), "dnd": N_("Do not disturb")}
 
 
 @lru_cache(maxsize=16)
@@ -72,9 +73,9 @@ class Tray(QObject):
 
     def set_state(self, state: str, live_count: int = 0) -> None:
         self.icon.setIcon(tray_icon(state))
-        tip = f"{APP_NAME} {BYLINE}\n{STATE_TEXT.get(state, '')}"
+        tip = f"{APP_NAME} {BYLINE}\n{tr(STATE_TEXT.get(state, ''))}"
         if live_count:
-            tip += f"\n{live_count} live now"
+            tip += "\n" + tr("{live_count} live now", live_count=live_count)  # i18n: how many watched accounts are live at this moment
         self.icon.setToolTip(tip)
 
     def _ic(self, name: str, color: str | None = None) -> QIcon:
@@ -87,22 +88,22 @@ class Tray(QObject):
         m.clear()
         e = self.engine
         db = e.db
-        hdr = QAction(self._ic("eye", t.accent), f"{APP_NAME} - {STATE_TEXT.get(e.state(), '')}", m)
+        hdr = QAction(self._ic("eye", t.accent), f"{APP_NAME} - {tr(STATE_TEXT.get(e.state(), ''))}", m)
         hdr.setEnabled(False)
         m.addAction(hdr)
-        m.addAction(self._ic("dashboard"), "Open TT HostKit", self.win.show_page_named("dashboard"))
+        m.addAction(self._ic("dashboard"), tr("Open TT HostKit"), self.win.show_page_named("dashboard"))
         m.addSeparator()
         live = [a for a in db.accounts() if a["is_live"]]
-        lm = m.addMenu(self._ic("radio", t.live), f"Live now ({len(live)})")
+        lm = m.addMenu(self._ic("radio", t.live), tr("Live now ({count})", count=len(live)))
         if live:
             for a in live:
                 from ..logic import who
                 lm.addAction(self._ic("video", t.live), who(a.get("nickname"), a["handle"], 30),
                              lambda h=a["handle"]: self.win.watch(h))
         else:
-            x = lm.addAction("Nobody is live")
+            x = lm.addAction(tr("Nobody is live"))
             x.setEnabled(False)
-        rp = m.addMenu(self._ic("film"), "Recent posts")
+        rp = m.addMenu(self._ic("film"), tr("Recent posts"))
         posts = db.posts(limit=8)
         if posts:
             for p in posts:
@@ -110,18 +111,21 @@ class Tray(QObject):
                 rp.addAction(self._ic("image" if p["kind"] == "photo" else "film"),
                              f"@{p['handle']}: {title}"[:60], lambda r=dict(p): self.win.open_post(r))
         else:
-            x = rp.addAction("No posts yet")
+            x = rp.addAction(tr("No posts yet"))
             x.setEnabled(False)
         m.addSeparator()
-        m.addAction(self._ic("refresh-cw"), "Check all now", lambda: (e.check_now(), self.win.toast("Checking all accounts…")))
-        pa = m.addAction(self._ic("play" if e.paused else "pause"), "Resume monitoring" if e.paused else "Pause monitoring",
+        m.addAction(self._ic("refresh-cw"), tr("Check all now"), lambda: (e.check_now(), self.win.toast(tr("Checking all accounts…"))))
+        pa = m.addAction(self._ic("play" if e.paused else "pause"), tr("Resume monitoring") if e.paused else tr("Pause monitoring"),
                          self.win.toggle_pause)
-        dnd = m.addAction(self._ic("moon"), "Do not disturb", self.win.toggle_dnd)
+        dnd = m.addAction(self._ic("moon"), tr("Do not disturb"), self.win.toggle_dnd)
         dnd.setCheckable(True)
         dnd.setChecked(bool(e.settings.get("notify.dnd")))
         del pa
         m.addSeparator()
-        m.addAction(self._ic("folder-open"), "Open downloads", lambda: self.win.open_path(e.dp.downloads))
-        m.addAction(self._ic("settings"), "Settings", self.win.show_page_named("settings"))
+        m.addAction(self._ic("folder-open"), tr("Open downloads"), lambda: self.win.open_path(e.dp.downloads))
+        m.addAction(self._ic("settings"), tr("Settings"), self.win.show_page_named("settings"))
+        from . import langpick
+        lang = m.addMenu(self._ic("globe"), langpick.menu_title())
+        langpick.fill_menu(lang, e.settings)
         m.addSeparator()
-        m.addAction(self._ic("power", t.danger), "Quit", self.win.quit_app)
+        m.addAction(self._ic("power", t.danger), tr("Quit"), self.win.quit_app)

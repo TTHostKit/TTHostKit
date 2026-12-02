@@ -17,5 +17,5 @@ body:
     id: log
     attributes:
       label: Log
-      description: Last 50 lines of Logs\tiktokwatch.log (remove usernames you do not want public)
+      description: Last 50 lines of Logs\tthostkit.log (remove usernames you do not want public)
       render: text

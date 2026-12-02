@@ -13,6 +13,8 @@ from typing import Any, Callable
 from . import paths
 from .settings_schema import FIELDS, PER_ACCOUNT_KEYS, coerce, defaults
 
+SETUP_DONE_KEY = "setup.done"  # kept in the settings file beside the settings; not in the schema
+
 
 class Settings:
     def __init__(self, file: Path | None = None):
@@ -100,6 +102,21 @@ class Settings:
             self._listeners.remove(cb)
         except ValueError:
             pass
+
+    # -- first-run setup --------------------------------------------------------
+    def setup_done(self) -> bool:
+        """Whether the first-run setup has been shown (finished, skipped or closed) on this PC."""
+        with self._lock:
+            return bool(self._values.get(SETUP_DONE_KEY))
+
+    def mark_setup_done(self, done: bool = True) -> None:
+        """Remember that the first-run setup was shown. Not a setting: it has no row on the Settings page,
+        and "Reset" never clears it."""
+        with self._lock:
+            if bool(self._values.get(SETUP_DONE_KEY)) == bool(done):
+                return
+            self._values[SETUP_DONE_KEY] = bool(done)
+            self.save()
 
     def as_dict(self) -> dict[str, Any]:
         with self._lock:

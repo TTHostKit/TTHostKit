@@ -1,4 +1,4 @@
-"""Drill-down on screen: a Details window for whatever was right-clicked.
+"""Drill-down on screen: a Details window for a row, opened from the row's ⋯ menu (or a right-click).
 
 Any screen that knows which lives it is showing gives a `drill_scope()`; any table whose rows
 stand for something that has detail behind it (a kind of gift, a size band, a highlight, a
@@ -14,11 +14,14 @@ from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 
 from .. import APP_NAME, drill
 from . import theme
+from ..i18n import tr, ntr
+from .. import i18n
 
 
 def person_col(sec) -> int:
     """The column of a table that names the person its rows are about."""
-    for name in ("From", "Gifter", "Viewer", "Supporter", "Who", "First asked by", "Side", "Top gifter", "Person", "Name", "Follower", "Guest", "Host"):
+    # the headings arrive translated (tthostkit/drill.py and the views build them with tr()), so the same texts are asked for here
+    for name in (tr("From"), tr("Gifter"), tr("Viewer"), tr("Supporter"), tr("Who"), tr("First asked by"), tr("Side"), tr("Top gifter"), tr("Person"), tr("Name"), tr("Follower"), tr("Guest"), tr("Host")):
         if name in sec.headers:
             return sec.headers.index(name)
     return 0
@@ -82,7 +85,7 @@ def jump_any(win, account_id: int | None, ids: list[int] | None = None) -> Calla
         from .replay import open_replay
         b = next((x for x in (broadcast_at(win, i, ts) for i in ids) if x is not None), None)
         if b is None:
-            win.toast("That live is no longer saved")
+            win.toast(tr("That live is no longer saved"))
             return
         open_replay(win, b).seek(max(0.0, ts - b["start"] - 3))
     return go
@@ -99,10 +102,11 @@ class DetailWindow(QWidget):
         self.setObjectName("Root")
         t = theme.current()
         self.setStyleSheet(f"QWidget#Root {{ background: {t.bg}; }}")
-        self.setWindowTitle(f"{detail.title} · Details - {APP_NAME}")
+        self.setWindowTitle(tr("{title} · Details - {app_name}", title=detail.title, app_name=APP_NAME))
         self.resize(720, 560)
         self.setMinimumSize(420, 320)
         from .pages.insights import fill, make_table
+        from .tablelook import row_look
         from .widgets import SearchBox, flatten, label
         v = QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 12)
@@ -112,10 +116,12 @@ class DetailWindow(QWidget):
         v.addWidget(title)
         v.addWidget(label(detail.summary, "small", wrap=True))
         jump = scope.get("jump")
-        hint = "Click a heading to sort · right-click to export or look someone up"
         if jump:
-            hint = "Double-click a row to play that moment · " + hint[0].lower() + hint[1:]
-        self.search = SearchBox("Filter these rows")
+            hint = tr("The arrow at the end of a row plays that moment. Click a heading to sort. The three dots at the end "
+                      "of a row look someone up or export the list.")
+        else:
+            hint = tr("Click a heading to sort. The three dots at the end of a row look someone up or export the list.")
+        self.search = SearchBox(tr("Filter these rows"))
         self.search.textChanged.connect(lambda _t: self._refill())
         v.addWidget(self.search)
         self.tabs = QTabWidget()
@@ -131,15 +137,19 @@ class DetailWindow(QWidget):
             stretch = max(range(len(sec.headers)), key=lambda c: max((len(str(r[c])) for r in sec.rows[:60]), default=0))
             tb = make_table(sec.headers, stretch=stretch)
             tb.setProperty("exportName", f"{detail.title} {sec.title}")
+            tb.setAccessibleName(sec.title)
+            look = row_look(tb, kinds=dict(getattr(sec, "kinds", None) or {}))
             hv.addWidget(tb, 1)
-            self.tabs.addTab(host, f"{sec.title} ({len(sec.rows):,})")
+            self.tabs.addTab(host, f"{sec.title} ({i18n.fmt_int(len(sec.rows))})")
             self._parts.append((sec, tb, {"shown": list(range(len(sec.rows)))}))
             if jump and sec.when:
                 tb.on_double(lambda r, _c, sec=sec, tb=tb: self._play(sec, tb, r))
+                look.row_ok = lambda r, sec=sec, tb=tb: self._when(sec, tb, tb.src(r)) is not None
+                look.primary_tip = tr("Play this moment (Enter, or double-click the row)")
         self._fill, self._flatten = fill, flatten
         self._refill()
         if not self._parts:
-            v.insertWidget(2, label("Nothing was saved for this.", "muted"))
+            v.insertWidget(2, label(tr("Nothing was saved for this."), "muted"))
             self.tabs.hide()
             self.search.hide()
         QShortcut(QKeySequence("Esc"), self, activated=self.close)
@@ -164,13 +174,18 @@ class DetailWindow(QWidget):
     def _person_col(sec: drill.Section) -> int:
         return person_col(sec)
 
+    def _when(self, sec: drill.Section, tb, row: int) -> float | None:
+        """When the row (counted in the rows the filter left) happened; None when it has no time."""
+        st = next((s for s_, t_, s in self._parts if t_ is tb), None)
+        if st is None or not (0 <= row < len(st["shown"])):
+            return None
+        i = st["shown"][row]
+        return (sec.when[i] or None) if i < len(sec.when) else None
+
     def _play(self, sec: drill.Section, tb, row: int) -> None:
-        st = next(s for s_, t_, s in self._parts if t_ is tb)
-        if 0 <= row < len(st["shown"]):
-            i = st["shown"][row]
-            ts = sec.when[i] if i < len(sec.when) else None
-            if ts and self.scope.get("jump"):
-                self.scope["jump"](ts)
+        ts = self._when(sec, tb, row)
+        if ts and self.scope.get("jump"):
+            self.scope["jump"](ts)
 
 
 def show(win, detail: drill.Detail | None, scope: dict | None) -> DetailWindow | None:
@@ -202,7 +217,8 @@ def person_label(widget) -> str:
     if sc is None:
         return ""
     n = sc["lives"]
-    return "Details: their gifts and comments in this live" if n == 1 else f"Details: their gifts and comments across {n} lives"
+    return tr("Details: their gifts and comments in this live") if n == 1 else ntr(
+        "Details: their gifts and comments across {n} live", "Details: their gifts and comments across {n} lives", n)
 
 
 def open_row(win, view, row: int) -> DetailWindow | None:
@@ -222,13 +238,13 @@ def open_row(win, view, row: int) -> DetailWindow | None:
 def rows_are_gift_types(table, names: list[str]) -> None:
     """Each row is one kind of gift: Details shows who sent it and every time."""
     table.drill = lambda r, bl: drill.gift_type(bl, names[r]) if 0 <= r < len(names) else None
-    table.drill_label = "Details: who sent this gift"
+    table.drill_label = tr("Details: who sent this gift")
 
 
 def rows_are_gift_sizes(table, bands: list[tuple]) -> None:
     """Each row is a size band (label, low, high): Details lists the gifts in it."""
     table.drill = lambda r, bl: drill.gift_size(bl, bands[r][1], bands[r][2], bands[r][0]) if 0 <= r < len(bands) else None
-    table.drill_label = "Details: the gifts of this size"
+    table.drill_label = tr("Details: the gifts of this size")
 
 
 def rows_are_moments(table, moments: list[dict]) -> None:
@@ -239,9 +255,9 @@ def rows_are_moments(table, moments: list[dict]) -> None:
         m = moments[r]
         return drill.moment(bl, m["ts"], max(60, m.get("dur") or 0), m.get("label") or "")
     table.drill = one
-    table.drill_label = "Details: everything in this moment"
+    table.drill_label = tr("Details: everything in this moment")
 
 
 def rows_are_battles(table, battles: list[dict]) -> None:
     table.drill = lambda r, bl: drill.battle(bl, battles[r]) if 0 <= r < len(battles) else None
-    table.drill_label = "Details: sides, supporters and gifts"
+    table.drill_label = tr("Details: sides, supporters and gifts")

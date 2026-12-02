@@ -120,12 +120,27 @@ jobs:
       - name: Make the draft if it is not there, and attach the files
         env:
           GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_KEY_NEXT: ${{ secrets.UPDATE_SIGNING_KEY_NEXT }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name TTHostKit-unsigned --dir out
           (cd out && tr -d '\r' < SHA256SUMS.txt | sha256sum -c -)
+          # Sign the checksum list, byte for byte as it is published, with the project's key (and with the
+          # next key too while one replaces the other). The app checks this before it believes the list.
+          # The check below is the app's own: a release the app would refuse stops here, not on a user's PC.
+          umask 077
+          for KEY in "$UPDATE_SIGNING_KEY" "$UPDATE_SIGNING_KEY_NEXT"; do
+            [ -n "$KEY" ] || continue
+            printf '%s\n' "$KEY" > "$RUNNER_TEMP/k.pem"
+            openssl pkeyutl -sign -inkey "$RUNNER_TEMP/k.pem" -rawin -in out/SHA256SUMS.txt | base64 -w0 >> out/SHA256SUMS.txt.sig
+            echo >> out/SHA256SUMS.txt.sig
+            rm -f "$RUNNER_TEMP/k.pem"
+          done
+          python3 scripts/check_release_sig.py out/SHA256SUMS.txt out/SHA256SUMS.txt.sig
+          SIG=""; [ -s out/SHA256SUMS.txt.sig ] && SIG="out/SHA256SUMS.txt.sig"
           python3 scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "TT HostKit ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             || gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
-            out/TTHostKit-Setup.exe out/TTHostKit-*.zip out/SHA256SUMS.txt install.ps1 get.ps1 get.sh
+            out/TTHostKit-Setup.exe out/TTHostKit-*.zip out/SHA256SUMS.txt $SIG install.ps1 get.ps1 get.sh

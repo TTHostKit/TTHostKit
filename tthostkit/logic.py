@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import random
+import re
 from typing import Any
+from . import i18n
+from .i18n import tr
 
 
 def who(nickname: str | None, handle: str, limit: int = 28) -> str:
@@ -36,19 +39,19 @@ def profile_changes(old: dict, new: Any, milestone: int) -> list[dict]:
         return []
     ev: list[dict] = []
     if new.nickname and old.get("nickname") and new.nickname != old["nickname"]:
-        ev.append({"kind": "profile_nickname", "title": f"{who(old.get('nickname'), new.handle)} changed nickname",
+        ev.append({"kind": "profile_nickname", "title": tr("{who} changed nickname", who=who(old.get('nickname'), new.handle)),
                    "body": f"{old['nickname']} → {new.nickname}", "data": {"old": old["nickname"], "new": new.nickname}})
     if (old.get("signature") or "") != (new.signature or "") and old.get("signature") is not None:
-        ev.append({"kind": "profile_bio", "title": f"{who(old.get('nickname'), new.handle)} changed bio",
-                   "body": (new.signature or "(empty)")[:200], "data": {"old": old.get("signature"), "new": new.signature}})
+        ev.append({"kind": "profile_bio", "title": tr("{who} changed bio", who=who(old.get('nickname'), new.handle)),
+                   "body": (new.signature or tr("(empty)"))[:200], "data": {"old": old.get("signature"), "new": new.signature}})
     if old.get("avatar_key") and new.avatar_key and new.avatar_key != old["avatar_key"]:
-        ev.append({"kind": "profile_avatar", "title": f"{who(old.get('nickname'), new.handle)} changed profile picture", "body": "",
+        ev.append({"kind": "profile_avatar", "title": tr("{who} changed profile picture", who=who(old.get('nickname'), new.handle)), "body": "",
                    "data": {"old": old["avatar_key"], "new": new.avatar_key}})
     if milestone and old.get("followers") is not None and new.followers is not None:
         a, b = old["followers"] // milestone, new.followers // milestone
         if b > a:
-            ev.append({"kind": "followers_milestone", "title": f"{who(new.nickname, new.handle)} passed {b * milestone:,} followers",
-                       "body": f"{old['followers']:,} → {new.followers:,}", "data": {"followers": new.followers}})
+            ev.append({"kind": "followers_milestone", "title": tr("{who} passed {b} followers", who=who(new.nickname, new.handle), b=i18n.fmt_int(b * milestone)),
+                       "body": f"{i18n.fmt_int(old['followers'])} → {i18n.fmt_int(new.followers)}", "data": {"followers": new.followers}})
     return ev
 
 
@@ -73,15 +76,46 @@ def split_new(fresh: list[dict], newest_known_ts: float | None) -> tuple[list[di
     return new, old
 
 
+_USERNAME = r"[A-Za-z0-9_.]{2,24}"
+_HANDLE = re.compile(rf"^@?({_USERNAME})$")
+_PROFILE_LINK = re.compile(rf"^(?:https?://)?(?:[a-z0-9-]+\.)?tiktok\.com/@({_USERNAME})(?:[/?#]\S*)?$", re.IGNORECASE)
+
+
+def split_handles(text: str) -> tuple[list[str], list[str]]:
+    """What was typed into "Add accounts", as (usernames, what is not a username). The pieces are separated
+    by spaces, commas or new lines. A piece is a username when it can be a TikTok username (letters, digits,
+    underscore and full stop, 2 to 24 characters, not ending in a full stop, with or without a leading @) or
+    a link to a profile (tiktok.com/@name, with or without anything after the name). Everything else is
+    handed back as typed, to be shown to the person rather than added as an account."""
+    good: list[str] = []
+    bad: list[str] = []
+    for part in re.split(r"[\s,;、，،؛；]+", text or ""):
+        if not part:
+            continue
+        m = _PROFILE_LINK.match(part) or _HANDLE.match(part)
+        name = m.group(1).lower() if m else ""
+        if name and not name.endswith("."):
+            if name not in good:
+                good.append(name)
+        elif part not in bad:
+            bad.append(part)
+    return good, bad
+
+
 def parse_handles(text: str) -> list[str]:
-    out = []
-    for part in (text or "").replace("\n", ",").replace(" ", ",").split(","):
-        h = part.strip().lstrip("@").lower()
-        if "tiktok.com/" in h:
-            h = h.split("tiktok.com/", 1)[1].lstrip("@").split("/")[0].split("?")[0]
-        if h and h not in out:
-            out.append(h)
-    return out
+    """The usernames in a typed or pasted list (see split_handles for the rule and for what was left out)."""
+    return split_handles(text)[0]
+
+
+def not_usernames_text(rejected: list[str], limit: int = 6) -> str:
+    """One line for the person about the pieces that were not added: "Not a username: one, two and 3 more"."""
+    if not rejected:
+        return ""
+    shown = ", ".join((r if len(r) <= 40 else r[:39] + "…") for r in rejected[:limit])
+    more = len(rejected) - limit
+    if more > 0:
+        return tr("Not a username: {words} and {n} more", words=shown, n=more)
+    return tr("Not a username: {words}", words=shown)
 
 
 def human_count(n: int | None) -> str:
@@ -95,15 +129,7 @@ def human_count(n: int | None) -> str:
 
 
 def human_ago(seconds: float) -> str:
-    s = int(max(0, seconds))
-    if s < 45:
-        return "just now"
-    if s < 3600:
-        return f"{max(1, s // 60)} min ago"
-    if s < 86400:
-        return f"{s // 3600} h ago"
-    d = s // 86400
-    return f"{d} day{'s' if d != 1 else ''} ago"
+    return i18n.fmt_ago(seconds)
 
 
 def human_duration(seconds: float) -> str:
@@ -137,5 +163,71 @@ def items(value) -> list[str]:
     if isinstance(value, (list, tuple, set)):
         parts = [str(x) for x in value]
     else:
-        parts = str(value or "").replace(";", ",").replace(chr(10), ",").split(",")
+        text = str(value or "")
+        for mark in (";", chr(10), "、", "，", "،", "؛", "；"):   # the commas of Japanese, Chinese, Arabic and Urdu keyboards
+            text = text.replace(mark, ",")
+        parts = text.split(",")
     return [x.strip() for x in parts if x.strip()]
+
+
+# -- pinned accounts: one order for every list and picker of accounts --------------------------------
+PINS_KEY = "pinned_accounts"  # the key in the database's meta table: a JSON list of account ids, in pin order
+
+
+def account_order(accounts, pinned) -> list:
+    """A new list of the accounts with the pinned ones first, in the order they were pinned; the others
+    keep the order they came in. `pinned` is a list of account ids (an id that matches no account is ignored)."""
+    rank: dict[int, int] = {}
+    for p in pinned or ():
+        try:
+            rank.setdefault(int(p), len(rank))
+        except (TypeError, ValueError):
+            continue
+    last = len(rank)
+
+    def place(a) -> int:
+        try:
+            return rank.get(int(a["id"]), last)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return last
+
+    return sorted(accounts, key=place)  # a stable sort: equal places keep their order
+
+
+def pinned_ids(db) -> list[int]:
+    """The ids of the pinned accounts, in pin order (empty when none is pinned or the list cannot be read)."""
+    cached = getattr(db, "_pinned_ids", None)
+    if cached is not None:
+        return list(cached)
+    import json
+    out: list[int] = []
+    try:
+        row = db.one("SELECT value FROM meta WHERE key=?", (PINS_KEY,))
+        for x in (json.loads(row["value"]) if row and row["value"] else []):
+            if isinstance(x, int) and not isinstance(x, bool) and x not in out:
+                out.append(x)
+    except Exception:  # noqa: BLE001 - a list that cannot be read pins nothing
+        return []
+    try:
+        db._pinned_ids = list(out)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def is_pinned(db, account_id) -> bool:
+    return account_id in pinned_ids(db)
+
+
+def set_pinned(db, account_id: int, on: bool) -> list[int]:
+    """Pin an account (it goes after the ones already pinned) or unpin it. Returns the new list."""
+    import json
+    ids = [i for i in pinned_ids(db) if i != account_id]
+    if on:
+        ids.append(int(account_id))
+    db.x("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (PINS_KEY, json.dumps(ids)))
+    try:
+        db._pinned_ids = list(ids)
+    except Exception:  # noqa: BLE001
+        pass
+    return ids

@@ -6,22 +6,26 @@ import bisect
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QAbstractListModel, QEvent, QModelIndex, QObject, QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QListView,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QListView,
                                QListWidget, QListWidgetItem, QSlider, QSplitter, QTableWidget, QTableWidgetItem,
-                               QTabWidget, QToolTip, QVBoxLayout, QWidget)
+                               QTabWidget, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, hostdata, replay
 from ..logic import human_count, who
-from . import icons, theme
+from . import icons, rtl, theme
+from .livetools import clip_button
 from .people import person_menu
+from .tablelook import row_look
 from .viewer import VideoSurface
 from .pages.accounts import StatBlock
 from .widgets import Split, Card, FlowBox, FlowLayout, SearchBox, Segmented, StatCard, TileLayout, button, flatten, label, set_icon
+from ..i18n import tr, ntr, N_
+from .. import i18n
 
-FILTERS = [("all", "Everything"), ("chat", "Chat"), ("gifts", "Gifts"), ("people", "Follows, guests & battles")]
+FILTERS = [("all", N_("Everything")), ("chat", N_("Chat")), ("gifts", N_("Gifts")), ("people", N_("Follows, guests & battles"))]
 KINDS = {"all": None, "chat": {"comment"}, "gifts": {"gift"}, "people": {"follow", "guest", "battle"}}
 SPEEDS = [("0.5", "0.5×"), ("1", "1×"), ("1.5", "1.5×"), ("2", "2×"), ("4", "4×")]
 
@@ -56,10 +60,12 @@ class ReplayModel(QAbstractListModel):
         if role == Qt.ToolTipRole:
             u = it["user"]
             full = replay.line(it)
+            at = time.strftime("%H:%M:%S", time.localtime(it["ts"]))
             if len(full) > 70:
-                return full + "  ·  " + time.strftime("%H:%M:%S", time.localtime(it["ts"])) + " · click to jump here"
-            return (f"{time.strftime('%H:%M:%S', time.localtime(it['ts']))} · @{u['handle']}" if u.get("handle")
-                    else time.strftime("%H:%M:%S", time.localtime(it["ts"]))) + " · click to jump here, right-click for the person"
+                return tr("{line}  ·  {time} · click to jump here; the three dots open more", line=full, time=at)
+            if u.get("handle"):
+                return tr("{time} · @{handle} · click to jump here; the three dots open the person's menu", time=at, handle=u["handle"])
+            return tr("{time} · click to jump here; the three dots open the person's menu", time=at)
         return None
 
     def set_items(self, items: list[dict]) -> None:
@@ -110,7 +116,7 @@ class FeedModel(QAbstractListModel):
         if role == Qt.ForegroundRole:
             return QColor(theme.current().warning)
         if role == Qt.ToolTipRole:
-            return replay.line(it) + "  ·  click to jump here, right-click for the person"
+            return tr("{line}  ·  click to jump here; the three dots open the person's menu", line=replay.line(it))
         return None
 
     def set_items(self, items: list[dict]) -> None:
@@ -131,9 +137,15 @@ class FeedModel(QAbstractListModel):
 
 
 class Timeline(QWidget):
-    """The whole broadcast as one bar: recorded stretches, gift and guest ticks, and the play head."""
+    """The whole broadcast as one bar: recorded stretches, a mark for each big gift, guest and battle, and the
+    play head. Pointing anywhere near a mark picks it: the mark grows, and a line above the bar says what it is,
+    so nobody has to land on a three-pixel tick. A key underneath says what each colour means."""
 
     seek = Signal(float)
+    REACH = 14          # how near (pixels, sideways) the pointer must be to a mark to pick it; any height counts
+    PAD = 10
+    CAPTION_H, BAR_Y, BAR_H, MARK_TOP, MARK_H, KEY_Y = 22, 34.0, 10.0, 26, 26, 70
+    KINDS = (("gift", N_("Biggest gifts")), ("guest", N_("Guest joined")), ("battle", N_("Battle starts or ends")))
 
     def __init__(self):
         super().__init__()
@@ -141,12 +153,17 @@ class Timeline(QWidget):
         self.pos = 0.0
         self.parts: list[dict] = []
         self.marks: list[dict] = []
-        self.setFixedHeight(30)
+        self._hover_x: float | None = None
+        self._hover: dict | None = None
+        rtl.keep_ltr(self)   # the timeline of a live: as a video player, never mirrored
+        self.setFixedHeight(88)
         self.setMouseTracking(True)
         self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName(tr("Timeline of the whole live"))
 
     def set_data(self, total: float, parts: list[dict], marks: list[dict]) -> None:
         self.total, self.parts, self.marks = max(1.0, total), parts, marks
+        self._hover = None
         self.update()
 
     def set_pos(self, pos: float) -> None:
@@ -154,47 +171,233 @@ class Timeline(QWidget):
         self.update()
 
     def _x(self, pos: float) -> float:
-        return 6 + (self.width() - 12) * min(1.0, max(0.0, pos / self.total))
+        return self.PAD + (self.width() - 2 * self.PAD) * min(1.0, max(0.0, pos / self.total))
 
     def _pos_at(self, x: float) -> float:
-        return min(self.total, max(0.0, (x - 6) / max(1, self.width() - 12) * self.total))
+        return min(self.total, max(0.0, (x - self.PAD) / max(1, self.width() - 2 * self.PAD) * self.total))
 
     def _mark_near(self, x: float) -> dict | None:
         best = min(self.marks, key=lambda m: abs(self._x(m["pos"]) - x), default=None)
-        return best if best is not None and abs(self._x(best["pos"]) - x) <= 5 else None
+        return best if best is not None and abs(self._x(best["pos"]) - x) <= self.REACH else None
+
+    def _beside(self, mark: dict) -> int:
+        """How many other marks sit so close to this one that they look like the same tick."""
+        x = self._x(mark["pos"])
+        return sum(1 for m in self.marks if m is not mark and abs(self._x(m["pos"]) - x) <= 3)
+
+    def caption(self) -> str:
+        """What the line above the bar says for where the pointer is."""
+        if self._hover is not None:
+            n = self._beside(self._hover)
+            at, what = replay.clock(self._hover["pos"]), self._hover["label"]
+            if n:  # i18n: over a mark of the timeline: the time, what happened, and that other marks sit on the same spot
+                return tr("{clock}  ·  {label}  ·  and {n} more right here  ·  click to jump", clock=at, label=what, n=n)
+            return tr("{clock}  ·  {label}  ·  click to jump", clock=at, label=what)
+        if self._hover_x is not None:
+            return tr("{clock}  ·  click to jump here", clock=replay.clock(self._pos_at(self._hover_x)))
+        return ""
+
+    def _colour(self, kind: str) -> QColor:
+        t = theme.current()
+        return QColor({"gift": t.warning, "battle": t.live}.get(kind, t.info))
 
     def paintEvent(self, _e) -> None:
         t = theme.current()
-        p = QPainter(self)
+        p = rtl.painter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        y, h = 12.0, 6.0
+        y, h = self.BAR_Y, self.BAR_H
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(t.border))
-        p.drawRoundedRect(QRectF(6, y, self.width() - 12, h), 3, 3)
+        p.drawRoundedRect(QRectF(self.PAD, y, self.width() - 2 * self.PAD, h), 5, 5)
         rec = QColor(t.accent)
-        rec.setAlpha(110)
+        rec.setAlpha(120)
         p.setBrush(rec)
         for part in self.parts:  # the stretches that have video
             x0 = self._x(part["offset"])
             x1 = self._x(part["offset"] + (part.get("duration") or 0))
-            p.drawRoundedRect(QRectF(x0, y, max(2.0, x1 - x0), h), 3, 3)
+            p.drawRoundedRect(QRectF(x0, y, max(2.0, x1 - x0), h), 5, 5)
         for m in self.marks:
-            p.setBrush(QColor({"gift": t.warning, "battle": t.live}.get(m["kind"], t.info)))
-            p.drawRoundedRect(QRectF(self._x(m["pos"]) - 1.5, 4, 3, 22), 1.5, 1.5)
+            if m is self._hover:
+                continue
+            p.setBrush(self._colour(m["kind"]))
+            p.drawRoundedRect(QRectF(self._x(m["pos"]) - 2, self.MARK_TOP, 4, self.MARK_H), 2, 2)
+        if self._hover_x is not None and self._hover is None:  # where a click would land
+            line = QColor(t.text)
+            line.setAlpha(110)
+            p.setBrush(line)
+            p.drawRect(QRectF(self._hover_x - 0.5, self.MARK_TOP, 1, self.MARK_H))
         p.setBrush(QColor(t.text))
-        p.drawEllipse(QRectF(self._x(self.pos) - 6, y + h / 2 - 6, 12, 12))
+        p.drawEllipse(QRectF(self._x(self.pos) - 7, y + h / 2 - 7, 14, 14))
+        if self._hover is not None:  # the picked mark, drawn last and larger so it stands out from its neighbours
+            x = self._x(self._hover["pos"])
+            glow = self._colour(self._hover["kind"])
+            glow.setAlpha(70)
+            p.setBrush(glow)
+            p.drawRoundedRect(QRectF(x - 8, self.MARK_TOP - 4, 16, self.MARK_H + 8), 6, 6)
+            p.setBrush(self._colour(self._hover["kind"]))
+            p.drawRoundedRect(QRectF(x - 3.5, self.MARK_TOP - 3, 7, self.MARK_H + 6), 3, 3)
+
+        text = self.caption()
+        fm = p.fontMetrics()
+        if text:  # the line above the bar: over the pointer where there is room, never off either end
+            text = fm.elidedText(text, Qt.ElideRight, self.width() - 2 * self.PAD)
+            w = fm.horizontalAdvance(text) + 16
+            at = self._x(self._hover["pos"]) if self._hover is not None else (self._hover_x or 0.0)
+            left = min(max(float(self.PAD) - 4, at - w / 2), self.width() - w - self.PAD + 4)
+            box = QRectF(max(0.0, left), 1, min(w, self.width()), self.CAPTION_H - 2)
+            p.setBrush(QColor(t.surface2))
+            p.drawRoundedRect(box, 6, 6)
+            p.setPen(QColor(t.text))
+            p.drawText(box, Qt.AlignCenter, text)
+        # the key: what each colour is, and how many of each this live has
+        x = float(self.PAD)
+        small = QFont(p.font())
+        small.setPointSizeF(max(7.0, small.pointSizeF() - 1))
+        p.setFont(small)
+        fm = p.fontMetrics()
+        entries = [(self._colour(k), f"{tr(name)} ({sum(1 for m in self.marks if m['kind'] == k)})")
+                   for k, name in self.KINDS if any(m["kind"] == k for m in self.marks)]
+        if self.parts:
+            entries.append((rec, tr("Recorded")))  # i18n: in the key under the timeline: the stretches of the live that have video
+        for colour, name in entries:
+            p.setPen(Qt.NoPen)
+            p.setBrush(colour)
+            p.drawRoundedRect(QRectF(x, self.KEY_Y + 3, 4, 10), 2, 2)
+            p.setPen(QColor(t.muted))
+            w = fm.horizontalAdvance(name)
+            if x + 10 + w > self.width():
+                break
+            p.drawText(QRectF(x + 9, self.KEY_Y, w + 4, 16), Qt.AlignVCenter | Qt.AlignLeft, name)
+            x += w + 28
 
     def mousePressEvent(self, e) -> None:
         m = self._mark_near(e.position().x())
         self.seek.emit(max(0.0, m["pos"] - 3) if m else self._pos_at(e.position().x()))
 
     def mouseMoveEvent(self, e) -> None:
+        self._hover_x = e.position().x()
         if e.buttons() & Qt.LeftButton:
-            self.seek.emit(self._pos_at(e.position().x()))
+            self._hover = None
+            self.seek.emit(self._pos_at(self._hover_x))
+        else:
+            self._hover = self._mark_near(self._hover_x)
+        self.update()
+
+    def leaveEvent(self, e) -> None:
+        super().leaveEvent(e)
+        self._hover_x, self._hover = None, None
+        self.update()
+
+
+# The tabs beside the video: (key, name, short name, what it shows). The order and the icons are the live
+# viewer's (livetabs.TABS). "Gift feed" is the running list of gifts; the past live's own "Gifts" tab,
+# one row up, is the analysis of them, so the two do not share a name.
+# i18n: the short names (Feed, Top, Rank, Whole) stand on a tab when the full name (Gift feed, Top gifters,
+# Ranking, Whole live) does not fit: one short word each.
+TAB_TEXT = {
+    "chat": (N_("Chat"), N_("Chat"), N_("Everything said and sent, in order. Click a line to jump there.")),
+    "gifts": (N_("Gift feed"), N_("Feed"), N_("Every gift up to the moment being played, newest first.")),
+    "gifters": (N_("Top gifters"), N_("Top"), N_("Who has given most, up to this moment or in the whole live.")),
+    "ranking": (N_("Ranking"), N_("Rank"), N_("TikTok's own leaderboard for this room.")),
+    "people": (N_("People"), N_("People"), N_("Everyone seen in the whole live.")),
+    "guests": (N_("Guests"), N_("Guests"), N_("Who is on screen with the host at the moment being played.")),
+    "stats": (N_("Stats"), N_("Stats"), N_("The numbers as they stood at the moment being played.")),
+    "whole": (N_("Whole live"), N_("Whole"),
+              N_("Complete numbers for the whole live: top gifters, how gifting was spread, biggest gifts, "
+                 "gift types, battles and chat.")),
+}
+
+
+class FitTabs(QObject):
+    """Keeps every tab of a tab bar in sight, whatever the width: full names when they fit, then short
+    names, then icons with only the open tab named. No scroll arrows, nothing cut off; the full name
+    and what the tab shows are always in its tooltip (and given to screen readers)."""
+
+    TIGHT = "QTabBar::tab { padding: 4px 1px; margin-right: 0px; }"
+    SNUG = "QTabBar::tab { padding: 4px 4px; margin-right: 0px; }"
+
+    def __init__(self, tabs: QTabWidget, entries: list[tuple[str, str, str]]):
+        super().__init__(tabs)
+        self.tabs = tabs
+        self.entries = [list(e) for e in entries]
+        self.mode = 0
+        self._busy = False
+        bar = tabs.tabBar()
+        bar.setUsesScrollButtons(False)
+        bar.setElideMode(Qt.ElideNone)
+        bar.setExpanding(False)
+        for i in range(len(self.entries)):
+            self._describe(i)
+        tabs.installEventFilter(self)
+        tabs.currentChanged.connect(lambda _i: self.fit())
+        self.fit()
+
+    def _describe(self, i: int) -> None:
+        full, _short, tip = self.entries[i]
+        self.tabs.setTabToolTip(i, f"{full}: {tip}" if tip else full)
+        self.tabs.tabBar().setAccessibleTabName(i, full)
+
+    def set_label(self, i: int, full: str, short: str | None = None) -> None:
+        if 0 <= i < len(self.entries) and (self.entries[i][0] != full or (short is not None and self.entries[i][1] != short)):
+            self.entries[i][0] = full
+            self.entries[i][1] = short if short is not None else self.entries[i][1]
+            self._describe(i)
+            self.fit()
+
+    def texts(self, mode: int) -> list[str]:
+        cur = self.tabs.currentIndex()
+        return [full if mode == 0 else short if mode == 1 else (short if mode == 2 and i == cur else "")
+                for i, (full, short, _tip) in enumerate(self.entries)]
+
+    def fit(self) -> None:
+        if self._busy:
             return
-        m = self._mark_near(e.position().x())
-        QToolTip.showText(e.globalPosition().toPoint(),
-                          f"{replay.clock(m['pos'])} · {m['label']}" if m else replay.clock(self._pos_at(e.position().x())), self)
+        self._busy = True
+        try:
+            bar = self.tabs.tabBar()
+            room = self.tabs.width()
+            mode = 0
+            # (mode, spacing): short names are tried once more a little closer together before any name is dropped
+            for mode, tight in ((0, ""), (1, ""), (1, self.SNUG), (2, ""), (3, ""), (4, self.TIGHT)):   # last resort: icons only, close together
+                if bar.styleSheet() != tight:
+                    bar.setStyleSheet(tight)
+                for i, text in enumerate(self.texts(mode)):
+                    if bar.tabText(i) != text:
+                        bar.setTabText(i, text)
+                if bar.sizeHint().width() <= room:
+                    break
+            self.mode = mode
+        finally:
+            self._busy = False
+
+    def eventFilter(self, obj, e) -> bool:
+        if e.type() == QEvent.Resize:
+            self.fit()
+        return False
+
+
+class NoRecording(QFrame):
+    """What stands where the video would be when a live has no recording: a short banner, so the
+    chat, the gifts and the numbers get the room a black box would have taken."""
+
+    def __init__(self):
+        super().__init__()
+        self.setProperty("card", "flat")
+        self.setAccessibleName(tr("No recording was saved for this live"))
+        t = theme.current()
+        h = QHBoxLayout(self)
+        h.setContentsMargins(12, 9, 12, 9)
+        h.setSpacing(10)
+        ic = label()
+        ic.setPixmap(icons.pixmap("video", t.muted, 20))
+        h.addWidget(ic, 0, Qt.AlignTop)
+        v = QVBoxLayout()
+        v.setSpacing(1)
+        v.addWidget(label(tr("No recording was saved for this live"), "h3"))
+        self.text = label(tr("The chat, gifts and numbers are all here and follow the timeline. Press play to step through "
+                          "them, or click anywhere on the timeline to jump."), "small", wrap=True)
+        v.addWidget(self.text)
+        h.addLayout(v, 1)
 
 
 class ReplayPanel(QWidget):
@@ -208,8 +411,8 @@ class ReplayPanel(QWidget):
         acc = self.db.account(b["account_id"]) if b.get("account_id") else None
         self.handle = b.get("handle") or (acc["handle"] if acc else "")
         name = who(acc.get("nickname") if acc else b.get("nickname"), self.handle)
-        when = time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"]))
-        self.title_text = f"Replay · {name} · {when} - {APP_NAME}"
+        when = i18n.fmt_date(b["start"], "full_datetime")
+        self.title_text = tr("Replay · {name} · {when} - {app_name}", name=name, when=when, app_name=APP_NAME)
 
         _a, events = hostdata.load_broadcast(b)
         self._a = _a
@@ -275,7 +478,7 @@ class ReplayPanel(QWidget):
         self.player.positionChanged.connect(self._video_pos)
         self.player.durationChanged.connect(self._video_duration)
         self.player.mediaStatusChanged.connect(self._video_status)
-        self.player.errorOccurred.connect(lambda _e, m: self.video.set_message(f"Can't play this recording: {m}"))
+        self.player.errorOccurred.connect(lambda _e, m: self.video.set_message(tr("Can't play this recording: {m}", m=m)))
         self.clock = QTimer(self)  # moves the chat on when there is no video for this moment
         self.clock.setInterval(200)
         self.clock.timeout.connect(self._tick)
@@ -291,8 +494,6 @@ class ReplayPanel(QWidget):
             first = hit["offset"] if hit else 0.0
         elif self.parts:
             first = max(0.0, self.parts[0]["offset"])
-        if not self.parts:
-            self.video.set_message("No recording was saved for this live.\nPress play to step through the chat and gifts.")
         self.seek(first)
 
     # -- layout ------------------------------------------------------------------
@@ -308,14 +509,14 @@ class ReplayPanel(QWidget):
             tv.addWidget(label(name, "h2"))
         dur = replay.clock(self.total)
         n_rec = len(self.parts)
-        self._sub_tail = (f"{n_rec} recording{'s' if n_rec != 1 else ''}" if n_rec else "no recording, chat and gifts only")
+        self._sub_tail = (ntr("{n} recording", "{n} recordings", n_rec) if n_rec else tr("no recording, chat and gifts only"))
         self._when = when
-        self.sub_lbl = label(f"{when} · {dur} long · {self._sub_tail}", "small")
+        self.sub_lbl = label(tr("{when} · {dur} long · {sub_tail}", when=when, dur=dur, sub_tail=self._sub_tail), "small")
         tv.addWidget(self.sub_lbl)
         head.addLayout(tv, 1)
-        self.stats = {k: StatBlock(c) for k, c in (("viewers", "Watching then"), ("comments", "Comments so far"),
-                                                    ("gifts", "Gifts so far"), ("diamonds", "Diamonds so far"),
-                                                    ("follows", "Follows so far"))}
+        self.stats = {k: StatBlock(c) for k, c in (("viewers", tr("Watching then")), ("comments", tr("Comments so far")),
+                                                    ("gifts", tr("Gifts so far")), ("diamonds", tr("Diamonds so far")),
+                                                    ("follows", tr("Follows so far")))}
         for s in self.stats.values():
             head.addWidget(s)
             head.addSpacing(14)
@@ -338,22 +539,25 @@ class ReplayPanel(QWidget):
         self.video.setMinimumSize(280, 260)
         self.video.set_message("")
         lv.addWidget(self.video, 1)
+        self.no_rec = NoRecording()   # no recording at all: a short banner instead of an empty black box
+        lv.addWidget(self.no_rec)
+        self.video.setVisible(bool(self.parts))
+        self.no_rec.setVisible(not self.parts)
         self.timeline = Timeline()
         self.timeline.seek.connect(self.seek)
-        self.timeline.setToolTip("The whole live. Purple: recorded. Yellow ticks: biggest gifts. Blue: guests. "
-                                 "Red: a battle starts or ends. Click to jump.")
         lv.addWidget(self.timeline)
         self.battle_lbl = label("", "h3")  # the battle score at the moment being played
         self.battle_lbl.hide()
         lv.addWidget(self.battle_lbl)
         ctl = FlowBox(spacing=6)  # reserves a second line when the buttons wrap
-        self.play_btn = button("", "play", "primary", "Play / pause (Space)")
+        self.play_btn = button("", "play", "primary", tr("Play / pause (Space)"))
         self.play_btn.clicked.connect(self.toggle)
-        back = button("10 s", "chevron-left", "", "Back 10 seconds (Left arrow)")
+        rtl.keep_ltr(ctl)   # play, back, forward and the time: in the order of a video player in every language
+        back = button(i18n.fmt_duration(10), "chevron-left", "", tr("Back 10 seconds (Left arrow)"))
         back.clicked.connect(lambda: self.seek(self.pos - 10))
-        fwd = button("10 s", "chevron-right", "", "Forward 10 seconds (Right arrow)")
+        fwd = button(i18n.fmt_duration(10), "chevron-right", "", tr("Forward 10 seconds (Right arrow)"))
         fwd.clicked.connect(lambda: self.seek(self.pos + 10))
-        self.mute_btn = button("", "volume", "ghost", "Mute / unmute")
+        self.mute_btn = button("", "volume", "ghost", tr("Mute / unmute"))
         self.mute_btn.clicked.connect(self._mute)
         self.time_lbl = label("0:00 / 0:00", "small")
         self.time_lbl.setMinimumHeight(34)
@@ -361,20 +565,28 @@ class ReplayPanel(QWidget):
         for v, text in SPEEDS:
             self.speed.addItem(text, float(v))
         self.speed.setCurrentIndex(1)
-        self.speed.setToolTip("Playback speed")
+        self.speed.setToolTip(tr("Playback speed"))
         self.speed.currentIndexChanged.connect(lambda _i: self.player.setPlaybackRate(float(self.speed.currentData())))
         self.vol = QSlider(Qt.Horizontal)
         self.vol.setRange(0, 100)
         self.vol.setValue(80)
         self.vol.setFixedWidth(90)
-        self.vol.setToolTip("Volume")
+        self.vol.setToolTip(tr("Volume"))
         self.vol.valueChanged.connect(lambda v: self.audio.setVolume(v / 100))
         for w in (self.play_btn, back, fwd, self.time_lbl, self.speed, self.mute_btn, self.vol):
             ctl.add(w)
-        self.clip_btn = button("Open file", "external-link", "ghost", "Open this recording in your video player")
+        self.clip_btn = button(tr("Open file"), "external-link", "ghost", tr("Open this recording in your video player"))
         self.clip_btn.clicked.connect(lambda: 0 <= self.part < len(self.parts) and self.win.open_path(self.parts[self.part]["path"]))
         ctl.add(self.clip_btn)
+        ctl.add(clip_button(self))  # "Clip with captions…" (hidden without a recording)
+        if not self.parts:   # nothing to hear or open: only the buttons that do something
+            for w in (self.mute_btn, self.vol, self.clip_btn):
+                w.hide()
+            self.speed.setToolTip(tr("How fast the chat and gifts step forward"))
         lv.addWidget(ctl)
+        if not self.parts:
+            lv.addStretch(1)
+        self._left = left
         split.addWidget(left)
 
         # The right side mirrors the live viewer: Chat, Gifts, Top gifters, People, Guests, Stats.
@@ -386,16 +598,16 @@ class ReplayPanel(QWidget):
         cv.setContentsMargins(0, 8, 0, 0)
         cv.setSpacing(8)
         bar = FlowBox(spacing=8)
-        self.filter = Segmented(FILTERS, "all")
+        self.filter = Segmented([(k, tr(text)) for k, text in FILTERS], "all")
         self.filter.changed.connect(lambda _k: self._apply_filter())
         bar.add(self.filter)
-        self.search = SearchBox("Search chat, gifts or a person")
+        self.search = SearchBox(tr("Search chat, gifts or a person"))
         self.search.setMinimumWidth(160)
         self.search.textChanged.connect(lambda _t: self._apply_filter())
         bar.add(self.search)
-        self.follow = QCheckBox("Follow the video")
+        self.follow = QCheckBox(tr("Follow the video"))
         self.follow.setChecked(True)
-        self.follow.setToolTip("Keep the list scrolled to the moment that is playing")
+        self.follow.setToolTip(tr("Keep the list scrolled to the moment that is playing"))
         bar.add(self.follow)
         cv.addWidget(bar)
         self.count_lbl = label("", "small")
@@ -409,6 +621,10 @@ class ReplayPanel(QWidget):
         self.list.clicked.connect(lambda ix: self.seek(self.model.items[ix.row()]["pos"] - 1))
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._row_menu)
+        self.list.setAccessibleName(tr("Chat, gifts and everything else in this live, in order"))
+        # one click on a line jumps there (so does Enter); the ⋯ at its end opens the person's menu
+        row_look(self.list, click_acts=True, primary=lambda r: self.seek(self.model.items[r]["pos"] - 1) if 0 <= r < len(self.model.items) else None,
+                 menu_tip=tr("Jump here, show only this person, their profile and more (the same menu as a right-click)"))
         cv.addWidget(self.list, 1)
         self.empty = label("", "muted", wrap=True)
         cv.addWidget(self.empty)
@@ -433,12 +649,15 @@ class ReplayPanel(QWidget):
         self.gift_list.clicked.connect(lambda ix: self.seek(self.feed.item(ix.row())["pos"] - 1))
         self.gift_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.gift_list.customContextMenuRequested.connect(self._gift_menu)
+        self.gift_list.setAccessibleName(tr("Gifts up to the moment being played, newest first"))
+        row_look(self.gift_list, click_acts=True, primary=lambda r: self.seek(self.feed.item(r)["pos"] - 1) if 0 <= r < self.feed.n else None,
+                 menu_tip=tr("Jump here, the gifter's profile and more (the same menu as a right-click)"))
         gv.addWidget(self.gift_list, 1)
 
         top, tv2 = box()
-        self.top_scope = Segmented([("now", "Up to this moment"), ("whole", "Whole live")], "now")
-        self.top_scope.setToolTip("Up to this moment: the ranking as it stood at the moment being played. "
-                                  "Whole live: the final ranking for the whole live.")
+        self.top_scope = Segmented([("now", tr("Up to this moment")), ("whole", tr("Whole live"))], "now")
+        self.top_scope.setToolTip(tr("Up to this moment: the ranking as it stood at the moment being played. "
+                                  "Whole live: the final ranking for the whole live."))
         self.top_scope.changed.connect(lambda _k: self._sync_tabs(force=True))
         tv2.addWidget(self.top_scope, 0, Qt.AlignLeft)
         self.top_lbl = label("", "small", wrap=True)
@@ -447,7 +666,7 @@ class ReplayPanel(QWidget):
         tv2.addWidget(self.top, 1)
 
         rank, rv = box()
-        self.rank_lbl = lt.note(lt.RANK_NOTE)
+        self.rank_lbl = lt.note(tr(lt.RANK_NOTE))
         rv.addWidget(self.rank_lbl)
         self.rank = lt.rank_table(self.win, self.open_gifter)
         rv.addWidget(self.rank, 1)
@@ -458,12 +677,13 @@ class ReplayPanel(QWidget):
         self.guest_lbl = label("", "small", wrap=True)
         uv.addWidget(self.guest_lbl)
         self.guest_list = QListWidget()
+        self.guest_list.setAccessibleName(tr("Guests on screen with the host"))
         enable_people(self.guest_list, self.win, double_click=True)
         uv.addWidget(self.guest_list, 1)
 
         stats, sv = box()
         sv.setSpacing(10)
-        sv.addWidget(label("The live as it stood at the moment being played.", "small"))
+        sv.addWidget(label(tr("The live as it stood at the moment being played."), "small"))
         self.grid = lt.StatsGrid(replay=True)
         sv.addWidget(self.grid)
         sv.addStretch(1)
@@ -472,13 +692,14 @@ class ReplayPanel(QWidget):
                  "guests": guests, "stats": stats}
         self._tab_keys = []
         for key, text, icon in lt.TABS:  # the same tabs in the same order as the live viewer
-            self.rtabs.addTab(pages[key], icons.icon(icon, t.text2, 16), text)
+            self.rtabs.addTab(pages[key], icons.icon(icon, t.text2, 16), tr(TAB_TEXT.get(key, (text,))[0]))
             self._tab_keys.append(key)
         self.whole_host, _wv = box()  # Replay only: the whole live, start to finish; built when first opened
-        self.rtabs.addTab(self.whole_host, icons.icon("sparkles", t.text2, 16), "Whole live")
-        self.rtabs.setTabToolTip(self.rtabs.count() - 1, "Complete numbers for the whole live: top gifters, how gifting "
-                                                         "was spread, biggest gifts, gift types, battles and chat")
+        self.rtabs.addTab(self.whole_host, icons.icon("sparkles", t.text2, 16), tr(TAB_TEXT["whole"][0]))
         self._tab_keys.append("whole")
+        self.rtabs.setAccessibleName(tr("What to show beside the video"))
+        # every tab stays in sight at any width: names shorten, then give way to their icons
+        self.tab_fit = FitTabs(self.rtabs, [tuple(tr(x) for x in TAB_TEXT.get(k, (k.title(), k.title(), ""))) for k in self._tab_keys])
         self.rtabs.currentChanged.connect(lambda _i: self._sync_tabs(force=True))
         self.list.setProperty("exportName", "replay_chat_and_gifts")
         self.list.export_rows = lambda: self._export_items(self.model.items)
@@ -510,7 +731,7 @@ class ReplayPanel(QWidget):
 
     def _export_items(self, items: list[dict]) -> tuple[list[str], list[list]]:
         """Moments of the live as spreadsheet rows (the whole list, whatever the video position)."""
-        heads = ["Time into live", "Date and time", "Kind", "Name", "Username", "What", "Diamonds", "Viewers then"]
+        heads = [tr("Time into live"), tr("Date and time"), tr("Kind"), tr("Name"), tr("Username"), tr("What"), tr("Diamonds"), tr("Viewers then")]
         return heads, [[replay.clock(it["pos"]), time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(it["ts"])), it["kind"],
                         it["user"].get("nickname") or "", it["user"].get("handle") or "", it["text"],
                         it["diamonds"] or "", it.get("viewers") or ""] for it in items]
@@ -562,14 +783,16 @@ class ReplayPanel(QWidget):
         ts = self.b["start"] + self.pos
         if name == "gifts":
             self.feed.set_pos(self.pos)
-            self.gift_lbl.setText(f"{self.feed.n:,} of {len(self.gift_items):,} gifts so far · newest first")
+            self.gift_lbl.setText(tr("{n} of {count} gifts so far · newest first", n=i18n.fmt_int(self.feed.n),
+                                     count=i18n.fmt_int(len(self.gift_items))))
         elif name == "gifters" and self.top_scope.value() == "whole":
             if self._g_shown != -9 or force:
                 self._g_shown = -9
                 rows = self._gifters_whole()
                 self.top.set_rows(lt.gifter_rows(rows))
-                self.top_lbl.setText(f"{len(rows):,} people gifted {sum(r['diamonds'] for r in rows):,} diamonds in the "
-                                     "whole live. The Whole live tab has the full analysis.")
+                self.top_lbl.setText(tr("{people} people gifted {diamonds} diamonds in the "
+                                        "whole live. The Whole live tab has the full analysis.", people=i18n.fmt_int(len(rows)),
+                                        diamonds=i18n.fmt_int(sum(r["diamonds"] for r in rows))))
         elif name == "whole":
             if self._whole is None:
                 from .wholelive import WholeLive
@@ -581,8 +804,9 @@ class ReplayPanel(QWidget):
                 self._g_shown, self._top_at = n, now
                 rows = self._gifters_at(self.pos)
                 self.top.set_rows(lt.gifter_rows(rows))
-                self.top_lbl.setText(f"{len(rows):,} people have gifted {sum(r['diamonds'] for r in rows):,} diamonds up to "
-                                     f"{replay.clock(self.pos)}. The list fills as the recording plays.")
+                self.top_lbl.setText(tr("{people} people have gifted {diamonds} diamonds up to "
+                                        "{clock}. The list fills as the recording plays.", people=i18n.fmt_int(len(rows)),
+                                        diamonds=i18n.fmt_int(sum(r["diamonds"] for r in rows)), clock=replay.clock(self.pos)))
         elif name == "ranking":
             i = bisect.bisect_right(self._rank_ts, ts)
             if i != self._rank_shown or force:
@@ -590,15 +814,15 @@ class ReplayPanel(QWidget):
                 from ..battle import ranking_at
                 rows = ranking_at(self._rank_ev, self._rank_ts, ts)
                 self.rank.set_rows(lt.rank_rows(rows))
-                self.rank_lbl.setText(lt.RANK_NOTE if self._rank_ev else
-                                      "TikTok's ranking was not saved for this live. It is saved from version 1.5.0 on.")
+                self.rank_lbl.setText(tr(lt.RANK_NOTE) if self._rank_ev else
+                                      tr("TikTok's ranking was not saved for this live. It is saved from version 1.5.0 on."))
         elif name == "people":
             if self._people is None:  # the whole live's audience: built the first time the tab is opened
                 from .. import analytics
                 from .pages.scorecards import AudiencePanel
                 self._people = AudiencePanel(self)
                 self._people.max_rows = 18
-                self._people.set_rows(analytics.audience(self._events_all), "Everyone seen in the whole live.")
+                self._people.set_rows(analytics.audience(self._events_all), tr("Everyone seen in the whole live."))
                 self.people_host.layout().addWidget(self._people)
         elif name == "guests":
             i = bisect.bisect_right(self._guest_ts, ts) - 1
@@ -608,22 +832,26 @@ class ReplayPanel(QWidget):
                 self.guest_list.clear()
                 from .people import tag
                 for g in on:
-                    nm = flatten(g.get("nickname") or g.get("handle") or f"Guest #{str(g.get('id', ''))[-6:]}")
+                    nm = flatten(g.get("nickname") or g.get("handle") or tr("Guest #{id}", id=str(g.get("id", ""))[-6:]))
                     it = QListWidgetItem(icons.icon("user", theme.current().info, 16),
                                          nm + (f"  (@{g['handle']})" if g.get("handle") else ""))
                     self.guest_list.addItem(tag(it, g))
-                self.guest_lbl.setText(f"{len(on)} on screen with the host at {replay.clock(self.pos)}" if on
-                                       else "Nobody on screen with the host at this moment.")
-                self.rtabs.setTabText(self._tab_keys.index("guests"), f"Guests ({len(on)})" if on else "Guests")
+                self.guest_lbl.setText(tr("{count} on screen with the host at {clock}", count=len(on), clock=replay.clock(self.pos)) if on
+                                       else tr("Nobody on screen with the host at this moment."))
+                name = tr("Guests ({n})", n=len(on)) if on else tr("Guests")
+                self.tab_fit.set_label(self._tab_keys.index("guests"), name, name)
         elif name == "stats":
             tot = self.totals.at(self.pos)
             j = bisect.bisect_right(self._stat_ts, ts) - 1
             self.grid.set({
-                "viewers": f"{self._stat_viewers[j]:,}" if j >= 0 else "–", "peak": f"{self._stat_peak[j]:,}" if j >= 0 else "–",
+                "viewers": i18n.fmt_int(self._stat_viewers[j]) if j >= 0 else "–",
+                "peak": i18n.fmt_int(self._stat_peak[j]) if j >= 0 else "–",
                 "total_viewers": human_count(self._stat_total[j]) if j >= 0 and self._stat_total[j] else "–",
-                "time": (replay.clock(self.pos), f"of {replay.clock(self.total)}"), "comments": f"{tot['comments']:,}",
-                "gifts": f"{tot['gifts']:,}", "diamonds": f"{tot['diamonds']:,}",
-                "gifters": f"{len(self._gifters_at(self.pos)):,}", "follows": f"{tot['follows']:,}",
+                # i18n: under the time into a live: the length of the whole live, "of 1:02:03"
+                "time": (replay.clock(self.pos), tr("of {total}", total=replay.clock(self.total))),
+                "comments": i18n.fmt_int(tot["comments"]),
+                "gifts": i18n.fmt_int(tot["gifts"]), "diamonds": i18n.fmt_int(tot["diamonds"]),
+                "gifters": i18n.fmt_int(len(self._gifters_at(self.pos))), "follows": i18n.fmt_int(tot["follows"]),
                 "likes": human_count(self._stat_likes[j]) if j >= 0 else "–"})
 
     def _gift_menu(self, pos) -> None:
@@ -631,7 +859,7 @@ class ReplayPanel(QWidget):
         if ix.isValid():
             it = self.feed.item(ix.row())
             person_menu(self.win, self.gift_list, it["user"], self.gift_list.viewport().mapToGlobal(pos),
-                        extra=[("Jump the video here", "play", lambda: self.seek(it["pos"] - 1))],
+                        extra=[(tr("Jump the video here"), "play", lambda: self.seek(it["pos"] - 1))],
                         gifter=self.open_gifter)
 
     def open_gifter(self, user: dict) -> None:
@@ -646,10 +874,10 @@ class ReplayPanel(QWidget):
     def _apply_filter(self) -> None:
         shown = replay.filtered(self.items, KINDS[self.filter.value()], self.search.text())
         self.model.set_items(shown)
-        self.count_lbl.setText(f"{len(shown):,} of {len(self.items):,} moments")
+        self.count_lbl.setText(tr("{shown} of {total} moments", shown=i18n.fmt_int(len(shown)), total=i18n.fmt_int(len(self.items))))
         self.list.setVisible(bool(shown))
         self.empty.setVisible(not shown)
-        self.empty.setText("Nothing was logged for this live." if not self.items else "Nothing matches this filter.")
+        self.empty.setText(tr("Nothing was logged for this live.") if not self.items else tr("Nothing matches this filter."))
         self._sync_list(force=True)
 
     def _sync_list(self, force: bool = False) -> None:
@@ -666,9 +894,9 @@ class ReplayPanel(QWidget):
             return
         it = self.model.items[ix.row()]
         u = it["user"]
-        extra = [("Jump the video here", "play", lambda: self.seek(it["pos"] - 1))]
+        extra = [(tr("Jump the video here"), "play", lambda: self.seek(it["pos"] - 1))]
         if u.get("id") or u.get("handle"):
-            extra.append(("Show only this person", "search",
+            extra.append((tr("Show only this person"), "search",
                           lambda: self.search.setText("@" + u["handle"] if u.get("handle") else u.get("nickname", ""))))
         person_menu(self.win, self.list, u, self.list.viewport().mapToGlobal(pos), extra=extra)
 
@@ -715,7 +943,7 @@ class ReplayPanel(QWidget):
             if self.parts:
                 self.player.pause()
                 self.video.clear()
-                self.video.set_message("No recording for this part of the live.\nThe chat and gifts carry on.")
+                self.video.set_message(tr("No recording for this part of the live.\nThe chat and gifts carry on."))
             self._last_tick = time.time()
             if self.playing:
                 self.clock.start()
@@ -726,7 +954,7 @@ class ReplayPanel(QWidget):
                 self.part = i
                 self._pending = into
                 self.video.clear()
-                self.video.set_message("Loading the recording…")
+                self.video.set_message(tr("Loading the recording…"))
                 self.player.setSource(QUrl.fromLocalFile(self.parts[i]["path"]))
             else:
                 self.video.set_message("")
@@ -776,7 +1004,7 @@ class ReplayPanel(QWidget):
             self.parts[self.part].update(duration=ms / 1000, known=True)
             self.total = max(self.total, self.parts[self.part]["offset"] + ms / 1000)
             self.timeline.set_data(self.total, self.parts, self.timeline.marks)
-            self.sub_lbl.setText(f"{self._when} · {replay.clock(self.total)} long · {self._sub_tail}")
+            self.sub_lbl.setText(tr("{when} · {dur} long · {sub_tail}", when=self._when, dur=replay.clock(self.total), sub_tail=self._sub_tail))
 
     def _video_status(self, st) -> None:
         if st in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia) and self._pending is not None:
@@ -798,14 +1026,18 @@ class ReplayPanel(QWidget):
     def resizeEvent(self, e) -> None:
         """Side by side when there is room; the tabs go under the video when the pane is narrow."""
         super().resizeEvent(e)
-        want = Qt.Horizontal if self.width() >= 720 else Qt.Vertical
+        # with no recording there is no video to sit beside: the timeline and buttons go on top, the lists get the rest
+        want = Qt.Horizontal if self.width() >= 720 and self.parts else Qt.Vertical
         if self.split.orientation() != want:
             self.split.setOrientation(want)
             self.split.setSizes([640, 500] if want == Qt.Horizontal else [460, 400])
             if want == Qt.Horizontal:
                 self.split.restore()  # where the user left the divider
-        self.video.setMinimumHeight(260 if want == Qt.Horizontal else 170)
+        # a short window (1000x650 with the page around it) keeps the timeline, the buttons and the lists in sight
+        self.video.setMinimumHeight((260 if self.height() >= 560 else 190) if want == Qt.Horizontal else 170)
         if want == Qt.Vertical:  # the buttons may wrap to two lines: give the video side the room it needs
+            if not self.parts:
+                self._fit_stack()
             QTimer.singleShot(60, self._fit_stack)
 
     def _fit_stack(self) -> None:
@@ -814,6 +1046,14 @@ class ReplayPanel(QWidget):
                 return
             left = self.split.widget(0)
             lay = left.layout()
+            if not self.parts:   # no video: the top is exactly as tall as the banner, the timeline and the buttons
+                need = lay.totalHeightForWidth(left.width()) if lay.hasHeightForWidth() else lay.minimumSize().height()
+                need = max(need, lay.minimumSize().height())
+                left.setMaximumHeight(need)
+                a, b = self.split.sizes()
+                if a != need:
+                    self.split.setSizes([need, max(120, a + b - need)])
+                return
             need = sum(lay.itemAt(i).minimumSize().height() for i in range(lay.count())
                        if not lay.itemAt(i).isEmpty()) + lay.spacing() * max(0, lay.count() - 1) + 40
             a, b = self.split.sizes()

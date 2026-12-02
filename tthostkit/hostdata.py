@@ -5,9 +5,13 @@ from __future__ import annotations
 import os
 import threading
 import time
+from pathlib import Path
 from typing import Any, Callable
 
+from . import i18n
 from . import insights as ins
+from . import summaries
+from .i18n import N_, tr
 
 ALL_LIVES = 400  # the most lives "all time" covers, the same on the PC and on the phone
 MAX_EVENTS = 1_200_000  # chat lines, gifts and the rest held in memory at once, over every broadcast (a few hundred MB)
@@ -58,10 +62,12 @@ class _Cache(dict):
 
 
 _CACHE = _Cache()
+_SUMMARIES: Path | None = None  # where finished lives' summaries are kept (see keep_summaries); None: nowhere
 WHOLE_LIST = 0.9  # a stored follower list this close to the account's follower count is taken as whole
 LIST_CAP = 20000  # where reading a follower list stops unless the account says otherwise (relations.cap)
-GAINS_NOTE = ("New followers cannot be named for an account this large: TikTok gives a different part of the "
-              "follower list each time it is read.")
+# marked here, translated where it is shown: tr(GAINS_NOTE)
+GAINS_NOTE = N_("New followers cannot be named for an account this large: TikTok gives a different part of the "
+                "follower list each time it is read.")
 
 
 def _key(b: dict) -> str:
@@ -77,6 +83,41 @@ def _sig(b: dict) -> tuple:
     if not b["open"]:
         return (tuple(b["logs"]), b["end"], False)
     return tuple((p, os.path.getmtime(p) if os.path.exists(p) else 0) for p in b["logs"]) + (b["end"], True)
+
+
+def keep_summaries(folder: str | Path | None, tidy: bool = False) -> None:
+    """Keep a summary file per finished live in this folder (the app's Cache/summaries), so a live read once
+    is not parsed from its chat log again after the app is started anew. None: keep none and use none.
+    tidy: also remove, on a helper thread, the summaries no chat log stands behind any more."""
+    global _SUMMARIES
+    _SUMMARIES = Path(folder) if folder else None
+    if tidy and _SUMMARIES is not None:
+        threading.Thread(target=summaries.prune, args=(_SUMMARIES,), name="summaries-tidy", daemon=True).start()
+
+
+def _read(b: dict, known: dict | None) -> tuple[dict, list[dict]]:
+    """(analysis, events) of a broadcast from disk: from its summary when there is one that still matches
+    its chat logs, else from the logs, leaving a summary behind for the next time. A live in progress is
+    always read from its logs and never summarised: its log grows by the second.
+    known: the analysis already held for this very state of the broadcast, when there is one."""
+    folder = None if b["open"] else _SUMMARIES
+    stamp = summaries.stamp(b["logs"]) if folder is not None else None
+    got = summaries.read(folder, stamp) if folder is not None and stamp is not None else None
+    a = known
+    if got is not None:
+        ev = got["events"]
+        if a is None and got["a"] is not None and got["start"] == b["start"] and got["end"] == b["end"]:
+            return got["a"], ev
+    else:
+        ev = ins.load_events(b["logs"], slim=True)
+    fresh = a is None
+    if fresh:
+        a = ins.analyse(ev, b["start"], time.time() if b["open"] else b["end"])
+    # written when there was none, and again when the one there held the analysis of other start and end times
+    # (the live's rows were corrected since); not when its analysis could not be kept at all
+    if folder is not None and stamp is not None and (got is None or (fresh and got["a"] is not None)):
+        summaries.write(folder, stamp, ev, b["start"], b["end"], a)
+    return a, ev
 
 
 def _get(b: dict, events: bool = True, tick: int | None = None) -> tuple[dict, list[dict] | None, dict]:
@@ -102,8 +143,7 @@ def _get(b: dict, events: bool = True, tick: int | None = None) -> tuple[dict, l
                 pass
             continue
         try:
-            ev = ins.load_events(b["logs"], slim=True)
-            a = e.a if e is not None and e.sig == sig else ins.analyse(ev, b["start"], time.time() if b["open"] else b["end"])
+            a, ev = _read(b, e.a if e is not None and e.sig == sig else None)
             new = _Entry(sig, a, ev, b.get("start") or 0, tick)
             with c.lock:
                 old = c.get(key)
@@ -196,7 +236,7 @@ def cap_note(db, account_id: int, start: float, limit: int = ALL_LIVES) -> str:
     bl = grouped(db, account_id)
     if len(bl) <= limit or start > bl[limit - 1]["start"]:
         return ""
-    return f"Showing the newest {limit:,} lives."
+    return tr("Showing the newest {limit} lives.", limit=i18n.fmt_int(limit))
 
 
 def followers_gained(db, account_id: int, since: float) -> int | None:
@@ -285,11 +325,11 @@ def follower_changes(db, account_id: int, cap: int | None = None) -> list[dict]:
 def anchors(db, account_id: int, bl: list[dict]) -> list[dict]:
     """Lives (at their end) and posts (at publication) that a follower change can be attributed to."""
     out: list[dict[str, Any]] = [{"kind": "live", "key": b["key"], "ts": b["end"],
-                                  "title": b["title"] or time.strftime("Live %d %b %H:%M", time.localtime(b["start"]))}
+                                  "title": b["title"] or tr("Live {when}", when=i18n.strftime("%d %b %H:%M", b["start"]))}  # i18n: a live with no title, named by when it began: Live 05 Mar 19:00
                                  for b in bl]
     for p in db.q("SELECT id, title, created_ts, kind FROM posts WHERE account_id=? AND created_ts IS NOT NULL "
                   "AND COALESCE(kind,'')!='story'", (account_id,)):
-        out.append({"kind": "post", "key": p["id"], "ts": p["created_ts"], "title": (p["title"] or "Post")[:80]})
+        out.append({"kind": "post", "key": p["id"], "ts": p["created_ts"], "title": (p["title"] or tr("Post"))[:80]})  # i18n: a post with no caption
     return out
 
 

@@ -16,6 +16,13 @@ from tthostkit import updater
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@pytest.fixture(autouse=True)
+def no_signing_key(monkeypatch):
+    """These tests are about the checksum and the undo. The signature has its own (test_signed_updates.py)."""
+    from tthostkit import update_key
+    monkeypatch.setattr(update_key, "PUBLIC_KEYS", ())
+
+
 def make_zip(files: dict[str, str], prefix: str = "TTHostKit-9.9.9/") -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:

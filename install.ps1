@@ -212,7 +212,11 @@ if ($RemoveOld) {
 
 if (-not $SkipTests) {
     Step 'Running self-tests'
-    & $Py -X utf8 -m pytest -q (Join-Path $Root 'tests') 2>&1 | Select-Object -Last 1
+    # Windows PowerShell turns any line a program writes to its error output into an error, and with 'Stop'
+    # that ended the whole install at the first warning the tests printed. The tests only report here.
+    $ErrorActionPreference = 'Continue'
+    & $Py -X utf8 -m pytest -q (Join-Path $Root 'tests') 2>&1 | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Select-Object -Last 1
+    $ErrorActionPreference = 'Stop'
 }
 
 if (-not $NoLaunch) {

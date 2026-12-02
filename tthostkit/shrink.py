@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from . import i18n
+from .i18n import tr
+
 # level -> (quality number, longest side in pixels or 0 to keep the picture's size)
 # The quality number is the encoder's CRF for H.265: higher is smaller and softer.
 LEVELS = {"light": (26, 0), "balanced": (29, 0), "strong": (32, 0), "smallest": (33, 960)}
@@ -64,7 +67,8 @@ def worth_keeping(before: int, after: int, seconds_before: float = 0.0, seconds_
 
 def saved_text(before: int, after: int) -> str:
     mb = 1024 ** 2
-    return f"{before / mb:,.0f} MB → {after / mb:,.0f} MB ({(1 - after / before) * 100:.0f}% smaller)" if before else ""
+    return tr("{before} MB → {after} MB ({percent}% smaller)", before=i18n.fmt_num(before / mb, 0), after=i18n.fmt_num(after / mb, 0),
+              percent=f"{(1 - after / before) * 100:.0f}") if before else ""
 
 
 def leftovers(folder: Path) -> list[Path]:
@@ -76,11 +80,23 @@ def leftovers(folder: Path) -> list[Path]:
         return []
 
 
-def beyond_newest(files: list[tuple[Path, float]], keep: int) -> list[Path]:
+def beyond_newest(files: list[tuple[Path, float]], keep: int, kept=()) -> list[Path]:
     """The recordings to let go so only the newest `keep` remain. files: [(path, when modified)].
-    keep 0 or less means no limit. Files still being written or shrunk are never chosen."""
+    keep 0 or less means no limit. Never chosen: a file still being written, finished (name.part.mp4)
+    or shrunk (name.shrinking.mp4), the file such a one is being made from, and a recording marked
+    "Keep for ever" (kept: those paths, or anything `in` answers for). A kept recording does not use up
+    one of the `keep` places either: marking one must not push another one out."""
     if keep <= 0:
         return []
-    done = [(p, t) for p, t in files if p.suffix.lower() in VIDEO and TEMP_MARK not in p.name]
+    marks = (TEMP_MARK + ".", ".part.")
+    making = set()
+    for p, _t in files:
+        low = p.name.lower()
+        for m in marks:
+            i = low.find(m)
+            if i > 0:
+                making.add(low[:i])
+    done = [(p, t) for p, t in files if p.suffix.lower() in VIDEO and TEMP_MARK not in p.name
+            and not any(m in p.name.lower() for m in marks) and p.stem.lower() not in making and p not in kept and str(p) not in kept]
     done.sort(key=lambda x: -x[1])
     return [p for p, _t in done[keep:]]

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
 
 
 @dataclass(frozen=True)
@@ -96,6 +96,38 @@ def _scaled(sheet: str) -> str:
     return re.sub(r"font-size: (\d+)px", lambda m: f"font-size: {round(int(m.group(1)) * _scale)}px", sheet)
 
 
+# The font that draws a language's own script well, tried before the app's usual font (which stays in the list
+# for Latin letters, digits and everything else). Windows names first, then the Mac's. A name the system does
+# not have is skipped by Qt, so the list is safe on every system.
+SCRIPT_FONTS: dict[str, tuple[str, ...]] = {
+    "zh-Hans": ("Microsoft YaHei UI", "PingFang SC"),
+    "zh-Hant": ("Microsoft JhengHei UI", "PingFang TC"),
+    "ja": ("Yu Gothic UI", "Hiragino Sans"),
+    "ko": ("Malgun Gothic", "Apple SD Gothic Neo"),
+    "gu": ("Nirmala UI", "Gujarati Sangam MN"),
+    "hi": ("Nirmala UI", "Kohinoor Devanagari"),
+    "ne": ("Nirmala UI", "Kohinoor Devanagari"),
+    "bn": ("Nirmala UI", "Kohinoor Bangla"),
+    "ar": ("Segoe UI", "Geeza Pro"),
+    "ur": ("Segoe UI", "Geeza Pro"),
+    "th": ("Leelawadee UI", "Thonburi"),
+}
+# Scripts whose letters must come from their own font even where the usual font has a (poorer) glyph: these go
+# FIRST. For the others the usual font goes first (its Latin letters and digits look as in English) and the
+# script font is the first fallback.
+_SCRIPT_FIRST = {"zh-Hans", "zh-Hant", "ja", "ko"}
+
+
+def font_families(code: str | None = None) -> list[str]:
+    """The font families for a language (the one in use when none is given), best first, always ending with
+    the app's usual fonts so that nothing is ever without a font."""
+    from .. import i18n
+    code = i18n.language() if code is None else i18n.normalize(code)
+    base = ["Segoe UI Variable Text", "Segoe UI"]
+    own = [n for n in SCRIPT_FONTS.get(code, ()) if n not in base]
+    return (own + base) if code in _SCRIPT_FIRST else (base + own)
+
+
 def apply(app, mode: str) -> Theme:
     global _current
     t = resolve(mode)
@@ -103,6 +135,11 @@ def apply(app, mode: str) -> Theme:
     f = QFont("Segoe UI Variable Text")
     if not f.exactMatch():
         f = QFont("Segoe UI")
+    families = font_families()
+    if families[:2] != ["Segoe UI Variable Text", "Segoe UI"] or len(families) > 2:
+        have = set(QFontDatabase.families())
+        families = [n for n in families if n in have] or [f.family()]
+        f.setFamilies(families)       # English keeps exactly the font it always had
     f.setPointSizeF(9.0 * _scale)
     f.setHintingPreference(QFont.PreferNoHinting)
     app.setFont(f)
@@ -121,8 +158,47 @@ def apply(app, mode: str) -> Theme:
     pal.setColor(QPalette.PlaceholderText, QColor(t.muted))
     pal.setColor(QPalette.Link, QColor(t.accent))
     app.setPalette(pal)
-    app.setStyleSheet(_scaled(qss(t)) + _arrows(t))
+    app.setStyleSheet(_mirrored(_scaled(qss(t))) + _arrows(t))
     return t
+
+
+def _mirrored(sheet: str) -> str:
+    """The style sheet for a right-to-left language: the few rules that name a side name the other one.
+    Unchanged for every other language."""
+    from .. import i18n
+    if not i18n.is_rtl():
+        return sheet
+    # Not "text-align: left" and not the padding of a search box: Qt reads both as "the start" and swaps them
+    # by itself. Swapping them here as well put the names of the sidebar at the wrong side and the magnifier
+    # on top of the words.
+    for a, b in (("QMenu::icon { padding-left: 8px; }", "QMenu::icon { padding-right: 8px; }"),
+                 ("margin-right: 1px;", "margin-left: 1px;")):
+        sheet = sheet.replace(a, b)
+    import re
+    return re.sub(r"(#Sidebar \{[^}]*?)border-right:", r"\1border-left:", sheet)
+
+
+def text_align_start() -> str:
+    """The value of text-align that means "the start of the line", for the few widgets that set it by hand:
+    "left" in every language, because Qt itself reads "left" as "right" in a right-to-left widget."""
+    return "left"
+
+
+def tick_url(color: str) -> str:
+    """The file holding a tick in this colour, for a ticked box in a style sheet ("" when it cannot be
+    written: the box is then a filled square, as before). A style sheet can only take the tick from a file."""
+    try:
+        from .. import paths
+        from . import icons
+        folder = paths.settings_dir() / "ui"
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / f"tick_{color.lstrip('#').lower()}.svg"
+        text = icons.svg("check", color, 3.0)
+        if not f.exists() or f.read_text(encoding="utf-8") != text:
+            f.write_text(text, encoding="utf-8")
+        return str(f).replace("\\", "/")
+    except OSError:
+        return ""
 
 
 def _arrows(t: Theme) -> str:
@@ -145,7 +221,9 @@ def _arrows(t: Theme) -> str:
         url2 = str(f2).replace("\\", "/")
     except OSError:
         return ""
-    return f"""
+    tick = tick_url(t.on_accent)
+    ticked = 'QCheckBox::indicator:checked { image: url("' + tick + '"); }' if tick else ""
+    return ticked + f"""
 QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; border: none; width: 22px; }}
 QComboBox::down-arrow {{ image: url("{url}"); width: 12px; height: 12px; }}
 QPushButton::menu-indicator {{ image: url("{url}"); width: 11px; height: 11px; subcontrol-origin: padding; subcontrol-position: center right; right: 6px; }}
@@ -167,7 +245,8 @@ QToolTip {{ background: {t.surface2}; color: {t.text}; border: 1px solid {t.bord
 #BrandSub {{ color: {t.muted}; font-size: 11px; }}
 #NavButton {{ background: transparent; text-align: left; padding: 4px 10px; border: none; border-radius: 7px; color: {t.text2}; font-size: 12px; font-weight: 400; }}
 #NavButton:hover {{ background: {t.hover}; color: {t.text}; }}
-#NavButton:checked {{ background: {t.accent_soft}; color: {t.text}; font-weight: 600; }}
+#NavButton:checked {{ background: {t.accent_soft}; color: {t.text}; }}
+#NavButton[chosen="true"] {{ font-weight: 600; }}
 #NavBadge {{ background: {t.live}; color: white; border-radius: 9px; padding: 1px 7px; font-size: 11px; font-weight: 700; min-width: 6px; }}
 #SideStatus {{ background: {t.surface}; border: 1px solid {t.border}; border-radius: 12px; }}
 #SectionLabel {{ color: {t.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.8px; padding: 6px 12px 2px 12px; }}

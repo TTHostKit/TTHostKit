@@ -94,12 +94,16 @@ def walk(root: str | Path):
         todo += reversed(deeper)
 
 
-def folder_stats(folders) -> tuple[int, int]:
+def folder_stats(folders, stop=None) -> tuple[int, int]:
     """(file count, total bytes) under the given folders. A file being written right now may be counted
-    at the size the folder last noted for it (Windows updates that when the file is closed)."""
+    at the size the folder last noted for it (Windows updates that when the file is closed).
+    stop: a threading.Event; once it is set the count ends early with what it has so far (the caller
+    no longer wants the answer)."""
     n = size = 0
     for root in folders:
         for _f, e in walk(root):
+            if stop is not None and stop.is_set():
+                return n, size
             try:
                 if e.is_file():
                     n += 1
@@ -125,13 +129,74 @@ def shares_folder(handle: str, other_handles) -> bool:
     return any(_folder_key(h) == mine for h in (other_handles or ()) if str(h or "").lower() != me)
 
 
+DB_FILE, LOG_FILE = "tthostkit.sqlite3", "tthostkit.log"
+OLD_DB_FILE, OLD_LOG_FILE = "tiktokwatch.sqlite3", "tiktokwatch.log"   # the names up to 2.1
+DB_STEMS = (Path(DB_FILE).stem, Path(OLD_DB_FILE).stem)   # copies of the database carry one of these at the front
+DB_SIDES = ("-wal", "-shm", "-journal")                   # what SQLite keeps beside a database that is in use
+
+
+def daily_copies(folder: Path | str, *stems: str) -> list[Path]:
+    """The daily copies of the database in a folder, oldest first: <name>-<year>-<month>-<day>.sqlite3, under
+    the name of today, the name up to 2.1 and any other name given."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return []
+    found = {f for stem in dict.fromkeys(DB_STEMS + stems) for f in folder.glob(f"{stem}-????-??-??.sqlite3")}
+    return sorted(found, key=lambda f: (f.stem[-10:], f.name))
+
+
+def adopt_names(dp: "DataPaths") -> list[str]:
+    """Give the database and the log of a version up to 2.1 their names of today. Called once at every
+    start, before the log and the database are opened. Returns what was renamed, for the log.
+
+    The database is renamed only when there is no database under the new name. Its side files go with
+    it, because a database without its side files can lose what was saved last. When any of it cannot
+    be renamed (another program has the file open, the drive is read-only) everything is put back and
+    the app goes on with the old name: `dp.db` stays the old file, and it is tried again at the next start."""
+    done: list[str] = []
+    old_log, new_log = dp.logs / OLD_LOG_FILE, dp.logs / LOG_FILE
+    try:
+        if old_log.is_file() and not new_log.exists():
+            old_log.rename(new_log)
+            done.append(f"{OLD_LOG_FILE} -> {LOG_FILE}")
+    except OSError:
+        pass   # the old log stays where it is; the cleanup of old logs removes it in time
+    old, new = dp.root / OLD_DB_FILE, dp.root / DB_FILE
+    if new.exists() or not old.is_file():
+        return done
+    moved: list[tuple[Path, Path]] = []
+    try:
+        for ext in ("",) + DB_SIDES:
+            a, b = Path(str(old) + ext), Path(str(new) + ext)
+            if not a.exists():
+                continue
+            if ext:
+                os.replace(a, b)   # a side file under the new name with no database beside it belongs to nothing
+            else:
+                a.rename(b)
+            moved.append((a, b))
+    except OSError:
+        for a, b in reversed(moved):
+            try:
+                b.rename(a)
+            except OSError:
+                pass
+        dp.db = (old if old.exists() else new)
+        return done
+    dp.db = new
+    done.append(f"{OLD_DB_FILE} -> {DB_FILE}")
+    return done
+
+
 class DataPaths:
     """All data folders, derived from the configured root and overrides."""
 
     def __init__(self, root: str | Path | None = None, downloads: str = "",
                  recordings: str = "", chatlogs: str = ""):
         self.root = Path(root) if root else DEFAULT_DATA_ROOT
-        self.db = self.root / "tiktokwatch.sqlite3"
+        self.db = self.root / DB_FILE
+        if not self.db.exists() and (self.root / OLD_DB_FILE).exists():
+            self.db = self.root / OLD_DB_FILE   # a database of a version up to 2.1 that has not been renamed yet (see adopt_names)
         self.downloads = Path(downloads) if downloads else self.root / "Downloads"
         self.recordings = Path(recordings) if recordings else self.root / "Recordings"
         self.chatlogs = Path(chatlogs) if chatlogs else self.root / "ChatLogs"
@@ -142,7 +207,7 @@ class DataPaths:
         self.avatars = self.cache / "avatars"
         self.viewer_pics = self.avatars / "viewers"  # gifters' pictures, for share cards
         self.logs = (not root and plat.default_logs("TTHostKit")) or self.root / "Logs"   # a Mac keeps logs in ~/Library/Logs
-        self.log_file = self.logs / "tiktokwatch.log"
+        self.log_file = self.logs / LOG_FILE
 
     def viewer_pic(self, user_id: str) -> Path:
         """Where the picture of one viewer is kept (it may not have been fetched)."""

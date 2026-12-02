@@ -18,13 +18,47 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
+from . import i18n
+from .i18n import N_, ntr, tr
 
 BIN = 60  # seconds per timeline bin
 REPLAY_WINDOW = 5.0  # seconds after joining a room in which repeated chat lines are treated as a replay
 REPLAY_LOOKBACK = 120.0  # a replayed line was first seen no longer than this before the connection dropped
 OPEN_FRESH = 300.0  # a chat log written this recently means its live is still in progress
-KIND_LABEL = {"chat": "Chat spike", "gift": "Gift burst", "viewers": "Viewer peak", "follow": "Follow burst",
-              "marker": "Marked moment"}
+# A highlight's label and detail are kept in English with the live's analysis (on disk, in summaries, and in
+# hostdata's memory), so they are never translated where they are made: label_of() and detail_of() put them in
+# the language in use where they are shown.
+KIND_LABEL = {"chat": N_("Chat spike"), "gift": N_("Gift burst"), "viewers": N_("Viewer peak"), "follow": N_("Follow burst"),
+              "marker": N_("Marked moment")}
+MARKED = N_("Marked by you")   # the detail of a marker that has no note
+_DETAIL = {"chat": re.compile(r"^(\d+) comments in (\d+) min$"), "gift": re.compile(r"^([\d,]+) diamonds from (\d+) gifts?$"),
+           "follow": re.compile(r"^(\d+) new followers$"), "viewers": re.compile(r"^([\d,]+) watching$")}
+
+
+def label_of(h: dict) -> str:
+    """The name of a highlight's kind ("Chat spike") in the language in use."""
+    label = KIND_LABEL.get(h.get("kind"))
+    return tr(label) if label else str(h.get("label") or "")
+
+
+def detail_of(h: dict) -> str:
+    """A highlight's detail ("120 comments in 3 min") in the language in use. The analysis keeps it in English;
+    it is read back here. A note the user typed, or anything not recognised, is given back as it is."""
+    text = str(h.get("detail") or "")
+    kind = h.get("kind")
+    if kind == "marker":
+        return tr(MARKED) if text == MARKED else text
+    m = _DETAIL[kind].match(text) if kind in _DETAIL else None
+    if not m:
+        return text
+    if kind == "chat":
+        return tr("{comments} comments in {minutes} min", comments=m.group(1), minutes=m.group(2))
+    if kind == "gift":
+        return ntr("{diamonds} diamonds from {n} gift", "{diamonds} diamonds from {n} gifts", int(m.group(2)), n=m.group(2),
+                   diamonds=i18n.fmt_int(int(m.group(1).replace(",", ""))))
+    if kind == "follow":
+        return tr("{n} new followers", n=m.group(1))
+    return tr("{n} watching", n=i18n.fmt_int(int(m.group(1).replace(",", ""))))  # i18n: viewers at the busiest moment: 1,234 watching
 
 
 # -- loading -----------------------------------------------------------------
@@ -402,7 +436,7 @@ def highlights(bins: list[dict], markers: list[dict] | None = None, bin_s: int =
     out = out[:limit]
     for m in markers or []:
         out.append({"ts": m["ts"], "dur": 0, "kind": "marker", "label": KIND_LABEL["marker"],
-                    "detail": m.get("note") or "Marked by you", "score": 99.0})
+                    "detail": m.get("note") or MARKED, "score": 99.0})
     out.sort(key=lambda h: h["ts"])
     return out
 
@@ -539,7 +573,7 @@ def _srt_time(seconds: float) -> str:
 
 def chapters_text(hl: list[dict], start: float) -> str:
     """Chapter list for a video description: one 'MM:SS title' line per moment, starting at 00:00."""
-    lines = ["00:00 Start"]
+    lines = ["00:00 " + tr("Start")]  # i18n: the first chapter of a video
     last = 0
     for h in hl:
         off = int(h["ts"] - start)
@@ -547,16 +581,16 @@ def chapters_text(hl: list[dict], start: float) -> str:
             continue
         last = off
         stamp = clock(off) if off >= 3600 else clock(off)[3:]
-        lines.append(f"{stamp} {h['label']}: {h['detail']}")
+        lines.append(f"{stamp} {label_of(h)}: {detail_of(h)}")
     return "\n".join(lines) + "\n"
 
 
 def markers_csv(hl: list[dict], start: float) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["Name", "Start", "Duration", "Type", "Detail", "Local time"])
+    w.writerow([tr("Name"), tr("Start"), tr("Duration"), tr("Type"), tr("Detail"), tr("Local time")])
     for h in hl:
-        w.writerow([h["label"], clock(h["ts"] - start), clock(h["dur"]), h["kind"], h["detail"],
+        w.writerow([label_of(h), clock(h["ts"] - start), clock(h["dur"]), h["kind"], detail_of(h),
                     time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(h["ts"]))])
     return buf.getvalue()
 
@@ -574,7 +608,7 @@ def markers_edl(hl: list[dict], start: float, title: str = "TT HostKit markers",
     for i, h in enumerate(hl, 1):
         off = max(0.0, h["ts"] - start)
         a, b = tc(off), tc(off, 1)
-        name = re.sub(r"[|\r\n]", " ", f"{h['label']} - {h['detail']}")
+        name = re.sub(r"[|\r\n]", " ", f"{label_of(h)} - {detail_of(h)}")
         dur = max(1, int(h["dur"] * fps))
         lines.append(f"{i:03d}  001      V     C        {a} {b} {a} {b}  ")
         lines.append(f" |C:ResolveColor{colors.get(h['kind'], 'Blue')} |M:{name} |D:{dur}")
@@ -589,12 +623,21 @@ def chat_srt(events: list[dict], start: float, hold: float = 4.0, gifts: bool = 
         if e.get("ts") is None or e["ts"] < start:
             continue
         h, nick = _name(e.get("user"))
-        name = nick or (("@" + h) if h else "viewer")
+        name = nick or (("@" + h) if h else tr("viewer"))  # i18n: in place of a name nobody knows, in subtitles
         if e["t"] == "comment" and (e.get("text") or "").strip():
             cues.append((e["ts"] - start, f"{name}: {' '.join(e['text'].split())}"))
         elif gifts and e["t"] == "gift":
             cnt = int(e.get("count") or 1)
-            cues.append((e["ts"] - start, f"{name} sent {e.get('gift') or 'a gift'}" + (f" x{cnt}" if cnt > 1 else "")))
+            gift = e.get("gift")
+            if gift and cnt > 1:
+                said = tr("{name} sent {gift} x{n}", name=name, gift=gift, n=cnt)
+            elif gift:
+                said = tr("{name} sent {gift}", name=name, gift=gift)
+            elif cnt > 1:
+                said = tr("{name} sent a gift x{n}", name=name, n=cnt)
+            else:
+                said = tr("{name} sent a gift", name=name)
+            cues.append((e["ts"] - start, said))
     out = []
     for i, (t0, text) in enumerate(cues, 1):
         out.append(f"{i}\n{_srt_time(t0)} --> {_srt_time(t0 + hold)}\n{text}\n")
@@ -604,7 +647,7 @@ def chat_srt(events: list[dict], start: float, hold: float = 4.0, gifts: bool = 
 def chat_csv(events: list[dict], start: float) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["Offset", "Local time", "Type", "Handle", "Nickname", "Text", "Gift", "Count", "Diamonds"])
+    w.writerow([tr("Offset"), tr("Local time"), tr("Type"), tr("Handle"), tr("Nickname"), tr("Text"), tr("Gift"), tr("Count"), tr("Diamonds")])
     for e in events:
         if e.get("t") not in ("comment", "gift", "follow", "marker"):
             continue
@@ -618,24 +661,25 @@ def chat_csv(events: list[dict], start: float) -> str:
 def supporters_csv(rows: list[dict]) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["Handle", "Nickname", "Diamonds", "Gifts", "Comments", "Lives attended", "Followed during a live",
-                "First seen", "Last seen"])
+    w.writerow([tr("Handle"), tr("Nickname"), tr("Diamonds"), tr("Gifts"), tr("Comments"), tr("Lives attended"), tr("Followed during a live"),
+                tr("First seen"), tr("Last seen")])
     for r in rows:
         w.writerow([r["handle"], r["nickname"], r["diamonds"], r["gifts"], r["comments"], r["lives"],
-                    "yes" if r["followed"] else "", time.strftime("%Y-%m-%d %H:%M", time.localtime(r["first"])),
+                    tr("yes") if r["followed"] else "", time.strftime("%Y-%m-%d %H:%M", time.localtime(r["first"])),
                     time.strftime("%Y-%m-%d %H:%M", time.localtime(r["last"]))])
     return buf.getvalue()
 
 
 def money(diamonds: int, rate: float, symbol: str = "$") -> str:
-    return f"{symbol}{diamonds * rate:,.2f}"
+    return f"{symbol}{i18n.fmt_num(diamonds * rate, 2)}"
 
 
 def report_html(b: dict, a: dict, rate: float = 0.005, symbol: str = "$") -> str:
     """Self-contained one-page report of a broadcast (no external assets)."""
     esc = html.escape
     host = esc(b.get("nickname") or b.get("handle") or "")
-    when = time.strftime("%A %d %B %Y, %H:%M", time.localtime(a["start"]))
+    title = esc(tr("Live report - {host}", host=b.get("nickname") or b.get("handle") or ""))
+    when = i18n.strftime("%A %d %B %Y, %H:%M", a["start"])
     series = a["series"]
     w_, h_ = 900, 180
     mx = max([s["comments"] for s in series] + [1])
@@ -644,7 +688,7 @@ def report_html(b: dict, a: dict, rate: float = 0.005, symbol: str = "$") -> str
         f'<rect x="{i * step:.1f}" y="{h_ - s["comments"] / mx * h_:.1f}" width="{max(1.0, step - 1):.1f}" '
         f'height="{s["comments"] / mx * h_:.1f}" fill="#7C6CFF"/>' for i, s in enumerate(series))
     dots = "".join(
-        f'<circle cx="{i * step + step / 2:.1f}" cy="8" r="4" fill="#F5B83D"><title>{s["diamonds"]} diamonds</title></circle>'
+        f'<circle cx="{i * step + step / 2:.1f}" cy="8" r="4" fill="#F5B83D"><title>{esc(tr("{n} diamonds", n=s["diamonds"]))}</title></circle>'
         for i, s in enumerate(series) if s["diamonds"])
 
     def kpi(label: str, value: str) -> str:
@@ -654,30 +698,32 @@ def report_html(b: dict, a: dict, rate: float = 0.005, symbol: str = "$") -> str
         if not rows:
             return ""
         th = "".join(f"<th>{esc(x)}</th>" for x in head)
-        tr = "".join("<tr>" + "".join(f"<td>{esc(str(c))}</td>" for c in r) + "</tr>" for r in rows)
-        return f"<h2>{esc(title)}</h2><table><tr>{th}</tr>{tr}</table>"
+        body = "".join("<tr>" + "".join(f"<td>{esc(str(c))}</td>" for c in r) + "</tr>" for r in rows)
+        return f"<h2>{esc(title)}</h2><table><tr>{th}</tr>{body}</table>"
 
     def person(r: dict) -> str:
         return (r["nickname"] + " " if r["nickname"] else "") + (f"@{r['handle']}" if r["handle"] else "")
 
-    kp = [kpi("Duration", clock(a["duration"])), kpi("Comments", f"{a['comments']:,}"),
-          kpi("People chatting", f"{a['chatters']:,}"), kpi("Diamonds", f"{a['diamonds']:,}"),
-          kpi("Estimated earnings", money(a["diamonds"], rate, symbol)), kpi("New followers", f"{a['follows']:,}")]
+    kp = [kpi(tr("Duration"), clock(a["duration"])), kpi(tr("Comments"), i18n.fmt_int(a['comments'])),
+          kpi(tr("People chatting"), i18n.fmt_int(a['chatters'])), kpi(tr("Diamonds"), i18n.fmt_int(a['diamonds'])),
+          kpi(tr("Estimated earnings"), money(a["diamonds"], rate, symbol)), kpi(tr("New followers"), i18n.fmt_int(a['follows']))]
     peak = a["peak_viewers"] or b.get("peak_viewers")
     if peak:
-        kp.insert(1, kpi("Peak viewers", f"{peak:,}"))
+        kp.insert(1, kpi(tr("Peak viewers"), i18n.fmt_int(peak)))
     body = "".join([
-        table("Highlights", ["Time", "Moment", "Detail"],
-              [[clock(h["ts"] - a["start"]), h["label"], h["detail"]] for h in a["highlights"]]),
-        table("Top gifters", ["#", "Viewer", "Diamonds", "Gifts"],
-              [[i, person(r), f"{r['diamonds']:,}", r["gifts"]] for i, r in enumerate(a["top_gifters"][:15], 1)]),
-        table("Most active in chat", ["#", "Viewer", "Comments"],
+        table(tr("Highlights"), [tr("Time"), tr("Moment"), tr("Detail")],
+              [[clock(h["ts"] - a["start"]), label_of(h), detail_of(h)] for h in a["highlights"]]),
+        table(tr("Top gifters"), ["#", tr("Viewer"), tr("Diamonds"), tr("Gifts")],
+              [[i, person(r), i18n.fmt_int(r['diamonds']), r["gifts"]] for i, r in enumerate(a["top_gifters"][:15], 1)]),
+        table(tr("Most active in chat"), ["#", tr("Viewer"), tr("Comments")],
               [[i, person(r), r["comments"]] for i, r in enumerate(a["top_chatters"][:15], 1)]),
-        table("Guests on screen", ["Guest", "From", "Until"],
-              [[person(g_) or "Unnamed guest", clock(g_["first"] - a["start"]), clock(g_["last"] - a["start"])]
+        table(tr("Guests on screen"), [tr("Guest"), tr("From"), tr("Until")],  # i18n: From, Until: when a guest was on screen
+              [[person(g_) or tr("Unnamed guest"), clock(g_["first"] - a["start"]), clock(g_["last"] - a["start"])]
                for g_ in a["guests"]]),
     ])
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Live report - {host}</title>
+    foot = html.escape(tr("Earnings are an estimate at {price} per diamond; TikTok's actual payout differs. Counts cover the time "
+                          "TT HostKit was connected to the room.", price=f"{symbol}{rate:g}"), quote=False)
+    return f"""<!doctype html><html lang="{esc(i18n.language())}"><meta charset="utf-8"><title>{title}</title>
 <style>body{{font:15px/1.5 Segoe UI,system-ui,sans-serif;max-width:940px;margin:32px auto;padding:0 20px;color:#1a1c24}}
 h1{{margin:0 0 2px;font-size:26px}}h2{{font-size:17px;margin:28px 0 8px}}.sub{{color:#667}}
 .ks{{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}}.k{{flex:1 1 120px;border:1px solid #e3e5ee;border-radius:12px;padding:12px 14px}}
@@ -687,11 +733,10 @@ th{{font-size:11px;text-transform:uppercase;color:#667}}svg{{width:100%;height:a
 footer{{color:#889;font-size:12px;margin:28px 0}}</style>
 <h1>{host}</h1><div class="sub">@{esc(b.get('handle') or '')} · {esc(when)}{' · ' + esc(b['title']) if b.get('title') else ''}</div>
 <div class="ks">{''.join(kp)}</div>
-<h2>Comments per minute <span class="sub">(dots mark minutes with gifts)</span></h2>
+<h2>{esc(tr("Comments per minute"))} <span class="sub">{esc(tr("(dots mark minutes with gifts)"))}</span></h2>
 <svg viewBox="0 0 {w_} {h_}" preserveAspectRatio="none">{bars}{dots}</svg>
 {body}
-<footer>Earnings are an estimate at {symbol}{rate:g} per diamond; TikTok's actual payout differs. Counts cover the time
-TT HostKit was connected to the room.</footer></html>
+<footer>{foot}</footer></html>
 """
 
 

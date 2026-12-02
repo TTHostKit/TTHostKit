@@ -4,9 +4,9 @@ Short answers, grouped by what you are trying to do. Each one says where to clic
 
 Three things work almost everywhere and are worth learning first:
 
-1. **Right-click** any account, person, past live or activity entry for every way into it.
+1. **The arrow and the three dots** at the end of a row: the arrow opens it, the dots open its menu. A right-click opens the same menu.
 2. **Ctrl+K** jumps to any account, viewer, follower, page or action by typing a few letters.
-3. **Hover** over any button or setting for a plain-English tip.
+3. **Hover** over any button or setting for a one-line tip.
 
 ## Contents
 
@@ -30,6 +30,7 @@ Three things work almost everywhere and are worth learning first:
 18. [Capturing and sharing](#18-capturing-and-sharing)
 19. [Analytics and reports](#19-analytics-and-reports)
 20. [Live helpers and host tools](#20-live-helpers-and-host-tools)
+21. [Working with a team](#21-working-with-a-team)
 
 ---
 
@@ -78,10 +79,49 @@ Settings → General → **Start with Windows**. **Start minimised to tray** dec
 Settings → General → **Close button hides to tray**. With this off, closing the window quits the app. To quit from the tray, right-click the tray icon and choose **Quit**.
 
 ### How do I switch between dark and light?
-Click the sun or moon at the bottom of the sidebar, or choose Settings → General → **Theme**.
+Click **Light** or **Dark** at the bottom of the sidebar, or choose Settings → General → **Theme**.
+
+### Can I use the app in my language?
+Yes, if it is one of the 26: English, Gujarati, Nepali, Arabic, Bengali, Chinese (Simplified), Chinese (Traditional), Dutch, Filipino, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Malay, Polish, Portuguese, Russian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese. Choose it in one of three places:
+
+1. the first screen of the setup, the first time the app starts;
+2. Settings → General → **Language**;
+3. right-click the tray icon → **Language**.
+
+The app changes at once, without a restart, and the phone app follows it. Arabic and Urdu are laid out from right to left. Dates, numbers and plurals follow the language. A window that is already open on its own, such as a replay or the co-pilot, shows the new language when you open it again. See [Language](user-guide.md#language) in the user guide.
+
+### How do I get back to English?
+Press the button marked **English** beside the Language list (Settings → General, or the first screen of the setup). It is always written in English, with a globe on it. Or right-click the tray icon → **Language** → **English**, the first entry.
+
+### A translation is wrong. How do I fix it?
+The translations were made by machine and have not yet been read by a native speaker of each language, so corrections are welcome. Two ways:
+
+1. [Open an issue](https://github.com/tthostkit/tthostkit/issues) with the language, the text as the app shows it, where it is, and what it should say.
+2. Change it yourself: each language is one file, `tthostkit/locale/<code>.json`, where every English text has its translation beside it. Correct the text and open a pull request. [The app in other languages](translating.md#8-translating-a-language) has the steps and the rules, such as keeping every `{placeholder}` as it is.
+
+### Why is some text still in English?
+A few things are left in English or as they came, on purpose:
+
+1. **Chat, names, gift names and live titles** are shown as TikTok sends them. The app does not translate what people wrote, and your own notes stay as you typed them.
+2. **A few of the system's own buttons**, such as Yes, No and Cancel, stay in English.
+3. **Keywords you type.** Where a setting asks you to type a keyword from a list it shows, the keyword is the English word shown: the app understands only those.
+4. **The names** TT HostKit, TikTok, Discord, Telegram, ntfy and ffmpeg, and file and folder names.
+5. **The website, this help and the installer** are in English only.
+6. **Old entries.** An alert already in Activity stays in the language it was written in.
+
+If a whole sentence of the app itself is in English while the rest is translated, that translation is missing or was refused because it was faulty: please [report it](https://github.com/tthostkit/tthostkit/issues).
 
 ### How do I hide or pin the sidebar?
 Click the pin at the top of the sidebar. Unpinned, it shrinks to icons and slides open when you hover.
+
+### There are too many settings. Which ones matter?
+Open Settings → **Essentials**: the two dozen most people need, on one page. Everything else is in its own section under **Advanced**. The search box looks at every setting and tells you how many it found.
+
+### How do I hide parts of the app I never use?
+Settings → Essentials → **Show these areas**. Switch off Browse, Analytics, Search, Activity, Recordings or the live co-pilot and it leaves the menu. Nothing is deleted; switch it back on at any time.
+
+### How do I see the first-run setup again?
+Settings → Essentials → **Run setup again**, at the bottom of the page. It changes the same settings as the Settings page.
 
 ### TikTok only works for me through a VPN. Anything to set?
 Connect the VPN and the app uses it. If you use a proxy instead, enter it in Settings → Network → **Proxy**. When TikTok cannot be reached the sidebar says **Offline** and checks wait instead of failing.
@@ -101,14 +141,17 @@ Sign out again from the same place.
 1. Open **Accounts** and press **Add account**.
 2. Paste an @username or a profile link. You can paste several at once.
 
-The first check is silent: existing posts are noted, not announced.
+Only usernames and TikTok profile links are accepted. As you paste, the box says which accounts it will add and which pieces are not a username. The first check is silent: existing posts are noted, not announced.
+
+### How do I keep an account at the top of every list?
+Open it and press **Pin**, or right-click it → **Pin to the top of every list**. Pinned accounts come first in every list of accounts. **Unpin** from the same places.
 
 ### How do I add someone I see in a list?
 Right-click them anywhere (a gifter, a follower, a guest, a chat name) and choose **Start watching this account**.
 
 ### How do I stop watching an account?
 1. To pause it, open the account and switch **Monitoring** off, or right-click it and choose **Pause monitoring**.
-2. To remove it, open the account and press the bin icon. Its saved files go to the Recycle Bin.
+2. To remove it, open the account and press the bin icon. The box counts its saved files; tick **Also remove its library** and they go to the Recycle Bin. A folder with recordings marked Keep for ever stays where it is.
 
 ### How do I check an account right now?
 Open it and press **Check now**, or right-click it and choose **Check now**. **F5** checks every account.
@@ -156,19 +199,19 @@ To put it on the home screen: in Chrome tap **⋮** → **Add to Home screen**; 
 Almost always one of three things: the phone is on mobile data or a guest Wi-Fi instead of the PC's Wi-Fi; Windows Firewall is blocking it (allow **Python** on **Private** networks); or a VPN on the PC is hiding it from your home network (switch on the VPN's "allow local network access"). Every case, with its fix, is in [The phone app: when something is wrong](phone.md#the-phone-app-when-something-is-wrong).
 
 ### Can someone else open my phone app?
-Only with the pairing key, which is inside the code you scan, and only from your own network. Do not share a photo of the code. To unpair every phone, press **New key** in Settings → Phone app. The phone app can never delete anything, and with **Let the phone make changes** off it can only look.
+Only with a pairing key, and only from your own network. Your own key is inside the code you scan: do not share a photo of it. If it may have leaked, press **New key** in Settings → Phone app: that changes only your own code, so phones paired with it scan the new one, and people you added keep their own links. To let a helper in, do not hand over your code: [give them a link of their own](#how-do-i-let-a-helper-use-the-phone-app). The phone app can never delete anything, and with **Let the phone make changes** off it can only look.
 
 ### How do I replay a live on my phone?
 In the phone app open **Replays**, tap a live marked **Recorded**, and press play. The chat, gifts and battles scroll in step with the video; tap any line, highlight or guest to jump there. Recordings saved as MP4 play on a phone.
 
 ### How do I choose what I get alerted about?
-Settings → Notifications has a row for each kind of event, with one switch for Windows pop-ups and one for your phone. The events are: went live, live ended, new post, new story, guest joined, a watched account is a guest elsewhere, a watched person spotted in an audience, a keyword said in chat, nickname, bio or avatar changed, follower milestone, recording finished, post downloaded, repeated errors, app update, weekly digest.
+Settings → Notifications has a row for each kind of event, with one switch for Windows pop-ups and one for your phone. The events are: went live, live ended, new post, new story, guest joined, a watched account is a guest elsewhere, a watched person spotted in an audience, a keyword said in chat, nickname, bio or avatar changed, follower milestone, recording finished, a live that was not recorded, a post taking off, a planned live about to start, post downloaded, repeated errors, app update, weekly digest. Some rows are under **Advanced** on that page.
 
 ### How do I silence alerts for a while?
-Click the bell at the bottom of the sidebar, or right-click the tray icon and choose **Do not disturb**. Checks carry on; only the alerts stop.
+Click **Quiet** at the bottom of the sidebar, or right-click the tray icon and choose **Do not disturb**. Checks carry on; only the alerts stop.
 
 ### How do I get an alert when a word is said in a live chat?
-Settings → Live → **Chat keywords to alert on**. Enter words separated by commas, for example your name or "collab".
+Settings → Live → **Chat keywords to alert on**. Enter words separated by commas, for example your name or "collab". The comma of a Japanese, Chinese, Arabic or Urdu keyboard works as well as the ordinary one.
 
 ### How do I get an alert when a particular person turns up in someone's live?
 Settings → **Guests & audience** → **Extra people to spot**. Enter their @usernames. People you already watch are spotted automatically. The app sees people who chat, gift, like, follow, share or rank; it cannot see silent viewers by name unless TikTok reports them joining.
@@ -241,7 +284,7 @@ Press **Record** in the viewer. The button shows clearly when recording is on. P
 Settings → Live → **Auto-record lives**. To record only some accounts, leave this off and switch it on in each account's **Overrides**.
 
 ### Where do recordings go?
-`Recordings\<username>` inside your data folder. In the app: open the account → **Recordings**, or About → Locations.
+`Recordings\<username>` inside your data folder. In the app: the **Recordings** page lists every recording of every account, and an account's own **Recordings** tab lists its own. About → Locations shows the folder.
 
 ### What do I need for recording?
 ffmpeg. If recording does not start, run `winget install Gyan.FFmpeg`, or set the path in Settings → Live → **ffmpeg**.
@@ -252,6 +295,24 @@ ffmpeg. If recording does not start, run `winget install Gyan.FFmpeg`, or set th
 
 ### Can I restart the app while it is recording?
 Yes. Quitting from the tray, or restarting after an update, finishes the recording file first. A new file starts when the app reconnects, and Replay joins both on one timeline.
+
+### Where do I see every recording?
+Open **Recordings** in the menu (Ctrl+5): every recording from every account, newest first. Search by name or date, or pick one account. **Play** opens it with its chat and gifts.
+
+### How do I know recording is working?
+Recordings → **Status and missed lives**. The card says **Recording**, **Armed** or **Not armed** in one sentence, lists which accounts are recorded by themselves and why the others are not, and shows the free space on the recordings drive.
+
+### How do I make sure a recording is never deleted?
+On the **Recordings** page select it and press **Keep for ever** (it is also in the three-dots menu, and on an account's Recordings tab). No clean-up removes it, or the chat and gifts of its live, whatever the rules say, and "Recordings to keep per account" skips it. Deleting it by hand asks you about it by name first.
+
+### How do I know a live was not recorded?
+You get an alert that says why, for example the disk was full or ffmpeg was not found, and the live is listed under **Recordings → Status and missed lives** and on the Dashboard. A live recorded only in part is listed too, with what is missing.
+
+### The app was closed last night. Did I miss a live?
+The app cannot know, so it says so: accounts you record get a "may have been missed" note with the times it was closed, under Recordings → Status and missed lives. It is noted only when the app was away for twenty minutes or more, and there is no alert for it.
+
+### How do I get one recording onto my phone?
+On the Recordings page press the three dots on the recording → **Send to phone…** and scan the code with a phone that is paired with the phone app, on the same Wi-Fi. It plays there and the phone's browser can save it. There is no key in that code, so a phone that is not paired is asked to pair first. The phone app must be switched on.
 
 ---
 
@@ -275,14 +336,14 @@ Yes, with the chat, from version 1.4.0 (battles) and 1.5.0 (multi-guest points).
 
 ### How do I replay a past live?
 1. Open **Live** and pick the account (offline accounts are listed under the live ones).
-2. Choose **Past lives** and click the live.
+2. Choose **Past lives** and open the live: press the arrow at the end of its row, or double-click it.
 3. The **Replay** tab plays the recording with the chat and gifts moving in step.
 
-You can also double-click a recording in an account's **Recordings**, or right-click any past live and choose **Replay with chat and gifts**.
+You can also open a recording on the **Recordings** page, or right-click any past live and choose **Replay with chat and gifts**.
 
 ### What can I do in Replay?
 1. Click any line to jump the video there.
-2. Use the timeline: purple is recorded, yellow ticks are the biggest gifts, blue are guest arrivals, red marks a battle starting or ending.
+2. Use the timeline: purple is recorded, yellow marks are the biggest gifts, blue are guests joining, red marks a battle starting or ending. Point near a mark to read what it is; click to jump to just before it. The key under the bar names the colours.
 3. Use the same tabs as a live. Each shows the live as it stood at the moment being played, so Top gifters and Ranking fill up as the recording plays.
 4. Filter the chat by kind, or search it.
 5. Change speed up to 4×. **Space** plays and pauses; **Left** and **Right** move 10 seconds.
@@ -314,7 +375,7 @@ Right-click them in any list and choose **Gifter profile**. It shows:
 Choose **All time**, 90, 30 or 7 days, or **One live** at the top; every number follows.
 
 ### How do I see who my biggest supporters are?
-Analytics → **Gifters** lists every gifter with segment and trend; filter by segment or search by name. Analytics → **Supporters** lists everyone who gifted or chatted.
+Analytics → Gifters → **Gifters** lists every gifter with segment and trend; filter by segment or search by name. Gifters → **Supporters** lists everyone who gifted or chatted.
 
 ### How do I see who is giving more, and who is slipping away?
 Analytics → Gifters → Gifters has **Rising**, **Slipping away** and **New gifters** lists, and **Who comes back**: of each live's first-time gifters, how many gave again.
@@ -323,7 +384,7 @@ Analytics → Gifters → Gifters has **Rising**, **Slipping away** and **New gi
 Analytics → Gifters → Supporters → **Gone quiet** lists top supporters who missed your recent lives. Set how many in Settings → Insights & clips → **Gone quiet after**.
 
 ### How do I keep a private note about a viewer?
-Analytics → Gifters → Supporters → double-click the viewer and type in the note box. Notes stay on your PC.
+Analytics → Gifters → Supporters → open the viewer and type in the note box. Notes stay on your PC, unless you switch on **Show notes about viewers in the phone app** (Settings → Phone app); then everyone paired with the phone app can read them. The box says which it is: "Private note (only on this PC)" or a note that paired people can read.
 
 ### How do I see an account's followers and following?
 Open the account and choose **Followers** or **Following**. The list shows 100 at a time with **Show more**, and **Search** reaches the whole list. **No longer listed** shows people who left.
@@ -347,28 +408,25 @@ Right-click them and choose **Find their comments and gifts**. Search opens on t
 Everything here is worked out from lives the app was connected to. Watch your own account to get your own numbers.
 
 ### How do I see how my lives are going overall?
-Analytics → **Scorecard**. It gives the takeaways in plain sentences, eight key numbers with recent-against-earlier change, a live-by-live chart you can switch between nine measures, every live in one table, audience loyalty and your battle record.
+Analytics → Host → **Scorecard**. It gives the takeaways in plain sentences, eight key numbers with recent-against-earlier change, a live-by-live chart you can switch between nine measures, every live in one table, audience loyalty and your battle record.
 
 ### How do I see one live's report?
-Analytics → **Broadcasts** → click the live. Or open it from Live → Past lives.
+Analytics → Host → **Broadcasts** → click the live; its report shows underneath. Or open it from Live → Past lives.
 
 ### How do I see what gifts I receive?
-Analytics → **Gifts**: totals and value, top gifters, gift types, biggest gifts, gift sizes, when gifts arrive, streaks and gifter segments.
-
-### How do I set what a diamond is worth?
-Settings → Insights & clips → **Value of one diamond** and **Currency symbol**. Earnings shown are estimates.
+Analytics → Gifters → **Gifts**: totals and value, top gifters, gift types, biggest gifts, gift sizes, when gifts arrive, streaks and gifter segments.
 
 ### How do I see which live or post brought followers?
-Analytics → **Followers**. Each gain or loss is credited to the last live or post before it. The follower list is re-read about once a day, so a change is known only to within that time.
+Analytics → Audience → **Followers**. Each gain or loss is credited to the last live or post before it. The follower list is re-read about once a day, so a change is known only to within that time.
 
 ### How do I see how a post is doing?
-Analytics → **Posts**. Views and likes are sampled over time, so the curves build up from the day you start.
+Analytics → **Posts**. Scoreboard compares every post with your usual, and **Post by post** shows one post's curve. Views and likes are sampled over time, so the curves build up from the day you start.
 
 ### How do I see which guests help?
-Analytics → **Guests** compares each guest's time on screen with the rest of the same live, and shows the audience shared between hosts you watch.
+Analytics → Audience → **Guests** compares each guest's time on screen with the rest of the same live, and shows the audience shared between hosts you watch.
 
 ### How do I find my best time to go live?
-Analytics → **Best times**: a week-by-hour heatmap. An hour needs at least 10 minutes of live time to count.
+Analytics → Host → **Best times**: a week-by-hour heatmap. An hour needs at least 10 minutes of live time to count.
 
 ### How do I use the co-pilot during my own live?
 Press **Co-pilot** in Analytics, or the eye button in the viewer. A small window stays on top showing unanswered questions, returning supporters, first-time chatters and your goal. Click a question once you have answered it. Set your goal in Settings → **Live co-pilot**.
@@ -386,12 +444,12 @@ Open **Search**. Type words, then narrow it:
 1. by kind: chat, gifts, follows, guests or battles;
 2. by account and by period;
 3. by person (**From**);
-4. by gift size (**gifts of N diamonds or more**).
+4. by gift size (**Gifts from N diamonds**).
 
 Double-click a result to replay that exact moment. **Export CSV** saves the results.
 
 ### How do I find the biggest gifts across all my lives?
-Search → **Gifts** → set **gifts of 500 diamonds or more** (or any size).
+Search → **Gifts** → set **Gifts from 500 diamonds** (or any size).
 
 ### How do I search what the app noticed, not what was said?
 Open **Activity** and use its filters and search box. Right-click an entry for **Replay this moment of the live**.
@@ -418,12 +476,33 @@ Open **Browse**, pick the account and click a video. It plays in the panel on th
 ### Where are saved posts?
 `Downloads\<username>` in your data folder, or the account's **Posts & stories** tab.
 
+### How did a post do against my usual?
+Analytics → Posts → **Scoreboard** lists every post with its views, likes and like rate, and its views after 1 hour, 24 hours and 7 days, each marked above, below or usual. Your usual is the middle value of the account's 20 most recent other posts at the same age. See [Posts: scoreboard, growth and best time](user-guide.md#posts-scoreboard-growth-and-best-time).
+
+### Why does a post show – instead of its views after 1 hour or 24 hours?
+The app notes each recent post's views about every hour and works the number out between the two readings around that moment. If it was not running then, or the post was already old when you added the account, there is no reading near enough, so it shows – and does not guess.
+
+### Why is nothing marked above or below?
+A post is compared with at least 5 other posts that have a reading at the same age. Until the account has that many, the scoreboard shows the numbers without a verdict. Change the 5 in Settings → Goals & reports → Analytics.
+
+### Is a post still growing, or finished?
+Analytics → Posts → **Growth**. A post is finished when its latest 24 hours of readings added under 2% to its views. The view also shows how long finished posts took to reach 95% of their views, and a curve for each of the newest posts.
+
+### What is the "post is taking off" alert?
+A post between 1 hour and 3 days old has at least 3 times the views your posts usually have at the same age. You are told once per post, on the PC and on your phone. Turn it off, or off for one account, in Settings → Notifications → **A post is taking off**. Change the 3 in Settings → Goals & reports → Analytics → **Posts: taking off means**.
+
+### When is the best time to post?
+Analytics → Posts → **Best time to post** compares the day of the week and the hour of posting with views at 24 hours. A best day or hour is named only when at least two have 3 posts each; before that it says "not enough posts yet". It shows what has gone well so far, not what caused it.
+
 ---
 
 ## 12. Clips, reels and exports
 
 ### How do I cut a clip from a live?
 Analytics → Host → Broadcasts → pick the live → press **Clip** beside a highlight. The live must have been recorded. Set the lead-in and lead-out in Settings → Insights & clips.
+
+### Do clips with captions use what I said?
+No. In a replay, **Clip with captions…** burns in the saved chat of that stretch, up to ten minutes. The app has no speech-to-text. It needs a recording and ffmpeg.
 
 ### How do I make a highlight reel?
 Analytics → Host → Broadcasts → pick the live → **Highlight reel**. It cuts the best moments into one vertical video. Set its length and captions in Settings → Insights & clips.
@@ -450,14 +529,20 @@ The `Exports` folder in your data folder. The app opens the folder when an expor
 | An account | Watch, record, past lives, details, posts, followers, insights, gift analysis, profile, copy username, check now, pause |
 | A person | View profile, open in web browser, copy username, Gifter profile, supporter history, their comments and gifts, start watching |
 | A past live | Replay, numbers, gifts, people, own window, exports, show the recording |
+| A recording | Play with chat and gifts, your video player, show in folder, send to phone, keep for ever, delete |
 | An activity entry | Replay that moment, the live's gifts and people, open the post or file, plus the person and the account |
 | A post or recording | Open, save, download, show in folder |
+
+### What are the arrow and the three dots at the end of a row?
+The arrow opens the row: it plays the recording, opens the live, or jumps to that moment. Double-click and Enter do the same. The three dots open the row's menu, the same one a right-click opens. One click only selects the row. In Replay's chat and gift lists one click jumps to that moment.
 
 ### What are the keyboard shortcuts?
 | Keys | Does |
 |---|---|
 | Ctrl+K | Jump to anything |
-| Ctrl+1 to Ctrl+9 | Dashboard, Live, Browse, Accounts, Activity, Analytics, Settings, Logs, About |
+| Ctrl+1 to Ctrl+9 | Dashboard, Live, Browse, Accounts, Recordings, Activity, Analytics, Search, Settings (the menu from the top) |
+| Ctrl+0 | About |
+| Ctrl+Shift+G | Logs (also a button on the About page) |
 | F5 | Check every account now |
 | Ctrl+M | Mark this moment in a live |
 | Space, Left, Right | In Replay: play or pause, back or forward 10 seconds |
@@ -465,12 +550,10 @@ The `Exports` folder in your data folder. The app opens the folder when an expor
 | Esc | Close a Replay or profile window |
 
 ### What is in the tray menu?
-Right-click the tray icon for: open the app, who is live, recent posts, check all now, pause monitoring, do not disturb, open downloads, settings and quit.
+Right-click the tray icon for: open the app, who is live, recent posts, check all now, pause monitoring, do not disturb, open downloads, settings, language and quit.
 
 ### A list stops at 100 people. How do I see the rest?
 Press **Show more** under the list for the next 100.
-
----
 
 ### How do I sort a list?
 Click a column heading. Click again to reverse, and a third time for the original order. The whole list is sorted, including rows behind "Show more".
@@ -480,6 +563,8 @@ Drag the edge of a column heading; double-click it to fit. Drag the gap between 
 
 ### How do I see what is behind a number?
 Right-click the row → **Details**. On a person: every gift, comment and follow of theirs in the live or lives on show. On a gift type: who sent it. On a gift size band, a highlight or a battle: everything inside it. Double-click a row in Details to play that moment.
+
+---
 
 ## 14. Storage, clean-up and privacy
 
@@ -502,6 +587,29 @@ In Manage data, choose the account under **Apply to**.
 ### How do I delete saved chats?
 Open the account → **Chat logs**, select one or more and press Delete, or use the menu to remove old ones or all of them. They go to the Recycle Bin. Removing a live's chat removes it from Replay, Search and Analytics.
 
+### A viewer asked me to remove their data. How do I do that?
+1. Right-click them in any list (chat, gifters, supporters, followers, guests, search results), or press the three dots on their row, and choose **Erase this person's data…**.
+2. Read what the app holds about them: their chat lines and gifts, their place in guest lists and rankings, their follower list entry, your note about them with its earlier versions, their saved picture.
+3. Press **Erase**.
+
+It is deleted for good, not moved to the Recycle Bin. Everyone else's lines stay exactly as they were. If the box says a live is still on, erase again after that live ends: the chat of a running live is not touched.
+
+**Do not store this person again** is ticked for you. With it the app leaves them out of every later live, list and alert. To know them it keeps a scrambled mark of their TikTok ID, not their name. They still show in the live viewer while a live runs; nothing of it is saved.
+
+### What stays when I erase a person?
+1. Recordings, clips, screenshots and cards. A video or a picture cannot have one person taken out of it; delete the file if it shows them.
+2. Files you exported. The box tells you how many files in `Exports` name them.
+3. What other people typed about them in chat.
+4. The totals of a live, such as its diamonds and comments. They are plain numbers.
+5. Anything already sent: a report, a Discord or Telegram alert, a file made for another PC.
+
+The copies of the database in `Backups` are cleaned too: the daily ones, and the ones kept when you imported a file from another PC (with "before-import" or "replaced" in their names).
+
+A person is found by their TikTok ID, so someone else with the same display name is never touched. An account you watch is not erased this way: [remove the account](#how-do-i-stop-watching-an-account) instead.
+
+### How do I store an erased person again?
+Right-click them (in the viewer of a live they are in) and choose **Store this person's data again…**. What was erased does not come back.
+
 ### What is saved for each live?
 Every comment, gift, follow and share; likes per person; guest changes; battle and game scores; TikTok's ranking; the viewer count over time; and everyone seen in the room. People joining one by one are not saved unless you switch on Settings → Live → **Log viewer joins**.
 
@@ -509,10 +617,21 @@ Every comment, gift, follow and share; likes per person; guest changes; battle a
 Only these:
 
 1. requests to TikTok;
-2. requests to GitHub for update checks;
-3. alerts you choose to send to ntfy.
+2. the username of a live being joined, to the signing service (Euler Stream) that the live-chat library uses to open the chat;
+3. requests to GitHub for update checks, and to the Python package index when the app or its download tools update;
+4. alerts you choose to send to ntfy;
+5. alerts you choose to send to your own Discord channel or Telegram chat. Both are off until you set them up.
 
-There is no telemetry.
+There is no telemetry. The phone app is served by your own PC to your own network and sends nothing to the internet. A report, a thank-you list or a file for another PC leaves only when you send it yourself. The [privacy page](https://tthostkit.github.io/privacy.html) has the full statement.
+
+### How do I move everything to a new PC?
+Settings → Storage → Move to another PC. Make a file on the old PC, copy it over, import it on the new one and restart. It copies once; it is not a sync.
+
+### Does importing merge with what is on the PC?
+No. It replaces the accounts, lives, posts, activity and people there, after keeping a copy of the old database in Backups. Recordings, chat files and posts already there are never deleted or overwritten.
+
+### What is inside the file I move, and is it private?
+The database, your settings, the watched accounts' pictures and what you ticked: chat, posts, recordings. It is an ordinary zip file with no password, and it holds other people's names, comments and gifts and your notes about viewers. Keep it private and delete it after the move. Your phone pairing key, the phone app's settings and the list of people who can connect are never in it; alert keys only if you tick them. Importing a file leaves the phone pairings of that PC as they were.
 
 ---
 
@@ -520,6 +639,9 @@ There is no telemetry.
 
 ### How do I update the app?
 About → **Check for updates**, then **Install update**. Your data and settings are kept. The app can also check by itself: Settings → Updates.
+
+### How do I know an update is the real one?
+The app checks it for you. Each release's list of checksums is signed with the project's key; the app refuses an update whose list is not signed with it, then checks the download against the list. If either check fails, nothing is installed. This starts with version 2.2.0: older versions check the checksum only. The installer file you download yourself is not checked by anything; you can compare it with `SHA256SUMS.txt` by hand. See [Updating](updating.md).
 
 ### How do I update the download tools?
 About → **Update download tools**. This fixes most problems that appear after TikTok changes its site.
@@ -544,7 +666,7 @@ TikTok is answering without data for now, usually because too many requests came
 TikTok sends guests as user ids. The name fills in once they chat, like or rank, and is remembered for later lives.
 
 ### Where do I see what the app is doing?
-Open **Logs**. The files are in `Logs` in your data folder.
+About → **Open logs**, or **Ctrl+Shift+G** from anywhere. The files are in `Logs` in your data folder; **Open log folder** on About opens it.
 
 ### How do I reset my settings?
 Close the app, rename `%APPDATA%\TTHostKit\settings.json` and start the app again. Your data is not touched.
@@ -568,19 +690,21 @@ They cover what the app saw while it was connected. Anything before it joined, o
 ### Is this affiliated with TikTok?
 No. It is an independent tool. Use it responsibly, and respect creators' rights and privacy.
 
+---
+
 ## 18. Capturing and sharing
 
 ### How do I take a screenshot of the app?
-Press **Ctrl+Shift+S** in any window of the app, or click the camera at the bottom of the sidebar → **Screenshot**. The window in front is saved as a PNG in `Screenshots/<account>` and copied to the clipboard.
+Press **Ctrl+Shift+S** in any window of the app, or click **Capture** at the bottom of the sidebar → **Screenshot**. The window in front is saved as a PNG in `Screenshots/<account>` and copied to the clipboard.
 
 ### How do I record the app with sound?
-Press **Ctrl+Shift+R**, or camera → **Record**. A small red badge with a timer and a stop button appears over the title bar; it is not in the recording. Press the shortcut again or the stop button to finish. The MP4 is saved beside the screenshots. Sound is whatever the PC is playing; switch it off with camera → **Record sound**.
+Press **Ctrl+Shift+R**, or Capture → **Record**. A small red badge with a timer and a stop button appears over the title bar; it is not in the recording. Press the shortcut again or the stop button to finish. The MP4 is saved beside the screenshots. Sound is whatever the PC is playing; switch it off with Capture → **Record sound**.
 
 ### How do I record in TikTok's shape?
-Camera → **Recording shape** → 9:16. For a picture that fills the frame, turn on **Presentation mode** first.
+Capture → **Recording shape** → 9:16. For a picture that fills the frame, turn on **Presentation mode** first.
 
 ### What is presentation mode?
-Camera → **Presentation mode**, or **Ctrl+Shift+P**. The sidebar goes, the text gets bigger and the window becomes 9:16, so a recording is already TikTok-shaped and readable on a phone. **Esc** leaves it.
+Capture → **Presentation mode**, or **Ctrl+Shift+P**. The sidebar goes, the text gets bigger and the window becomes 9:16, so a recording is already TikTok-shaped and readable on a phone. **Esc** leaves it.
 
 ### How do I capture just one panel?
 Right-click any board (Top gifters, a chart, the scorecard) → **Save as image** or **Record this**. Nothing else on the screen is in the result.
@@ -601,18 +725,26 @@ Settings → Capture → **Card size**: 9:16 for TikTok, Reels and Shorts, 1:1 f
 Settings → Capture → **Brand kit**: two colours, your editor's credit and the hashtags for captions. Each account can have its own (Accounts → the account → its own settings). Screenshots, panel pictures and recordings of that host get a slim strip with the host's picture, handle and your credit.
 
 ### What is the TikTok safe-zone guide?
-It marks where TikTok's own buttons and caption sit on a vertical video. Turn it on from the camera menu or on a card preview. It is a guide only and is never in a saved file. The zones are approximate: TikTok publishes no exact figures.
+It marks where TikTok's own buttons and caption sit on a vertical video. Turn it on from the Capture menu or on a card preview. It is a guide only and is never in a saved file. The zones are approximate: TikTok publishes no exact figures.
 
 ### How do I save the moment that just happened in a live?
-Press **Ctrl+Shift+L** (camera → **Save the last 30 seconds**). It cuts the last 30 seconds out of the recording that is already running into `Clips/<account>`. The live must be being recorded; the app says so when it is not. The length is in Settings → Capture.
+Press **Ctrl+Shift+L** (Capture → **Save the last 30 seconds**). It cuts the last 30 seconds out of the recording that is already running into `Clips/<account>`. The live must be being recorded; the app says so when it is not. The length is in Settings → Capture.
 
 ### Where are gifters' pictures from?
 The app saves each gifter's picture as their gift arrives. For lives saved before version 1.9.0 it tries TikTok's link from that time; those links expire after a few days, so older gifters may show an initial instead.
 
+---
+
 ## 19. Analytics and reports
 
 ### How is the Analytics page laid out?
-Five lenses along the top: **Overview**, **Host**, **Gifters**, **Audience** and **Reports**, each with its own views underneath. Every view has the same shape: the question, the answer in a sentence or two, the headline numbers, one chart, then the tables.
+Six lenses along the top: **Overview**, **Host**, **Posts**, **Gifters**, **Audience** and **Reports**, each with its own views underneath. Every view has the same shape: the question, the answer in a sentence or two, the headline numbers, one chart, then the tables.
+
+### Where do I start in Analytics?
+Pick a lens. It opens on a **Summary**: the headline answers of that lens, one chart, and every view listed with what it says. Press **See more** or **Open** to read a view in full.
+
+### Some Analytics buttons are missing in a small window. Where did they go?
+Into **More** at the end of the bar (compare, the value of a diamond, Goal), tabs into **More views** at the end of the tab row, and lenses into **More lenses**. Nothing is removed: widen the window and they come back to the row.
 
 ### How do I look at one period, or compare two?
 Pick the period beside the lenses (all time, the last 7, 30 or 90 days, this month, last month, this year, or **Custom dates…** for any two dates). **Compared with the period before** adds each number's change against the period just before it. Every view on the page follows both.
@@ -620,8 +752,8 @@ Pick the period beside the lenses (all time, the last 7, 30 or 90 days, this mon
 ### How do I see gifting over a period, for one account or all of them?
 Analytics → Gifters → **Over time**. Pick the period on the bar. You get diamonds, value, gifts and gifters by day, week or month (**Steps** changes the cut), the top gifter of each step, and who gave across the period. **All accounts together** adds every account up, and the two tables at the bottom put every account you have added side by side. It counts the gifts the app saw while connected to each live.
 
-### How do I change what a diamond is worth?
-Click the **$0.005 a diamond** button on the Analytics bar. Set the value and the currency symbol, for every account or only for the one on show. Every money figure in the app uses it. It is an estimate: TikTok's real payout varies.
+### How do I set what a diamond is worth?
+Click the diamond-value button on the Analytics bar (in a narrow window it is under **More**). Set the value and the currency symbol, for every account or only for the one on show. The same two are in Settings → Insights & clips. Every money figure in the app uses them. It is an estimate: TikTok's real payout varies.
 
 ### How do I set a monthly goal?
 Analytics → **Goal**. Set diamonds and new followers for the month. Overview → **Goals** then shows where you are, where the month will end at this rate, and how many more lives it takes.
@@ -645,13 +777,24 @@ Host → **Chat topics**: the words used most (by at least two people) and the q
 Reports → **Hosts side by side**: one row per watched host on the same measures, each with its own diamond value.
 
 ### How do I get a report to send?
-Reports → **Make the report** opens a one-page report for the account and period on the bar; **Save as PDF** saves it as a PDF. A monthly report is also made by itself early each month (Settings → Goals & reports).
+For a period: Reports → **Make the report** opens a one-page report for the account and period on the bar; **Save as PDF** saves it as a PDF. A monthly report is also made by itself early each month (Settings → Goals & reports). For one live, see [How do I send the host a report of one live?](#how-do-i-send-the-host-a-report-of-one-live)
 
 ### What are the alerts about unusual lives?
 After a live the app tells you if it was a record, far below your usual, or brought a top gifter back after a gap. Choose which you get in Settings → Notifications.
 
 ### How far back do these go, and what do they miss?
 They cover every saved live in the period. Numbers cover only what the app saw while connected. Loyalty and New followers need lives in at least two different weeks before they say anything.
+
+### How do I thank the people who gave in my last live?
+Analytics → Gifters → **Thank-you list**. It lists the top givers, first-time givers, people who came back and new followers of the newest live, with three **Copy** buttons: a short text for a caption, a longer one for a pinned comment, and the @handles alone. The Dashboard's **Supporters to thank** has a quick copy too. The app posts nothing; you paste it.
+
+### How much did I make each month?
+Analytics → Reports → **Income by month**: lives, hours, diamonds and their estimated value for each month, with the platform's share and agency's fee if take-home is switched on. Save it as a spreadsheet or a page to print. It is an estimate from the gifts the app saw, not TikTok's payout; the last column counts lives the app saw only in part.
+
+### Can I bring in my numbers from TikTok Studio?
+Yes, from a file. Download a CSV or XLSX from TikTok Studio's analytics pages, then Analytics → Audience → From TikTok Studio → **Import from TikTok Studio…**. Check the preview: the app was written without a sample of TikTok's files, so it shows every column and asks what each is before it stores anything. Imported numbers are marked as imported, and **Remove imported numbers…** takes them out again. See the [guide](user-guide.md#numbers-from-tiktok-studio).
+
+---
 
 ## 20. Live helpers and host tools
 
@@ -671,7 +814,7 @@ The gap, how fast each side is scoring, and what you need a minute to draw level
 A digest: the top moments, the biggest drops in viewers, anyone new among your top gifters and up to five suggestions. It is saved in Exports and appears on Activity. Settings → Live helpers → After a live.
 
 ### How do I put a goal bar, leaderboard or recent gifts in OBS?
-Settings → Live helpers → **Overlays for OBS**, then restart the app. Open `http://127.0.0.1:8765/` for the three addresses and add one as a Browser source. They work on this PC only and use your brand colours.
+Settings → Live helpers → **Overlays for OBS**, then restart the app. Open `http://127.0.0.1:8765/` for the addresses (goal bar, leaderboard, recent gifts, poll and winner) and add one as a Browser source. They work on this PC only and use your brand colours.
 
 ### How do I see what I keep after the platform and my agency?
 Settings → Goals & reports → Take-home: set the platform's share and the agency's fee. Analytics → Overview then shows take-home beside estimated value.
@@ -683,7 +826,7 @@ Yes. Settings → Goals & reports → "Raise the live goal when it is reached", 
 Right-click them → **Copy a message for them**. Your own template is filled in and copied; paste it where you want to send it. The app does not send anything.
 
 ### Do posts lift the next live, and what gap works best?
-Analytics → Host → **Posts and lives** compares the live after each post with your usual, and shows which gap between posting and going live has gone best, with how many posts that rests on.
+Analytics → Posts → **Posts and lives** compares the live after each post with your usual, and shows which gap between posting and going live has gone best, with how many posts that rests on.
 
 ### How do I compare myself with one other host?
 Analytics → Reports → **Rival**. Choose the rival in Settings → Goals & reports, or leave it empty for the watched host you share most viewers with. It also lists their gifters who have never been seen in your lives.
@@ -697,5 +840,48 @@ Settings → Live helpers → Spam and warn words. A message repeated too often 
 ### What is moderator view?
 The co-pilot without money figures, for someone helping in the room. You can also choose which panels it shows.
 
+### Can the app read gifts out loud while I am live?
+Yes, while the co-pilot is open for that live. Click the speaker button in the co-pilot. Choose what is spoken and the smallest gift worth a line. It is heard on your PC only; nothing is sent to the live. Close the co-pilot and it stops. A PC with no voice installed plays short sounds instead.
+
+### How do I run a fair giveaway?
+Co-pilot → Giveaway. Set the rule, read it out, and press Draw. The winner is picked by the computer's secure random source. "Copy proof" gives the time, the rule, how many entered and the winner. A re-draw is recorded as a re-draw.
+
+### Can the app post a poll or a winner in the chat?
+No. The app only reads a live. The Poll tab shows a line to say out loud, then counts one vote per person from the chat, for as long as the co-pilot is open with the poll running.
+
+### How do I get reminded before a live I planned?
+Co-pilot menu → **Before you go live…**, or the **Before you go live** button on the account's Live page → Weekly plan. Add your slots. The alert comes 15 minutes before; change that beside "Remind me". It comes only while the app is running.
+
 ### Can other tools react to big gifts?
 Settings → Live helpers → Gift-tier triggers. A line is written to `Triggers/events.jsonl` in the data folder when a gift reaches a tier, and sent to `/api/events` when overlays are on. This PC only.
+
+---
+
+## 21. Working with a team
+
+### How do I let a helper use the phone app?
+Settings → Phone app → **People who can connect**. Type their name, choose **Full access** or **View only**, and press **Add a person**. A link and a code are shown once: they scan the code, or you send them the link. They must be on the same network as the PC. Do not give anyone your own code. See [Share it with helpers](phone.md#share-it-with-helpers-a-link-for-each-person).
+
+### What can a view-only helper see?
+Everything a full-access person can see: lives, chat, gifts, supporters, recordings, analytics and handover notes. View only limits what a person can change, not what they can see. They cannot pause, record, add an account or, unless you allow it, write notes.
+
+### Who can read my notes about viewers?
+Only you, on the PC, until you switch on Settings → Phone app → **Show notes about viewers in the phone app**. It is off by default. Once on, everyone paired with the phone app can read them, and those with full access can write them. Handover notes on an account are different: everyone paired can always read those.
+
+### How do I stop one helper?
+Settings → Phone app → People who can connect → the bin beside their name. Their link stops working and a phone they have open is cut off within seconds. Nobody else is affected. **New link** gives them a fresh link and ends the old one.
+
+### How do I send the host a report of one live?
+Open the past live and press **Report** (or Analytics → Host → Broadcasts → Export → **Report to send to the host…**). Save HTML gives one file that opens in any browser and prints to PDF; Copy text gives the same for a chat app. It names viewers and their gifts, so send it only to people who should see that.
+
+### Can alerts go to my team's Discord or Telegram?
+Yes, with your own Discord webhook or Telegram bot: Settings → Notifications → Alerts for a team. Paste a Discord webhook link, or a Telegram bot token and chat ID, switch it on and send a test. Choose which alerts go there in the Events table.
+
+### What does a Discord or Telegram alert send, and who sees it?
+Only the text of the alerts you ticked: the account, what happened and sometimes a viewer's name or words. It goes to Discord or Telegram, and everyone in that channel or chat can read it. Nothing is sent while the channel is off.
+
+### Is my Discord webhook link or Telegram bot token safe in the app?
+It is kept in the settings file on this PC, typed hidden and never written to the log. The app sends it only to Discord's and Telegram's own addresses. Treat it like a password; if it leaks, delete the webhook or revoke the token.
+
+### What should a team agree on?
+Who may see viewers' names and gifts, where reports and alerts are sent, and who deletes files after use. A short list is in [Privacy when a team uses it](phone.md#part-3-privacy-when-a-team-uses-it).

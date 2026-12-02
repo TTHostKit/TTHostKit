@@ -3,6 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QScrollArea, QVBoxLayout, QWidget
 
+from ... import i18n
 from ..widgets import PageHeader
 
 
@@ -52,7 +53,7 @@ class Page(QWidget):
         last_ev = self.db.one("SELECT COALESCE(MAX(id),0) m FROM events")["m"]
         posts = self.db.one("SELECT COUNT(*) n, COALESCE(SUM(downloaded),0) d FROM posts")
         return (accs, last_ev, posts["n"], posts["d"], tuple(sorted(self.engine.recorders)),
-                self.engine.paused, self.engine.offline, int(time.time() // 30), tuple(extra))
+                self.engine.paused, self.engine.offline, int(time.time() // 30), i18n.language(), tuple(extra))   # (what a page shows is in one language)
 
     def unchanged(self, extra=()) -> bool:
         sig = self.data_signature(extra)

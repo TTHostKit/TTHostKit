@@ -32,10 +32,10 @@ def notes(version: str, changelog: str) -> str:
         raise SystemExit(f"CHANGELOG.md has no section for {version}")
     return "\n".join([
         f"## TT HostKit {version}", "", body, "",
-        "**Windows:** download `TTHostKit-Setup.exe`, or update from inside the app (About). Checksums are in `SHA256SUMS.txt`.",
+        "**Windows:** download `TTHostKit-Setup.exe`, or update from inside the app (About). Checksums are in `SHA256SUMS.txt`, and that list is signed with the project's key (`SHA256SUMS.txt.sig`); the app checks the signature before it installs an update.",
         "**Mac (beta, untested on a real Mac):** install from Terminal:", f"`{MAC_LINE}`",
         "The `.dmg` is not signed, so a Mac blocks it when it is downloaded in a browser. Checksums are in `SHA256SUMS-mac-x86_64.txt`.",
-        "", "Nothing here is signed with a paid certificate. See the code signing policy in the repository.", ""])
+        "", "The installer is not signed with a Windows certificate, so Windows shows its blue warning: click More info, then Run anyway. See the code signing policy in the repository.", ""])
 
 
 if __name__ == "__main__":

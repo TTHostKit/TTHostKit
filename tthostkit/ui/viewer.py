@@ -17,8 +17,14 @@ from PySide6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayo
                                QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget)
 
 from ..logic import human_count, human_duration
-from . import icons, theme
-from .widgets import Split, Avatar, Card, EmptyState, Pill, button, flatten, label, set_icon
+from . import icons, rtl, theme
+from .widgets import Split, Avatar, Card, ElideLabel, EmptyState, Pill, button, flatten, label, set_icon
+from ..i18n import tr, ntr, N_
+from .. import i18n
+
+# What a watched account was spotted doing in the room (the "kind" of a "spotted" event), as the chat says it.
+SPOT_KINDS = {"comment": N_("comment"), "follow": N_("follow"), "share": N_("share"), "join": N_("join"),
+              "gift": N_("gift"), "like": N_("like"), "guest": N_("guest")}
 
 
 class VideoSurface(QWidget):
@@ -30,8 +36,9 @@ class VideoSurface(QWidget):
         self.sink = QVideoSink(self)
         self.sink.videoFrameChanged.connect(self._frame)
         self.image = QImage()
-        self.message = "Connecting to the live room…"
+        self.message = tr("Connecting to the live room…")
         self.frames = 0
+        rtl.keep_ltr(self)   # the video picture
         self.setMinimumSize(300, 420)
 
     def _frame(self, f):
@@ -54,7 +61,7 @@ class VideoSurface(QWidget):
         self.update()
 
     def paintEvent(self, _e):
-        p = QPainter(self)
+        p = rtl.painter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         r = QRectF(self.rect())
@@ -104,12 +111,13 @@ class Scoreboard(QWidget):
     def __init__(self):
         super().__init__()
         self.st: dict | None = None
+        rtl.keep_ltr(self)   # battle scores, left and right as on TikTok's own screen
         self.setFixedHeight(76)
         self._tick = QTimer(self)
         self._tick.setInterval(1000)
         self._tick.timeout.connect(self._count)
         self._got = 0.0
-        self.setToolTip("Battle score from TikTok. In a team battle each host's own points are listed under the team.")
+        self.setToolTip(tr("Battle score from TikTok. In a team battle each host's own points are listed under the team."))
 
     # -- sizing ----------------------------------------------------------------------
     def _fit(self) -> None:
@@ -170,7 +178,7 @@ class Scoreboard(QWidget):
     def _clock(self) -> str:
         st = self.st
         if not st.get("ends"):
-            return "BATTLE"
+            return tr("BATTLE")  # i18n: in the middle of the score bar while a battle with no end time runs
         left = (int(st.get("left") or 0) if st.get("replay")  # a replay carries the time left at that moment
                 else max(0, int(st["ends"] - time.time())))
         return f"{left // 60}:{left % 60:02d}"
@@ -178,11 +186,11 @@ class Scoreboard(QWidget):
     @staticmethod
     def _members(s: dict) -> str:
         from ..battle import host_name
-        return "   ".join(f"{flatten(host_name(m))[:14]} {m['score']:,}" for m in (s.get("members") or []))
+        return "   ".join(f"{flatten(host_name(m))[:14]} {i18n.fmt_int(m['score'])}" for m in (s.get("members") or []))
 
     @staticmethod
     def _tops(s: dict) -> str:
-        return "   ".join(f"{flatten(x.get('nickname') or 'viewer')[:14]} {x['score']:,}" for x in (s.get("top") or [])[:3])
+        return "   ".join(f"{flatten(x.get('nickname') or tr('viewer'))[:14]} {i18n.fmt_int(x['score'])}" for x in (s.get("top") or [])[:3])
 
     # -- drawing ---------------------------------------------------------------------
     def paintEvent(self, _e) -> None:
@@ -190,7 +198,7 @@ class Scoreboard(QWidget):
         if not st:
             return
         t = theme.current()
-        p = QPainter(self)
+        p = rtl.painter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w = self.width()
         card = QPainterPath()
@@ -222,15 +230,17 @@ class Scoreboard(QWidget):
         fm = p.fontMetrics()
         half = (w - 24) // 2 - 60
         p.drawText(QRectF(12, 6, half, 20), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm.elidedText(f"{a['score']:,}  {self._name(a)}", Qt.ElideRight, half))
+                   fm.elidedText(f"{i18n.fmt_int(a['score'])}  {self._name(a)}", Qt.ElideRight, half))
         p.drawText(QRectF(w - 12 - half, 6, half, 20), Qt.AlignRight | Qt.AlignVCenter,
-                   fm.elidedText(f"{self._name(b)}  {b['score']:,}", Qt.ElideLeft, half))
+                   fm.elidedText(f"{self._name(b)}  {i18n.fmt_int(b['score'])}", Qt.ElideLeft, half))
         running = st["status"] == "running"
         if running:
             mid = self._clock()
         else:
             lead = a["score"] - b["score"]
-            mid = ("WON" if lead > 0 else "LOST" if lead < 0 else "DRAW") if a.get("mine") else "ENDED"
+            # i18n: in the middle of the score bar when a battle is over: one short word in capitals
+            mid = (tr("WON") if lead > 0 else tr("LOST") if lead < 0 else tr("DRAW")) if a.get("mine") else tr("ENDED")
+            mid = p.fontMetrics().elidedText(mid, Qt.ElideRight, 120)
         p.setPen(QColor(t.warning if running else t.text))
         p.drawText(QRectF(w / 2 - 60, 6, 120, 20), Qt.AlignCenter, mid)
         f.setBold(False)
@@ -261,7 +271,11 @@ class Scoreboard(QWidget):
         f.setPointSizeF(9.5)
         p.setFont(f)
         p.setPen(QColor(t.warning if running else t.text))
-        head = f"Battle · {len(st['sides'])} {'teams' if st.get('team') else 'hosts'} · " + (self._clock() + " left" if running else "ended")
+        n = len(st["sides"])
+        if st.get("team"):
+            head = ntr("Battle · {n} team · {clock} left", "Battle · {n} teams · {clock} left", n, clock=self._clock()) if running else ntr("Battle · {n} team · ended", "Battle · {n} teams · ended", n)
+        else:
+            head = ntr("Battle · {n} host · {clock} left", "Battle · {n} hosts · {clock} left", n, clock=self._clock()) if running else ntr("Battle · {n} host · ended", "Battle · {n} hosts · ended", n)
         p.drawText(QRectF(12, 6, w - 24, 18), Qt.AlignLeft | Qt.AlignVCenter, head)
         top = max(1, rows[0]["score"])
         name_w = min(240, max(110, w // 2 - 60))
@@ -273,7 +287,7 @@ class Scoreboard(QWidget):
             fm = p.fontMetrics()
             p.setPen(QColor(t.text))
             p.drawText(QRectF(12, y, 18, 20), Qt.AlignLeft | Qt.AlignVCenter, str(i + 1))
-            nm = self._name(s) + ("  (you)" if s.get("mine") else "")
+            nm = tr("{name}  (you)", name=self._name(s)) if s.get("mine") else self._name(s)
             p.drawText(QRectF(30, y, name_w, 20), Qt.AlignLeft | Qt.AlignVCenter, fm.elidedText(nm, Qt.ElideRight, name_w))
             bx = 38 + name_w
             bw = max(20, w - bx - 92)
@@ -283,7 +297,7 @@ class Scoreboard(QWidget):
             p.setBrush(QColor(t.live if s.get("mine") else t.info))
             p.drawRoundedRect(QRectF(bx, y + 7, max(3.0, bw * s["score"] / top), 7), 3.5, 3.5)
             p.setPen(QColor(t.text))
-            p.drawText(QRectF(w - 88, y, 76, 20), Qt.AlignRight | Qt.AlignVCenter, f"{s['score']:,}")
+            p.drawText(QRectF(w - 88, y, 76, 20), Qt.AlignRight | Qt.AlignVCenter, i18n.fmt_int(s["score"]))
 
 
 class MatchBoard(QWidget):
@@ -298,7 +312,8 @@ class MatchBoard(QWidget):
         self._fade = QTimer(self)
         self._fade.setSingleShot(True)
         self._fade.timeout.connect(self.hide)  # scores stopped arriving: the game is over
-        self.setToolTip("Points of everyone on screen, as TikTok sends them. The host is marked.")
+        rtl.keep_ltr(self)   # the sides of a game, as on TikTok's own screen
+        self.setToolTip(tr("Points of everyone on screen, as TikTok sends them. The host is marked."))
 
     def set_state(self, st: dict | None) -> None:
         if not st or len(st.get("rows") or []) < 2 or not st.get("active", True):
@@ -314,7 +329,7 @@ class MatchBoard(QWidget):
         if not st:
             return
         t = theme.current()
-        p = QPainter(self)
+        p = rtl.painter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w = self.width()
         card = QPainterPath()
@@ -330,9 +345,9 @@ class MatchBoard(QWidget):
             f.setBold(i == 0)
             p.setFont(f)
             fm = p.fontMetrics()
-            name = flatten(r.get("nickname") or (("@" + r["handle"]) if r.get("handle") else f"Guest {r['id'][-4:]}"))
+            name = flatten(r.get("nickname") or (("@" + r["handle"]) if r.get("handle") else tr("Guest {id}", id=r["id"][-4:])))
             if r.get("host"):
-                name += "  (host)"
+                name = tr("{name}  (host)", name=name)
             p.setPen(QColor(t.text))
             p.drawText(QRectF(10, y, 18, self.ROW - 2), Qt.AlignLeft | Qt.AlignVCenter, str(r.get("place", i + 1)))
             p.drawText(QRectF(28, y, name_w, self.ROW - 2), Qt.AlignLeft | Qt.AlignVCenter,
@@ -345,14 +360,15 @@ class MatchBoard(QWidget):
             p.setBrush(QColor(t.live if i == 0 else t.accent))
             p.drawRoundedRect(QRectF(bar_x, y + 6, max(3.0, bar_w * r["score"] / top), 7), 3.5, 3.5)
             p.setPen(QColor(t.text))
-            p.drawText(QRectF(w - 82, y, 72, self.ROW - 2), Qt.AlignRight | Qt.AlignVCenter, f"{r['score']:,}")
+            p.drawText(QRectF(w - 82, y, 72, self.ROW - 2), Qt.AlignRight | Qt.AlignVCenter, i18n.fmt_int(r["score"]))
         f.setBold(False)
         f.setPointSizeF(8.0)
         p.setFont(f)
         p.setPen(QColor(t.muted))
         more = len(st["rows"]) - len(rows)
         p.drawText(QRectF(10, self.height() - 18, w - 20, 14), Qt.AlignLeft | Qt.AlignVCenter,
-                   f"Points on screen · total {st.get('total', 0):,}" + (f" · {more} more not shown" if more > 0 else ""))
+                   tr("Points on screen · total {total} · {more} more not shown", total=i18n.fmt_int(st.get("total", 0)), more=more)
+                   if more > 0 else tr("Points on screen · total {total}", total=i18n.fmt_int(st.get("total", 0))))
 
 
 class LiveViewer(QWidget):
@@ -380,52 +396,79 @@ class LiveViewer(QWidget):
         tv = QVBoxLayout()
         tv.setSpacing(1)
         nm = QHBoxLayout()
-        n = label(flatten(acc.get("nickname") or handle)[:40], "h2")
+        n = ElideLabel("", "h2", Qt.ElideRight)   # gives way (with …) before anything in the header overlaps
         n.setTextFormat(Qt.PlainText)
-        nm.addWidget(n)
-        self.live_pill = Pill("CONNECTING", "neutral", dot=True)
+        n.setText(flatten(acc.get("nickname") or handle)[:40])
+        n.setMinimumWidth(48)
+        n.setMaximumWidth(n.fontMetrics().horizontalAdvance(n.text()) + 28)   # (the heading font is larger than the one measured)
+        nm.addWidget(n, 100)
+        self.name_lbl = n
+        self.live_pill = Pill(tr("CONNECTING"), "neutral", dot=True)
         nm.addWidget(self.live_pill)
         self.rec_pill = Pill("", "live", dot=True)
         nm.addWidget(self.rec_pill)
         nm.addStretch(1)
         tv.addLayout(nm)
-        self.title = label(f"@{handle}", "small")
+        self.title = ElideLabel("", "small", Qt.ElideRight)   # a long live title shortens; it is whole in the tooltip
         self.title.setTextFormat(Qt.PlainText)
+        self.title.setText(f"@{handle}")
         tv.addWidget(self.title)
         hh.addLayout(tv, 1)
         self.viewers_lbl = label("", "h3")
         hh.addWidget(self.viewers_lbl)
-        self.mute_btn = button("", "volume-x", "ghost", "Mute / unmute")
+        self.mute_btn = button("", "volume-x", "ghost", tr("Mute / unmute"))
+        self.mute_btn.setAccessibleName(tr("Mute or unmute"))
         self.mute_btn.clicked.connect(self._toggle_mute)
         hh.addWidget(self.mute_btn)
         self.vol = QSlider(Qt.Horizontal)
         self.vol.setFixedWidth(90)
         self.vol.setRange(0, 100)
         self.vol.setValue(int(self.engine.settings.get("live.viewer_volume")))
+        self.vol.setAccessibleName(tr("Volume"))
+        self.vol.setToolTip(tr("Volume"))
         self.vol.valueChanged.connect(self._vol)
         hh.addWidget(self.vol)
-        self.rec_btn = button("Record", "record", "", "Start or stop recording with ffmpeg",
+        self.rec_btn = button(tr("Record"), "record", "", tr("Start or stop recording with ffmpeg"),
                               icon_color=theme.current().live)
         self.rec_btn.setMinimumWidth(118)
         self.rec_btn.clicked.connect(self._rec_clicked)
         self._rec_pending = False
         self._rec_blink = False
         hh.addWidget(self.rec_btn)
-        mk = button("Mark", "pin", "", "Mark this moment (Ctrl+M). It shows up under Analytics → Host → Broadcasts → Highlights, ready to clip.")
+        mk = button(tr("Mark"), "pin", "", tr("Mark this moment (Ctrl+M). It shows up under Analytics → Host → Broadcasts → Highlights, ready to clip."))
         mk.setShortcut("Ctrl+M")
         mk.clicked.connect(self._mark)
         hh.addWidget(mk)
-        cp = button("", "eye", "ghost", "Open the co-pilot: a small always-on-top window with new chatters, "
-                    "returning supporters, unanswered questions and your goal")
+        cp = button("", "eye", "ghost", tr("Open the co-pilot: a small always-on-top window with new chatters, "
+                    "returning supporters, unanswered questions and your goal"))
         cp.clicked.connect(lambda: self.win.open_copilot(handle))
-        hh.addWidget(cp)
-        ob = button("", "compass", "ghost", "Open this live in the in-app browser")
+        cp.setProperty("area", "copilot")  # the main window hides it while the co-pilot is switched off in Settings
+        cp.setAccessibleName(tr("Open the co-pilot"))
+        ob = button("", "compass", "ghost", tr("Open this live in the in-app browser"))
+        ob.setAccessibleName(tr("Open this live in the in-app browser"))
         ob.clicked.connect(lambda: self.win.browse(handle, "live"))
-        hh.addWidget(ob)
-        self.close_btn = button("", "x", "ghost", "Disconnect and close viewer")
+        # The two that matter least sit in a box of their own: in a narrow pane the box and the volume slider go,
+        # and "More" offers the same two, so Record and Mark never end up under one another.
+        self.extras = QWidget()
+        eh = QHBoxLayout(self.extras)
+        eh.setContentsMargins(0, 0, 0, 0)
+        eh.setSpacing(12)
+        eh.addWidget(cp)
+        eh.addWidget(ob)
+        if not getattr(self.win, "area_on", lambda _a: True)("copilot"):
+            cp.hide()
+        hh.addWidget(self.extras)
+        self.more_btn = button("", "chevron-down", "ghost", tr("More: volume, the co-pilot and the in-app browser"))
+        self.more_btn.setAccessibleName(tr("More actions for this live"))
+        self.more_btn.clicked.connect(self._more_menu)
+        hh.addWidget(self.more_btn)
+        self.more_btn.hide()
+        self.close_btn = button("", "x", "ghost", tr("Disconnect and close viewer"))
+        self.close_btn.setAccessibleName(tr("Disconnect and close the viewer"))
         hh.addWidget(self.close_btn)
         hdr.add(hh)
         root.addWidget(hdr)
+        self._hdr_narrow = False
 
         split = Split("viewer", handle=12)
         # video
@@ -465,7 +508,7 @@ class LiveViewer(QWidget):
         self.chat.setContextMenuPolicy(Qt.CustomContextMenu)
         self.chat.customContextMenuRequested.connect(self._chat_menu)
         self.chat.anchorClicked.connect(self._chat_click)
-        self.chat.setToolTip("Click a name for their profile and more")
+        self.chat.setToolTip(tr("Click a name for their profile and more"))
         self.chat.setStyleSheet("QTextBrowser { padding: 8px; }")
         from . import livetabs as lt
         self.gifts = QListWidget()
@@ -473,7 +516,7 @@ class LiveViewer(QWidget):
         gfl = QVBoxLayout(gf)
         gfl.setContentsMargins(0, 8, 0, 0)
         gfl.setSpacing(6)
-        self.gift_lbl = label("Every gift as it arrives, newest first.", "small")
+        self.gift_lbl = label(tr("Every gift as it arrives, newest first."), "small")
         gfl.addWidget(self.gift_lbl)
         gfl.addWidget(self.gifts, 1)
 
@@ -481,7 +524,7 @@ class LiveViewer(QWidget):
         tgl = QVBoxLayout(tg)
         tgl.setContentsMargins(0, 8, 0, 0)
         tgl.setSpacing(6)
-        self.top_lbl = label("Everyone who has gifted since this app connected, biggest first.", "small", wrap=True)
+        self.top_lbl = label(tr("Everyone who has gifted since this app connected, biggest first."), "small", wrap=True)
         tgl.addWidget(self.top_lbl)
         self.gifters = lt.gifter_table(self.win, self.open_gifter)
         tgl.addWidget(self.gifters, 1)
@@ -490,7 +533,7 @@ class LiveViewer(QWidget):
         rl = QVBoxLayout(rk)
         rl.setContentsMargins(0, 8, 0, 0)
         rl.setSpacing(6)
-        rl.addWidget(lt.note(lt.RANK_NOTE))
+        rl.addWidget(lt.note(tr(lt.RANK_NOTE)))
         self.viewers = lt.rank_table(self.win, self.open_gifter)
         rl.addWidget(self.viewers, 1)
 
@@ -499,7 +542,7 @@ class LiveViewer(QWidget):
         self.people.max_rows = 18
 
         self.guests = QListWidget()
-        self.guests_empty = EmptyState("users", "No guests", "People who join the host on screen appear here.",
+        self.guests_empty = EmptyState("users", tr("No guests"), tr("People who join the host on screen appear here."),
                                        compact=True)
         gw = QWidget()
         gl = QVBoxLayout(gw)
@@ -508,13 +551,13 @@ class LiveViewer(QWidget):
 
         pages = {"chat": self._wrap(self.chat), "gifts": gf, "gifters": tg, "ranking": rk,
                  "people": self._wrap(self.people), "guests": gw, "stats": self._stats_tab()}
-        tips = {"gifters": "Everyone who has gifted since this app connected, with diamonds, gifts and share.",
-                "ranking": "TikTok's own leaderboard for this room, in TikTok's points.",
-                "people": "Everyone this app has seen in the room since it connected: gifters, chatters, likers and "
-                          "people who only watched."}
+        tips = {"gifters": tr("Everyone who has gifted since this app connected, with diamonds, gifts and share."),
+                "ranking": tr("TikTok's own leaderboard for this room, in TikTok's points."),
+                "people": tr("Everyone this app has seen in the room since it connected: gifters, chatters, likers and "
+                          "people who only watched.")}
         self._tab_keys = []
         for key, text, icon in lt.TABS:  # the same tabs in the same order as Replay
-            i = self.tabs.addTab(pages[key], icons.icon(icon, t.text2, 16), text)
+            i = self.tabs.addTab(pages[key], icons.icon(icon, t.text2, 16), tr(text))
             self._tab_keys.append(key)
             if key in tips:
                 self.tabs.setTabToolTip(i, tips[key])
@@ -528,7 +571,11 @@ class LiveViewer(QWidget):
         split.setSizes([440, 560])
         self.split = split
         self.tabs.setMinimumWidth(330)  # fits beside the video in a narrow pane; the tab bar scrolls if it must
-        self.tabs.setUsesScrollButtons(True)
+        # every tab stays in sight at any width and in any language (full names, then short ones, then icons with
+        # the open tab named), as in Replay: no scroll arrows and no tab cut down to its icon at the edge
+        from .replay import TAB_TEXT, FitTabs
+        short = {key: TAB_TEXT[key][1] for key in ("gifters", "ranking")}   # Replay's own short names for the two long ones
+        self.tab_fit = FitTabs(self.tabs, [(tr(text), tr(short.get(key, text)), tips.get(key, "")) for key, text, _icon in lt.TABS])
         root.addWidget(split, 1)
 
         # player
@@ -586,9 +633,44 @@ class LiveViewer(QWidget):
         t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         t.verticalHeader().setDefaultSectionSize(32)
 
+    HEADER_FULL = 880   # below this width the header keeps Record, Mark and Close, and puts the rest under "More"
+
+    def _fit_header(self) -> None:
+        narrow = self.width() < self.HEADER_FULL
+        if narrow != self._hdr_narrow:
+            self._hdr_narrow = narrow
+            self.extras.setVisible(not narrow)
+            self.vol.setVisible(not narrow)
+            self.more_btn.setVisible(narrow)
+
+    def _more_menu(self) -> None:
+        from PySide6.QtWidgets import QMenu, QWidgetAction
+        t = theme.current()
+        m = QMenu(self)
+        box = QWidget()                                  # the volume slider, which has no room in the header now
+        bh = QHBoxLayout(box)
+        bh.setContentsMargins(12, 6, 12, 6)
+        bh.addWidget(label(tr("Volume"), "small"))
+        s = QSlider(Qt.Horizontal)
+        s.setRange(0, 100)
+        s.setValue(self.vol.value())
+        s.setFixedWidth(120)
+        s.setAccessibleName(tr("Volume"))
+        s.valueChanged.connect(self.vol.setValue)
+        bh.addWidget(s)
+        wa = QWidgetAction(m)
+        wa.setDefaultWidget(box)
+        m.addAction(wa)
+        m.addSeparator()
+        if getattr(self.win, "area_on", lambda _a: True)("copilot"):
+            m.addAction(icons.icon("eye", t.text2, 16), tr("Open the co-pilot"), lambda: self.win.open_copilot(self.handle))
+        m.addAction(icons.icon("compass", t.text2, 16), tr("Open this live in the in-app browser"), lambda: self.win.browse(self.handle, "live"))
+        m.exec(self.more_btn.mapToGlobal(self.more_btn.rect().bottomLeft()))
+
     def resizeEvent(self, e) -> None:
         """Video and tabs side by side when there is room; the tabs go under the video in a narrow pane."""
         super().resizeEvent(e)
+        self._fit_header()
         want = Qt.Horizontal if self.width() >= 640 else Qt.Vertical
         if self.split.orientation() != want:
             self.split.setOrientation(want)
@@ -603,7 +685,7 @@ class LiveViewer(QWidget):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 10, 0, 0)
         v.setSpacing(10)
-        v.addWidget(label("The live right now. The same numbers appear in Replay for any moment.", "small"))
+        v.addWidget(label(tr("The live right now. The same numbers appear in Replay for any moment."), "small"))
         self.grid = lt.StatsGrid(replay=False)
         v.addWidget(self.grid)
         v.addStretch(1)
@@ -612,10 +694,10 @@ class LiveViewer(QWidget):
     # -- player ---------------------------------------------------------------------
     def _play(self, url: str):
         if not url:
-            self.video.set_message("No playable stream URL for this room.")
+            self.video.set_message(tr("No playable stream URL for this room."))
             return
         self.stream_url = url
-        self.video.set_message("Buffering…")
+        self.video.set_message(tr("Buffering…"))
         self.player.setSource(QUrl(url))
         self.player.play()
 
@@ -624,15 +706,15 @@ class LiveViewer(QWidget):
             self.video.set_message("")
             self._retry = 0
         elif st == QMediaPlayer.EndOfMedia:
-            self.video.set_message("Stream ended.")
+            self.video.set_message(tr("Stream ended."))
 
     def _player_error(self, _err, msg):
         self._retry += 1
         if self._retry <= 4:
-            self.video.set_message(f"Stream hiccup - retrying ({self._retry}/4)…")
+            self.video.set_message(tr("Stream hiccup - retrying ({retry}/4)…", retry=self._retry))
             QTimer.singleShot(3000 * self._retry, self, self._reload)
         else:
-            self.video.set_message(f"Can't play this stream: {msg}")
+            self.video.set_message(tr("Can't play this stream: {msg}", msg=msg))
 
     def _reload(self):
         s = self.engine.sessions.get(self.handle)
@@ -643,10 +725,10 @@ class LiveViewer(QWidget):
     def _mark(self):
         off = self.engine.mark_moment(self.handle)
         if off is None:
-            self.win.toast("Not connected to the live yet", "warning")
+            self.win.toast(tr("Not connected to the live yet"), "warning")
         else:
             from ..logic import human_duration
-            self.win.toast(f"Moment marked at {human_duration(off)}", "success")
+            self.win.toast(tr("Moment marked at {duration}", duration=human_duration(off)), "success")
 
     def _toggle_mute(self):
         self.audio.setMuted(not self.audio.isMuted())
@@ -669,14 +751,16 @@ class LiveViewer(QWidget):
             # live counter on the button and a blinking REC dot: the state can't be missed
             self._rec_blink = not self._rec_blink
             mb = r.size / 1024 ** 2
-            self.rec_btn.setText(f" Stop  {human_duration(time.time() - r.started)} · {mb:.0f} MB")
-            self.rec_pill.set("REC " + human_duration(time.time() - r.started), "live" if self._rec_blink else "danger")
+            # i18n: on the Record button while it records: press to stop; how long it has run and the size of the file
+            self.rec_btn.setText(" " + tr("Stop  {duration} · {mb} MB", duration=human_duration(time.time() - r.started), mb=f"{mb:.0f}"))
+            # i18n: REC = recording, as on a camera: a short badge, with how long it has run
+            self.rec_pill.set(tr("REC {duration}", duration=human_duration(time.time() - r.started)), "live" if self._rec_blink else "danger")
 
     def _rec_clicked(self):
         recording = self.handle in self.engine.recorders
         self._rec_pending = True
         self.rec_btn.setEnabled(False)
-        self.rec_btn.setText(" Stopping…" if recording else " Starting…")
+        self.rec_btn.setText(" " + (tr("Stopping…") if recording else tr("Starting…")))
         self.engine.toggle_recording(self.handle)
         QTimer.singleShot(15000, self, self._rec_timeout)
 
@@ -685,19 +769,19 @@ class LiveViewer(QWidget):
             self._rec_pending = False
             self._on_rec(self.handle, self.handle in self.engine.recorders)
             if self.handle not in self.engine.recorders:
-                self.win.toast("Recording did not start - see Logs", "danger")
+                self.win.toast(tr("Recording did not start - see Logs"), "danger")
 
     # -- events ------------------------------------------------------------------------
     def _connected(self, p: dict):
         t = theme.current()
-        self.live_pill.set("LIVE", "live")
+        self.live_pill.set(tr("LIVE"), "live")  # i18n: a badge: this account is live now
         acc = self.engine.db.account(handle=self.handle) or {}
         self.started = acc.get("live_since") or time.time()
         self.avatar.set(acc.get("avatar_path"), self.handle, True, acc.get("nickname") or self.handle)
         self.title.setText(f"@{self.handle}" + (f"  ·  {flatten(p.get('title'))}" if p.get("title") else ""))
-        self.viewers_lbl.setText(f"{p.get('viewers', 0):,} watching")
+        self.viewers_lbl.setText(tr("{viewers} watching", viewers=i18n.fmt_int(p.get("viewers", 0))))
         self._play(p.get("stream_url", ""))
-        self._say(f"<div style='color:{t.muted}'>Connected to room {p.get('room_id')}</div>")
+        self._say(f"<div style='color:{t.muted}'>{html.escape(tr('Connected to room {room}', room=p.get('room_id')))}</div>")
 
     def _on_rec(self, handle: str, on: bool):
         if handle != self.handle:
@@ -705,10 +789,10 @@ class LiveViewer(QWidget):
         self._rec_pending = False
         self.rec_btn.setEnabled(True)
         t = theme.current()
-        self.rec_pill.set("REC" if on else "", "live")
+        self.rec_pill.set(tr("REC") if on else "", "live")  # i18n: REC = recording, as on a camera: a short badge
         self.rec_btn.setProperty("kind", "live" if on else "")
-        self.rec_btn.setText(" Stop" if on else " Record")
-        self.rec_btn.setToolTip("Recording - click to stop and save" if on else "Start recording with ffmpeg")
+        self.rec_btn.setText(" " + (tr("Stop") if on else tr("Record")))
+        self.rec_btn.setToolTip(tr("Recording - click to stop and save") if on else tr("Start recording with ffmpeg"))
         set_icon(self.rec_btn, "stop" if on else "record", "white" if on else t.live)
         self.rec_btn.style().unpolish(self.rec_btn)
         self.rec_btn.style().polish(self.rec_btn)
@@ -716,6 +800,8 @@ class LiveViewer(QWidget):
     def _say(self, html_line: str) -> None:
         """Queue a chat line. Lines are drawn together a few times a second, so a busy room
         (hundreds of messages a minute) never holds up the window."""
+        if i18n.is_rtl() and html_line.startswith("<div "):   # every line starts at the right, as the app does
+            html_line = "<div dir='rtl' " + html_line[5:]
         self._pending.append(html_line)
         if len(self._pending) > 400:  # far more than anyone can read: keep the newest
             del self._pending[:-400]
@@ -743,18 +829,20 @@ class LiveViewer(QWidget):
             self._watched_at = now
         return self._watched
 
-    def _who(self, u: dict | None) -> str:
-        """The person's name as a link: click or right-click it in the chat for their menu."""
+    def _who(self, u: dict | None, color: str = "") -> str:
+        """The person's name as a link: click or right-click it in the chat for their menu. `color` is the
+        colour of the line the name stands in: a link in Qt's rich text does not take the colour around it
+        (and "inherit" is drawn as black, unreadable on the dark theme), so it is written on the link."""
         if not u:
-            return "someone"
-        name = html.escape(flatten(u.get("nickname") or u.get("handle") or "someone"))
+            return html.escape(tr("someone"))
+        name = html.escape(flatten(u.get("nickname") or u.get("handle") or tr("someone")))
         key = str(u.get("id") or u.get("handle") or "")
         if not key:
             return name
         self._chat_people[key] = u
         if len(self._chat_people) > 4000:
             self._chat_people.pop(next(iter(self._chat_people)))
-        return f"<a href='u:{html.escape(key, quote=True)}' style='color:inherit; text-decoration:none'>{name}</a>"
+        return f"<a href='u:{html.escape(key, quote=True)}' style='color:{color or theme.current().text}; text-decoration:none'>{name}</a>"
 
     def _refresh_people(self) -> None:
         """People and Top gifters come straight from the room's running tally, for the tab on show."""
@@ -777,12 +865,13 @@ class LiveViewer(QWidget):
         if key == "people":
             for row in rows:
                 row["role"] = analytics.role_of(row)
-            self.people.set_rows(rows, "Since this app connected.")
+            self.people.set_rows(rows, tr("Since this app connected."))
         else:
             self.gifters.set_rows(lt.gifter_rows(rows))
-            self.top_lbl.setText(f"{len(rows):,} people have gifted {sum(r['diamonds'] for r in rows):,} diamonds since "
-                                 "this app connected.")
-            self.tabs.setTabText(self._tab_keys.index("gifters"), f"Top gifters ({len(rows)})" if rows else "Top gifters")
+            self.top_lbl.setText(tr("{people} people have gifted {diamonds} diamonds since "
+                                    "this app connected.", people=i18n.fmt_int(len(rows)),
+                                    diamonds=i18n.fmt_int(sum(r["diamonds"] for r in rows))))
+            self.tab_fit.set_label(self._tab_keys.index("gifters"), tr("Top gifters ({count})", count=len(rows)) if rows else tr("Top gifters"))
 
     def open_supporter(self, user: dict) -> None:
         self.win.go("live")
@@ -827,7 +916,8 @@ class LiveViewer(QWidget):
         t = theme.current()
         text = hi.gap_text(g)
         if g["final"]:
-            text = f"LAST {int(g['left'])} SECONDS  ·  " + text
+            # i18n: under the battle score in its closing seconds; {text} is the line about the gap between the sides
+            text = ntr("LAST {n} SECOND  ·  {text}", "LAST {n} SECONDS  ·  {text}", int(g["left"]), text=text)
             self.gap_lbl.setStyleSheet(f"background: {t.live}; color: white; border-radius: 6px; padding: 3px 8px; font-weight: 600;")
         else:
             col = t.success if g["leading"] else (t.warning if g["leading"] is False else t.text2)
@@ -865,26 +955,27 @@ class LiveViewer(QWidget):
                     body += f" <img src='{QUrl.fromLocalFile(str(f)).toString()}' height='26'>"
                 else:
                     self.engine.fetch_emote(em["id"], em["url"])
-                    body += f" <span style='color:{t.muted}'>[sticker]</span>"
+                    body += f" <span style='color:{t.muted}'>{html.escape(tr('[sticker]'))}</span>"
             if not body:
-                body = f"<span style='color:{t.muted}'>[sticker]</span>"
+                body = f"<span style='color:{t.muted}'>{html.escape(tr('[sticker]'))}</span>"
             self._say(f"<div style='margin:2px 0'><b style='color:{name_col}' title='@{html.escape(u.get('handle',''))}'>"
-                             f"{self._who(u)}</b>&nbsp; {body}</div>")
+                             f"{i18n.own(self._who(u, name_col))}</b>&nbsp; {i18n.own(body)}</div>")
         elif kind == "gift":
             u = p.get("user") or {}
             it = QListWidgetItem(icons.icon("gift", t.warning, 16),
-                                 f"{flatten(u.get('nickname') or u.get('handle') or 'someone')}  sent  {p['gift']} ×{p['count']}"
-                                 f"   ·  {p['diamonds']} 💎")
+                                 tr("{name}  sent  {gift} ×{count}   ·  {diamonds} 💎", gift=p["gift"], count=p["count"],
+                                    name=flatten(u.get("nickname") or u.get("handle") or tr("someone")), diamonds=p["diamonds"]))
             self.gifts.insertItem(0, tag(it, u))
             if self.gifts.count() > 5000:  # the saved log keeps every gift; this is only the on-screen feed
                 self.gifts.takeItem(5000)
-            self._say(f"<div style='margin:2px 0;color:{t.warning}'><b>{self._who(u)}</b> sent {html.escape(p['gift'])}"
-                             f" ×{p['count']}</div>")
+            said = tr("<b>{name}</b> sent {gift} ×{count}", name=self._who(u, t.warning), gift=html.escape(p["gift"]), count=p["count"])
+            self._say(f"<div style='margin:2px 0;color:{t.warning}'>{said}</div>")
         elif kind == "social":
-            self._say(f"<div style='margin:2px 0;color:{t.muted}'>{self._who(p.get('user'))} "
-                             f"{html.escape(p.get('action', ''))}</div>")
+            self._say(f"<div style='margin:2px 0;color:{t.muted}'>{self._who(p.get('user'), t.muted)} "
+                             f"{html.escape(tr(p.get('action', '')))}</div>")   # the action is a text marked in live.py
         elif kind == "join":
-            self._say(f"<div style='margin:1px 0;color:{t.muted};font-size:11px'>{self._who(p.get('user'))} joined</div>")
+            said = tr("{name} joined", name=self._who(p.get("user"), t.muted))
+            self._say(f"<div style='margin:1px 0;color:{t.muted};font-size:11px'>{said}</div>")
         elif kind == "stats":
             self._stats(p)
         elif kind == "battle":
@@ -899,26 +990,30 @@ class LiveViewer(QWidget):
         elif kind == "guest_join":
             gi = p["guest"]
             if not gi.get("initial"):
-                nm = gi.get("nickname") or (f"Guest #{str(gi.get('id', ''))[-6:]}")
-                self._say(f"<div style='margin:2px 0;color:{t.info}'><b>{html.escape(nm)}</b> joined on screen</div>")
+                nm = gi.get("nickname") or tr("Guest #{id}", id=str(gi.get("id", ""))[-6:])
+                said = tr("<b>{name}</b> joined on screen", name=html.escape(nm))
+                self._say(f"<div style='margin:2px 0;color:{t.info}'>{said}</div>")
         elif kind == "guest_named":
             gi = p["guest"]
-            self._say(f"<div style='margin:2px 0;color:{t.info}'>Guest #{str(gi.get('id', ''))[-6:]} is "
-                             f"<b>{html.escape(gi.get('nickname') or '')}</b> (@{html.escape(gi.get('handle') or '')})</div>")
+            said = tr("Guest #{id} is <b>{name}</b> (@{handle})", id=str(gi.get("id", ""))[-6:],
+                      name=html.escape(gi.get("nickname") or ""), handle=html.escape(gi.get("handle") or ""))
+            self._say(f"<div style='margin:2px 0;color:{t.info}'>{said}</div>")
         elif kind == "spotted":
             u = p["user"]
-            self._say(f"<div style='margin:2px 0;color:{t.warning}'>★ Spotted @{html.escape(u.get('handle',''))} "
-                             f"({html.escape(p['kind'])})</div>")
+            # i18n: in the chat of a live: an account you watch is in this room; {kind} is what it did (comment, gift, join…)
+            said = tr("★ Spotted @{handle} ({kind})", handle=html.escape(u.get("handle", "")),
+                      kind=html.escape(tr(SPOT_KINDS.get(p["kind"], p["kind"]))))
+            self._say(f"<div style='margin:2px 0;color:{t.warning}'>{said}</div>")
         elif kind == "status":
             None if self.stream_url else self.video.set_message(p.get("text", ""))
             self.live_pill.set(p.get("text", "").upper()[:18], "warning")
         elif kind in ("ended", "closed"):
             if kind == "ended" or p.get("ended"):
-                self.live_pill.set("ENDED", "neutral")
-                self.video.set_message("The live has ended.")
+                self.live_pill.set(tr("ENDED"), "neutral")
+                self.video.set_message(tr("The live has ended."))
                 self.player.stop()
             else:
-                self.live_pill.set("DISCONNECTED", "neutral")
+                self.live_pill.set(tr("DISCONNECTED"), "neutral")
         elif kind == "error":
             self._say(f"<div style='color:{t.danger}'>{html.escape(p.get('message', ''))[:300]}</div>")
 
@@ -928,30 +1023,31 @@ class LiveViewer(QWidget):
                        for k in ("viewers", "peak", "total_viewers", "comments", "gifts", "diamonds", "follows", "likes")
                        if k in s})
         if "gifters_n" in s:
-            self.grid.set({"gifters": f"{s['gifters_n']:,}"})
-        self.viewers_lbl.setText(f"{s.get('viewers', 0):,} watching")
+            self.grid.set({"gifters": i18n.fmt_int(s["gifters_n"])})
+        self.viewers_lbl.setText(tr("{viewers} watching", viewers=i18n.fmt_int(s.get("viewers", 0))))
         tv = s.get("top_viewers") or []
         sig = tuple((u.get("id"), u.get("score")) for u in tv)
         if sig != getattr(self, "_rank_sig", None):  # only when the ranking moved: no needless redraws
             self._rank_sig = sig
             self.viewers.set_rows(lt.rank_rows(tv))
-            self.tabs.setTabText(self._tab_keys.index("ranking"), f"Ranking ({len(tv)})" if tv else "Ranking")
+            self.tab_fit.set_label(self._tab_keys.index("ranking"), tr("Ranking ({count})", count=len(tv)) if tv else tr("Ranking"))
         gs = s.get("guests") or []
         self.guests.clear()
         for g in gs:
             if g.get("resolved"):
-                name = flatten(g.get("nickname") or g.get("handle") or "Guest")
+                name = flatten(g.get("nickname") or g.get("handle") or tr("Guest"))
                 if g.get("handle"):
                     name += f"  (@{g['handle']})"
             else:
-                name = f"Guest #{str(g.get('id', ''))[-6:]}  · name shows when they chat, like or rank"
+                name = tr("Guest #{id}  · name shows when they chat, like or rank", id=str(g.get('id', ''))[-6:])
             since = human_duration(time.time() - (g.get("joined") or time.time()))
-            it = QListWidgetItem(icons.icon("user", theme.current().info, 16), f"{name}   ·  on for {since}")
-            it.setToolTip(f"TikTok user ID {g.get('id', '')} · right-click to view their profile")
+            it = QListWidgetItem(icons.icon("user", theme.current().info, 16), tr("{name}   ·  on for {since}", name=name, since=since))
+            it.setToolTip(tr("TikTok user ID {id} · right-click to view their profile", id=g.get('id', '')))
             self.guests.addItem(tag(it, g))
         self.guests_empty.setVisible(not gs)
         self.guests.setVisible(bool(gs))
-        self.tabs.setTabText(self._guests_tab, f"Guests ({len(gs)})" if gs else "Guests")  # by position, not a fixed number
+        self.tab_fit.set_label(self._guests_tab, tr("Guests ({count})", count=len(gs)) if gs else tr("Guests"),
+                               tr("Guests ({count})", count=len(gs)) if gs else tr("Guests"))  # by position, not a fixed number
 
     def shutdown(self):
         self._people_timer.stop()

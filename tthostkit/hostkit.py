@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .insights import BIN, _name, _uid, best_times, clip_window
+from . import i18n
+from .i18n import tr, ntr
 
 DAY = 86400
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -168,7 +170,7 @@ def gone_quiet(broadcasts: list[dict], absent_n: int = 3, top_n: int = 20, min_l
             continue
         out.append({"id": uid, "handle": a["handle"], "nickname": a["nickname"], "diamonds": a["diamonds"],
                     "comments": a["comments"], "lives": len(a["lives_set"]), "last_seen": a["last_seen"],
-                    "missed": missed, "why": "top gifter" if uid in gifters else "regular chatter"})
+                    "missed": missed, "why": tr("top gifter") if uid in gifters else tr("regular chatter")})
     out.sort(key=lambda r: (-r["diamonds"], -r["comments"], r["id"]))
     return out
 
@@ -247,7 +249,7 @@ def gift_analysis(broadcasts: list[dict], rate: float = 0.005, top_n: int = 50) 
             uid = _uid(e.get("user"))
             d, c, ts = int(e.get("diamonds") or 0), int(e.get("count") or 1), e["ts"]
             h, nick = _name(e.get("user"))
-            name = str(e.get("gift") or "Gift")
+            name = str(e.get("gift") or tr("Gift"))
             total += d
             items += c
             b_d += d
@@ -348,8 +350,8 @@ def gift_analysis_csv(analysis: dict) -> str:
     """CSV text of a gift_analysis result: the top gifters table, a blank line, then the per-gift table. Returns str."""
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["Handle", "Nickname", "Diamonds", "Gifts", "Lives", "Share %", "Biggest gift", "Biggest gift diamonds",
-                "First gift", "Last gift"])
+    w.writerow([tr("Handle"), tr("Nickname"), tr("Diamonds"), tr("Gifts"), tr("Lives"), tr("Share %"), tr("Biggest gift"), tr("Biggest gift diamonds"),
+                tr("First gift"), tr("Last gift")])
 
     def stamp(ts: float) -> str:
         return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
@@ -359,7 +361,7 @@ def gift_analysis_csv(analysis: dict) -> str:
         w.writerow([r["handle"], r["nickname"], r["diamonds"], r["gifts"], r["lives"], f"{r['share'] * 100:.1f}",
                     bg.get("gift", ""), bg.get("diamonds", ""), stamp(r["first_ts"]), stamp(r["last_ts"])])
     w.writerow([])
-    w.writerow(["Gift", "Count", "Diamonds", "Senders", "Share %"])
+    w.writerow([tr("Gift"), tr("Count"), tr("Diamonds"), tr("Senders"), tr("Share %")])
     for g in analysis.get("by_gift", []):
         w.writerow([g["gift"], g["count"], g["diamonds"], g["senders"], f"{g['share'] * 100:.1f}"])
     return buf.getvalue()
@@ -546,10 +548,11 @@ def guest_impact(events: list[dict], start: float, end: float, bin_s: int = BIN)
                      "viewers_without": wo["viewers"], "viewers_change_pct": change, "cpm_with": w["cpm"],
                      "cpm_without": wo["cpm"], "dpm_with": w["dpm"], "dpm_without": wo["dpm"], "score": score})
     rows.sort(key=lambda r: (r["score"] is None, -(r["score"] or 0), -r["on_minutes"]))
-    unit = "minute" if bin_s == 60 else f"{bin_s}-second slice"
     return {"guests": rows, "baseline": measure(range(n)),
-            "explain": f"Each guest is judged on the {unit}s they were on screen, compared with the other {unit}s "
-                       "of the same live: average viewers, comments per minute and diamonds per minute."}
+            "explain": tr("Each guest is judged on the minutes they were on screen, compared with the other minutes "
+                          "of the same live: average viewers, comments per minute and diamonds per minute.") if bin_s == 60 else
+                       tr("Each guest is judged on the {seconds}-second slices they were on screen, compared with the other {seconds}-second slices "
+                          "of the same live: average viewers, comments per minute and diamonds per minute.", seconds=bin_s)}
 
 
 def audience_overlap(host_events: dict[str, list[dict]]) -> list[dict]:
@@ -670,15 +673,17 @@ class CoPilot:
         u = record.get("user") or {}
         uid = _uid(u)
         user = _person(uid, u)
-        name = user["nickname"] or (("@" + user["handle"]) if user["handle"] else "Someone")
+        name = user["nickname"] or (("@" + user["handle"]) if user["handle"] else tr("Someone"))
         is_host = bool(self.host) and _key(u.get("handle")) == self.host
         if uid and not is_host and uid in self.vip and uid not in self._vip_seen:
             # a top supporter is in the room: said once, at their join or at their first sign of life
             self._vip_seen.add(uid)
             before = self.known.get(uid) or {}
             alerts.append({"type": "vip_join", "user": user, "ts": ts, "segment": self.vip[uid],
-                           "text": f"{name} is here ({self.vip[uid]}" + (f", {int(before.get('diamonds') or 0):,} diamonds before" if before.get("diamonds") else "") + ")",
-                           "plain": f"{name} is here ({self.vip[uid]})"})
+                           "text": tr("{name} is here ({segment}, {diamonds} diamonds before)", name=name, segment=tr(self.vip[uid]),
+                                      diamonds=i18n.fmt_int(int(before.get('diamonds') or 0))) if before.get("diamonds") else
+                                   tr("{name} is here ({segment})", name=name, segment=tr(self.vip[uid])),
+                           "plain": tr("{name} is here ({segment})", name=name, segment=tr(self.vip[uid]))})
         if t == "join":
             self._alerts.extend(a for a in alerts if a["type"] in self.FEED)
             return alerts
@@ -698,8 +703,8 @@ class CoPilot:
                     entry = self._returning[uid] = {"user": user, "ts": ts, "diamonds_before": int(before["diamonds"]),
                                                     "lives_before": lives, "diamonds_now": 0}
                     alerts.append({"type": "returning_gifter", "user": user, "ts": ts,
-                                   "text": f"{name} is back - {entry['diamonds_before']:,} diamonds over "
-                                           f"{lives} live{'' if lives == 1 else 's'}"})
+                                   "text": ntr("{name} is back - {diamonds} diamonds over {n} live", "{name} is back - {diamonds} diamonds over {n} lives",
+                                               lives, name=name, diamonds=i18n.fmt_int(entry['diamonds_before']))})
                 if t == "gift":
                     entry["diamonds_now"] += int(record.get("diamonds") or 0)
         if t == "comment":
@@ -712,7 +717,7 @@ class CoPilot:
                 from .hostintel import warn_hit
                 w = warn_hit(text, self.warn_words)
                 if w:
-                    alerts.append({"type": "warn_word", "user": user, "ts": ts, "word": w, "text": f"\"{w}\" from {name}: {text[:80]}"})
+                    alerts.append({"type": "warn_word", "user": user, "ts": ts, "word": w, "text": tr("\"{word}\" from {name}: {text}", word=w, name=name, text=text[:80])})
             if not is_host and self.spam is not None and self.spam.is_repeat(ts, uid, text):
                 self.spam_hidden += 1  # counted as a comment, kept out of the lists
                 self._alerts.extend(a for a in alerts if a["type"] in self.FEED)
@@ -734,7 +739,7 @@ class CoPilot:
                     if uid not in self.known:
                         self._first.append({"user": user, "ts": ts, "text": text})
                         alerts.append({"type": "first_time_chatter", "user": user, "ts": ts,
-                                       "text": f"First time in chat: {name}"})
+                                       "text": tr("First time in chat: {name}", name=name)})
                 if text.endswith(("?", "？")):
                     qid, self._next_q = self._next_q, self._next_q + 1
                     self._questions[qid] = {"id": qid, "ts": ts, "user": user, "text": text}
@@ -742,14 +747,18 @@ class CoPilot:
         if self.goal_target > 0 and not self._goal_done and self._goal_value() >= self.goal_target:
             reached = self.goal_target
             alerts.append({"type": "goal_reached", "user": user, "ts": ts,
-                           "text": f"Goal reached: {reached:,} {self.goal_kind}"})
+                           "text": tr("Goal reached: {n} diamonds", n=i18n.fmt_int(reached)) if self.goal_kind == "diamonds" else
+                                   tr("Goal reached: {n} follows", n=i18n.fmt_int(reached)) if self.goal_kind == "follows" else
+                                   tr("Goal reached: {n} {kind}", n=i18n.fmt_int(reached), kind=self.goal_kind)})
             new = reached
             if self.auto_goal:
                 from .hostintel import next_goal
                 new = next_goal(reached, self._goal_value(), self.auto_goal[0], int(self.auto_goal[1] or 0))
             if new > reached:  # the goal raises itself and the bar starts again
                 self.goal_target = new
-                alerts.append({"type": "goal_raised", "user": {}, "ts": ts, "text": f"New goal: {new:,} {self.goal_kind}"})
+                alerts.append({"type": "goal_raised", "user": {}, "ts": ts, "text": tr("New goal: {n} diamonds", n=i18n.fmt_int(new)) if self.goal_kind == "diamonds" else
+                               tr("New goal: {n} follows", n=i18n.fmt_int(new)) if self.goal_kind == "follows" else
+                               tr("New goal: {n} {kind}", n=i18n.fmt_int(new), kind=self.goal_kind)})
             else:
                 self._goal_done = True
         self._alerts.extend(a for a in alerts if a["type"] in self.FEED)
@@ -789,7 +798,7 @@ def replay(records: Iterable[dict], **kwargs: Any) -> dict:
 
 # -- G. weekly digest --------------------------------------------------------
 def _signed(n: int) -> str:
-    return f"{n:+,}"
+    return ("+" if n >= 0 else "") + i18n.fmt_int(n)
 
 
 def digest(broadcast_analyses: list[dict], follower_points: list, supporters_rows: list[dict], now: float,
@@ -821,7 +830,7 @@ def digest(broadcast_analyses: list[dict], follower_points: list, supporters_row
 
     def when(ts: float) -> str:
         lt = time.localtime(ts)
-        return f"{WEEKDAYS[lt.tm_wday]} {lt.tm_hour:02d}:{lt.tm_min:02d}"
+        return f"{i18n.weekday_names()[lt.tm_wday]} {lt.tm_hour:02d}:{lt.tm_min:02d}"
 
     best_live = None
     repeat: list[str] = []
@@ -831,101 +840,109 @@ def digest(broadcast_analyses: list[dict], follower_points: list, supporters_row
         a, b = stats[i], week[i]
         d, c, pk = int(a.get("diamonds") or 0), int(a.get("comments") or 0), a.get("peak_viewers") or 0
         if len(week) == 1:
-            why = "Your only live this week"
+            why = tr("Your only live this week")
         elif d:
-            why = f"Most diamonds this week ({d:,})"
+            why = tr("Most diamonds this week ({diamonds})", diamonds=i18n.fmt_int(d))
         elif c:
-            why = f"Busiest chat this week ({c:,} comments)"
+            why = tr("Busiest chat this week ({comments} comments)", comments=i18n.fmt_int(c))
         elif pk:
-            why = f"Biggest audience this week ({pk:,} watching at peak)"
+            why = tr("Biggest audience this week ({viewers} watching at peak)", viewers=i18n.fmt_int(pk))
         else:
-            why = "Your longest stretch live this week"
+            why = tr("Your longest stretch live this week")
         best_live = {"start": b["start"], "title": b.get("title") or "", "why": why}
         avg = diamonds / len(week)
         if len(week) >= 2 and d and d >= 1.5 * avg:
-            repeat.append(f"Your {when(b['start'])} live earned {d / avg:.1f} times the weekly average - do another.")
+            repeat.append(tr("Your {when} live earned {ratio} times the weekly average - do another.", when=when(b['start']), ratio=i18n.fmt_num(d / avg, 1)))
         else:
-            repeat.append(f"Your {when(b['start'])} live was the best of the week - keep that slot.")
+            repeat.append(tr("Your {when} live was the best of the week - keep that slot.", when=when(b['start'])))
     bt = best_times(stats)["best"] if stats else None
     best_hour = None
     if bt:
-        best_hour = {"weekday": bt[0], "hour": bt[1], "label": f"{WEEKDAYS[bt[0]]} {bt[1]:02d}:00"}
-        repeat.append(f"{WEEKDAYS[bt[0]]} around {bt[1]:02d}:00 was your strongest hour - be live then next week.")
+        best_hour = {"weekday": bt[0], "hour": bt[1], "label": f"{i18n.weekday_names()[bt[0]]} {bt[1]:02d}:00"}
+        repeat.append(tr("{weekday} around {hour}:00 was your strongest hour - be live then next week.", weekday=i18n.weekday_names()[bt[0]], hour=f"{bt[1]:02d}"))
     top = [{"id": r.get("id", ""), "handle": r.get("handle", ""), "nickname": r.get("nickname", ""),
             "diamonds": int(r.get("diamonds") or 0), "comments": int(r.get("comments") or 0),
             "lives": int(r.get("lives") or 0)} for r in supporters_rows[:5]]
     if top and week:
         s = top[0]
-        who = s["nickname"] or (("@" + s["handle"]) if s["handle"] else "your top supporter")
-        did = f"sent {s['diamonds']:,} diamonds" if s["diamonds"] else f"wrote {s['comments']:,} comments"
-        repeat.append(f"{who} {did} - thank them by name in your next live.")
+        who = s["nickname"] or (("@" + s["handle"]) if s["handle"] else tr("your top supporter"))
+        repeat.append(tr("{who} sent {diamonds} diamonds - thank them by name in your next live.", who=who, diamonds=i18n.fmt_int(s['diamonds']))
+                      if s["diamonds"] else
+                      tr("{who} wrote {comments} comments - thank them by name in your next live.", who=who, comments=i18n.fmt_int(s['comments'])))
     if fol["change"]:
         if fol["change"] > 0:
-            repeat.append(f"You gained {fol['change']:,} followers - keep the same rhythm of lives and posts.")
+            repeat.append(tr("You gained {change} followers - keep the same rhythm of lives and posts.", change=i18n.fmt_int(fol['change'])))
         else:
-            repeat.append(f"You lost {-fol['change']:,} followers - post between lives so people keep seeing you.")
+            repeat.append(tr("You lost {change} followers - post between lives so people keep seeing you.", change=i18n.fmt_int(-fol['change'])))
     if not week:
-        repeat.insert(0, "You did not go live this week - one live is enough to get the numbers moving again.")
+        repeat.insert(0, tr("You did not go live this week - one live is enough to get the numbers moving again."))
     if len(repeat) < 2:
-        repeat.append("Go live at the same day and time next week so regulars know when to find you.")
+        repeat.append(tr("Go live at the same day and time next week so regulars know when to find you."))
     if len(repeat) < 2:
-        repeat.append("Tell your followers in a post when your next live is.")
+        repeat.append(tr("Tell your followers in a post when your next live is."))
     hours = round(seconds / 3600.0, 2)
-    bits = []
-    if week:
-        bits = [f"{len(week)} live{'' if len(week) == 1 else 's'}", f"{hours:.1f} h", f"{diamonds:,} diamonds"]
-    if fol["change"] is not None:
-        bits.append(f"{_signed(fol['change'])} followers")
-    headline = ("This week: " if week else "No lives this week") + (", ".join(bits) if week else
-                                                                    (": " + bits[0] if bits else ""))
+    said = dict(hours=i18n.fmt_num(hours, 1), diamonds=i18n.fmt_int(diamonds),
+                followers=_signed(fol["change"]) if fol["change"] is not None else "")
+    if week and fol["change"] is not None:
+        headline = ntr("This week: {n} live, {hours} h, {diamonds} diamonds, {followers} followers",
+                       "This week: {n} lives, {hours} h, {diamonds} diamonds, {followers} followers", len(week), **said)
+    elif week:
+        headline = ntr("This week: {n} live, {hours} h, {diamonds} diamonds", "This week: {n} lives, {hours} h, {diamonds} diamonds", len(week), **said)
+    elif fol["change"] is not None:
+        headline = tr("No lives this week: {followers} followers", **said)
+    else:
+        headline = tr("No lives this week")
     return {"period": {"start": p0, "end": p1}, "lives": len(week), "hours_live": hours, "followers": fol,
             "diamonds": diamonds, "comments": comments, "peak_viewers": max(peaks) if peaks else None,
             "best_live": best_live, "top_supporters": top, "best_hour": best_hour, "repeat": repeat[:4],
             "headline": headline}
 
 
-def digest_html(d: dict, title: str = "Weekly digest", symbol: str = "$", rate: float = 0.005) -> str:
+def digest_html(d: dict, title: str = "", symbol: str = "$", rate: float = 0.005) -> str:
     """One self-contained HTML page for a digest() result: inline CSS, no external assets, light and dark by the
     reader's system setting. Returns str."""
     esc = html.escape
+    title = title or tr("Weekly digest")
 
     def day(ts: float) -> str:
-        return time.strftime("%d %B %Y", time.localtime(ts))
+        return i18n.strftime("%d %B %Y", ts)
 
     def kpi(label: str, value: str) -> str:
         return f'<div class="k"><b>{esc(value)}</b><span>{esc(label)}</span></div>'
 
     fol = d.get("followers") or {}
-    kp = [kpi("Lives", f"{d.get('lives', 0):,}"), kpi("Hours live", f"{d.get('hours_live', 0):.1f}"),
-          kpi("Diamonds", f"{d.get('diamonds', 0):,}"),
-          kpi("Estimated earnings", f"{symbol}{d.get('diamonds', 0) * rate:,.2f}"),
-          kpi("Comments", f"{d.get('comments', 0):,}")]
+    kp = [kpi(tr("Lives"), i18n.fmt_int(d.get('lives', 0))), kpi(tr("Hours live"), i18n.fmt_num(d.get('hours_live', 0), 1)),
+          kpi(tr("Diamonds"), i18n.fmt_int(d.get('diamonds', 0))),
+          kpi(tr("Estimated earnings"), f"{symbol}{i18n.fmt_num(d.get('diamonds', 0) * rate, 2)}"),
+          kpi(tr("Comments"), i18n.fmt_int(d.get('comments', 0)))]
     if d.get("peak_viewers"):
-        kp.append(kpi("Peak viewers", f"{d['peak_viewers']:,}"))
+        kp.append(kpi(tr("Peak viewers"), i18n.fmt_int(d['peak_viewers'])))
     if fol.get("change") is not None:
-        kp.append(kpi(f"Followers (now {fol['end']:,})", _signed(fol["change"])))
+        kp.append(kpi(tr("Followers (now {end})", end=i18n.fmt_int(fol['end'])), _signed(fol["change"])))
     parts = []
     bl = d.get("best_live")
     if bl:
-        when = time.strftime("%A %d %B, %H:%M", time.localtime(bl["start"]))
-        parts.append(f"<h2>Best live</h2><p><b>{esc(when)}</b>{' - ' + esc(bl['title']) if bl.get('title') else ''}"
+        when = i18n.strftime("%A %d %B, %H:%M", bl["start"])
+        parts.append(f"<h2>{esc(tr('Best live'))}</h2><p><b>{esc(when)}</b>{' - ' + esc(bl['title']) if bl.get('title') else ''}"
                      f"<br><span class=\"sub\">{esc(bl['why'])}</span></p>")
     if d.get("best_hour"):
         bh = d["best_hour"]
-        label = bh.get("label") or f"{WEEKDAYS[bh['weekday']]} {bh['hour']:02d}:00"
-        parts.append(f"<h2>Best hour</h2><p>{esc(label)}</p>")
+        label = bh.get("label") or f"{i18n.weekday_names()[bh['weekday']]} {bh['hour']:02d}:00"
+        parts.append(f"<h2>{esc(tr('Best hour'))}</h2><p>{esc(label)}</p>")
     if d.get("top_supporters"):
         rows = "".join(
             f"<tr><td>{i}</td><td>{esc((r['nickname'] + ' ') if r['nickname'] else '')}"
-            f"{esc('@' + r['handle']) if r['handle'] else ''}</td><td>{r['diamonds']:,}</td><td>{r['comments']:,}</td>"
+            f"{esc('@' + r['handle']) if r['handle'] else ''}</td><td>{i18n.fmt_int(r['diamonds'])}</td><td>{i18n.fmt_int(r['comments'])}</td>"
             f"<td>{r['lives']}</td></tr>" for i, r in enumerate(d["top_supporters"], 1))
-        parts.append("<h2>Top supporters</h2><table><tr><th>#</th><th>Viewer</th><th>Diamonds</th><th>Comments</th>"
-                     f"<th>Lives</th></tr>{rows}</table>")
+        parts.append(f"<h2>{esc(tr('Top supporters'))}</h2><table><tr><th>#</th><th>{esc(tr('Viewer'))}</th><th>{esc(tr('Diamonds'))}</th>"
+                     f"<th>{esc(tr('Comments'))}</th><th>{esc(tr('Lives'))}</th></tr>{rows}</table>")
     if d.get("repeat"):
-        parts.append("<h2>What to repeat</h2><ul>" + "".join(f"<li>{esc(x)}</li>" for x in d["repeat"]) + "</ul>")
+        parts.append(f"<h2>{esc(tr('What to repeat'))}</h2><ul>" + "".join(f"<li>{esc(x)}</li>" for x in d["repeat"]) + "</ul>")
     period = d.get("period") or {}
-    span = f"{day(period['start'])} to {day(period['end'])}" if period else ""
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    span = tr("{start} to {end}", start=day(period['start']), end=day(period['end'])) if period else ""
+    foot = tr("Earnings are an estimate at {value} per diamond; TikTok's actual payout differs. Counts cover the "
+              "time TT HostKit was connected to each live.", value=f"{symbol}{rate:g}")
+    return f"""<!doctype html><html lang="{esc(i18n.language())}"{' dir="rtl"' if i18n.is_rtl() else ''}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>{esc(title)}</title>
 <style>:root{{--bg:#ffffff;--fg:#1a1c24;--mute:#667085;--line:#e3e5ee;--card:#f6f7fb}}
 @media (prefers-color-scheme: dark){{:root{{--bg:#14151b;--fg:#eceef5;--mute:#9aa1b5;--line:#2a2d3a;--card:#1c1e27}}}}
@@ -941,8 +958,7 @@ footer{{color:var(--mute);font-size:12px;margin:28px 0}}</style>
 <p class="lead">{esc(d.get('headline') or '')}</p>
 <div class="ks">{''.join(kp)}</div>
 {''.join(parts)}
-<footer>Earnings are an estimate at {esc(symbol)}{rate:g} per diamond; TikTok's actual payout differs. Counts cover the
-time TT HostKit was connected to each live.</footer></html>
+<footer>{esc(foot, quote=False)}</footer></html>
 """
 
 

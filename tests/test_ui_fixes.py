@@ -139,7 +139,7 @@ def test_reset_asks_first(win, app, monkeypatch):
     s = win.settings
     sp = settings_page(win, app)
     idx = next(i for i, sec in enumerate(SCHEMA) if any(f.key == "companion.port" for f in sec.fields))
-    sp.nav.setCurrentRow(idx)
+    sp.nav.setCurrentRow(idx + 1)   # row 0 is "Essentials"
     s.set_many({"companion.port": 9001, "companion.token": "paired"})
     asked = []
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: (asked.append(a[2]), QMessageBox.No)[1])
@@ -288,3 +288,121 @@ def test_shares_folders():
     assert shares_folders("no!va", ["no?va"])
     assert not shares_folders("nova", ["orion", "nova1"])
     assert not shares_folders("...", ["___"])
+
+
+def test_the_next_read_of_a_follower_list_reads_as_a_sentence():
+    """It used to say "next read just now from now": the time left was worked out backwards and "ago" cut off it."""
+    from tthostkit.ui.pages.relations import next_read_text
+    now = 1_800_000_000.0
+    said = {left: next_read_text(now + left, now) for left in (20, 60, 150, 3600, 7300, 86400, 3 * 86400)}
+    for text in said.values():
+        assert "from now" not in text and "just now" not in text and " ago" not in text
+        assert text.startswith("Up to date as far as TikTok gives it · next read in ") and text.endswith(". Press Sync to read it now.")
+    assert "in under a minute, at " in said[20] and "in 1 minute, at " in said[60] and "in 2 minutes, at " in said[150]
+    assert "in 1 hour, at " in said[3600] and "in 2 hours, at " in said[7300]
+    assert "in 1 day, at " in said[86400] and "in 3 days, at " in said[3 * 86400]
+    assert "is due now and will start shortly" in next_read_text(now - 5, now)
+    assert "will be read shortly" in next_read_text(0, now)
+
+
+def test_the_dashboard_shares_its_cards_out_so_no_column_ends_far_above_another():
+    pytest.importorskip("PySide6.QtWidgets")
+    from tthostkit.ui.pages.dashboard import ColumnsLayout
+
+    heights, gap = [140, 440, 360, 360, 265, 95, 560], 14
+
+    def ends(cols_of, cols):
+        tops = [0] * cols
+        for h, c in zip(heights, cols_of):
+            tops[c] += h + gap
+        return tops
+
+    greedy, tops = [], [0, 0, 0]
+    for h in heights:                                   # what the layout did before: always the shortest column
+        c = tops.index(min(tops))
+        greedy.append(c)
+        tops[c] += h + gap
+    got = ColumnsLayout.share_out(heights, 3, gap)
+    assert got[0] == 0                                  # the first card stays top left
+    was, now = ends(greedy, 3), ends(got, 3)
+    assert max(now) < max(was) and max(now) - min(now) < max(was) - min(was)
+    assert max(now) - min(now) <= 120                   # the columns end close to each other
+    assert ColumnsLayout.share_out(heights, 1, gap) == [0] * 7
+    assert ColumnsLayout.share_out([], 3, gap) == [] and ColumnsLayout.share_out([50], 3, gap) == [0]
+    many = ColumnsLayout.share_out([100] * 30, 3, gap)  # far more cards than a home screen: still an answer, at once
+    assert len(many) == 30 and set(many) == {0, 1, 2}
+
+
+def test_the_chosen_menu_item_is_measured_with_the_weight_it_is_painted_in():
+    """":checked" made the name heavier only when painted; its room was measured with the lighter font, so in a
+    right-to-left language the first letter did not fit."""
+    import re
+    from pathlib import Path
+
+    from tthostkit.ui import theme
+    from tthostkit.ui.main_window import NavButton
+    app = QApplication.instance() or QApplication([])
+    old = app.styleSheet()
+    sheet = theme.qss(theme.current())
+    checked = re.search(r"#NavButton:checked \{([^}]*)\}", sheet).group(1)
+    assert "font-weight" not in checked and re.search(r'#NavButton\[chosen="true"\] \{[^}]*font-weight: 600', sheet)
+    app.setStyleSheet(sheet)
+    try:
+        a, b = NavButton("accounts", "Accounts", "users"), NavButton("recordings", "Recordings", "video")
+        for x in (a, b):
+            x.ensurePolished()
+        light = a.font().weight()
+        a.setChecked(True)
+        a.ensurePolished()
+        assert a.property("chosen") is True and a.font().weight() > light       # the button's own font: what it measures with
+        assert b.font().weight() == light and not b.property("chosen")
+        a.setChecked(False)
+        a.ensurePolished()
+        assert a.property("chosen") is False and a.font().weight() == light
+        a.deleteLater()
+        b.deleteLater()
+    finally:
+        app.setStyleSheet(old)
+    assert "repolish(self)" in Path(theme.__file__).with_name("main_window.py").read_text(encoding="utf-8")
+
+
+# -- layout fixes found in Gujarati and Nepali ----------------------------------------------------------
+def test_a_chat_name_carries_the_colour_of_its_line_in_both_themes(app):
+    """A name in the live chat is a link, and a link in Qt's rich text does not take the colour around it:
+    "inherit" was drawn near-black, unreadable on the dark theme. The colour is written on the link."""
+    import types
+    from tthostkit.ui import theme
+    from tthostkit.ui.viewer import LiveViewer
+    v = types.SimpleNamespace(_chat_people={})
+    who = {"id": "7", "handle": "mika.demo", "nickname": "Mika"}
+    old = theme._current
+    try:
+        for t in (theme.DARK, theme.LIGHT):
+            theme._current = t
+            assert f"color:{t.accent2}" in LiveViewer._who(v, who, t.accent2)
+            plain = LiveViewer._who(v, who)
+            assert f"color:{t.text}" in plain and "inherit" not in plain
+    finally:
+        theme._current = old
+    assert v._chat_people["7"] is who
+
+
+def test_a_note_beside_a_count_is_whole_or_left_to_the_tooltip(app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QLabel
+    from tthostkit.ui.widgets import ElideLabel, StatCard
+    lab = ElideLabel("All good, nothing to do", "small", Qt.ElideRight)
+    lab.whole_or_none = True
+    lab.resize(40, 20)
+    lab._apply()
+    assert QLabel.text(lab) == "" and lab.toolTip() == "All good, nothing to do" and lab.text() == "All good, nothing to do"
+    lab.resize(600, 20)
+    lab._apply()
+    assert QLabel.text(lab) == "All good, nothing to do"
+    assert StatCard("alert", "Needs attention", "warning", inline=True).trend.whole_or_none
+    assert not StatCard("alert", "Needs attention", "warning").trend.whole_or_none
+
+
+def test_the_report_tiles_keep_a_value_on_one_line():
+    from tthostkit import report
+    assert "white-space: nowrap" in report.CSS.split(".n {")[1].split("}")[0]

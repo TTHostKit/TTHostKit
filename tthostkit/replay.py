@@ -10,6 +10,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Iterable
+from . import i18n
+from .i18n import tr, ntr
 
 VIDEO_EXT = (".mp4", ".mkv", ".ts")
 _STAMP = re.compile(r"_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})$")
@@ -113,7 +115,7 @@ def build_timeline(events: list[dict], origin: float) -> list[dict]:
         elif t == "gift":
             n = int(e.get("count") or 1)
             d = int(e.get("diamonds") or 0)
-            row = {"kind": "gift", "user": _user(e), "text": f"{e.get('gift') or 'Gift'} ×{n}", "diamonds": d}
+            row = {"kind": "gift", "user": _user(e), "text": f"{e.get('gift') or tr('Gift')} ×{n}", "diamonds": d}
         elif t == "follow":
             row = {"kind": "follow", "user": _user(e), "text": "followed", "diamonds": 0}
         elif t == "guests":
@@ -127,7 +129,7 @@ def build_timeline(events: list[dict], origin: float) -> list[dict]:
                     out.append({"pos": e["ts"] - origin, "ts": e["ts"], "kind": "guest", "viewers": viewers,
                                 "user": {"id": str(g.get("id") or ""), "handle": g.get("handle") or "",
                                          "nickname": g.get("nickname") or ""},
-                                "text": "joined on screen", "diamonds": 0})
+                                "text": tr("joined on screen"), "diamonds": 0})
             on_screen = now_on
             continue
         if row:
@@ -136,18 +138,22 @@ def build_timeline(events: list[dict], origin: float) -> list[dict]:
     from .battle import battles_from_events
     nobody = {"id": "", "handle": "", "nickname": ""}
     for b in battles_from_events(events):  # a line where each battle starts and where it ends
-        vs = b["opponent"] or "another host"
+        vs = b["opponent"] or tr("another host")
         out.append({"pos": b["start"] - origin, "ts": b["start"], "kind": "battle", "user": dict(nobody),
-                    "text": f"Battle against {vs} started", "diamonds": 0, "viewers": 0})
-        res = {"won": " · won", "lost": " · lost", "draw": " · draw"}.get(b["result"], "")
+                    "text": tr("Battle against {vs} started", vs=vs), "diamonds": 0, "viewers": 0})
+        said = dict(vs=vs, mine=i18n.fmt_int(b['mine']), theirs=i18n.fmt_int(b['theirs']))
+        ended = (tr("Battle against {vs} ended {mine} to {theirs} · won", **said) if b["result"] == "won" else
+                 tr("Battle against {vs} ended {mine} to {theirs} · lost", **said) if b["result"] == "lost" else
+                 tr("Battle against {vs} ended {mine} to {theirs} · draw", **said) if b["result"] == "draw" else
+                 tr("Battle against {vs} ended {mine} to {theirs}", **said))
         out.append({"pos": b["end"] - origin, "ts": b["end"], "kind": "battle", "user": dict(nobody),
-                    "text": f"Battle against {vs} ended {b['mine']:,} to {b['theirs']:,}{res}", "diamonds": 0, "viewers": 0})
+                    "text": ended, "diamonds": 0, "viewers": 0, "ended": True})
     out.sort(key=lambda it: it["pos"])
     return out
 
 
 def name_of(u: dict) -> str:
-    return u.get("nickname") or (("@" + u["handle"]) if u.get("handle") else "Someone")
+    return u.get("nickname") or (("@" + u["handle"]) if u.get("handle") else tr("Someone"))
 
 
 def clock(seconds: float) -> str:
@@ -163,13 +169,13 @@ def line(item: dict) -> str:
         body = f"{who}: {item['text']}"
     elif k == "gift":
         d = item["diamonds"]
-        body = f"{who} sent {item['text']} · {d:,} diamond{'' if d == 1 else 's'}"
+        body = ntr("{who} sent {gift} · {n} diamond", "{who} sent {gift} · {n} diamonds", d, who=who, gift=item['text'])
     elif k == "follow":
-        body = f"{who} followed"
+        body = tr("{who} followed", who=who)
     elif k == "battle":
         body = item["text"]
     else:
-        body = f"{who} joined on screen"
+        body = tr("{who} joined on screen", who=who)
     return f"{clock(item['pos'])}  {body}"
 
 
@@ -219,10 +225,10 @@ def markers(items: list[dict], top_gifts: int = 12) -> list[dict]:
     gifts = sorted((it for it in items if it["kind"] == "gift" and it["diamonds"] > 0),
                    key=lambda it: it["diamonds"], reverse=True)[:top_gifts]
     out = [{"pos": it["pos"], "kind": "gift",
-            "label": f"{name_of(it['user'])} sent {it['text']} ({it['diamonds']:,} diamonds)"} for it in gifts]
-    out += [{"pos": it["pos"], "kind": "guest", "label": f"{name_of(it['user'])} joined on screen"}
+            "label": tr("{who} sent {gift} ({diamonds} diamonds)", who=name_of(it['user']), gift=it['text'], diamonds=i18n.fmt_int(it['diamonds']))} for it in gifts]
+    out += [{"pos": it["pos"], "kind": "guest", "label": tr("{who} joined on screen", who=name_of(it['user']))}
             for it in items if it["kind"] == "guest"]
-    out += [{"pos": it["pos"], "kind": "battle", "label": it["text"]} for it in items if it["kind"] == "battle"]
+    out += [{"pos": it["pos"], "kind": "battle", "label": it["text"], "ended": bool(it.get("ended"))} for it in items if it["kind"] == "battle"]
     out.sort(key=lambda m: m["pos"])
     return out
 

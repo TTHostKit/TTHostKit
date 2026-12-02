@@ -168,7 +168,7 @@ def test_stories_are_parsed_like_posts():
 def test_every_notifying_event_has_defaults_and_a_style():
     for kind, _label in EVENT_KINDS:
         assert kind in _EVENT_DEFAULTS
-        assert kind in EVENT_STYLE or kind == "app_update"
+        assert kind in EVENT_STYLE
 
 
 def test_account_library_folders(tmp_path):

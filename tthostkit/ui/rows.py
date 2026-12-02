@@ -10,15 +10,18 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWi
 from ..logic import human_ago, human_count
 from . import icons, theme
 from .widgets import ElideLabel, Avatar, Pill, Sparkline, button, flatten, label
+from ..i18n import tr, N_
+from .. import i18n
 
 # kind -> (icon, tone, category)
 EVENT_STYLE = {
+    "missed_live": ("alert", "warning", "live"), "live_reminder": ("clock", "accent", "live"),
     "digest": ("chart", "accent", "system"), "report": ("chart", "accent", "system"), "postlive": ("chart", "accent", "live"),
     "record_live": ("trending-up", "success", "live"), "gifter_back": ("heart", "live", "people"), "low_live": ("alert", "warning", "live"),
     "live_start": ("radio", "live", "live"), "live_end": ("radio", "neutral", "live"),
     "recording_start": ("record", "live", "live"), "recording_done": ("film", "success", "live"),
     "new_post": ("film", "accent", "posts"), "new_story": ("clock", "accent", "posts"), "download_done": ("download", "success", "posts"),
-    "baseline": ("check", "neutral", "posts"),
+    "baseline": ("check", "neutral", "posts"), "post_takeoff": ("trending-up", "success", "posts"),
     "guest_join": ("users", "info", "people"), "guest_watched": ("star", "warning", "people"),
     "audience_spotted": ("eye", "warning", "people"),
     "chat_keyword": ("message", "accent", "people"),
@@ -26,10 +29,12 @@ EVENT_STYLE = {
     "profile_avatar": ("image", "accent", "profile"), "followers_milestone": ("trending-up", "success", "profile"),
     "relations_change": ("users", "info", "profile"),
     "error": ("alert", "danger", "system"), "update": ("refresh-cw", "neutral", "system"),
+    "app_update": ("download", "accent", "system"), "cleanup": ("trash", "neutral", "system"),
 }
 
-CATEGORIES = [("all", "All"), ("live", "Live"), ("posts", "Posts"), ("profile", "Profile"),
-              ("people", "Guests & audience"), ("system", "System")]
+# The kinds of activity, as filter tabs. Whoever draws a name calls tr() on it.
+CATEGORIES = [("all", N_("All")), ("live", N_("Live")), ("posts", N_("Posts")), ("profile", N_("Profile")),
+              ("people", N_("Guests & audience")), ("system", N_("System"))]
 
 
 def kinds_for(category: str) -> list[str] | None:
@@ -84,16 +89,18 @@ class EventRow(QWidget):
             v.addWidget(b)
         h.addLayout(v, 1)
         if not compact and ev.get("notified"):
-            n = label("notified", "small")
-            n.setToolTip("Sent as: " + ev["notified"])
+            n = label(tr("notified"), "small")  # i18n: beside a line of the activity list: a notification was sent for it
+            n.setToolTip(tr("Sent as: {how}", how=ev["notified"]))
             h.addWidget(n, 0, Qt.AlignTop)
         tl = label(human_ago(time.time() - ev["ts"]), "small")
         tl.setMinimumWidth(64)
         tl.setAlignment(Qt.AlignRight | Qt.AlignTop)
         h.addWidget(tl, 0, Qt.AlignTop)
-        when = time.strftime("%d %b %Y %H:%M:%S", time.localtime(ev["ts"]))
+        when = i18n.strftime("%d %b %Y %H:%M:%S", ev["ts"])
         self.setToolTip(text + (chr(10) + body if body else "") + chr(10) + when)
-        self.setFixedHeight(self.HEIGHT if body else self.HEIGHT_ONE)
+        # the set height, and more when the words need it: a taller script (Thai, Devanagari, Gujarati) is not cut off
+        need = title.sizeHint().height() + (b.sizeHint().height() if body else 0) + 4
+        self.setFixedHeight(max(self.HEIGHT if body else self.HEIGHT_ONE, need))
 
 
 class AccountRow(QWidget):
@@ -112,7 +119,7 @@ class AccountRow(QWidget):
         v.addWidget(nm)
         sub = f"@{a['handle']}"
         if a.get("followers") is not None:
-            sub += f" · {human_count(a['followers'])} followers"
+            sub = tr("@{handle} · {followers} followers", handle=a["handle"], followers=human_count(a["followers"]))
         v.addWidget(ElideLabel(sub, "small", Qt.ElideRight))
         h.addLayout(v, 1)
         if history and not a["is_live"] and len({v for v in history if v is not None}) > 1:  # flat lines say nothing; a live row needs the room for its name
@@ -121,14 +128,14 @@ class AccountRow(QWidget):
             h.addWidget(sp)
         pill = Pill(dot=True)
         if not a["enabled"]:
-            pill.set("Disabled", "neutral")
+            pill.set(tr("Disabled"), "neutral")  # i18n: an account that is not being checked
         elif a["is_live"]:
-            pill.set("LIVE", "live")
+            pill.set(tr("LIVE"), "live")  # i18n: a badge: this account is live now
         elif a.get("last_error"):
-            pill.set("Issue", "warning")
+            pill.set(tr("Issue"), "warning")  # i18n: a badge: the last check of this account failed
             pill.setToolTip(a["last_error"])
         elif not a.get("user_id"):
-            pill.set("Pending", "neutral")
+            pill.set(tr("Pending"), "neutral")  # i18n: a badge: this account has not been checked yet
         else:
             pill.set("")
         h.addWidget(pill)

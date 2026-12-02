@@ -94,6 +94,16 @@ def write_live(folder: Path, start: float, minutes: int, seed: int, regulars: li
         recs.append({"t": "guests", "guests": [gi], "ts": gi["joined"]})
         recs.append({"t": "guests", "guests": [dict(gi, left=start + minutes * 0.75 * 60)], "ts": start + minutes * 0.75 * 60})
     recs.sort(key=lambda r: r["ts"])
+    # Nobody says the same thing twice running, and no line is the echo of the one before it: such a line is
+    # swapped for the next one in the list (no random number is used, so everything else stays as it was).
+    before, said = "", {}
+    for r in recs:
+        if r["t"] != "comment":
+            continue
+        k = LINES.index(r["text"])
+        while LINES[k] in (before, said.get(r["user"]["id"])):
+            k = (k + 1) % len(LINES)
+        r["text"] = before = said[r["user"]["id"]] = LINES[k]
     folder.mkdir(parents=True, exist_ok=True)
     f = folder / (time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(start)) + ".jsonl")
     f.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
@@ -130,15 +140,38 @@ def seed_followers_and_samples(db: Database, accs: dict, now: float) -> None:
                      now - rnd.choice([9, 6, 3]) * 86400 + 5 * 3600))
     c.executemany("INSERT OR REPLACE INTO relations(account_id, kind, user_id, handle, nickname, first_seen, last_seen, "
                   "gone_ts) VALUES(?,?,?,?,?,?,?,?)", rows)
-    for p in db.q("SELECT id, created_ts FROM posts WHERE account_id=?", (aid,)):
-        base = rnd.randint(800, 6000)
-        t = p["created_ts"] + 1800
-        while t < now:
-            age_h = (t - p["created_ts"]) / 3600
-            views = int(base * (1 - math.exp(-age_h / 30)) * 6)
-            c.execute("INSERT INTO post_samples(account_id, post_id, ts, views, likes) VALUES(?,?,?,?,?)",
-                      (aid, p["id"], t, views, views // 12))
-            t += 6 * 3600
+    c.commit()
+
+
+def seed_post_samples(db: Database, accs: dict, now: float) -> None:
+    """View and like readings about every hour for a post's first 14 days, as the posts check notes them.
+    Nova has enough posts for a usual: one taking off, one slow burner still growing, one flop, two that were
+    first read days late (so their early numbers are unknown) and the rest finished. Kiran has too few to judge."""
+    rnd = random.Random(11)
+    c = db.conn()
+    rows = []
+    for h in ("nova.demo", "kiran.demo"):
+        aid = accs[h]["id"]
+        for n, p in enumerate(db.q("SELECT id, created_ts FROM posts WHERE account_id=? ORDER BY created_ts DESC", (aid,))):
+            created = p["created_ts"]
+            lt = time.localtime(created)
+            final = rnd.randint(2600, 5200) * (1.5 if lt.tm_hour >= 17 else 1.0) * (1.4 if lt.tm_wday == 5 else 1.0)
+            tau, first, like = rnd.uniform(9.0, 20.0), 600 + rnd.randint(0, 900), rnd.uniform(0.05, 0.11)   # tau: hours to reach about 63% of its views
+            if h == "nova.demo":
+                if n == 0:
+                    final *= 9            # the newest post is taking off
+                elif n == 4:
+                    tau = 110.0           # a slow burner, still growing days later
+                elif n == 6:
+                    final *= 0.35         # a flop
+                elif n in (9, 13):
+                    first = 2.5 * 86400   # the app was closed when these were posted
+            t, stop = created + first, min(now, created + 14 * 86400)
+            while t < stop:
+                views = int(final * (1 - math.exp(-(t - created) / 3600 / tau)))
+                rows.append((aid, p["id"], t, views, int(views * like)))
+                t += 3600 + rnd.randint(0, 1200)
+    c.executemany("INSERT INTO post_samples(account_id, post_id, ts, views, likes) VALUES(?,?,?,?,?)", rows)
     c.commit()
 
 
@@ -151,7 +184,7 @@ def main(root: Path) -> None:
         "storage.data_root": str(data), "general.start_with_windows": False, "notify.ntfy_topic": "tthostkit-demo1234abcd",
         "notify.ntfy_enabled": True,
     }, indent=1), encoding="utf-8")
-    dbf = data / "tiktokwatch.sqlite3"
+    dbf = data / "tthostkit.sqlite3"
     if dbf.exists():
         dbf.unlink()
     db = Database(dbf)
@@ -170,9 +203,12 @@ def main(root: Path) -> None:
             ts = now - (30 * 86400) + k * 4 * 3600
             grow = fol * (0.86 + 0.14 * (k / 180)) + 400 * math.sin(k / 9) * (i + 1) / 4
             db.add_history(aid, ts, int(grow + rnd.randint(-40, 40)), 100, int(hearts), vids)
-        for j in range(5):
+        midnight = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
+        for j in range(22 if i == 0 else 5):   # the first account posts every day, at midday or in the evening
             pid = str(7400000000000000000 + i * 100 + j)
             ts = now - j * 86400 * (1 + i) - 3600 * j
+            if i == 0:
+                ts = now - 5 * 3600 if j == 0 else midnight - j * 86400 + (19 if j % 3 else 12) * 3600 + (j * 7) % 50 * 60
             a, b = PALETTE[(i + j) % len(PALETTE)]
             img = gradient(270, 480, a, b, i * 10 + j)
             tp = thumbs / h / f"{pid}.jpg"
@@ -180,15 +216,17 @@ def main(root: Path) -> None:
             img.save(tp, quality=88)
             db.add_post(aid, {"id": pid, "url": f"https://www.tiktok.com/@{h}/video/{pid}",
                               "title": ["Morning routine", "Trying the viral recipe", "Sunset from the ridge",
-                                        "Behind the scenes", "Q&A answers"][j] + " #demo",
+                                        "Behind the scenes", "Q&A answers", "New choreography, take one", "Packing for the trip",
+                                        "Studio tour", "Outtakes from Friday", "A song you asked for", "Slow morning"][j % 11] + " #demo",
                               "created_ts": ts, "duration": 15 + j * 9, "views": 1200 * (j + 1) * (i + 2),
-                              "kind": "photo" if j == 3 else "video"}, baseline=False)
+                              "kind": "photo" if j % 11 == 3 else "video"}, baseline=False)
             db.update_post(aid, pid, downloaded=1, thumb_path=str(tp), file_path=str(tp))
     accs = {a["handle"]: a for a in db.accounts()}
     ev = [
         ("live_start", "Nova Rivera (@nova.demo) is LIVE", "Q&A + dance requests", "nova.demo", 27),
         ("audience_spotted", "Maya Studio (@maya.demo) commented in Nova Rivera (@nova.demo)'s live", "love this!!", "nova.demo", 25),
         ("guest_watched", "Kiran Cooks (@kiran.demo) joined Nova Rivera (@nova.demo)'s live as a guest", "", "nova.demo", 19),
+        ("post_takeoff", "Nova Rivera (@nova.demo)'s post is taking off", "8,900 views 3 hours after posting, 8.1 times the usual 1,100 at that age. Morning routine #demo", "nova.demo", 120),
         ("new_post", "Kiran Cooks (@kiran.demo) posted a new video", "Trying the viral recipe #demo", "kiran.demo", 95),
         ("download_done", "Saved post from Kiran Cooks (@kiran.demo)", "2026-11-30_7400000000000000101.mp4", "kiran.demo", 94),
         ("profile_bio", "Pixel Trails (@trail.demo) changed bio", "Hiking, maps and sunsets.", "trail.demo", 240),
@@ -201,6 +239,7 @@ def main(root: Path) -> None:
         db.add_event(kind, title, body, accs[h]["id"], h, f"https://www.tiktok.com/@{h}", ts=now - mins * 60)
     seed_lives(db, data, accs, now)
     seed_followers_and_samples(db, accs, now)
+    seed_post_samples(db, accs, now)
     print("demo data ready in", root)
 
 

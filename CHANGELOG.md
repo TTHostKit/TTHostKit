@@ -1,5 +1,114 @@
 # Changelog
 
+## 2.2.0 - 2026-12-02
+
+The app in 26 languages, a new home screen and menu, a Recordings page, post analytics, tools for running a live, and a phone app that a team can share. Each line says what you get, and what it does not do.
+
+### Languages
+
+- **The app in 26 languages.** English, Gujarati, Nepali, Arabic, Bengali, Chinese (Simplified and Traditional), Dutch, Filipino, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Malay, Polish, Portuguese, Russian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese. Choose one on first start, under Settings → General → **Language**, or from the tray icon's **Language** menu. It changes at once, without a restart, and the phone app follows it.
+- **An English button, always in English.** Beside the list there is a button marked **English**, so you can find your way back from a language you cannot read.
+- **Right to left.** In Arabic and Urdu the whole window is laid out from right to left.
+- **Dates, numbers and plurals** follow the chosen language: month and day names, the order of a date, and forms such as "1 gift" and "5 gifts".
+- **A phone can have its own language.** The phone app follows the PC. **More → Language** on a phone chooses another for that phone only; numbers and reports worked out on the PC stay in the PC's language.
+- **Lists you type** (usernames in Add accounts, chat keywords, and the list settings of the co-pilot and Analytics) may be separated with the comma of a Japanese, Chinese, Arabic or Urdu keyboard as well as the ordinary one.
+- **A window that is already open** on its own (a replay, the co-pilot, the live viewer) keeps its old language until you open it again.
+- **What is not translated.** The translations were made by machine and have not yet been read by a native speaker of each language, so some wording will be stiff or wrong: [help to correct one](https://github.com/tthostkit/tthostkit/blob/main/docs/translating.md) is welcome. The website and the help pages are in English only. Chat, names and gift names are shown as TikTok sends them. A few of Windows' own buttons (Yes, No, Cancel) stay in English, and where a setting asks you to type a keyword, the keyword is the English word shown.
+
+### Home and menu
+
+- **A home screen made of sections.** The Dashboard is now a set of sections: Live now, Recorded and missed, Last live against usual, This week, Supporters to thank, Space left, Follower trend and Recent activity. A section is there only when it has something to show. **Customise** hides sections and changes their order, and the phone app's Home follows the same choice.
+- **The menu.** Recordings has its own place in the menu, and Logs moved into About (**Open logs**, or Ctrl+Shift+G). The menu is now Dashboard, Live, Browse, Accounts, Recordings, Activity, Analytics, Search, Settings, About.
+- **Shortcuts follow the menu.** Ctrl+1 to Ctrl+9 open the menu items from the top and Ctrl+0 opens About. If you knew the old numbers, the ones after Accounts have moved by one.
+- **Buttons with names.** Pause, Capture, Quiet and Light or Dark at the bottom of the sidebar carry their names while the sidebar is open.
+- **Hide what you do not use.** Settings → **Show these areas** takes Browse, Analytics, Search, Activity, Recordings or the live co-pilot out of the app. Nothing is deleted, and Settings and About always stay.
+- **Pinned accounts.** **Pin** on an account, or right-click → **Pin to the top of every list**, puts it first in every list of accounts.
+- **Rows show what they can do.** A row in a table has an arrow that opens it and three dots that open its menu, the same menu as a right-click. Double-click and Enter still open it. Words such as "regular", "rising" or "finished" are drawn as small coloured labels, and people have their picture beside their name.
+- **Add accounts takes usernames and profile links only.** The box says what it will add and what is not a username before you press Add.
+
+### Recordings
+
+- **A Recordings page.** Every recording of every account in one list, newest first: search by name or date, pick an account, play with chat and gifts, show in folder, keep, delete.
+- **Recording status.** The page says whether recording is armed, which accounts are recorded by themselves and why the others are not, and how much space is left on the recordings drive.
+- **Missed lives.** A live that was not recorded, or only in part, is listed with the reason in one sentence, and you get an alert. A stretch of twenty minutes or more when the app could not look (it was closed, the PC was asleep, TikTok was limiting checks) is listed as "may have been missed", without an alert. The app cannot know what happened while it was not running.
+- **Keep for ever.** A recording marked **Keep for ever** is never removed by a clean-up or by "Recordings to keep per account", and neither is the chat of its live. Deleting it by hand asks about it by name first.
+- **Safer clean-up.** If the list of kept recordings cannot be read, or a folder cannot be read to its end, the clean-up removes nothing from it that time.
+- **Send to phone.** **Send to phone…** on a recording shows a code; a phone paired with the phone app, on the same Wi-Fi, plays the recording and can save it. It needs the phone app switched on.
+- **Removing an account opens at once.** Its files are counted in the background, and the box then says how many there are and their size. A folder holding recordings marked Keep for ever stays where it is.
+
+### Lives and replay
+
+- **An easier timeline in Replay.** Point near a mark and a caption says what it is and when; a key under the bar names the colours with a count of each; a click on a mark starts three seconds before it.
+- **A clip with captions.** In a replay, **Clip with captions…** cuts up to ten minutes as a vertical video with that stretch's chat burned in. The captions are the chat, not what was said: the app does not turn speech into text. It needs a recording and ffmpeg.
+- **A report of a live to send.** **Report** on a past live makes one page for the host: the numbers, who to thank, the best moments, what to repeat and how the live compared with the usual. Save it as one HTML file or copy it as text. It names viewers and what they gave, so send it only to people who should see that.
+- **The live viewer's tabs always fit.** In a narrow window, or in a language with long words, the tab names shorten and then become icons with the open tab named. No tab is cut off at the edge.
+- **Side-by-side panels keep their widths.** A panel squeezed to a sliver is no longer remembered, and a divider you placed yourself is kept.
+- **A fast first load.** The app keeps a small summary of each finished live, so Analytics and the lives lists do not read every chat file again after a start.
+- **Rests are remembered.** If TikTok was limiting checks when you closed the app, the app waits out the rest of that pause after a restart instead of asking again at once.
+
+### Analytics
+
+- **Each lens opens on a summary.** Its two or three headline answers, one chart, and every view of the lens with what it says. It is worked out in the background, so the page opens at once.
+- **Nothing falls off a narrow window.** Controls that do not fit move into **More**, and tabs into **More views**.
+- **A table too narrow for its columns scrolls sideways** inside its card, instead of hiding values or cutting figures. A cell that is cut short shows its whole text when you point at it.
+- **One lives list.** Wherever the app lists past lives it is the same list: sort it, search it, open a live with the arrow.
+- **Thank-you list.** Gifters → Thank-you list: after a live, the top givers, first-time givers, people who came back and new followers, with three ready texts to copy. "First time" and "back" are judged against the lives the app has saved.
+- **Income by month.** Reports → Income by month adds up each month: lives, hours, diamonds, estimated value and, if you switched take-home on, the platform's share and the agency's fee. These are estimates from the gifts the app saw, not TikTok's payout figures; a column counts the lives the app saw only in part.
+- **Numbers from TikTok Studio.** Audience → From TikTok Studio imports a CSV or XLSX file you downloaded from TikTok Studio and shows it beside the app's own numbers. The app could not be tested with a real file from TikTok, so it shows every column and asks what each is before storing anything. Imported numbers are marked as imported: the app cannot check them.
+
+### Posts
+
+- **Post analytics.** A new **Posts** lens, made from the view and like counts the app already notes for recent posts. **Scoreboard**: every post with views, likes, like rate, and views after 1 hour, 24 hours and 7 days, each marked above or below the account's usual. **Growth**: whether a post is still growing or finished, and a curve for the newest posts. **Best time to post**: day and hour of posting against views at 24 hours. A number the app has no reading for is shown as –, and "not enough posts yet" is said when there are too few to judge. See [the guide](https://github.com/tthostkit/tthostkit/blob/main/docs/user-guide.md#posts-scoreboard-growth-and-best-time).
+- **A post is taking off.** One alert, once per post, when a recent post has at least 3 times the views that account's posts usually have at the same age. The switches are under Settings → Notifications; the multiple is under Settings → Goals & reports and can differ per account.
+
+### People and privacy
+
+- **Erase one person's data.** When a viewer asks you to remove what the app has saved about them: right-click them → **Erase this person's data…**. The box counts what is held (chat lines, gifts, guest and ranking entries, follower list entry, your note, their picture), then deletes it for good from the database, its daily copies, the copies an import from another PC left in Backups, and the chat logs; everyone else's lines stay. They are not stored again afterwards, unless you untick that. Recordings, clips, screenshots and exported files are not changed, and the box says so. See the [FAQ](https://github.com/tthostkit/tthostkit/blob/main/docs/faq.md#a-viewer-asked-me-to-remove-their-data-how-do-i-do-that).
+
+### Working with others
+
+- **The phone app for several people.** Settings → Phone app → **People who can connect** gives each helper a link of their own, with their name on it, as **Full access** or **View only**. You see when each last connected and can stop one person without disturbing the rest. View only limits what a person can change, not what they can see.
+- **Shared notes.** A handover note on each account, "for whoever is on next", that everyone paired can read. Notes about viewers can be shared with paired phones too: that is off until you switch it on, and until then they stay on the PC. Every note shows who last changed it and keeps its earlier versions. If someone else changed a note about a viewer while you had it open on the PC, the app shows both texts and asks which to keep: theirs, yours, or go back to yours and edit it.
+- **"New key" changes only your own code.** Phones paired with your code scan the new one. People you added keep their own links: to stop one of them, remove them from the list.
+- **Alerts to Discord or Telegram.** Settings → Notifications → **Alerts for a team** sends the alerts you choose to a Discord channel or a Telegram chat. You need your own Discord webhook or Telegram bot. Only the alert's text is sent, and everyone in that channel or chat can read it.
+- **Move to another PC.** Settings → Storage → **Move to another PC** makes one file with your database, settings and, if you tick them, chat, posts and recordings, and imports it on the other PC. It copies once and replaces the lists there; it does not merge two PCs or keep them in step. The file does not carry the list of people who can connect to the phone app, and an import keeps the phone pairings of the PC it runs on. The file is not encrypted and holds other people's chat and names: keep it private.
+
+### Tools for a live
+
+- **Before you go live.** Your own checklist to tick, and a weekly plan of live slots with a reminder before each. A time is suggested from your Best times once three lives are saved.
+- **Voice and sound alerts.** The PC can say a gift above a size you choose, a top supporter arriving and, if you want, new followers and questions, or play a short sound instead. It works while the co-pilot is open for that live, and is heard on your PC only.
+- **Giveaway picker.** Set the rule (a keyword, a gift, a follow), see who is in, and draw with the computer's secure random source. Every draw and re-draw is kept in a log with its rule and the number of entrants.
+- **Chat polls.** Write the options, start, and the app counts one vote per person from the chat. The app only reads a live: it cannot post in the chat, so you read the options and the result out yourself.
+- **Two more overlay pages.** With overlays on, `/poll` and `/winner` are browser sources for the running poll and the winner's name. They show only after you press **Show on overlay**.
+
+### Phone app
+
+- **The same home as the PC.** Home shows the PC's sections in the order you chose.
+- **More in Insights.** Posts, Post growth, Best time to post, the Thank-you list, Income by month and the numbers from TikTok Studio.
+- **Who you are.** More says who is signed in and with which access, and a view-only phone says **View only** at the top of every screen.
+
+### Settings and first run
+
+- **Essentials and Advanced.** Settings opens on **Essentials**, the two dozen settings most people need. In every section those come first and the rest wait under **Advanced**. The search still looks at every setting and says how many it found.
+- **First-run setup.** With no accounts yet, four short steps offer to add an account, choose what is recorded, set alerts and quiet hours, and switch on the phone app. Each can be skipped; **Run setup again** is at the bottom of Essentials.
+
+### Updates and install
+
+- **Updates are signed.** Each release's list of checksums is signed with the project's own key, and from this version on the app refuses an update whose list is not signed with it. The step from 2.1.1 to this version is still checked by checksum only, because 2.1.1 does not know the key. The installer file itself is still not signed for Windows, so the blue box stays.
+- **The Mac download's checksum list is signed too**, with the same key, from this release. The Mac install line still checks the checksum only; the signature is there for anyone who wants to check by hand.
+- **The install line works on a PC with Windows' default script policy.** Before, such a PC downloaded everything and then set nothing up. A failed set-up now stops with a plain message, and a warning from the self-tests no longer aborts the install.
+
+### Fixes and small things
+
+- Names in the live viewer's chat can be read on the dark theme.
+- The Followers list hides a column that has no value in any row.
+- "Next read in N minutes" on the follower lists reads correctly.
+- The preview of a report uses the app's fonts.
+- An error message about a failed phone alert no longer shows your ntfy topic.
+- Messages about a VPN no longer name one product.
+- **The database and the log carry the app's name**: `tthostkit.sqlite3` and `tthostkit.log`. The first start renames the files of an earlier version, with nothing copied and nothing lost; if a file is in use the app goes on with the old name and tries again next time. Older backups keep their names and are still used.
+- Behind the scenes: the engine is split into six files by job, with no change in what it does.
+
 ## 2.1.1 - 2026-12-02
 
 A full review of the app: security, the engine, the numbers, the screens and how it is built and released. Nothing new to learn; a lot that is safer and more correct.

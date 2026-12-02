@@ -9,7 +9,8 @@ import asyncio
 import json
 import time
 
-from . import __version__, paths
+from . import __version__, i18n, paths
+from .i18n import tr
 from .live import LiveSession
 from .recorder import Recorder
 
@@ -93,36 +94,37 @@ def lines(result: dict) -> list[tuple[str, bool | None, str]]:
     """(check, passed / None for skipped, detail) rows for display."""
     rows: list[tuple[str, bool | None, str]] = []
     reach = bool(result.get("tiktok_reachable", {}).get("result"))
-    rows.append(("TikTok can be reached", reach, "" if reach else "Check that the VPN is connected"))
+    rows.append((tr("TikTok can be reached"), reach, "" if reach else tr("Check that the VPN is connected")))
     if not reach:
         return rows
     for h, r in result.get("accounts", {}).items():
-        for key, name in (("profile", "profile"), ("posts", "posts list"), ("is_live", "live check")):
+        for key, name in (("profile", tr("@{handle}: profile", handle=h)), ("posts", tr("@{handle}: posts list", handle=h)),
+                          ("is_live", tr("@{handle}: live check", handle=h))):
             x = r.get(key, {})
             detail = x.get("error", "")
             if x.get("ok") and key == "profile":
-                detail = f"{x['result'].get('followers'):,} followers" if x["result"].get("followers") is not None else ""
+                detail = tr("{n} followers", n=i18n.fmt_int(x['result'].get('followers'))) if x["result"].get("followers") is not None else ""
             elif x.get("ok") and key == "posts":
-                detail = f"{x['result'].get('listed')} listed, {x['result'].get('with_views')} with view counts"
+                detail = tr("{listed} listed, {with_views} with view counts", listed=x['result'].get('listed'), with_views=x['result'].get('with_views'))
             elif x.get("ok") and key == "is_live":
-                detail = "live now" if x.get("result") else "not live"
-            rows.append((f"@{h}: {name}", bool(x.get("ok")), detail))
+                detail = tr("live now") if x.get("result") else tr("not live")
+            rows.append((name, bool(x.get("ok")), detail))
     if not result.get("accounts"):
-        rows.append(("Accounts", None, "No accounts to test - add one first"))
+        rows.append((tr("Accounts"), None, tr("No accounts to test - add one first")))
     lv = result.get("live", {})
     if "skipped" in lv:
-        rows.append(("Live connection and recording", None, "Nobody is live right now"))
+        rows.append((tr("Live connection and recording"), None, tr("Nobody is live right now")))
     elif lv:
         ev = lv.get("events", {})
-        rows.append((f"@{result.get('live_handle')}: joined the live room", bool(lv.get("connected")),
-                     f"{ev.get('comment', 0)} comments, {lv.get('viewers', 0)} watching, "
-                     f"{lv.get('guests_named', 0)} of {lv.get('guests_by_id', 0)} guests named"))
-        rows.append(("30-second recording", lv.get("recording_bytes", 0) > 50_000,
-                     f"{lv.get('recording_bytes', 0) / 1024:.0f} KB" + (" - " + result["recorder_error"]
-                                                                       if result.get("recorder_error") else "")))
+        rows.append((tr("@{handle}: joined the live room", handle=result.get('live_handle')), bool(lv.get("connected")),
+                     tr("{comments} comments, {viewers} watching, {named} of {guests} guests named", comments=ev.get('comment', 0),
+                        viewers=lv.get('viewers', 0), named=lv.get('guests_named', 0), guests=lv.get('guests_by_id', 0))))
+        rows.append((tr("30-second recording"), lv.get("recording_bytes", 0) > 50_000,
+                     tr("{kb} KB", kb=f"{lv.get('recording_bytes', 0) / 1024:.0f}") + (" - " + result["recorder_error"]
+                                                                                     if result.get("recorder_error") else "")))
     lp = result.get("login_page")
     if lp is not None:
-        rows.append(("TikTok sign-in page opens in Browse", bool(lp.get("ok")), lp.get("title", "") or lp.get("error", "")))
+        rows.append((tr("TikTok sign-in page opens in Browse"), bool(lp.get("ok")), lp.get("title", "") or lp.get("error", "")))
     return rows
 
 

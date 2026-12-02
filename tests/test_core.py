@@ -153,7 +153,7 @@ def test_entry_normalisation_and_id_time():
 def test_handles():
     assert normalize_handle(" @Demo.User ") == "demo.user"
     assert normalize_handle("https://www.tiktok.com/@demo.user/video/1?lang=en") == "demo.user"
-    assert logic.parse_handles("@a, b\nhttps://www.tiktok.com/@c?x=1  @a") == ["a", "b", "c"]
+    assert logic.parse_handles("@aa, bb\nhttps://www.tiktok.com/@cc?x=1  @aa") == ["aa", "bb", "cc"]
 
 
 def test_human_formats():

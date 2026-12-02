@@ -15,7 +15,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 log = logging.getLogger("tthostkit.db")
 
@@ -88,7 +88,17 @@ CREATE TABLE IF NOT EXISTS relations(
 CREATE TABLE IF NOT EXISTS post_samples(
   account_id INTEGER NOT NULL, post_id TEXT NOT NULL, ts REAL NOT NULL, views INTEGER, likes INTEGER);
 CREATE INDEX IF NOT EXISTS ix_post_samples ON post_samples(account_id, post_id, ts);
+CREATE TABLE IF NOT EXISTS studio_metrics(
+  account_id INTEGER NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL, source_file TEXT, imported_ts REAL,
+  PRIMARY KEY(account_id, day, metric));
 CREATE TABLE IF NOT EXISTS viewer_notes(user_key TEXT PRIMARY KEY, note TEXT, updated_ts REAL);
+CREATE TABLE IF NOT EXISTS viewer_note_log(user_key TEXT NOT NULL, note TEXT, author TEXT, ts REAL);
+CREATE INDEX IF NOT EXISTS ix_viewer_note_log ON viewer_note_log(user_key, ts);
+CREATE TABLE IF NOT EXISTS handover_notes(id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, note TEXT, author TEXT, ts REAL);
+CREATE INDEX IF NOT EXISTS ix_handover_notes ON handover_notes(account_id, id);
+CREATE TABLE IF NOT EXISTS companion_people(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, access TEXT NOT NULL DEFAULT 'view',
+  salt TEXT NOT NULL, key_hash TEXT NOT NULL, created REAL, last_seen REAL, last_ip TEXT);
 CREATE INDEX IF NOT EXISTS ix_guests2 ON guests(session_id, guest_key);
 CREATE INDEX IF NOT EXISTS ix_sightings ON sightings(session_id);
 CREATE INDEX IF NOT EXISTS ix_events_acc ON events(account_id, ts);
@@ -99,6 +109,11 @@ CREATE INDEX IF NOT EXISTS ix_events_acc_kind ON events(account_id, kind, ts);
 CREATE INDEX IF NOT EXISTS ix_sightings_host ON sightings(host_handle);
 CREATE INDEX IF NOT EXISTS ix_guests_host ON guests(host_handle);
 CREATE INDEX IF NOT EXISTS ix_posts_id ON posts(id);
+CREATE TABLE IF NOT EXISTS missed_lives(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER, handle TEXT, ts REAL NOT NULL, kind TEXT NOT NULL,
+  reason TEXT, detail TEXT DEFAULT '', seen INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS ix_missed_lives_ts ON missed_lives(ts);
+CREATE TABLE IF NOT EXISTS kept_files(path TEXT PRIMARY KEY, ts REAL);
 """
 
 
@@ -139,6 +154,8 @@ class Database:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
         self._wlock = _WriteLock(self)
+        self._erased: tuple[str, frozenset[str]] | None = None  # see erased_marks
+        self._erased_gen = 0
         c = self.conn()
         try:
             fresh = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone() is None
@@ -222,7 +239,8 @@ class Database:
         if dest.exists():
             return None
         self.copy_to(dest)
-        for old in sorted(folder.glob(f"{stem}-????-??-??.sqlite3"))[:-max(1, int(keep))]:
+        from .paths import daily_copies
+        for old in daily_copies(folder, stem)[:-max(1, int(keep))]:
             try:
                 old.unlink()
             except OSError:
@@ -271,6 +289,48 @@ class Database:
                 raise
             return cur.lastrowid
 
+    def write(self, work: Callable[[sqlite3.Connection], Any]) -> Any:
+        """Run work(connection) as one transaction, one writer at a time: kept when it returns, undone
+        when it raises. For a change that spans several tables and must happen whole or not at all."""
+        with self._wlock:
+            c = self.conn()
+            try:
+                out = work(c)
+                c.commit()
+            except BaseException:
+                c.rollback()
+                raise
+            return out
+
+    # -- people erased on request (see erase.py) --------------------------------
+    def erased_marks(self) -> tuple[str, frozenset[str]]:
+        """(salt, marks) of the people who asked to be erased and are not to be stored again. A mark is a
+        scrambled user id or username (erase.mark), so the list recognises a person without naming them."""
+        got = self._erased
+        if got is None:
+            gen = self._erased_gen
+            rows = {r["key"]: r["value"] for r in self.q("SELECT key, value FROM meta WHERE key IN ('erase_salt', 'erased_people')")}
+            try:
+                marks = frozenset(str(m) for m in json.loads(rows.get("erased_people") or "[]"))
+            except (ValueError, TypeError):
+                marks = frozenset()
+            got = (rows.get("erase_salt") or "", marks)
+            if gen == self._erased_gen:  # not if the list was written while this was read: the next look reads it again
+                self._erased = got
+        return got
+
+    def erased_changed(self) -> None:
+        """The list of erased people was written: read it again at the next look."""
+        self._erased_gen += 1
+        self._erased = None
+
+    def keeps_out(self, user_id: Any, handle: Any = "") -> bool:
+        """True for a person who asked to be erased: nothing about them is written again."""
+        if not self.erased_marks()[1]:
+            return False
+        from . import erase
+        return erase.kept_out(self, user_id, handle)
+
     # -- accounts ------------------------------------------------------------
     def add_account(self, handle: str) -> int:
         handle = normalize_handle(handle)
@@ -280,19 +340,44 @@ class Database:
         n = self.one("SELECT COALESCE(MAX(sort_order),0)+1 n FROM accounts")["n"]
         return self.x("INSERT INTO accounts(handle, added_ts, sort_order) VALUES(?,?,?)", (handle, time.time(), n))
 
+    # Everything kept per account. A new per-account table or `meta` key goes in one of these two lists, and
+    # then both removing an account and clearing out what a removed account left behind know about it.
+    ACCOUNT_TABLES = ("profile_history", "posts", "live_sessions", "relations", "post_samples", "events",
+                      "handover_notes",    # its handover note and that note's history
+                      "studio_metrics",    # the numbers imported from TikTok Studio for it
+                      "missed_lives")      # the lives it missed (see recstatus.py)
+    ACCOUNT_META = ("giveaway_log:", "schedule_plan:", "schedule_ticks:", "schedule_reminded:", "relations_done:",
+                    "relations_hidden:")   # `meta` keys that end in the account's id (or id:something)
+    # Not per account, so left alone by both: kept_files (the marks belong to files, which removing an account
+    # does not delete), viewer_notes and viewer_note_log (about a viewer, whoever's live they were in),
+    # companion_people (the team).
+
+    @classmethod
+    def _meta_account(cls, key: str) -> int | None:
+        """The account id inside a per-account `meta` key, or None when the key is not one."""
+        for prefix in cls.ACCOUNT_META:
+            if key.startswith(prefix):
+                head = key[len(prefix):].split(":", 1)[0]
+                return int(head) if head.isdigit() else None
+        return None
+
     def remove_account(self, account_id: int) -> None:
         """Remove an account and everything the database holds about it: its history, posts, lives,
-        follower lists, activity entries, and the guests and viewers recorded in its lives."""
+        follower lists, activity entries, notes, imported numbers, missed lives, plans and draw logs, and
+        the guests and viewers recorded in its lives."""
         with self._wlock:
             c = self.conn()
             row = c.execute("SELECT handle FROM accounts WHERE id=?", (account_id,)).fetchone()
-            for t in ("profile_history", "posts", "live_sessions", "relations", "post_samples", "events"):
+            for t in self.ACCOUNT_TABLES:
                 c.execute(f"DELETE FROM {t} WHERE account_id=?", (account_id,))
             if row is not None:
                 for t in ("guests", "sightings"):
                     c.execute(f"DELETE FROM {t} WHERE host_handle=?", (row[0],))
                 # activity written with the handle but no account id (recordings, in earlier versions)
                 c.execute("DELETE FROM events WHERE account_id IS NULL AND lower(handle)=lower(?)", (row[0],))
+            for prefix in self.ACCOUNT_META:
+                c.execute("DELETE FROM meta WHERE key=? OR substr(key, 1, ?)=?",
+                          (f"{prefix}{int(account_id)}", len(prefix) + len(str(int(account_id))) + 1, f"{prefix}{int(account_id)}:"))
             c.execute("DELETE FROM accounts WHERE id=?", (account_id,))
             c.commit()
 
@@ -302,18 +387,24 @@ class Database:
         n = 0
         with self._wlock:
             c = self.conn()
-            for t in ("profile_history", "posts", "live_sessions", "relations", "post_samples", "events"):
+            for t in self.ACCOUNT_TABLES:
                 n += c.execute(f"DELETE FROM {t} WHERE account_id IS NOT NULL AND account_id NOT IN (SELECT id FROM accounts)").rowcount
             for t in ("guests", "sightings"):
                 n += c.execute(f"DELETE FROM {t} WHERE host_handle NOT IN (SELECT handle FROM accounts)").rowcount
             n += c.execute("DELETE FROM events WHERE account_id IS NULL AND handle IS NOT NULL AND handle != '' "
                            "AND lower(handle) NOT IN (SELECT lower(handle) FROM accounts)").rowcount
+            ids = {r[0] for r in c.execute("SELECT id FROM accounts")}
+            for (key,) in c.execute("SELECT key FROM meta").fetchall():
+                aid = self._meta_account(key)
+                if aid is not None and aid not in ids:
+                    n += c.execute("DELETE FROM meta WHERE key=?", (key,)).rowcount
             c.commit()
         return n
 
     def accounts(self, enabled_only: bool = False) -> list[dict]:
         sql = "SELECT * FROM accounts" + (" WHERE enabled=1" if enabled_only else "") + " ORDER BY sort_order, handle"
-        return [account_dict(r) for r in self.q(sql)]
+        from .logic import account_order, pinned_ids
+        return account_order([account_dict(r) for r in self.q(sql)], pinned_ids(self))  # pinned accounts first, in every list
 
     def account(self, account_id: int | None = None, handle: str | None = None) -> dict | None:
         if account_id is not None:
@@ -440,15 +531,19 @@ class Database:
                       "WHERE s.account_id=? ORDER BY s.started_ts DESC", (account_id,))
 
     def add_guest(self, session_id: int, host: str, key: str, user_id: str = "", handle: str = "", nickname: str = "") -> int:
+        if self.keeps_out(user_id, handle):
+            return 0
         return self.x("INSERT INTO guests(session_id, host_handle, ts, guest_key, user_id, handle, nickname) VALUES(?,?,?,?,?,?,?)",
                       (session_id, host, time.time(), key, user_id, handle, nickname))
 
     def add_sighting(self, session_id: int, host: str, user_id: str, handle: str, nickname: str, kind: str, detail: str) -> int:
+        if self.keeps_out(user_id, handle):
+            return 0
         return self.x("INSERT INTO sightings(session_id, host_handle, ts, user_id, handle, nickname, kind, detail) VALUES(?,?,?,?,?,?,?,?)",
                       (session_id, host, time.time(), user_id, handle, nickname, kind, detail))
 
     def cache_user(self, user_id: str, handle: str, nickname: str, avatar: str = "") -> None:
-        if not user_id:
+        if not user_id or self.keeps_out(user_id, handle):
             return
         self.x("INSERT INTO users_cache(user_id, handle, nickname, avatar, last_seen) VALUES(?,?,?,?,?) "
                "ON CONFLICT(user_id) DO UPDATE SET handle=excluded.handle, nickname=excluded.nickname, "
@@ -458,6 +553,8 @@ class Database:
     def cache_users(self, rows: list[tuple[str, str, str, str]]) -> None:
         """Many (user_id, handle, nickname, avatar) rows in one transaction."""
         now = time.time()
+        if self.erased_marks()[1]:
+            rows = [r for r in rows if not self.keeps_out(r[0], r[1])]
         with self._wlock:
             c = self.conn()
             c.executemany(
@@ -484,7 +581,7 @@ class Database:
             added = 0
             for u in users:
                 uid = str(u.get("id") or "")
-                if not uid or uid in seen:
+                if not uid or uid in seen or self.keeps_out(uid, u.get("handle")):
                     continue
                 seen.add(uid)
                 if uid not in known or known[uid]:

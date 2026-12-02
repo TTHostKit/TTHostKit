@@ -241,10 +241,13 @@ FEATURES = [
      [("How it works", ["Install the app and add any @username: your own, a host you manage, or anyone whose lives are public. No TikTok login is needed.",
                         "Leave it running in the tray, by the clock. It checks each account for a live.",
                         "When one goes live it tells you, starts recording, and saves the chat, gifts, follows and battle scores next to the video.",
-                        "When the live ends you get an MP4 on your own PC, ready to replay, clip or hand to an editor."]),
+                        "When the live ends you get an MP4 on your own PC, ready to replay, clip or hand to an editor.",
+                        "The Recordings page lists every recording from every account, says whether recording is armed, and lists any live that was not recorded, or only in part, with the reason."]),
       ("Good to know", ["Recording uses ffmpeg, a free tool the installer fetches for you.",
                         "The video is the public stream TikTok sends to viewers, at the quality TikTok offers.",
                         "The app checks on a timer, so a very short live can be missed and the first seconds may not be caught.",
+                        "It cannot know what happened while it was closed or the PC was asleep: it lists those times as “may have been missed”.",
+                        "Mark a recording Keep for ever and no clean-up removes it.",
                         "It records as many accounts at once as you add, and each can be switched on or off for recording.",
                         "Only public lives can be recorded: a private account's live is not available without being let in.",
                         "A recording of someone else's live is their work. Keep it to yourself or ask before you share it."])],
@@ -254,12 +257,14 @@ FEATURES = [
      "Replay any saved live, with its chat",
      "A saved live plays back with everything that happened around it: the chat scrolls, gifts land and the battle bar moves, all in time with the video.",
      "dark_replay.png", "Replay of a saved live with chat, gifts and the battle bar in step with the video",
-     [("What you can do", ["Jump to any moment by clicking a comment, a gift or a spike on the timeline.",
+     [("What you can do", ["Jump to any moment by clicking a comment, a gift or a mark on the timeline. Point at a mark to read what it is.",
                            "See who gifted most across the whole live, not only what was on screen at the end.",
                            "Search every saved chat for a name or a word and open the live at that second.",
-                           "Mark the moments worth clipping and export them for your editor."]),
+                           "Mark the moments worth clipping and export them for your editor.",
+                           "Cut a vertical clip with that stretch's chat burned in as captions."]),
       ("Good to know", ["Replay needs the live to have been saved by the app while it was running. It cannot fetch lives from before you installed it.",
-                        "Chat, gifts and scores are saved even when video recording is off."])],
+                        "Chat, gifts and scores are saved even when video recording is off.",
+                        "Captions on a clip are the chat, not what was said: the app does not turn speech into text."])],
      "replay", "Replay with chat", "Watch any saved live again with its chat, gifts and battle bar moving in step with the video."),
     ("top-gifters-tracker.html", "Top gifters tracker for TikTok lives",
      "See who your top gifters are across every live, who is new, who is fading and who to win back. A free tracker for TikTok hosts on Windows.",
@@ -270,6 +275,7 @@ FEATURES = [
                          "Gifting over time by day, week or month, for one account or all of your accounts together.",
                          "A profile for each gifter: what they give, when they usually turn up, their biggest gift and whether they are rising or fading.",
                          "A win-back list of regular gifters who have missed your recent lives.",
+                         "A thank-you list after each live: top givers, first-time givers and people who came back, ready to paste.",
                          "Diamonds as money, at a value you set yourself."]),
       ("Good to know", ["It counts the gifts sent while the app was connected to the live. Gifts from before that are not known.",
                         "The money figure is an estimate: what TikTok pays varies by region and programme."])],
@@ -281,11 +287,14 @@ FEATURES = [
      "dark_analytics_overview.png", "The Analytics overview: headline numbers, what stands out and every live in the period",
      [("Questions it answers", ["How did this month compare with last month?", "Which day, time and length earn most?",
                                 "What are battles worth, and against whom?", "Do new followers come back? Who are my loyal viewers?",
-                                "Am I on pace for my monthly diamond or follower goal?", "How do my accounts compare side by side?"]),
+                                "Am I on pace for my monthly diamond or follower goal?", "How do my accounts compare side by side?",
+                                "How did each post do against my usual, and when is the best time to post?", "What did each month bring in, as an estimate?"]),
       ("Good to know", ["Pick any period, including your own dates, and compare it with the period before.",
                         "Every list sorts, exports to a spreadsheet file, and opens the detail behind a number.",
-                        "The numbers cover lives the app was connected to. It does not read your TikTok Studio figures."])],
-     "chart", "Live analytics", "Best times and length, what battles are worth, follower growth and your pace against the month's goal."),
+                        "The numbers cover lives the app was connected to. Income by month is an estimate from the gifts it saw, not TikTok's payout.",
+                        "It does not sign in to TikTok Studio. You can import a file you downloaded from there; check the preview, because TikTok's column names vary.",
+                        "Post numbers come from the public view and like counts, noted about once an hour while the app runs."])],
+     "chart", "Live analytics", "Best times and length, what battles are worth, how each post did, follower growth and your pace against the month's goal."),
     ("share-cards-and-clips.html", "Share cards and clips from your TikTok live, for editors",
      "Turn a saved TikTok live into thank-you cards for top gifters, battle results, recaps and highlight clips, sized for TikTok.",
      "Share cards and clips, ready to post",
@@ -294,25 +303,29 @@ FEATURES = [
      [("What you get", ["Cards in 9:16, square or wide, kept clear of the parts of the screen TikTok covers.",
                         "Your own colours and name on every card, with a caption drafted for you.",
                         "Highlights found from the chat, gifts and viewer peaks, cut into clips or one reel.",
+                        "A one-page report of a live to send to the host: the numbers, who to thank and what to repeat.",
                         "Screenshot, screen recording with sound, and a phone-shaped presentation mode for filming the app itself."]),
       ("Good to know", ["Clips are cut from lives the app recorded. Cards only need the saved chat and gifts.",
-                        "Nothing is posted for you: files are saved to your PC and you post them yourself."])],
+                        "Nothing is posted for you: files are saved to your PC and you post them yourself.",
+                        "A report names viewers and what they gave. Send it only to people who should see that."])],
      "share", "Share cards and clips", "Thank-you cards with your gifters' pictures, battle results, recaps and highlight reels, sized for TikTok."),
-    ("obs-overlays.html", "Free OBS overlays for TikTok live: goal bar, gifter leaderboard, recent gifts",
-     "Add a live goal bar, a top gifters leaderboard and a recent gifts feed to OBS as browser sources, driven by your TikTok live. Free, on your own PC.",
+    ("obs-overlays.html", "Free OBS overlays for TikTok live: goal bar, gifter leaderboard, recent gifts, poll and giveaway winner",
+     "Add a live goal bar, a top gifters leaderboard, a recent gifts feed, a chat poll and a giveaway winner to OBS as browser sources, driven by your TikTok live. Free, on your own PC.",
      "Overlays for OBS, fed by your live",
-     "Three browser sources that update as your live goes on: a goal bar, the top gifters and the latest gifts, with a see-through background.",
+     "Five browser sources with a see-through background: a goal bar, the top gifters and the latest gifts that update as your live goes on, and a poll and a giveaway winner that you show when you choose.",
      "overlays.png", "The goal bar, top gifters and latest gifts overlays over a stand-in for the live picture",
      [("How to use them", ["Switch overlays on in Settings (they are off until you do).",
-                           "In OBS, add a Browser source and paste the address the app shows for the goal bar, leaderboard or recent gifts.",
-                           "Go live. The overlay follows your live by itself.",
+                           "In OBS, add a Browser source and paste the address the app shows for the goal bar, leaderboard, recent gifts, poll or winner.",
+                           "Go live. The goal bar, leaderboard and gifts follow your live by themselves.",
+                           "Run a poll or a giveaway in the co-pilot and press Show on overlay when you want it on screen.",
                            "Other tools can read the same numbers, and get a signal when a gift reaches a size you choose."]),
       ("Good to know", ["The overlays are served on your own PC only. Nothing outside it can reach them.",
                         "They use your brand colours from the app.",
-                        "The picture above shows the three overlays with made-up names, over a plain colour where your live would be."])],
-     "layers", "Overlays for OBS", "A goal bar, a gifter leaderboard and a gift feed as browser sources that follow your live."),
+                        "The app only reads a live. It counts poll votes and giveaway entries from the chat; it cannot post in the chat.",
+                        "The picture above shows three of the five overlays with made-up names, over a plain colour where your live would be."])],
+     "layers", "Overlays for OBS", "A goal bar, a gifter leaderboard, a gift feed, a poll and a giveaway winner as browser sources for your live."),
 ]
-EXTRA_IMAGES = ["phone_home.png", "phone_replay.png", "dark_dashboard.png", "dark_replay_whole.png", "dark_gifter_profile.png", "card_recap_square.png", "card_battle_wide.png", "dark_scorecard.png"]
+EXTRA_IMAGES = ["phone_home.png", "phone_replay.png", "dark_dashboard.png", "dark_replay_whole.png", "dark_gifter_profile.png", "card_recap_square.png", "card_battle_wide.png", "dark_scorecard.png", "dark_dashboard_gujarati.png", "dark_dashboard_arabic.png"]
 
 
 def svg(name: str) -> str:
@@ -372,6 +385,11 @@ def cta(ticks: bool = True) -> str:
             f'<a class="btn ghost" href="download.html">Other ways to install</a></div>{t}')
 
 
+def have(name: str) -> bool:
+    """False for a picture a document names that is not in docs/images yet (see images())."""
+    return name.replace(".png", ".webp") in SIZES
+
+
 def pic(name: str, alt: str, lazy: bool = True) -> str:
     out = name.replace(".png", ".webp")
     w, h = SIZES[out]
@@ -412,7 +430,7 @@ def home() -> str:
             f'{NAME} saves it with its chat, gifts and battle scores, plays it back, and shows who gives, when to go live and what to repeat.</p>'
             + cta()
             + '</div><div class="window"><div class="bar"><i></i><i></i><i></i><span>TT HostKit</span></div>'
-            + pic("dark_dashboard.png", f"The {NAME} dashboard: who is live, follower growth and recent activity", lazy=False)
+            + pic("dark_dashboard.png", f"The {NAME} home screen: who is live, what was recorded and recent activity", lazy=False)
             + '</div></div></div></section>')
     strip = ('<div class="strip"><div class="wrap nums"><div><b>Any public live</b><span>recorded by itself, yours or anyone&#39;s</span></div><div><b>Every gift</b><span>counted and credited</span></div>'
              '<div><b>No login</b><span>no TikTok sign-in, no account</span></div><div><b>All yours</b><span>saved on your own PC</span></div></div></div>')
@@ -436,28 +454,40 @@ def home() -> str:
             + row("share", "card_recap_square.png", "A live recap card", ["9:16, square or wide, clear of TikTok's buttons.", "Your colours, your name, a drafted caption.",
                                                                          "Highlights cut into clips or one reel."], True, "", narrow=True)
             + "</div></section>")
-    how = ('<section class="dark"><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:14px">Set it up once</h2></div>'
+    how = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:14px">Set it up once</h2></div>'
            '<div class="grid3">'
-           '<div class="card step reveal"><b>1</b><h3>Install</h3><p>Download the installer and press Install. No administrator rights, no account.</p></div>'
+           '<div class="card step reveal"><b>1</b><h3>Install</h3><p>Download the installer and press Install. No administrator rights, no account. '
+           'The app is in 26 languages; this website is in English.</p></div>'
            '<div class="card step reveal"><b>2</b><h3>Add any @username</h3><p>No TikTok login is needed. Add your own account or anyone whose lives are public.</p></div>'
            '<div class="card step reveal"><b>3</b><h3>They go live, it records</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
            '</div></div></section>')
-    who = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">For the people behind a live, and the people who love them</h2></div><div class="shield">'
-           f'<div class="card reveal">{svg("user")}<h3>Hosts</h3><p>Never lose a live. Know your top gifters, your best times and whether you are on pace for the month.</p></div>'
-           f'<div class="card reveal">{svg("share")}<h3>Editors</h3><p>Get the recording, the moments worth clipping and ready-made share cards without asking the host for anything.</p></div>'
-           f'<div class="card reveal">{svg("eye")}<h3>Moderators and managers</h3><p>Follow several accounts from one place, with a view that leaves the money out.</p></div>'
-           f'<div class="card reveal">{svg("lock")}<h3>Friends and family</h3><p>Never miss a live from someone you care about. If you were at work or asleep when they went live, it is saved for you to watch later.</p></div>'
+    who = ('<section id="who"><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">For the people behind a live, and the people who love them</h2></div><div class="grid3">'
+           f'<div class="card reveal">{svg("user")}<h3>If you go live yourself</h3><p>Never lose a live. Know your top gifters, your best times, how each post did and whether you are on pace for the month.</p>'
+           + ul(["A checklist and a weekly plan before you go live.", "Gifts read out loud, a giveaway picker and chat polls while you are on.",
+                 "A thank-you list and share cards when you are done."]) + '</div>'
+           f'<div class="card reveal">{svg("share")}<h3>If you help someone who goes live</h3><p>Editors, moderators and managers get what they need without sitting at the host&#39;s PC or asking for anything.</p>'
+           + ul(["The phone app with a link for each helper: full access, or look only.", "Handover notes for whoever is on next.",
+                 "Alerts in the team's own Discord or Telegram.", "A report of each live to send, and the moments worth clipping."]) + '</div>'
+           f'<div class="card reveal">{svg("lock")}<h3>If you record friends and family</h3><p>Never miss a live from someone you care about. If you were at work or asleep when they went live, it is saved for you to watch later.</p>'
+           + ul(["Add their username; no TikTok login.", "One page with every recording, and a list of any live that was missed.",
+                 "Hide the pages you never use, and mark the recordings you love Keep for ever."]) + '</div>'
            '</div></div></section>')
+    tools = ('<section class="dark" id="tools"><div class="wrap"><div class="center reveal"><span class="eyebrow">Around the live</span>'
+             '<h2 style="margin-top:14px">Before, during and after</h2>'
+             '<p class="lead">The app only reads a live. It cannot post in the chat, so you say the results; it does the counting.</p></div><div class="shield">'
+             f'<div class="card reveal">{svg("record")}<h3>Recordings you can trust</h3><p>Every recording in one list. A plain answer to “is recording working?”, and every live that was not recorded, with the reason.</p></div>'
+             f'<div class="card reveal">{svg("eye")}<h3>Tools while you are live</h3><p>A go-live checklist and weekly plan, spoken alerts for gifts, a giveaway picker with a draw log, and polls counted from the chat.</p></div>'
+             f'<div class="card reveal">{svg("chart")}<h3>Posts, not only lives</h3><p>Each post against your usual after 1 hour, 24 hours and 7 days, the best time to post, and one alert when a post takes off.</p></div>'
+             f'<div class="card reveal">{svg("user")}<h3>For a team</h3><p>A phone app link for each helper, shared handover notes, alerts to your own Discord or Telegram, and a report of each live.</p></div>'
+             '</div><p class="center" style="margin-top:26px"><a href="guide.html" style="font-weight:650">Every page of the app, explained →</a></p></div></section>')
     priv = ('<section class="cream"><div class="wrap"><div class="center reveal"><span class="eyebrow">Yours, on your PC</span>'
             '<h2 style="margin-top:14px">Private by design</h2><p class="lead">There is no TT HostKit account and no server of ours. What the app saves stays with you.</p></div>'
             '<div class="shield">'
-            f'<div class="card reveal">{svg("lock")}<h3>Stays on your PC</h3><p>Recordings, chats and numbers are not uploaded anywhere by the app.</p></div>'
+            f'<div class="card reveal">{svg("lock")}<h3>Stays on your PC</h3><p>Recordings, chats and numbers are not uploaded anywhere by the app. Sharing with a team is off until you switch it on, and a viewer&#39;s data can be erased when they ask.</p></div>'
             f'<div class="card reveal">{svg("user")}<h3>No account</h3><p>Nothing to sign up for, and no TikTok login needed.</p></div>'
             f'<div class="card reveal">{svg("eye")}<h3>No tracking</h3><p>No adverts, no telemetry, no crash reports sent to anyone.</p></div>'
             f'<div class="card reveal">{svg("code")}<h3>Open source</h3><p>Free under the MIT licence, with the code open for anyone to read.</p></div>'
             '</div><p class="center" style="margin-top:26px"><a href="privacy.html" style="font-weight:650">Read exactly what the app connects to →</a></p></div></section>')
-    note = (f'<div class="wrap"><div class="note" style="margin-top:44px">{NAME} was called TikTok Watch before version 2.0. If you have the old one, install {NAME}: '
-            'the installer removes the old program, and your recordings and data stay where they are.</div></div>')
     key = ('<section class="cream" id="record"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
            '<span class="eyebrow">The feature people ask for first</span>'
            '<h2 style="margin-top:14px">Record any TikTok live. <span class="grad" style="color:#a35200">No login.</span></h2>'
@@ -481,7 +511,7 @@ def home() -> str:
              f'<a href="{v}tiktok.mp4" download>↓ TikTok version (tall)</a><a href="{v}wide.mp4" download>↓ Wide version</a></div></div>'
              '</div></div></section>')
     phone = ('<section id="phone"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
-             '<span class="eyebrow">New: on your phone</span>'
+             '<span class="eyebrow">On your phone</span>'
              '<h2 style="margin-top:14px">Your lives in your pocket, at home</h2>'
              f'<p>Switch on the phone app and scan a code. Your phone’s browser then shows {NAME} itself, served by your own PC: '
              'nothing to install, and nothing sent to the internet.</p>'
@@ -490,11 +520,21 @@ def home() -> str:
              '<li>Top gifters and the full analytics, for any period.</li>'
              '<li>Start a recording, mark a moment, or add an account from the sofa.</li>'
              '<li>A companion to the PC app that any browser on your network can open: a tablet or another computer too.</li>'
+             '<li>People who help you get a link of their own, to look and control or to look only.</li>'
              '<li>Away from home, alerts still reach your phone.</li></ul>'
-             '<p><a href="phone.html">Pairing, step by step, and fixes →</a></p></div>'
+             '<p><a href="phone.html">Pairing, step by step, and fixes →</a> · <a href="phone.html#part-3-privacy-when-a-team-uses-it">Who can see what →</a></p></div>'
              '<div class="phones"><figure class="frame">' + pic("phone_home.png", "The phone app: who is live now, quick buttons and recent activity")
              + '</figure><figure class="frame">' + pic("phone_replay.png", "A saved live on the phone, with its chat in step with the video") + '</figure></div></div></div></section>')
-    return hero + strip + key + watch + bento + rows + how + phone + who + priv + note + final()
+    langs = ('<section id="languages"><div class="wrap"><div class="center reveal"><span class="eyebrow">In your language</span>'
+             '<h2 style="margin-top:14px">The whole app in <span class="grad">26 languages</span></h2>'
+             '<p class="lead">English, Gujarati, Nepali, Arabic, Bengali, Chinese, Dutch, Filipino, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Malay, '
+             'Polish, Portuguese, Russian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese. Change it at any time, without a restart; '
+             'Arabic and Urdu are laid out from right to left.</p></div><div class="cols" style="margin-top:28px">'
+             f'<div class="frame reveal">{pic("dark_dashboard_gujarati.png", "The home screen in Gujarati")}</div>'
+             f'<div class="frame glow2 reveal">{pic("dark_dashboard_arabic.png", "The home screen in Arabic, laid out from right to left")}</div></div>'
+             '<p class="center" style="margin-top:22px">The translations were made by machine and have not yet been read by native speakers. '
+             'This website and the help pages are in English. <a href="guide.html#language">More about languages →</a></p></div></section>')
+    return hero + strip + key + watch + bento + rows + who + tools + langs + how + phone + priv + final()
 
 
 def feature(f: tuple) -> str:
@@ -533,7 +573,6 @@ def mac_section() -> str:
              "ffmpeg is not installed for you. Recording needs it; with Homebrew it is: brew install ffmpeg",
              "There is no double-click installer yet. A disk image (.dmg) is built for the future, but it is not signed, so a Mac blocks it when it "
              "comes from a browser. Use the Terminal line.",
-             "Nothing from the old “TikTok Watch” is carried over: that version never existed on a Mac.",
              "The build is for Intel Macs. An Apple-silicon Mac runs it through Rosetta, which Apple offers to install."]
     return ('<h2 style="margin-top:56px" id="mac">Mac (beta, untested on a real Mac)</h2>'
             '<p class="lead">The Mac version is built and tested on GitHub’s Mac machines, but no person has run it on a real Mac yet. '
@@ -543,7 +582,8 @@ def mac_section() -> str:
             f'<pre>{MAC_LINE}</pre>'
             '<p>It downloads the newest release for your Mac’s chip, checks it against the published checksum, and puts TT HostKit in the Applications '
             'folder of your own user, where Launchpad and Spotlight find it. It does not ask for your password and installs nothing else. '
-            'Run the same line again to update.</p>'
+            'Run the same line again to update. From version 2.2.0 the Mac checksum list is signed with the project’s key, like the Windows one; '
+            'the line itself checks the checksum, not the signature.</p>'
             '<h3 style="margin-top:26px">To remove it</h3>'
             f'<pre>{MAC_LINE} -s -- --uninstall</pre>'
             '<p>Your recordings, data and settings are kept. Add <code>--remove-data</code> to the end to delete those too.</p>'
@@ -577,21 +617,24 @@ def download() -> str:
             '<div class="dialog"><b>Windows protected your PC</b><span>App: TTHostKit-Setup.exe<br>Publisher: Unknown publisher</span>'
             '<div class="r"><span class="k hit">Run anyway</span><span class="k">Don\'t run</span></div></div></div>'
             '<p class="small">A drawing of the two steps, not a screenshot: click <b>More info</b>, then <b>Run anyway</b>.</p>'
+            '<div class="note"><b>The app is in 26 languages.</b> It starts in the language of your PC if it has it, and you can change it at any time under '
+            'Settings, General, Language, without a restart. The translations were made by machine and have not yet been read by native speakers. '
+            'This website, the help pages and the installer are in English only. <a href="guide.html#language">More about languages →</a></div>'
             + mac_section() +
-            '<div class="cols"><div class="card">' + svg("lock") + "<h3>Check your download</h3>"
+            '<div><div class="card">' + svg("lock") + "<h3>Check your download</h3>"
             f'<p>Every release lists a SHA-256 checksum for each file in <code>SHA256SUMS.txt</code> on the <a href="{REPO}/releases/latest">release page</a>. '
             "Run this in PowerShell in the folder you saved the installer to, and compare the result with that file:</p>"
             "<pre>Get-FileHash .\\TTHostKit-Setup.exe -Algorithm SHA256</pre>"
-            '<p>How releases are built, and the plan to sign them, is in the <a href="code-signing-policy.html">code signing policy</a>.</p></div>'
-            '<div class="card">' + svg("replay") + "<h3>Coming from TikTok Watch?</h3>"
-            f"<p>{NAME} is the new name of TikTok Watch, and the old versions have been withdrawn. Install {NAME}; the installer offers to remove the old program for you. "
-            "Your recordings and data stay where they are, and your settings are carried over the first time the new app starts.</p></div></div>")
+            "<p>From version 2.2.0 that list is signed with the project's own key, and the app checks the signature before it installs an update. "
+            "The installer itself is not signed for Windows yet, which is why the blue box appears.</p>"
+            '<p>How releases are built, and the plan to sign them, is in the <a href="code-signing-policy.html">code signing policy</a>.</p></div></div>')
     return inner("Free for Windows 10 and 11", f"Download {NAME}", "Two ways to install. Both end with the same app; pick the one you are comfortable with.", body) + final()
 
 
 def privacy() -> str:
     body = ('<div class="cols"><div class="card">' + svg("lock") + "<h3>What stays on your PC</h3>"
             + ul(["Recordings, saved chats, gifts, follower history and every number in Analytics.", "Your settings and notes.",
+                  "Numbers you import from a TikTok Studio file. The file is read on your PC and sent nowhere.",
                   "If you choose to sign in to TikTok inside the app's browser, that sign-in is kept on your PC like in any browser. The app never sees or stores your password. Signing in is optional."])
             + '</div><div class="card">' + svg("eye") + "<h3>What it does not do</h3>"
             + ul(["No telemetry, analytics or crash reports are sent to anyone.", "No adverts.", "Nothing is posted to TikTok on your behalf.",
@@ -601,9 +644,41 @@ def privacy() -> str:
                   "A signing service (Euler Stream) used by the open-source TikTokLive library to open the live chat connection. It receives the username of the live being connected to.",
                   "GitHub, to see whether a newer version exists and to download it. The Python package index (PyPI), when the app updates itself and once a day by default to keep the download tools current; both can be switched off in Settings.",
                   "ntfy.sh, only if you switch on phone notifications. Alerts then pass through that free service to your phone. It is off unless you turn it on.",
-                  "Your own PC only, for the OBS overlays, if you switch them on."])
+                  "Discord or Telegram, only if you set up alerts for a team with your own Discord webhook or Telegram bot. The text of each alert you ticked is sent "
+                  "(the account, what happened and, for some alerts, a viewer's name or words from chat), with a link if the alert has one. No pictures and no files. "
+                  "Everyone in that channel or chat can read it. It is off unless you set it up.",
+                  "Your own PC only, for the OBS overlays, if you switch them on.",
+                  "Your own network only, for the phone app, if you switch it on. Nothing in it goes to the internet."])
             + f'<p>The app is open source, so every claim here can be checked in <a href="{REPO}">the code</a>.</p></div>'
-            f'<div class="note"><b>Use it fairly.</b> {NAME} is meant for your own lives and for people who work on them with you. Recordings of other people belong to them: '
+            '<div class="cols" style="margin-top:16px"><div class="card">' + svg("user") + "<h3>When other people help you</h3>"
+            + ul(["The phone app is off until you switch it on, and answers only devices on your own network that hold a pairing key.",
+                  "You can give each helper a link of their own, with full access or view only. View only limits what a person can change, not what they can see: "
+                  "every paired person can read the saved lives, chat, gifts, supporters and analytics.",
+                  "Handover notes on an account can be read by everyone paired. Notes about viewers stay on your PC unless you switch on sharing them; that is off by default. "
+                  "A note shows the name of whoever wrote it.",
+                  "You see each helper's name, when they last connected and the address on your network they used. Removing a person ends their link at once.",
+                  "On your own network the phone app's connection is not encrypted, like a printer's. Use it on a network you trust."])
+            + '<p><a href="phone.html#part-3-privacy-when-a-team-uses-it">Who can see what, and good practice for a team →</a></p>'
+            + '</div><div class="card">' + svg("share") + "<h3>What leaves only when you send it</h3>"
+            + ul(["A report of a live, a thank-you list or an exported list: files and text that name viewers and what they gave. The app sends them to nobody.",
+                  "A recording sent to a paired phone on your network.",
+                  "The file made by “Move to another PC”: an ordinary zip with no password, holding the database (other people's names, chat and gifts, your notes), "
+                  "your settings and whatever you ticked. Your pairing key and the list of helpers are never in it, and alert keys only if you tick them. "
+                  "Keep it private and delete it after the move."])
+            + '</div></div>'
+            '<div class="cols" style="margin-top:16px"><div class="card">' + svg("replay") + "<h3>When a viewer asks to be removed</h3>"
+            + ul(["“Erase this person's data” deletes what the app saved about one person, for good: their chat lines and gifts, their place in guest lists and rankings, "
+                  "their follower list entry, your note about them and their picture, from the database, its daily copies, the copies an import left behind and the chat logs.",
+                  "It can keep them from being stored again. For that the app keeps a scrambled mark of their TikTok ID, not their name.",
+                  "It does not change recordings, clips, screenshots or cards, files you exported, what other people typed about them, or anything already sent to someone else. "
+                  "Delete those files yourself if they show the person."])
+            + '</div><div class="card">' + svg("code") + "<h3>Updates are checked</h3>"
+            + ul(["From version 2.2.0 each release's list of checksums is signed with the project's own key. The app refuses an update whose list is not signed with it, "
+                  "then checks the download against the list.",
+                  "The installer you download yourself is not signed for Windows yet. You can compare it with the published checksum by hand.",
+                  "The checksum list of the Mac download is signed with the same key from 2.2.0. The Mac install line checks the checksum, not the signature."])
+            + '<p><a href="code-signing-policy.html">How releases are built and signed →</a></p></div></div>'
+            f'<div class="note"><b>Use it fairly.</b> {NAME} is meant for your own lives, for people who work on them with you, and for keeping the lives of people close to you. Recordings of other people belong to them, and so do their names and words in a saved chat: '
             "respect creators' rights and privacy, and your local law.</div>")
     return inner("Privacy", "Yours, on your PC", f"{NAME} runs on your PC and keeps what it saves there. There is no {NAME} account, no server of ours, and nothing that reports back to us.", body) + final()
 
@@ -612,7 +687,8 @@ def privacy() -> str:
 # Where the help's links to other documents go on the site (the documents themselves live in the repo).
 DOC_LINKS = {"getting-started.md": "download.html", "troubleshooting.md": "troubleshooting.html", "phone.md": "phone.html", "updating.md": "help.html#15-updates",
              "user-guide.md": "guide.html", "settings.md": "settings.html", "../CHANGELOG.md": REPO + "/blob/main/CHANGELOG.md",
-             "README.md": "help.html", "faq.md": "help.html", "code-signing-policy.md": "code-signing-policy.html"}
+             "README.md": "help.html", "faq.md": "help.html", "code-signing-policy.md": "code-signing-policy.html",
+             "translating.md": REPO + "/blob/main/docs/translating.md"}   # for translators: read on GitHub, not a page of the site
 
 
 def slug(text: str) -> str:
@@ -693,7 +769,7 @@ def markdown(text: str) -> str:
         elif ln.startswith("!["):                      # a picture on its own line
             flush()
             m2 = re.match(r"!\[([^\]]*)\]\(images/([^)]+)\)", ln)
-            if m2:
+            if m2 and have(m2.group(2)):
                 out.append(f'<figure class="frame">{pic(m2.group(2), m2.group(1))}</figure>')
         elif ln.startswith("<table"):                  # a block of pictures side by side
             flush()
@@ -701,7 +777,7 @@ def markdown(text: str) -> str:
             while j < len(lines) and "</table>" not in lines[j]:
                 j += 1
             found = re.findall(r'<img src="images/([^"]+)" alt="([^"]*)"', " ".join(lines[i:j + 1]))
-            out.append('<div class="gallery">' + "".join(f'<figure class="frame">{pic(n, a)}</figure>' for n, a in found) + "</div>")
+            out.append('<div class="gallery">' + "".join(f'<figure class="frame">{pic(n, a)}</figure>' for n, a in found if have(n)) + "</div>")
             i = j + 1
             continue
         elif ln.startswith("<"):
@@ -794,14 +870,21 @@ def help_page() -> str:
 
 DOCS = ["faq.md", "user-guide.md", "settings.md", "code-signing-policy.md", "phone.md", "troubleshooting.md"]
 SIZES: dict[str, tuple[int, int]] = {}
+MISSING: list[str] = []                           # pictures a document names that are not in docs/images yet: left out of the page
 
 
 def images() -> None:
     (OUT / "img").mkdir(parents=True, exist_ok=True)
-    need = set(EXTRA_IMAGES) | {f[5] for f in FEATURES}
+    own = set(EXTRA_IMAGES) | {f[5] for f in FEATURES}   # the pages written here: a missing one of these stops the build
+    need = set(own)
     for doc in DOCS:                                 # every picture the documents show
         need |= set(re.findall(r"images/([a-z0-9_]+\.png)", (ROOT / "docs" / doc).read_text(encoding="utf-8")))
+    MISSING.clear()
     for n in sorted(need):
+        if n not in own and not (IMG / n).is_file():  # a document may name a screenshot before it is taken
+            MISSING.append(n)
+            print(f"WARNING: docs/images/{n} does not exist yet; the page is built without it")
+            continue
         im = Image.open(IMG / n).convert("RGB")
         if im.width > 1500:
             im = im.resize((1500, round(im.height * 1500 / im.width)), Image.LANCZOS)
@@ -847,6 +930,8 @@ def main() -> None:
         (OUT / file).write_text(page(file, title, desc, body), encoding="utf-8")
     day = time.strftime("%Y-%m-%d")
     urls = "".join(f"<url><loc>{BASE}{'' if f == 'index.html' else f}</loc><lastmod>{day}</lastmod></url>\n" for f, *_ in pages)
+    if MISSING:
+        print(f"WARNING: {len(MISSING)} picture(s) named in the documents are missing: " + ", ".join(MISSING))
     (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")

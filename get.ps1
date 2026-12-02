@@ -12,6 +12,12 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Repo = 'tthostkit/tthostkit'
 $Dir = if ($env:TTHOSTKIT_DIR) { $env:TTHOSTKIT_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\TTHostKit' }
+# For testing this installer only: with TTHOSTKIT_GET_TEST=1 the release is downloaded, checked and set up
+# in the folder named by TTHOSTKIT_DIR, and nothing outside that folder is touched: no shortcuts, no
+# start-with-Windows, no registry entries, the app is not started and no other copy is stopped or removed.
+# It is refused without TTHOSTKIT_DIR, so a trial can never land on the real install. Normal use sets neither.
+$Trial = ($env:TTHOSTKIT_GET_TEST -eq '1')
+if ($Trial -and -not $env:TTHOSTKIT_DIR) { throw 'TTHOSTKIT_GET_TEST needs TTHOSTKIT_DIR: name an empty folder for the trial install.' }
 
 Write-Host 'TT HostKit - web installer' -ForegroundColor White
 # The newest release publishes SHA256SUMS.txt beside its files. It names the zip and gives its checksum, so
@@ -58,4 +64,9 @@ Get-ChildItem $srcRoot -Force | ForEach-Object {
 Remove-Item $tmp -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue
 
 # -RemoveOld: the program files of TikTok Watch (the name before 2.0.0) go; its data and settings stay
-& (Join-Path $Dir 'install.ps1') -RemoveOld
+$more = if ($Trial) { @('-NoRegister', '-NoLaunch') } else { @('-RemoveOld') }
+# install.ps1 runs in a PowerShell of its own, with the execution policy set aside for that one run (as the
+# double-click installer does). A PC left as Windows ships it refuses to run script files, and this
+# installer would stop here with everything downloaded and nothing set up.
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'install.ps1') @more
+if ($LASTEXITCODE -ne 0) { throw "Setting up TT HostKit did not finish (see the lines above). Run the same line again to retry." }

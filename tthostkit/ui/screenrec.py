@@ -20,6 +20,7 @@ from PySide6.QtMultimedia import (QCapturableWindow, QMediaCaptureSession, QMedi
 from PySide6.QtWidgets import QWidget
 
 from .. import capture, plat
+from ..i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -321,7 +322,7 @@ class AppRecording(QObject):
             return False
         cw = capturable(window)
         if cw is None:
-            self._err = "This window cannot be recorded."
+            self._err = tr("This window cannot be recorded.")
             return False
         self.out, self.size, self._err, self.picture_at = Path(out), size, "", 0.0
         self.brand, self._vsize = brand, (0, 0)
@@ -400,10 +401,10 @@ class AppRecording(QObject):
             err = ""
             try:
                 if not Path(v).exists() or Path(v).stat().st_size < 1024:
-                    raise RuntimeError(self._err or "no picture was recorded")
+                    raise RuntimeError(self._err or tr("no picture was recorded"))
                 r = subprocess.run(args, capture_output=True, text=True, creationflags=plat.NO_WINDOW, timeout=3600)
                 if r.returncode != 0 or not Path(out).exists():
-                    raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-300:])
+                    raise RuntimeError((r.stderr or tr("ffmpeg failed")).strip()[-300:])
                 for tmp in (v, a, stamp):
                     if tmp:
                         Path(tmp).unlink(missing_ok=True)

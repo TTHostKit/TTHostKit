@@ -17,6 +17,8 @@ from types import MappingProxyType
 
 from .battle import battles_from_events, in_battle
 from .drill import Section, clock, key_of, name_of
+from . import i18n
+from .i18n import N_, ntr, tr
 
 DAY = 86400.0
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -47,6 +49,10 @@ class View:
     chart: Chart | None = None
     tables: list[Section] = field(default_factory=list)
     note: str = ""                 # what the view cannot know, said plainly
+    more: list[Chart] = field(default_factory=list)   # further charts, drawn after the first (a curve per post)
+    # buttons a view brings, drawn under its answer: {"label", "tip", "copy": text to put on the clipboard} or
+    # {"label", "tip", "run": name of one of ui/studio.py's actions, plus what it needs}
+    actions: list[dict] = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
@@ -54,8 +60,9 @@ class View:
 
 
 # -- periods ----------------------------------------------------------------------------------
-PERIODS = [("all", "All time"), ("7", "Last 7 days"), ("30", "Last 30 days"), ("90", "Last 90 days"),
-           ("month", "This month"), ("last_month", "Last month"), ("year", "This year"), ("custom", "Custom dates…")]
+# the names are marked for translation here and translated by whoever shows them: tr(name)
+PERIODS = [("all", N_("All time")), ("7", N_("Last 7 days")), ("30", N_("Last 30 days")), ("90", N_("Last 90 days")),
+           ("month", N_("This month")), ("last_month", N_("Last month")), ("year", N_("This year")), ("custom", N_("Custom dates…"))]
 
 
 def month_start(ts: float, shift: int = 0) -> float:
@@ -118,8 +125,8 @@ def _pct(part: float, whole: float) -> str:
     return f"{part / whole * 100:.0f}%" if whole else "0%"
 
 
-def change(cur: float, prev: float | None) -> str:
-    """'+12%' against the earlier period, '' when there is nothing to compare with."""
+def _change(cur: float, prev: float | None) -> str:
+    """change() before it is put into words: '+12%', 'new', 'no change' or '' (never translated: it is compared)."""
     if prev is None:
         return ""
     if not prev:
@@ -128,18 +135,37 @@ def change(cur: float, prev: float | None) -> str:
     return f"{d:+.0f}%" if abs(d) >= 0.5 else "no change"
 
 
+def change(cur: float, prev: float | None) -> str:
+    """'+12%' against the earlier period, '' when there is nothing to compare with."""
+    c = _change(cur, prev)
+    if c == "new":
+        return tr("new")  # i18n: in place of a percentage, when the period before had nothing
+    return tr("no change") if c == "no change" else c
+
+
+def _on_before(c: str) -> str:
+    """A _change() as the small line under a number: '+12% on the period before'."""
+    if c == "new":
+        return tr("new on the period before")
+    if c == "no change":
+        return tr("no change")
+    return tr("{c} on the period before", c=c) if c else c  # i18n: {c} is a percentage, "+12%"
+
+
 def _date(ts: float) -> str:
-    return time.strftime("%a %d %b", time.localtime(ts))
+    return i18n.strftime("%a %d %b", ts)
 
 
 def _hours(seconds: float) -> str:
     s = int(seconds)
-    return f"{s // 3600}h {s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m"
+    if s >= 3600:
+        return tr("{h}h {m}m", h=s // 3600, m=f"{s % 3600 // 60:02d}")  # i18n: a length of time, hours and minutes: 2h 05m
+    return tr("{m}m", m=s // 60)  # i18n: a length of time in minutes: 45m
 
 
 def money(diamonds: float, rate: float, sym: str) -> str:
     v = diamonds * rate
-    return f"{sym}{v:,.2f}" if abs(v) < 1000 else f"{sym}{v:,.0f}"
+    return f"{sym}{i18n.fmt_num(v, 2)}" if abs(v) < 1000 else f"{sym}{i18n.fmt_num(v, 0)}"
 
 
 def _ordered(broadcasts: list[dict]) -> list[dict]:
@@ -260,17 +286,17 @@ def notable(broadcasts: list[dict], min_lives: int = 4) -> list[dict]:
     last, before = bl[-1], bl[:-1]
     a = last.get("a") or {}
     out = []
-    for field_, text in (("diamonds", "diamonds"), ("peak_viewers", "viewers at once")):
+    for field_, title in (("diamonds", N_("A record live: {cur} diamonds")), ("peak_viewers", N_("A record live: {cur} viewers at once"))):
         best = max(int((b.get("a") or {}).get(field_) or 0) for b in before)
         cur = int(a.get(field_) or 0)
         if cur > best > 0:
-            out.append({"kind": "record_live", "title": f"A record live: {cur:,} {text}",
-                        "body": f"The best before was {best:,}."})
+            out.append({"kind": "record_live", "title": tr(title, cur=i18n.fmt_int(cur)),
+                        "body": tr("The best before was {best}.", best=i18n.fmt_int(best))})
     typical = statistics.median(int((b.get("a") or {}).get("diamonds") or 0) for b in before[-10:])
     cur = int(a.get("diamonds") or 0)
     if typical >= 100 and cur < typical * 0.4:
-        out.append({"kind": "low_live", "title": f"A quiet live: {cur:,} diamonds",
-                    "body": f"Your usual is about {int(typical):,}."})
+        out.append({"kind": "low_live", "title": tr("A quiet live: {cur} diamonds", cur=i18n.fmt_int(cur)),
+                    "body": tr("Your usual is about {typical}.", typical=i18n.fmt_int(int(typical)))})
     # a top gifter who gave again after missing three or more lives in a row
     totals: Counter = Counter()
     last_seen: dict[str, int] = {}
@@ -285,8 +311,8 @@ def notable(broadcasts: list[dict], min_lives: int = 4) -> list[dict]:
     back = {k for _e, k, _d in _gifts(last) if k in top and len(before) - 1 - last_seen[k] >= 3}
     for k in sorted(back, key=lambda k: -totals[k])[:3]:
         missed = len(before) - 1 - last_seen[k]
-        out.append({"kind": "gifter_back", "title": f"{name_of(users[k])} is back", "user": users[k],
-                    "body": f"Gave again after missing {missed} lives. {totals[k]:,} diamonds before."})
+        out.append({"kind": "gifter_back", "title": tr("{name_of} is back", name_of=name_of(users[k])), "user": users[k],
+                    "body": tr("Gave again after missing {missed} lives. {totals} diamonds before.", missed=missed, totals=i18n.fmt_int(totals[k]))})
     return out
 
 
@@ -297,26 +323,25 @@ def overview(broadcasts: list[dict], previous: list[dict] | None, rate: float, s
     p = headline(previous) if previous is not None else None
 
     def ch(k: str) -> str:
-        c = change(h[k], p[k] if p else None)
-        return f"{c} on the period before" if c and c not in ("no change",) else c
+        return _on_before(_change(h[k], p[k] if p else None))
 
-    v = View("overview", "How are the lives going?")
+    v = View("overview", tr("How are the lives going?"))
     if not bl:
-        v.answer = ["No lives were saved in this period."]
+        v.answer = [tr("No lives were saved in this period.")]
         return v
-    v.tiles = [Tile("Lives", f"{h['lives']:,}", f"{_hours(h['seconds'])} live", "radio", "live"),
-               Tile("Diamonds", f"{h['diamonds']:,}", ch("diamonds"), "sparkles", "warning"),
-               Tile("Estimated value", money(h["diamonds"], rate, sym), f"at {sym}{rate:g} a diamond", "trending-up", "success"),
-               Tile("Gifters", f"{h['gifters']:,}", ch("gifters"), "crown", "warning"),
-               Tile("Peak viewers", f"{h['peak']:,}", f"avg {h['avg_viewers']:,}" if h["avg_viewers"] else "", "eye", "info"),
-               Tile("New follows", f"{h['follows']:,}", ch("follows"), "user-plus", "live"),
-               Tile("Comments", f"{h['comments']:,}", f"{h['chatters']:,} people", "message", "accent"),
-               Tile("Diamonds an hour", f"{h['diamonds_per_hour']:,.0f}", change(h["diamonds_per_hour"], p["diamonds_per_hour"] if p else None),
+    v.tiles = [Tile(tr("Lives"), i18n.fmt_int(h['lives']), tr("{hours} live", hours=_hours(h['seconds'])), "radio", "live"),
+               Tile(tr("Diamonds"), i18n.fmt_int(h['diamonds']), ch("diamonds"), "sparkles", "warning"),
+               Tile(tr("Estimated value"), money(h["diamonds"], rate, sym), tr("at {sym}{rate:g} a diamond", sym=sym, rate=rate), "trending-up", "success"),
+               Tile(tr("Gifters"), i18n.fmt_int(h['gifters']), ch("gifters"), "crown", "warning"),
+               Tile(tr("Peak viewers"), i18n.fmt_int(h['peak']), tr("avg {avg_viewers}", avg_viewers=i18n.fmt_int(h['avg_viewers'])) if h["avg_viewers"] else "", "eye", "info"),
+               Tile(tr("New follows"), i18n.fmt_int(h['follows']), ch("follows"), "user-plus", "live"),
+               Tile(tr("Comments"), i18n.fmt_int(h['comments']), tr("{chatters} people", chatters=i18n.fmt_int(h['chatters'])), "message", "accent"),
+               Tile(tr("Diamonds an hour"), i18n.fmt_num(h['diamonds_per_hour'], 0), change(h["diamonds_per_hour"], p["diamonds_per_hour"] if p else None),
                     "clock", "accent")]
     best = max(bl, key=lambda b: (b.get("a") or {}).get("diamonds") or 0)
     ba = best.get("a") or {}
     if ba.get("diamonds"):
-        v.answer.append(f"Best live: {_date(best['start'])}, with {ba['diamonds']:,} diamonds from {ba.get('gifters', 0):,} gifters.")
+        v.answer.append(tr("Best live: {date}, with {diamonds} diamonds from {gifters} gifters.", date=_date(best['start']), diamonds=i18n.fmt_int(ba['diamonds']), gifters=i18n.fmt_int(ba.get('gifters', 0))))
     tot: Counter = Counter()
     users: dict[str, dict] = {}
     for b in bl:
@@ -326,24 +351,27 @@ def overview(broadcasts: list[dict], previous: list[dict] | None, rate: float, s
             users[k] = r
     if tot:
         k, d = tot.most_common(1)[0]
-        v.answer.append(f"Top gifter: {name_of(users[k])}, {d:,} diamonds ({_pct(d, h['diamonds'])} of the period).")
+        v.answer.append(tr("Top gifter: {name_of}, {d} diamonds ({pct} of the period).", name_of=name_of(users[k]), d=i18n.fmt_int(d), pct=_pct(d, h['diamonds'])))
         top5 = sum(x for _k, x in tot.most_common(5))
         if len(tot) >= 5:
-            v.answer.append(f"The top 5 gifters gave {_pct(top5, h['diamonds'])} of all diamonds.")
+            v.answer.append(tr("The top 5 gifters gave {pct} of all diamonds.", pct=_pct(top5, h['diamonds'])))
     if p and p["lives"]:
-        c = change(h["diamonds"], p["diamonds"])
-        if c and c != "no change":
-            v.answer.append(f"Diamonds are {c} against the period before ({p['diamonds']:,} then, over {p['lives']} lives).")
+        c = _change(h["diamonds"], p["diamonds"])
+        if c == "new":
+            v.answer.append(tr("Diamonds are new against the period before ({diamonds} then, over {lives} lives).", diamonds=i18n.fmt_int(p['diamonds']), lives=p['lives']))
+        elif c and c != "no change":
+            # i18n: {c} is a percentage, "+12%"
+            v.answer.append(tr("Diamonds are {c} against the period before ({diamonds} then, over {lives} lives).", c=c, diamonds=i18n.fmt_int(p['diamonds']), lives=p['lives']))
     for n in notable(bl):
-        v.answer.append(f"{n['title']}. {n['body']}")
-    v.chart = Chart("bars", [(time.strftime("%d %b", time.localtime(b["start"])), (b.get("a") or {}).get("diamonds") or 0) for b in bl[-40:]],
-                    "Diamonds per live")
-    t = Section("Every live in the period", ["Live", "Length", "Peak viewers", "Diamonds", "Gifters", "Comments", "New follows"])
+        v.answer.append(tr("{title}. {body}", title=n['title'], body=n['body']))  # i18n: two sentences one after the other
+    v.chart = Chart("bars", [(i18n.strftime("%d %b", b["start"]), (b.get("a") or {}).get("diamonds") or 0) for b in bl[-40:]],
+                    tr("Diamonds per live"))
+    t = Section(tr("Every live in the period"), [tr("Live"), tr("Length"), tr("Peak viewers"), tr("Diamonds"), tr("Gifters"), tr("Comments"), tr("New follows")])
     for b in reversed(bl):
         a = b.get("a") or {}
-        t.rows.append([time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"])), _hours(_dur(b)),
-                       f"{int(a.get('peak_viewers') or 0):,}" if a.get("peak_viewers") else "–", f"{int(a.get('diamonds') or 0):,}",
-                       a.get("gifters") or 0, f"{int(a.get('comments') or 0):,}", a.get("follows") or 0])
+        t.rows.append([i18n.strftime("%a %d %b %Y, %H:%M", b["start"]), _hours(_dur(b)),
+                       i18n.fmt_int(int(a.get('peak_viewers') or 0)) if a.get("peak_viewers") else "–", i18n.fmt_int(int(a.get('diamonds') or 0)),
+                       a.get("gifters") or 0, i18n.fmt_int(int(a.get('comments') or 0)), a.get("follows") or 0])
         t.people.append(None)
         t.when.append(b["start"] + 1)
     v.tables = [t]
@@ -351,48 +379,63 @@ def overview(broadcasts: list[dict], previous: list[dict] | None, rate: float, s
 
 
 # -- goals ------------------------------------------------------------------------------------
+_PACE = {  # one whole sentence for each goal and each state of it
+    "diamonds": {
+        "early": N_("Diamonds: {done} of {target} so far. It is too early in the month to say where it will end."),
+        "reached": N_("Diamonds: goal reached, {done} of {target}."),
+        "ahead": N_("Diamonds: {done} of {target} ({pct}), with {gone} of the month gone. At this rate the month ends near {proj}: on pace."),
+        "behind": N_("Diamonds: {done} of {target} ({pct}), with {gone} of the month gone. At this rate the month ends near {proj}: behind.")},
+    "followers": {
+        "early": N_("Followers: {done} of {target} so far. It is too early in the month to say where it will end."),
+        "reached": N_("Followers: goal reached, {done} of {target}."),
+        "ahead": N_("Followers: {done} of {target} ({pct}), with {gone} of the month gone. At this rate the month ends near {proj}: on pace."),
+        "behind": N_("Followers: {done} of {target} ({pct}), with {gone} of the month gone. At this rate the month ends near {proj}: behind.")},
+}
+
+
 def goals(month_lives: list[dict], target_diamonds: int, target_followers: int, followers_gained: int | None,
           now: float, rate: float, sym: str) -> View:
     """Pace against this month's targets."""
     start, end = month_start(now), month_start(now, 1)
     frac = min(1.0, max(0.001, (now - start) / (end - start)))
     days_left = max(0, int((end - now) // DAY))
-    v = View("goals", "Am I on pace for this month's goal?")
+    v = View("goals", tr("Am I on pace for this month's goal?"))
     done_d = sum(int((b.get("a") or {}).get("diamonds") or 0) for b in month_lives)
     lives = len(month_lives)
     if not target_diamonds and not target_followers:
-        v.answer = ["No goal is set. Set a monthly diamond or follower target with the Goal button to see your pace here."]
+        v.answer = [tr("No goal is set. Set a monthly diamond or follower target with the Goal button to see your pace here.")]
     per_live = done_d / lives if lives else 0.0
 
     def pace(done: float, target: int, unit: str) -> None:
         proj = done / frac
+        text = _PACE[unit]
         if done < target and frac < 0.1:
-            v.answer.append(f"{unit.capitalize()}: {done:,.0f} of {target:,} so far. It is too early in the month to say where it will end.")
+            v.answer.append(tr(text["early"], done=i18n.fmt_num(done, 0), target=i18n.fmt_int(target)))
         elif done >= target:
-            v.answer.append(f"{unit.capitalize()}: goal reached, {done:,.0f} of {target:,}.")
+            v.answer.append(tr(text["reached"], done=i18n.fmt_num(done, 0), target=i18n.fmt_int(target)))
         else:
             ahead = proj >= target
-            v.answer.append(f"{unit.capitalize()}: {done:,.0f} of {target:,} ({_pct(done, target)}), with {_pct(frac, 1)} of the month gone. "
-                            f"At this rate the month ends near {proj:,.0f}: {'on pace' if ahead else 'behind'}.")
+            v.answer.append(tr(text["ahead" if ahead else "behind"], done=i18n.fmt_num(done, 0), target=i18n.fmt_int(target),
+                               pct=_pct(done, target), gone=_pct(frac, 1), proj=i18n.fmt_num(proj, 0)))
             if unit == "diamonds" and per_live > 0 and not ahead:
                 need = (target - done) / per_live
-                v.answer.append(f"At your average of {per_live:,.0f} diamonds a live, that is about {need:.0f} more lives in {days_left} days.")
+                v.answer.append(tr("At your average of {per_live} diamonds a live, that is about {need} more lives in {days_left} days.", per_live=i18n.fmt_num(per_live, 0), need=i18n.fmt_num(need, 0), days_left=days_left))
 
     if target_diamonds:
         pace(done_d, target_diamonds, "diamonds")
-        v.tiles += [Tile("Diamonds this month", f"{done_d:,}", f"goal {target_diamonds:,}", "sparkles", "warning"),
-                    Tile("Projected", f"{done_d / frac:,.0f}", money(done_d / frac, rate, sym), "trending-up", "success")]
+        v.tiles += [Tile(tr("Diamonds this month"), i18n.fmt_int(done_d), tr("goal {target_diamonds}", target_diamonds=i18n.fmt_int(target_diamonds)), "sparkles", "warning"),
+                    Tile(tr("Projected"), i18n.fmt_num(done_d / frac, 0), money(done_d / frac, rate, sym), "trending-up", "success")]
     if target_followers and followers_gained is not None:
         pace(max(0, followers_gained), target_followers, "followers")
-        v.tiles += [Tile("Followers gained", f"{followers_gained:+,}", f"goal {target_followers:,}", "user-plus", "live")]
-    v.tiles += [Tile("Lives this month", f"{lives:,}", f"{days_left} days left", "radio", "live"),
-                Tile("Average a live", f"{per_live:,.0f}", "diamonds", "gift", "warning")]
+        v.tiles += [Tile(tr("Followers gained"), ("+" if followers_gained >= 0 else "") + i18n.fmt_int(followers_gained), tr("goal {target_followers}", target_followers=i18n.fmt_int(target_followers)), "user-plus", "live")]
+    v.tiles += [Tile(tr("Lives this month"), i18n.fmt_int(lives), ntr("{n} day left", "{n} days left", int(days_left)), "radio", "live"),
+                Tile(tr("Average a live"), i18n.fmt_num(per_live, 0), tr("diamonds"), "gift", "warning")]
     run, pts = 0, []
     for b in _ordered(month_lives):
         run += int((b.get("a") or {}).get("diamonds") or 0)
         pts.append((b["start"], run))
     if len(pts) > 1:
-        v.chart = Chart("line", pts, "Diamonds this month, running total")
+        v.chart = Chart("line", pts, tr("Diamonds this month, running total"))
     return v
 
 
@@ -416,41 +459,48 @@ def lifecycle(broadcasts: list[dict], absent: int = 3) -> View:
     """How long gifters stay, and when they stop."""
     bl = _ordered(broadcasts)
     lives, users = _gifter_lives(bl)
-    v = View("lifecycle", "How long do gifters stay?")
+    v = View("lifecycle", tr("How long do gifters stay?"))
     if not lives:
-        v.answer = ["No gifts were saved in this period."]
+        v.answer = [tr("No gifts were saved in this period.")]
         return v
     n = len(bl)
-    t = Section("Every gifter", ["Gifter", "Status", "First gift", "Last gift", "Lives gifted", "Days active", "Diamonds", "Best live"])
+    t = Section(tr("Every gifter"), [tr("Gifter"), tr("Status"), tr("First gift"), tr("Last gift"), tr("Lives gifted"), tr("Days active"), tr("Diamonds"), tr("Best live")])
     spans, counts, active, stopped_after = [], [], 0, Counter()
     for k, rows in sorted(lives.items(), key=lambda kv: -sum(d for _i, d in kv[1])):
         first, last = bl[rows[0][0]]["start"], bl[rows[-1][0]]["start"]
         gone = n - 1 - rows[-1][0] >= absent
         new = len(rows) == 1 and not gone
-        status = "New" if new else ("Stopped" if gone else "Active")
+        # i18n: what a gifter is now: gave for the first time lately / has stopped giving / still gives
+        status = tr("New") if new else (tr("Stopped") if gone else tr("Active"))
         active += not gone
         if gone:
             stopped_after[min(len(rows), 6)] += 1
         spans.append((last - first) / DAY)
         counts.append(len(rows))
-        t.rows.append([name_of(users[k]), status, _date(first), _date(last), len(rows), f"{(last - first) / DAY:.0f}",
-                       f"{sum(d for _i, d in rows):,}", f"{max(d for _i, d in rows):,}"])
+        t.rows.append([name_of(users[k]), status, _date(first), _date(last), len(rows), i18n.fmt_num((last - first) / DAY, 0),
+                       i18n.fmt_int(sum(d for _i, d in rows)), i18n.fmt_int(max(d for _i, d in rows))])
         t.people.append(users[k])
         t.when.append(None)
     once = sum(1 for c in counts if c == 1)
-    v.tiles = [Tile("Gifters", f"{len(lives):,}", f"{active:,} still active", "crown", "warning"),
-               Tile("Gave in one live only", _pct(once, len(counts)), f"{once:,} people", "gift", "accent"),
-               Tile("Typical gifter", f"{statistics.median(counts):.0f} lives", f"{statistics.median(spans):.0f} days first to last", "clock", "info"),
-               Tile("Longest", f"{max(counts)} lives", f"{max(spans):.0f} days", "trending-up", "success")]
-    v.answer.append(f"{_pct(once, len(counts))} of gifters gave in one live and not again; the typical gifter gives in "
-                    f"{statistics.median(counts):.0f} live{'s' if statistics.median(counts) != 1 else ''}.")
+    v.tiles = [Tile(tr("Gifters"), i18n.fmt_int(len(lives)), tr("{active} still active", active=i18n.fmt_int(active)), "crown", "warning"),
+               Tile(tr("Gave in one live only"), _pct(once, len(counts)), ntr("{n} person", "{n} people", int(once)), "gift", "accent"),
+               Tile(tr("Typical gifter"), tr("{median} lives", median=i18n.fmt_num(statistics.median(counts), 0)), tr("{median} days first to last", median=i18n.fmt_num(statistics.median(spans), 0)), "clock", "info"),
+               Tile(tr("Longest"), ntr("{n} live", "{n} lives", int(max(counts))), ntr("{n} day", "{n} days", int(round(max(spans)))), "trending-up", "success")]
+    med = statistics.median(counts)
+    v.answer.append(ntr("{pct} of gifters gave in one live and not again; the typical gifter gives in {n} live.",
+                        "{pct} of gifters gave in one live and not again; the typical gifter gives in {n} lives.",
+                        med, n=i18n.fmt_num(med, 0), pct=_pct(once, len(counts))))
     if stopped_after:
         k, c = stopped_after.most_common(1)[0]
-        v.answer.append(f"Of those who stopped, most ({c:,}) stopped after {'6 or more' if k == 6 else k} live{'s' if k != 1 else ''}.")
+        if k == 6:
+            v.answer.append(tr("Of those who stopped, most ({c}) stopped after 6 or more lives.", c=i18n.fmt_int(c)))
+        else:
+            v.answer.append(ntr("Of those who stopped, most ({c}) stopped after {n} live.",
+                                "Of those who stopped, most ({c}) stopped after {n} lives.", k, c=i18n.fmt_int(c)))
     v.chart = Chart("bars", [(f"{i}" if i < 6 else "6+", sum(1 for c in counts if (c == i if i < 6 else c >= 6))) for i in range(1, 7)],
-                    "Gifters by number of lives they gave in")
+                    tr("Gifters by number of lives they gave in"))
     v.tables = [t]
-    v.note = f"'Stopped' means no gift in the last {absent} lives of the period."
+    v.note = tr("'Stopped' means no gift in the last {absent} lives of the period.", absent=absent)
     return v
 
 
@@ -459,8 +509,8 @@ def win_back(broadcasts: list[dict], absent: int = 3) -> View:
     bl = _ordered(broadcasts)
     lives, users = _gifter_lives(bl)
     n = len(bl)
-    v = View("winback", "Who should I win back?")
-    t = Section("Win-back list", ["Gifter", "Used to give", "A live", "Lives gifted", "Last gift", "Lives missed"])
+    v = View("winback", tr("Who should I win back?"))
+    t = Section(tr("Win-back list"), [tr("Gifter"), tr("Used to give"), tr("A live"), tr("Lives gifted"), tr("Last gift"), tr("Lives missed")])
     lost = 0
     for k, rows in sorted(lives.items(), key=lambda kv: -sum(d for _i, d in kv[1])):
         missed = n - 1 - rows[-1][0]
@@ -468,19 +518,20 @@ def win_back(broadcasts: list[dict], absent: int = 3) -> View:
             continue
         total = sum(d for _i, d in rows)
         lost += total / len(rows)
-        t.rows.append([name_of(users[k]), f"{total:,}", f"{total / len(rows):,.0f}", len(rows), _date(bl[rows[-1][0]]["start"]), missed])
+        t.rows.append([name_of(users[k]), i18n.fmt_int(total), i18n.fmt_num(total / len(rows), 0), len(rows), _date(bl[rows[-1][0]]["start"]), missed])
         t.people.append(users[k])
         t.when.append(None)
     if not t.rows:
-        v.answer = [f"Nobody who gave in two or more lives has missed the last {absent}." if lives else "No gifts were saved in this period."]
+        v.answer = [tr("Nobody who gave in two or more lives has missed the last {absent}.", absent=absent) if lives else tr("No gifts were saved in this period.")]
         return v
-    v.tiles = [Tile("To win back", f"{len(t.rows):,}", "regular gifters gone quiet", "heart", "live"),
-               Tile("They gave, a live", f"{lost:,.0f}", "diamonds, together", "sparkles", "warning")]
-    v.answer = [f"{len(t.rows)} regular gifter{'s have' if len(t.rows) != 1 else ' has'} missed the last {absent} lives or more. "
-                f"Together they used to give about {lost:,.0f} diamonds a live.",
-                f"First to greet by name when they return: {t.rows[0][0]}."]
+    v.tiles = [Tile(tr("To win back"), i18n.fmt_int(len(t.rows)), tr("regular gifters gone quiet"), "heart", "live"),
+               Tile(tr("They gave, a live"), i18n.fmt_num(lost, 0), tr("diamonds, together"), "sparkles", "warning")]
+    v.answer = [ntr("{n} regular gifter has missed the last {absent} lives or more. Together they used to give about {lost} diamonds a live.",
+                    "{n} regular gifters have missed the last {absent} lives or more. Together they used to give about {lost} diamonds a live.",
+                    len(t.rows), absent=absent, lost=i18n.fmt_num(lost, 0)),
+                tr("First to greet by name when they return: {rows00}.", rows00=t.rows[0][0])]
     v.tables = [t]
-    v.note = "Regular means they gave in two or more lives. Right-click anyone for their Gifter profile."
+    v.note = tr("Regular means they gave in two or more lives. On the computer, the three dots at the end of a row open that person's Gifter profile and more.")
     return v
 
 
@@ -514,14 +565,14 @@ def money_by_currency(parts: list[tuple[float, str]], whole_over: float | None =
     by: dict[str, float] = {}
     for amount, sym in parts:
         by[sym] = by.get(sym, 0.0) + amount
-    return " + ".join(f"{sym}{v:,.0f}" if whole_over is not None and v >= whole_over else f"{sym}{v:,.2f}"
+    return " + ".join(f"{sym}{i18n.fmt_num(v, 0)}" if whole_over is not None and v >= whole_over else f"{sym}{i18n.fmt_num(v, 2)}"
                       for sym, v in by.items()) or "–"
 
 
 def gift_timing(broadcasts: list[dict], bucket_min: int = 10) -> View:
     """Which part of a live earns most, and what was happening then."""
     bl = _ordered(broadcasts)
-    v = View("timing", "When do the gifts come?")
+    v = View("timing", tr("When do the gifts come?"))
     per_bucket: dict[int, list[int]] = defaultdict(list)
     ctx = Counter()
     minutes: list[tuple[int, float, str]] = []
@@ -540,24 +591,25 @@ def gift_timing(broadcasts: list[dict], bucket_min: int = 10) -> View:
             per_bucket[i].append(here.get(i, 0))
         for m, d in mins.items():
             ts = b["start"] + m * 60
-            minutes.append((d, ts, "battle" if _in(ts + 30, battles) else ("guest on screen" if _in(ts + 30, guests) else "")))
+            # i18n: what was on at that minute of the live, in a table: a battle / a guest on screen
+            minutes.append((d, ts, tr("battle") if _in(ts + 30, battles) else (tr("guest on screen") if _in(ts + 30, guests) else "")))
     if not total:
-        v.answer = ["No gifts were saved in this period."]
+        v.answer = [tr("No gifts were saved in this period.")]
         return v
     avg = {i: statistics.fmean(vals) for i, vals in per_bucket.items() if len(vals) >= max(1, len(bl) // 4)}
     best = max(avg, key=lambda i: avg[i])
-    v.tiles = [Tile("Best part of a live", f"{best * bucket_min}-{(best + 1) * bucket_min} min", f"{avg[best]:,.0f} diamonds on average", "clock", "accent"),
-               Tile("During battles", _pct(ctx["battle"], total), f"{ctx['battle']:,} diamonds", "sparkles", "warning"),
-               Tile("With a guest on screen", _pct(ctx["guest"], total), f"{ctx['guest']:,} diamonds", "user-plus", "info"),
-               Tile("Otherwise", _pct(ctx["plain"], total), f"{ctx['plain']:,} diamonds", "gift", "accent")]
-    v.answer = [f"Gifts peak {best * bucket_min} to {(best + 1) * bucket_min} minutes into a live, at {avg[best]:,.0f} diamonds on average.",
-                f"{_pct(ctx['battle'], total)} of diamonds came during battles and {_pct(ctx['guest'], total)} with a guest on screen."]
-    v.chart = Chart("bars", [(f"{i * bucket_min}", round(avg[i])) for i in sorted(avg)][:36], f"Average diamonds by minutes into the live ({bucket_min}-minute steps)")
-    t = Section("The biggest minutes", ["When", "Into the live", "Diamonds", "What was on"])
+    v.tiles = [Tile(tr("Best part of a live"), tr("{best}-{best2} min", best=best * bucket_min, best2=(best + 1) * bucket_min), tr("{avg} diamonds on average", avg=i18n.fmt_num(avg[best], 0)), "clock", "accent"),
+               Tile(tr("During battles"), _pct(ctx["battle"], total), tr("{battle} diamonds", battle=i18n.fmt_int(ctx['battle'])), "sparkles", "warning"),
+               Tile(tr("With a guest on screen"), _pct(ctx["guest"], total), tr("{guest} diamonds", guest=i18n.fmt_int(ctx['guest'])), "user-plus", "info"),
+               Tile(tr("Otherwise"), _pct(ctx["plain"], total), tr("{plain} diamonds", plain=i18n.fmt_int(ctx['plain'])), "gift", "accent")]
+    v.answer = [tr("Gifts peak {best} to {best2} minutes into a live, at {avg} diamonds on average.", best=best * bucket_min, best2=(best + 1) * bucket_min, avg=i18n.fmt_num(avg[best], 0)),
+                tr("{pct} of diamonds came during battles and {pct2} with a guest on screen.", pct=_pct(ctx['battle'], total), pct2=_pct(ctx['guest'], total))]
+    v.chart = Chart("bars", [(f"{i * bucket_min}", round(avg[i])) for i in sorted(avg)][:36], tr("Average diamonds by minutes into the live ({bucket_min}-minute steps)", bucket_min=bucket_min))
+    t = Section(tr("The biggest minutes"), [tr("When"), tr("Into the live"), tr("Diamonds"), tr("What was on")])
     lookup = {b["start"]: b for b in bl}
     for d, ts, what in sorted(minutes, reverse=True)[:40]:
         start = max(s for s in lookup if s <= ts)
-        t.rows.append([time.strftime("%a %d %b %H:%M", time.localtime(ts)), clock(ts - start), f"{d:,}", what])
+        t.rows.append([i18n.strftime("%a %d %b %H:%M", ts), clock(ts - start), i18n.fmt_int(d), what])
         t.people.append(None)
         t.when.append(ts)
     v.tables = [t]
@@ -567,7 +619,7 @@ def gift_timing(broadcasts: list[dict], bucket_min: int = 10) -> View:
 def battle_economics(broadcasts: list[dict]) -> View:
     """What battles are worth: diamonds a minute in and out of them, by opponent, and who only gives in battles."""
     bl = _ordered(broadcasts)
-    v = View("battles", "What are battles worth?")
+    v = View("battles", tr("What are battles worth?"))
     in_d = out_d = 0
     in_s = out_s = 0.0
     opp: dict[str, dict] = {}
@@ -575,6 +627,7 @@ def battle_economics(broadcasts: list[dict]) -> View:
     g_out: Counter = Counter()
     users: dict[str, dict] = {}
     n_battles = won = lost = 0
+    nobody = tr("another host")  # an opponent whose name was not seen
     for b in bl:
         bts = battles_from_events(b.get("events") or [])
         spans = [(x["start"], x["end"]) for x in bts]
@@ -585,7 +638,7 @@ def battle_economics(broadcasts: list[dict]) -> View:
             n_battles += 1
             won += x.get("result") == "won"
             lost += x.get("result") == "lost"
-            r = opp.setdefault(x.get("opponent") or "another host", {"n": 0, "won": 0, "diamonds": 0, "seconds": 0.0, "start": x["start"]})
+            r = opp.setdefault(x.get("opponent") or nobody, {"n": 0, "won": 0, "diamonds": 0, "seconds": 0.0, "start": x["start"]})
             r["n"] += 1
             r["won"] += x.get("result") == "won"
             r["seconds"] += max(0.0, x["end"] - x["start"])
@@ -593,7 +646,7 @@ def battle_economics(broadcasts: list[dict]) -> View:
             hit = next((x for x in bts if in_battle(e["ts"], [x])), None)
             if hit:
                 in_d += d
-                opp[hit.get("opponent") or "another host"]["diamonds"] += d
+                opp[hit.get("opponent") or nobody]["diamonds"] += d
                 g_in[k] += d
             else:
                 out_d += d
@@ -601,34 +654,36 @@ def battle_economics(broadcasts: list[dict]) -> View:
             if k:
                 users[k] = _user(e)
     if not n_battles:
-        v.answer = ["No battles were saved in this period."]
+        v.answer = [tr("No battles were saved in this period.")]
         return v
     rin, rout = (in_d / (in_s / 60) if in_s else 0.0), (out_d / (out_s / 60) if out_s else 0.0)
-    v.tiles = [Tile("Battles", f"{n_battles:,}", f"{won} won · {lost} lost", "sparkles", "warning"),
-               Tile("In a battle", f"{rin:,.0f}", "diamonds a minute", "trending-up", "success"),
-               Tile("Outside battles", f"{rout:,.0f}", "diamonds a minute", "clock", "accent"),
-               Tile("Share of diamonds", _pct(in_d, in_d + out_d), f"in {_pct(in_s, in_s + out_s)} of the time", "gift", "warning")]
+    v.tiles = [Tile(tr("Battles"), i18n.fmt_int(n_battles), tr("{won} won · {lost} lost", won=won, lost=lost), "sparkles", "warning"),
+               Tile(tr("In a battle"), i18n.fmt_num(rin, 0), tr("diamonds a minute"), "trending-up", "success"),
+               Tile(tr("Outside battles"), i18n.fmt_num(rout, 0), tr("diamonds a minute"), "clock", "accent"),
+               Tile(tr("Share of diamonds"), _pct(in_d, in_d + out_d), tr("in {pct} of the time", pct=_pct(in_s, in_s + out_s)), "gift", "warning")]
     if rout > 0:
-        v.answer.append(f"A battle minute brings {rin / rout:.1f} times the diamonds of an ordinary minute ({rin:,.0f} against {rout:,.0f}).")
-    v.answer.append(f"{_pct(in_d, in_d + out_d)} of diamonds came in battles, which took {_pct(in_s, in_s + out_s)} of the time live.")
-    t = Section("By opponent", ["Against", "Battles", "Won", "Diamonds in this room", "A battle", "A minute"])
+        v.answer.append(tr("A battle minute brings {rin} times the diamonds of an ordinary minute ({rin2} against {rout}).", rin=i18n.fmt_num(rin / rout, 1), rin2=i18n.fmt_num(rin, 0), rout=i18n.fmt_num(rout, 0)))
+    v.answer.append(tr("{pct} of diamonds came in battles, which took {pct2} of the time live.", pct=_pct(in_d, in_d + out_d), pct2=_pct(in_s, in_s + out_s)))
+    t = Section(tr("By opponent"), [tr("Against"), tr("Battles"), tr("Won"), tr("Diamonds in this room"), tr("A battle"), tr("A minute")])
     for name, r in sorted(opp.items(), key=lambda kv: -kv[1]["diamonds"]):
-        t.rows.append([name, r["n"], r["won"], f"{r['diamonds']:,}", f"{r['diamonds'] / r['n']:,.0f}",
-                       f"{r['diamonds'] / (r['seconds'] / 60):,.0f}" if r["seconds"] else "–"])
+        t.rows.append([name, r["n"], r["won"], i18n.fmt_int(r['diamonds']), i18n.fmt_num(r['diamonds'] / r['n'], 0),
+                       i18n.fmt_num(r['diamonds'] / (r['seconds'] / 60), 0) if r["seconds"] else "–"])
         t.people.append(None)
         t.when.append(r["start"] + 5)
-    only = Section("Gifters who give only in battles", ["Gifter", "In battles", "Outside"])
+    only = Section(tr("Gifters who give only in battles"), [tr("Gifter"), tr("In battles"), tr("Outside")])
     for k, d in g_in.most_common():
         if k and g_out.get(k, 0) == 0 and d > 0:
-            only.rows.append([name_of(users[k]), f"{d:,}", "0"])
+            only.rows.append([name_of(users[k]), i18n.fmt_int(d), "0"])
             only.people.append(users[k])
     if t.rows:
-        v.answer.append(f"Most gifting came against {t.rows[0][0]}: {t.rows[0][3]} diamonds over {t.rows[0][1]} battle{'s' if t.rows[0][1] != 1 else ''}.")
+        v.answer.append(ntr("Most gifting came against {name}: {diamonds} diamonds over {n} battle.",
+                            "Most gifting came against {name}: {diamonds} diamonds over {n} battles.",
+                            t.rows[0][1], name=t.rows[0][0], diamonds=t.rows[0][3]))
     if only.rows:
-        v.answer.append(f"{len(only.rows)} gifter{'s' if len(only.rows) != 1 else ''} gave only during battles.")
-    v.chart = Chart("bars", [("In battles", round(rin)), ("Outside", round(rout))], "Diamonds a minute")
+        v.answer.append(ntr("{n} gifter gave only during battles.", "{n} gifters gave only during battles.", len(only.rows)))
+    v.chart = Chart("bars", [(tr("In battles"), round(rin)), (tr("Outside"), round(rout))], tr("Diamonds a minute"))
     v.tables = [t, only]
-    v.note = "Diamonds are those given in this room. The other host's room is not seen."
+    v.note = tr("Diamonds are those given in this room. The other host's room is not seen.")
     return v
 
 
@@ -636,9 +691,9 @@ def battle_economics(broadcasts: list[dict]) -> View:
 def cohorts(broadcasts: list[dict], weeks: int = 4) -> View:
     """Of the people first seen in a week, how many came back in the weeks after."""
     bl = _ordered(broadcasts)
-    v = View("cohorts", "Do people come back?")
+    v = View("cohorts", tr("Do people come back?"))
     if not bl:
-        v.answer = ["No lives were saved in this period."]
+        v.answer = [tr("No lives were saved in this period.")]
         return v
     origin = bl[0]["start"]
     week_of = lambda ts: int((ts - origin) // (7 * DAY))  # noqa: E731
@@ -651,11 +706,11 @@ def cohorts(broadcasts: list[dict], weeks: int = 4) -> View:
     by_first: dict[int, list[set[int]]] = defaultdict(list)
     for ws in seen.values():
         by_first[min(ws)].append(ws)
-    t = Section("By the week people were first seen", ["First seen in the week of", "People"] + [f"Back week +{i}" for i in range(1, weeks + 1)])
+    t = Section(tr("By the week people were first seen"), [tr("First seen in the week of"), tr("People")] + [tr("Back week +{i}", i=i) for i in range(1, weeks + 1)])  # i18n: a heading: how many came back 1, 2, 3 weeks later
     rates = defaultdict(list)
     for w in sorted(by_first):
         group = by_first[w]
-        row = [time.strftime("%d %b %Y", time.localtime(origin + w * 7 * DAY)), len(group)]
+        row = [i18n.strftime("%d %b %Y", origin + w * 7 * DAY), len(group)]
         for i in range(1, weeks + 1):
             if w + i > last_week:
                 row.append("")
@@ -665,30 +720,34 @@ def cohorts(broadcasts: list[dict], weeks: int = 4) -> View:
                 rates[i].append(back / len(group))
         t.rows.append(row)
     if not rates:
-        v.answer = ["This needs lives in at least two different weeks. Come back after next week's lives."]
+        v.answer = [tr("This needs lives in at least two different weeks. Come back after next week's lives.")]
         v.tables = [t]
         return v
     r1 = statistics.fmean(rates[1])
     regulars = sum(1 for ws in seen.values() if len(ws) >= 3)
-    v.tiles = [Tile("People seen", f"{len(seen):,}", "by name, in the period", "users", "info"),
-               Tile("Back the next week", _pct(r1, 1), "on average", "trending-up", "success"),
-               Tile("Seen in 3 or more weeks", f"{regulars:,}", _pct(regulars, len(seen)) + " of everyone", "heart", "live")]
-    v.answer = [f"On average {_pct(r1, 1)} of the people first seen in a week are back the week after."]
+    v.tiles = [Tile(tr("People seen"), i18n.fmt_int(len(seen)), tr("by name, in the period"), "users", "info"),
+               Tile(tr("Back the next week"), _pct(r1, 1), tr("on average"), "trending-up", "success"),
+               Tile(tr("Seen in 3 or more weeks"), i18n.fmt_int(regulars), tr("{pct} of everyone", pct=_pct(regulars, len(seen))), "heart", "live")]
+    v.answer = [tr("On average {pct} of the people first seen in a week are back the week after.", pct=_pct(r1, 1))]
     if len(rates[1]) >= 4:
         early, late = statistics.fmean(rates[1][: len(rates[1]) // 2]), statistics.fmean(rates[1][len(rates[1]) // 2:])
-        v.answer.append(f"That is {'rising' if late > early * 1.1 else ('falling' if late < early * 0.9 else 'steady')}: "
-                        f"{_pct(early, 1)} in the earlier weeks, {_pct(late, 1)} in the later ones.")
-    v.chart = Chart("bars", [(f"+{i}", round(statistics.fmean(rates[i]) * 100)) for i in sorted(rates)], "People back, % by weeks after they were first seen")
+        if late > early * 1.1:
+            v.answer.append(tr("That is rising: {early} in the earlier weeks, {late} in the later ones.", early=_pct(early, 1), late=_pct(late, 1)))
+        elif late < early * 0.9:
+            v.answer.append(tr("That is falling: {early} in the earlier weeks, {late} in the later ones.", early=_pct(early, 1), late=_pct(late, 1)))
+        else:
+            v.answer.append(tr("That is steady: {early} in the earlier weeks, {late} in the later ones.", early=_pct(early, 1), late=_pct(late, 1)))
+    v.chart = Chart("bars", [(f"+{i}", round(statistics.fmean(rates[i]) * 100)) for i in sorted(rates)], tr("People back, % by weeks after they were first seen"))
     v.tables = [t]
-    v.note = "Counts people seen by name: chatters, gifters, followers, likers, and silent viewers where the app saved them."
+    v.note = tr("Counts people seen by name: chatters, gifters, followers, likers, and silent viewers where the app saved them.")
     return v
 
 
 def funnel(broadcasts: list[dict]) -> View:
     """Seen, chatted, followed, gifted: per live and on average."""
     bl = _ordered(broadcasts)
-    v = View("funnel", "How many viewers take part?")
-    t = Section("Every live", ["Live", "Seen by name", "Chatted", "Followed", "Gifted", "Chat rate", "Gift rate"])
+    v = View("funnel", tr("How many viewers take part?"))
+    t = Section(tr("Every live"), [tr("Live"), tr("Seen by name"), tr("Chatted"), tr("Followed"), tr("Gifted"), tr("Chat rate"), tr("Gift rate")])
     rows = []
     for b in bl:
         a = b.get("a") or {}
@@ -697,33 +756,33 @@ def funnel(broadcasts: list[dict]) -> View:
             continue
         rows.append((b, seen, int(a.get("chatters") or 0), int(a.get("follows") or 0), int(a.get("gifters") or 0)))
     if not rows:
-        v.answer = ["No lives with named viewers were saved in this period."]
+        v.answer = [tr("No lives with named viewers were saved in this period.")]
         return v
     for b, seen, chat, fol, gift in reversed(rows):
-        t.rows.append([time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"])), f"{seen:,}", f"{chat:,}", f"{fol:,}", f"{gift:,}",
+        t.rows.append([i18n.strftime("%a %d %b %Y, %H:%M", b["start"]), i18n.fmt_int(seen), i18n.fmt_int(chat), i18n.fmt_int(fol), i18n.fmt_int(gift),
                        _pct(chat, seen), _pct(gift, seen)])
         t.people.append(None)
         t.when.append(b["start"] + 1)
     S, C, F, G = (sum(r[i] for r in rows) for i in (1, 2, 3, 4))
     last = rows[-1]
-    v.tiles = [Tile("Seen by name", f"{S:,}", f"over {len(rows)} lives", "users", "info"),
-               Tile("Chatted", _pct(C, S), f"{C:,}", "message", "accent"),
-               Tile("Followed", _pct(F, S), f"{F:,}", "user-plus", "live"),
-               Tile("Gifted", _pct(G, S), f"{G:,}", "gift", "warning")]
-    v.answer = [f"Of every 100 people seen, {C / S * 100:.0f} chat, {F / S * 100:.0f} follow and {G / S * 100:.0f} gift."]
+    v.tiles = [Tile(tr("Seen by name"), i18n.fmt_int(S), tr("over {count} lives", count=len(rows)), "users", "info"),
+               Tile(tr("Chatted"), _pct(C, S), i18n.fmt_int(C), "message", "accent"),
+               Tile(tr("Followed"), _pct(F, S), i18n.fmt_int(F), "user-plus", "live"),
+               Tile(tr("Gifted"), _pct(G, S), i18n.fmt_int(G), "gift", "warning")]
+    v.answer = [tr("Of every 100 people seen, {c} chat, {f} follow and {g} gift.", c=i18n.fmt_num(C / S * 100, 0), f=i18n.fmt_num(F / S * 100, 0), g=i18n.fmt_num(G / S * 100, 0))]
     lg, avg_g = last[4] / last[1], G / S
     if len(rows) >= 3:
-        v.answer.append(f"The latest live turned {_pct(lg, 1)} of viewers into gifters, against your average of {_pct(avg_g, 1)}.")
-    v.chart = Chart("bars", [("Seen", S), ("Chatted", C), ("Followed", F), ("Gifted", G)], "People at each step")
+        v.answer.append(tr("The latest live turned {pct} of viewers into gifters, against your average of {pct2}.", pct=_pct(lg, 1), pct2=_pct(avg_g, 1)))
+    v.chart = Chart("bars", [(tr("Seen"), S), (tr("Chatted"), C), (tr("Followed"), F), (tr("Gifted"), G)], tr("People at each step"))
     v.tables = [t]
-    v.note = "Seen by name covers people TikTok named to the app. Silent viewers are counted only in lives saved since version 1.5.0."
+    v.note = tr("Seen by name covers people TikTok named to the app. Silent viewers are counted only in lives saved since version 1.5.0.")
     return v
 
 
 def follower_quality(broadcasts: list[dict]) -> View:
     """Of the people who followed during a live, how many were seen in a later live."""
     bl = _ordered(broadcasts)
-    v = View("followers_back", "Do new followers come back?")
+    v = View("followers_back", tr("Do new followers come back?"))
     # who was seen in any later live: one walk from the newest live back, adding each live's people as it is
     # passed (building "everyone later" afresh for every live took time that grew with the square of the lives)
     came_back: dict[int, int] = {}
@@ -735,7 +794,7 @@ def follower_quality(broadcasts: list[dict]) -> View:
                 came_back[i] = sum(1 for k in new if k in later)
         if i:
             later.update(_people(bl[i]))
-    t = Section("By live", ["Live", "Followed during it", "Seen in a later live", "Came back"])
+    t = Section(tr("By live"), [tr("Live"), tr("Followed during it"), tr("Seen in a later live"), tr("Came back")])
     tot = back = 0
     for i, b in enumerate(bl[:-1]):
         new = _follow_keys(b)
@@ -744,26 +803,26 @@ def follower_quality(broadcasts: list[dict]) -> View:
         r = came_back[i]
         tot += len(new)
         back += r
-        t.rows.append([time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"])), len(new), r, _pct(r, len(new))])
+        t.rows.append([i18n.strftime("%a %d %b %Y, %H:%M", b["start"]), len(new), r, _pct(r, len(new))])
         t.people.append(None)
         t.when.append(b["start"] + 1)
     if not tot:
-        v.answer = ["No follows during a live were saved in this period, or there is no later live to compare with yet."]
+        v.answer = [tr("No follows during a live were saved in this period, or there is no later live to compare with yet.")]
         return v
     t.rows.reverse()
     t.when.reverse()
-    v.tiles = [Tile("Followed during a live", f"{tot:,}", "", "user-plus", "live"),
-               Tile("Seen again later", _pct(back, tot), f"{back:,} people", "trending-up", "success")]
-    v.answer = [f"{_pct(back, tot)} of the people who followed during a live were seen in a later one."]
+    v.tiles = [Tile(tr("Followed during a live"), i18n.fmt_int(tot), "", "user-plus", "live"),
+               Tile(tr("Seen again later"), _pct(back, tot), ntr("{n} person", "{n} people", int(back)), "trending-up", "success")]
+    v.answer = [tr("{pct} of the people who followed during a live were seen in a later one.", pct=_pct(back, tot))]
     v.tables = [t]
-    v.note = "The newest live is left out: nobody has had the chance to come back after it yet."
+    v.note = tr("The newest live is left out: nobody has had the chance to come back after it yet.")
     return v
 
 
 def shared_audience(overlap: list[dict], me: str = "") -> View:
     """Which other watched hosts your people also turn up for. overlap: hostkit.audience_overlap()."""
-    v = View("shared", "Who else do my viewers watch?")
-    t = Section("Shared audience between watched hosts", ["Host", "Also seen with", "Shared chatters", "Shared gifters", "Overlap"])
+    v = View("shared", tr("Who else do my viewers watch?"))
+    t = Section(tr("Shared audience between watched hosts"), [tr("Host"), tr("Also seen with"), tr("Shared chatters"), tr("Shared gifters"), tr("Overlap")])
     for r in overlap:
         a, b = r.get("a") or r.get("host_a") or "", r.get("b") or r.get("host_b") or ""
         if me and me.lower() not in (a.lower(), b.lower()):
@@ -773,11 +832,11 @@ def shared_audience(overlap: list[dict], me: str = "") -> View:
         t.rows.append(["@" + a, "@" + b, r.get("shared_chatters", 0), r.get("shared_gifters", 0),
                        f"{r.get('overlap_pct', 0):.0f}%"])
     if not t.rows:
-        v.answer = ["No shared viewers were found. This compares the hosts you watch, so it needs saved lives from at least two of them."]
+        v.answer = [tr("No shared viewers were found. This compares the hosts you watch, so it needs saved lives from at least two of them.")]
         return v
-    v.answer = [f"The biggest overlap is with {t.rows[0][1]}: {t.rows[0][2]} shared chatters and {t.rows[0][3]} shared gifters."]
+    v.answer = [tr("The biggest overlap is with {rows01}: {rows02} shared chatters and {rows03} shared gifters.", rows01=t.rows[0][1], rows02=t.rows[0][2], rows03=t.rows[0][3])]
     v.tables = [t]
-    v.note = "Only hosts watched in this app can be compared."
+    v.note = tr("Only hosts watched in this app can be compared.")
     return v
 
 
@@ -785,23 +844,25 @@ def shared_audience(overlap: list[dict], me: str = "") -> View:
 def repeat(broadcasts: list[dict]) -> View:
     """Which kind of live pays: by day, hour, length, and whether there was a battle or a guest."""
     bl = [b for b in _ordered(broadcasts) if _dur(b) >= 300]
-    v = View("repeat", "What should I repeat?")
+    v = View("repeat", tr("What should I repeat?"))
     if len(bl) < 3:
-        v.answer = ["This needs at least three saved lives of five minutes or more."]
+        v.answer = [tr("This needs at least three saved lives of five minutes or more.")]
         return v
 
     def band_len(b: dict) -> str:
         m = _dur(b) / 60
-        return "Under 30 min" if m < 30 else ("30 to 60 min" if m < 60 else ("1 to 2 hours" if m < 120 else "Over 2 hours"))
+        return tr("Under 30 min") if m < 30 else (tr("30 to 60 min") if m < 60 else (tr("1 to 2 hours") if m < 120 else tr("Over 2 hours")))
 
     def band_hour(b: dict) -> str:
         h = time.localtime(b["start"]).tm_hour
-        return "Morning (06-12)" if 6 <= h < 12 else ("Afternoon (12-18)" if 12 <= h < 18 else ("Evening (18-24)" if h >= 18 else "Night (00-06)"))
+        return tr("Morning (06-12)") if 6 <= h < 12 else (tr("Afternoon (12-18)") if 12 <= h < 18 else (tr("Evening (18-24)") if h >= 18 else tr("Night (00-06)")))
 
-    factors = [("Day", lambda b: WEEKDAYS[time.localtime(b["start"]).tm_wday]), ("Time of day", band_hour), ("Length", band_len),
-               ("Battle", lambda b: "With a battle" if battles_from_events(b.get("events") or []) else "No battle"),
-               ("Guest", lambda b: "With a guest on screen" if _spans(b)[1] else "No guest")]
-    t = Section("Kinds of live, best first", ["What", "Kind", "Lives", "Diamonds an hour", "New follows an hour", "Peak viewers"])
+    days, days_short, day_name = i18n.weekday_names(), i18n.weekday_names(True), tr("Day")
+    # i18n: Day, Time of day, Length, Battle, Guest: what a kind of live is sorted by, in the column "What"
+    factors = [(day_name, lambda b: days[time.localtime(b["start"]).tm_wday]), (tr("Time of day"), band_hour), (tr("Length"), band_len),
+               (tr("Battle"), lambda b: tr("With a battle") if battles_from_events(b.get("events") or []) else tr("No battle")),
+               (tr("Guest"), lambda b: tr("With a guest on screen") if _spans(b)[1] else tr("No guest"))]
+    t = Section(tr("Kinds of live, best first"), [tr("What"), tr("Kind"), tr("Lives"), tr("Diamonds an hour"), tr("New follows an hour"), tr("Peak viewers")])
     all_rows = []
     overall = sum(int((b.get("a") or {}).get("diamonds") or 0) for b in bl) / (sum(_dur(b) for b in bl) / 3600)
     for name, fn in factors:
@@ -816,20 +877,19 @@ def repeat(broadcasts: list[dict]) -> View:
             all_rows.append((d / hrs, name, kind, len(g), f / hrs, pk))
     all_rows.sort(reverse=True)
     for dph, name, kind, n, fph, pk in all_rows:
-        t.rows.append([name, kind, n, f"{dph:,.0f}", f"{fph:,.1f}", f"{pk:,.0f}"])
+        t.rows.append([name, kind, n, i18n.fmt_num(dph, 0), i18n.fmt_num(fph, 1), i18n.fmt_num(pk, 0)])
     solid = [r for r in all_rows if r[3] >= 2]
     if solid:
         best = solid[0]
-        v.answer.append(f"Your strongest pattern: {best[2].lower()} ({best[1].lower()}), at {best[0]:,.0f} diamonds an hour over {best[3]} lives. "
-                        f"Your overall rate is {overall:,.0f}.")
+        v.answer.append(tr("Your strongest pattern: {best2} ({best1}), at {best0} diamonds an hour over {best3} lives. Your overall rate is {overall}.", best2=best[2].lower(), best1=best[1].lower(), best0=i18n.fmt_num(best[0], 0), best3=best[3], overall=i18n.fmt_num(overall, 0)))
         worst = solid[-1]
         if worst is not best and worst[0] < overall * 0.7:
-            v.answer.append(f"Weakest: {worst[2].lower()}, at {worst[0]:,.0f} an hour over {worst[3]} lives.")
-    v.tiles = [Tile("Lives compared", f"{len(bl):,}", "", "radio", "live"), Tile("Overall", f"{overall:,.0f}", "diamonds an hour", "sparkles", "warning")]
-    day = [(d[:3], round(next((r[0] for r in all_rows if r[1] == "Day" and r[2] == d), 0))) for d in WEEKDAYS]
-    v.chart = Chart("bars", day, "Diamonds an hour by day of the week")
+            v.answer.append(tr("Weakest: {worst2}, at {worst0} an hour over {worst3} lives.", worst2=worst[2].lower(), worst0=i18n.fmt_num(worst[0], 0), worst3=worst[3]))
+    v.tiles = [Tile(tr("Lives compared"), i18n.fmt_int(len(bl)), "", "radio", "live"), Tile(tr("Overall"), i18n.fmt_num(overall, 0), tr("diamonds an hour"), "sparkles", "warning")]
+    day = [(days_short[i], round(next((r[0] for r in all_rows if r[1] == day_name and r[2] == d), 0))) for i, d in enumerate(days)]
+    v.chart = Chart("bars", day, tr("Diamonds an hour by day of the week"))
     v.tables = [t]
-    v.note = "A kind seen in only one live is listed but not used for the advice above. These are patterns in your past lives, not causes."
+    v.note = tr("A kind seen in only one live is listed but not used for the advice above. These are patterns in your past lives, not causes.")
     return v
 
 
@@ -838,7 +898,7 @@ def length_curve(broadcasts: list[dict], bucket_min: int = 10, min_lives: int = 
     min_lives: a stretch is judged once this many lives lasted that long. tail_pct: 'tailed off'
     means the rate stays under this share of the best stretch."""
     bl = _ordered(broadcasts)
-    v = View("length", "How long should a live be?")
+    v = View("length", tr("How long should a live be?"))
     d_at: dict[int, list[float]] = defaultdict(list)
     v_at: dict[int, list[float]] = defaultdict(list)
     for b in bl:
@@ -858,7 +918,7 @@ def length_curve(broadcasts: list[dict], bucket_min: int = 10, min_lives: int = 
     need = max(1, int(min_lives), len(bl) // 4)
     keys = [i for i in sorted(d_at) if len(d_at[i]) >= need]
     if len(keys) < 3:
-        v.answer = ["This needs several lives of half an hour or more."]
+        v.answer = [tr("This needs several lives of half an hour or more.")]
         return v
     rate = {i: statistics.fmean(d_at[i]) for i in keys}
     peak_i = max(rate, key=lambda i: rate[i])
@@ -866,20 +926,20 @@ def length_curve(broadcasts: list[dict], bucket_min: int = 10, min_lives: int = 
     cut = next((i for i in keys if i > peak_i and rate[i] < rate[peak_i] * tail
                 and all(rate[j] < rate[peak_i] * min(0.99, tail + 0.1) for j in keys if j >= i)), None)
     typical = statistics.median(_dur(b) for b in bl) / 60
-    v.tiles = [Tile("Typical live", f"{typical:.0f} min", f"over {len(bl)} lives", "clock", "accent"),
-               Tile("Best stretch", f"{peak_i * bucket_min}-{(peak_i + 1) * bucket_min} min", f"{rate[peak_i]:,.1f} diamonds a minute", "sparkles", "warning")]
-    v.answer = [f"Diamonds a minute are highest {peak_i * bucket_min} to {(peak_i + 1) * bucket_min} minutes in, at {rate[peak_i]:,.1f}."]
+    v.tiles = [Tile(tr("Typical live"), tr("{typical} min", typical=i18n.fmt_num(typical, 0)), tr("over {count} lives", count=len(bl)), "clock", "accent"),
+               Tile(tr("Best stretch"), tr("{peak_i}-{peak_i2} min", peak_i=peak_i * bucket_min, peak_i2=(peak_i + 1) * bucket_min), tr("{rate} diamonds a minute", rate=i18n.fmt_num(rate[peak_i], 1)), "sparkles", "warning")]
+    v.answer = [tr("Diamonds a minute are highest {peak_i} to {peak_i2} minutes in, at {rate}.", peak_i=peak_i * bucket_min, peak_i2=(peak_i + 1) * bucket_min, rate=i18n.fmt_num(rate[peak_i], 1))]
     if cut is not None:
-        v.answer.append(f"After about {cut * bucket_min} minutes the rate stays under {tail_pct:g}% of that. Lives longer than this have earned little in the extra time.")
-        v.tiles.append(Tile("Pays until about", f"{cut * bucket_min} min", f"then under {tail_pct:g}% of the best rate", "trending-up", "success"))
+        v.answer.append(tr("After about {cut} minutes the rate stays under {tail_pct:g}% of that. Lives longer than this have earned little in the extra time.", cut=cut * bucket_min, tail_pct=tail_pct))
+        v.tiles.append(Tile(tr("Pays until about"), tr("{cut} min", cut=cut * bucket_min), tr("then under {tail_pct:g}% of the best rate", tail_pct=tail_pct), "trending-up", "success"))
     else:
-        v.answer.append("The rate does not fall away within the lengths you usually go live for: longer lives have kept paying.")
-    v.chart = Chart("bars", [(f"{i * bucket_min}", round(rate[i], 1)) for i in keys][:40], f"Diamonds a minute by minutes into the live ({bucket_min}-minute steps)")
-    t = Section("Through a live", ["Minutes in", "Diamonds a minute", "Viewers", "Lives that got this far"])
+        v.answer.append(tr("The rate does not fall away within the lengths you usually go live for: longer lives have kept paying."))
+    v.chart = Chart("bars", [(f"{i * bucket_min}", round(rate[i], 1)) for i in keys][:40], tr("Diamonds a minute by minutes into the live ({bucket_min}-minute steps)", bucket_min=bucket_min))
+    t = Section(tr("Through a live"), [tr("Minutes in"), tr("Diamonds a minute"), tr("Viewers"), tr("Lives that got this far")])
     for i in keys:
-        t.rows.append([f"{i * bucket_min}-{(i + 1) * bucket_min}", f"{rate[i]:,.1f}", f"{statistics.fmean(v_at[i]):,.0f}" if v_at.get(i) else "–", len(d_at[i])])
+        t.rows.append([f"{i * bucket_min}-{(i + 1) * bucket_min}", i18n.fmt_num(rate[i], 1), i18n.fmt_num(statistics.fmean(v_at[i]), 0) if v_at.get(i) else "–", len(d_at[i])])
     v.tables = [t]
-    v.note = f"A stretch is shown when at least {need} lives lasted that long."
+    v.note = tr("A stretch is shown when at least {need} lives lasted that long.", need=need)
     return v
 
 
@@ -928,7 +988,7 @@ def _live_topics(b: dict) -> tuple[dict[str, int], dict[str, tuple], dict[str, i
 
 def chat_topics(broadcasts: list[dict], previous: list[dict] | None = None, top: int = 40) -> View:
     """The words and questions that come up most in chat."""
-    v = View("topics", "What do people talk about?")
+    v = View("topics", tr("What do people talk about?"))
 
     def count(bl: list[dict]) -> tuple[Counter, Counter, dict[str, tuple[float, dict]], int]:
         words: Counter = Counter()
@@ -954,31 +1014,31 @@ def chat_topics(broadcasts: list[dict], previous: list[dict] | None = None, top:
 
     words, qs, where, n = count(broadcasts)
     if not n:
-        v.answer = ["No chat was saved in this period."]
+        v.answer = [tr("No chat was saved in this period.")]
         return v
     before = count(previous)[0] if previous else Counter()
-    t = Section("Words used most", ["Word", "Comments with it", "Share of chat", "Against the period before"])
+    t = Section(tr("Words used most"), [tr("Word"), tr("Comments with it"), tr("Share of chat"), tr("Against the period before")])
     for w, c in most(words, top):
         t.rows.append([w, c, _pct(c, n), change(c, before.get(w)) if previous else ""])
-    q = Section("Questions asked", ["Question", "Times asked", "First asked by", "When"])
+    q = Section(tr("Questions asked"), [tr("Question"), tr("Times asked"), tr("First asked by"), tr("When")])
     for text, c in most(qs, top):
         ts, u = where[text]
-        q.rows.append([text + "?", c, name_of(u), time.strftime("%a %d %b %H:%M", time.localtime(ts))])
+        q.rows.append([text + "?", c, name_of(u), i18n.strftime("%a %d %b %H:%M", ts)])
         q.people.append(u)
         q.when.append(ts)
-    v.tiles = [Tile("Comments read", f"{n:,}", "", "message", "accent"), Tile("Questions", f"{sum(qs.values()):,}", f"{len(qs):,} different", "search", "info")]
+    v.tiles = [Tile(tr("Comments read"), i18n.fmt_int(n), "", "message", "accent"), Tile(tr("Questions"), i18n.fmt_int(sum(qs.values())), tr("{count} different", count=i18n.fmt_int(len(qs))), "search", "info")]
     if words:
         tops = ", ".join(w for w, _c in most(words, 5))
-        v.answer.append(f"Most used words: {tops}.")
+        v.answer.append(tr("Most used words: {tops}.", tops=tops))
     if qs:
         text, c = most(qs, 1)[0]
-        v.answer.append(f"Most asked: \"{text}?\" ({c} time{'s' if c != 1 else ''}).")
+        v.answer.append(ntr('Most asked: "{text}?" ({n} time).', 'Most asked: "{text}?" ({n} times).', c, text=text))
     rising = [(w, c) for w, c in most(words, 200) if previous and c >= 5 and c > before.get(w, 0) * 2]
     if rising:
-        v.answer.append("New or rising against the period before: " + ", ".join(w for w, _c in rising[:5]) + ".")
-    v.chart = Chart("bars", [(w, c) for w, c in most(words, 12)], "Comments containing each word")
+        v.answer.append(tr("New or rising against the period before: {words}.", words=", ".join(w for w, _c in rising[:5])))
+    v.chart = Chart("bars", [(w, c) for w, c in most(words, 12)], tr("Comments containing each word"))
     v.tables = [t, q]
-    v.note = "Plain word counts in any language, leaving out a short list of common words. Emoji and numbers are not counted."
+    v.note = tr("Plain word counts in any language, leaving out a short list of common words. Emoji and numbers are not counted.")
     return v
 
 
@@ -990,31 +1050,33 @@ def compare_hosts(by_host: dict[str, list[dict]], rate_of, previous: dict[str, l
                   measures: list[str] | None = None) -> View:
     """One row per host on the same measures. rate_of(handle) -> (rate, symbol).
     measures: which columns to keep (keys of HOST_MEASURES); None or empty keeps them all."""
-    v = View("hosts", "How do my hosts compare?")
-    t = Section("Hosts side by side", ["Host", "Lives", "Hours live", "Diamonds", "Estimated value", "Diamonds an hour", "Gifters",
-                                       "Peak viewers", "New follows", "Diamonds against the period before"])
+    v = View("hosts", tr("How do my hosts compare?"))
+    t = Section(tr("Hosts side by side"), [tr("Host"), tr("Lives"), tr("Hours live"), tr("Diamonds"), tr("Estimated value"), tr("Diamonds an hour"), tr("Gifters"),
+                                       tr("Peak viewers"), tr("New follows"), tr("Diamonds against the period before")])
     rows = []
+    per_hour: dict[str, float] = {}
     for handle, bl in by_host.items():
         if not bl:
             continue
         h = headline(bl)
         p = headline(previous[handle]) if previous and previous.get(handle) else None
         rate, sym = rate_of(handle)
-        rows.append((h["diamonds"], ["@" + handle, h["lives"], f"{h['seconds'] / 3600:.1f}", f"{h['diamonds']:,}", money(h["diamonds"], rate, sym),
-                                     f"{h['diamonds_per_hour']:,.0f}", f"{h['gifters']:,}", f"{h['peak']:,}", f"{h['follows']:,}",
+        per_hour["@" + handle] = float(f"{h['diamonds_per_hour']:.0f}")  # the number the table shows, kept as a number
+        rows.append((h["diamonds"], ["@" + handle, h["lives"], i18n.fmt_num(h['seconds'] / 3600, 1), i18n.fmt_int(h['diamonds']), money(h["diamonds"], rate, sym),
+                                     i18n.fmt_num(h['diamonds_per_hour'], 0), i18n.fmt_int(h['gifters']), i18n.fmt_int(h['peak']), i18n.fmt_int(h['follows']),
                                      change(h["diamonds"], p["diamonds"] if p else None)]))
     rows.sort(key=lambda r: -r[0])
     t.rows = [r for _d, r in rows]
     if not rows:
-        v.answer = ["No lives were saved for any host in this period."]
+        v.answer = [tr("No lives were saved for any host in this period.")]
         return v
     total = sum(d for d, _r in rows)
-    v.tiles = [Tile("Hosts", f"{len(rows):,}", "with saved lives", "users", "info"), Tile("Diamonds, all hosts", f"{total:,}", "", "sparkles", "warning")]
-    v.answer = [f"{rows[0][1][0]} leads with {rows[0][1][3]} diamonds ({_pct(rows[0][0], total)} of all hosts)."]
+    v.tiles = [Tile(tr("Hosts"), i18n.fmt_int(len(rows)), tr("with saved lives"), "users", "info"), Tile(tr("Diamonds, all hosts"), i18n.fmt_int(total), "", "sparkles", "warning")]
+    v.answer = [tr("{rows010} leads with {rows013} diamonds ({pct} of all hosts).", rows010=rows[0][1][0], rows013=rows[0][1][3], pct=_pct(rows[0][0], total))]
     if len(rows) > 1:
-        best_rate = max(rows, key=lambda r: float(r[1][5].replace(",", "")))
-        v.answer.append(f"Best rate: {best_rate[1][0]}, at {best_rate[1][5]} diamonds an hour.")
-    v.chart = Chart("bars", [(r[0], d) for d, r in rows[:20]], "Diamonds by host")
+        best_rate = max(rows, key=lambda r: per_hour[r[1][0]])
+        v.answer.append(tr("Best rate: {best_rate10}, at {best_rate15} diamonds an hour.", best_rate10=best_rate[1][0], best_rate15=best_rate[1][5]))
+    v.chart = Chart("bars", [(r[0], d) for d, r in rows[:20]], tr("Diamonds by host"))
     keep = [HOST_MEASURES[m] for m in (measures or []) if m in HOST_MEASURES]
     if keep:  # only the measures asked for, in the usual order, with the host and the change kept
         cols = [0] + sorted(set(keep)) + [9]
@@ -1025,7 +1087,27 @@ def compare_hosts(by_host: dict[str, list[dict]], rate_of, previous: dict[str, l
 
 
 # -- gifting over a period, for one account and for all of them ---------------------------------
-STEPS = {"day": "Day", "week": "Week", "month": "Month"}
+STEPS = {"day": N_("Day"), "week": N_("Week"), "month": N_("Month")}   # names: tr() where shown
+_STEP_TEXT = {  # every text that names the step, as a whole text for each step
+    "day": {"best": N_("Best day"), "usual": N_("A usual day"),
+            "over": N_("{total} diamonds over {count} days; the best was {said} with {best} ({pct})."),
+            "rising": N_("Gifting is rising: {now} diamonds a day lately against {then} earlier in the period."),
+            "falling": N_("Gifting is falling: {now} diamonds a day lately against {then} earlier in the period."),
+            "chart": N_("Diamonds by day, {whose}"), "table": N_("Day by day, {whose}"), "gave_in": N_("Days they gave in"),
+            "with_gifts": N_("Days with gifts"), "every": N_("Every account, day by day (diamonds)")},
+    "week": {"best": N_("Best week"), "usual": N_("A usual week"),
+             "over": N_("{total} diamonds over {count} weeks; the best was the week of {said} with {best} ({pct})."),
+             "rising": N_("Gifting is rising: {now} diamonds a week lately against {then} earlier in the period."),
+             "falling": N_("Gifting is falling: {now} diamonds a week lately against {then} earlier in the period."),
+             "chart": N_("Diamonds by week, {whose}"), "table": N_("Week by week, {whose}"), "gave_in": N_("Weeks they gave in"),
+             "with_gifts": N_("Weeks with gifts"), "every": N_("Every account, week by week (diamonds)")},
+    "month": {"best": N_("Best month"), "usual": N_("A usual month"),
+              "over": N_("{total} diamonds over {count} months; the best was {said} with {best} ({pct})."),
+              "rising": N_("Gifting is rising: {now} diamonds a month lately against {then} earlier in the period."),
+              "falling": N_("Gifting is falling: {now} diamonds a month lately against {then} earlier in the period."),
+              "chart": N_("Diamonds by month, {whose}"), "table": N_("Month by month, {whose}"), "gave_in": N_("Months they gave in"),
+              "with_gifts": N_("Months with gifts"), "every": N_("Every account, month by month (diamonds)")},
+}
 
 
 def step_for(start: float, end: float) -> str:
@@ -1046,8 +1128,10 @@ def bucket_of(ts: float, step: str) -> float:
 def bucket_name(ts: float, step: str) -> str:
     lt = time.localtime(ts)
     if step == "month":
-        return time.strftime("%b %Y", lt)
-    return ("Week of " if step == "week" else "") + time.strftime("%a %d %b %Y" if step == "day" else "%d %b %Y", lt)
+        return i18n.strftime("%b %Y", lt)
+    if step == "week":
+        return tr("Week of {date}", date=i18n.strftime("%d %b %Y", lt))
+    return i18n.strftime("%a %d %b %Y", lt)
 
 
 def _next_bucket(ts: float, step: str) -> float:
@@ -1061,14 +1145,15 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
     by_host: handle -> its lives in the period. rate_of(handle) -> (rate, symbol)."""
     hosts = [h for h in by_host if by_host[h]]
     mine = [me] if me else hosts
-    whose = "@" + me if me else "all accounts"
-    v = View("giving", f"How has gifting gone over the period, for {whose}?")
+    whose = "@" + me if me else tr("all accounts")
+    # i18n: {whose} is a @username or the words "all accounts"
+    v = View("giving", tr("How has gifting gone over the period, for {whose}?", whose=whose))
     # only gifts that arrived inside the period: a live that runs past midnight on the last day (or began
     # before the first) is split at the edge, so the steps and totals here match the period on the bar
     gifts = [(e["ts"], h, k, d, e) for h in hosts for b in by_host[h] for e, k, d in _gifts(b)
              if (not start or e["ts"] >= start) and (not end or e["ts"] < end)]
     if not any(d for _t, h, _k, d, _e in gifts if h in mine):
-        v.answer = ["No gifts were saved in this period."]
+        v.answer = [tr("No gifts were saved in this period.")]
         if not any(d for *_x, d, _e in gifts):
             return v
     first = start or min((t for t, *_x in gifts), default=end)
@@ -1103,70 +1188,71 @@ def gifting(by_host: dict[str, list[dict]], me: str, start: float, end: float, r
         active = [k for k in keys if mine_d[k]]
         best = max(active, key=lambda k: mine_d[k])
         prev_d = sum(d for h in mine for b in (previous or {}).get(h) or [] for _e, _k, d in _gifts(b)) if previous is not None else None
-        c = change(total, prev_d)
-        low = STEPS[step].lower()
-        v.tiles = [Tile("Diamonds", f"{total:,}", f"{c} on the period before" if c and c != "no change" else c, "sparkles", "warning"),
-                   Tile("Estimated value", value,
-                        f"{sum(per[k]['gifts'] for k in per):,} gifts from {len(who):,} gifters", "trending-up", "success"),
-                   Tile(f"Best {low}", time.strftime({"day": "%a %d %b", "week": "from %d %b", "month": "%b %Y"}[step], time.localtime(best)),
-                        f"{mine_d[best]:,} diamonds", "star", "warning"),
-                   Tile(f"A usual {low}", f"{statistics.median(mine_d[k] for k in active):,.0f}", f"{len(active)} of {len(keys)} had gifts", "clock", "info")]
-        said = bucket_name(best, step)
-        said = "the w" + said[1:] if step == "week" else said
-        v.answer = [f"{total:,} diamonds over {len(keys)} {low}s; the best was {said} with {mine_d[best]:,} ({_pct(mine_d[best], total)})."]
+        text = _STEP_TEXT[step]
+        best_when = (i18n.strftime("%a %d %b", best) if step == "day" else
+                     tr("from {date}", date=i18n.strftime("%d %b", best)) if step == "week" else i18n.strftime("%b %Y", best))
+        v.tiles = [Tile(tr("Diamonds"), i18n.fmt_int(total), _on_before(_change(total, prev_d)), "sparkles", "warning"),
+                   Tile(tr("Estimated value"), value,
+                        tr("{gifts} gifts from {gifters} gifters", gifts=i18n.fmt_int(sum(per[k]['gifts'] for k in per)), gifters=i18n.fmt_int(len(who))),
+                        "trending-up", "success"),
+                   Tile(tr(text["best"]), best_when,
+                        tr("{mine_d} diamonds", mine_d=i18n.fmt_int(mine_d[best])), "star", "warning"),
+                   Tile(tr(text["usual"]), i18n.fmt_num(statistics.median(mine_d[k] for k in active), 0), tr("{count} of {count2} had gifts", count=len(active), count2=len(keys)), "clock", "info")]
+        said = i18n.strftime("%d %b %Y", best) if step == "week" else bucket_name(best, step)
+        v.answer = [tr(text["over"], total=i18n.fmt_int(total), count=len(keys), said=said, best=i18n.fmt_int(mine_d[best]), pct=_pct(mine_d[best], total))]
         half = len(active) // 2
         if half >= 2:
             a_, b_ = sum(mine_d[k] for k in active[:half]) / half, sum(mine_d[k] for k in active[-half:]) / half
             if a_ and abs(b_ - a_) / a_ >= 0.15:
-                v.answer.append(f"Gifting is {'rising' if b_ > a_ else 'falling'}: {b_:,.0f} diamonds a {low} lately against {a_:,.0f} earlier in the period.")
+                v.answer.append(tr(text["rising" if b_ > a_ else "falling"], now=i18n.fmt_num(b_, 0), then=i18n.fmt_num(a_, 0)))
         if who:
             k0, d0 = who.most_common(1)[0]
-            v.answer.append(f"Top gifter: {name_of(users[k0])}, {d0:,} diamonds ({_pct(d0, total)} of the period).")
-        v.chart = Chart("bars", [(time.strftime("%b %y" if step == "month" else ("%d %b" if step == "week" or i == 0 or time.localtime(k).tm_mday == 1 else "%d"),
-                                        time.localtime(k)), mine_d[k]) for i, k in enumerate(keys[-60:])],
-                        f"Diamonds by {low}, {whose}")
-        t = Section(f"{STEPS[step]} by {low}, {whose}", [STEPS[step], "Lives", "Gifts", "Diamonds", "Estimated value", "Gifters", "Top gifter", "Their diamonds"])
+            v.answer.append(tr("Top gifter: {name_of}, {d0} diamonds ({pct} of the period).", name_of=name_of(users[k0]), d0=i18n.fmt_int(d0), pct=_pct(d0, total)))
+        v.chart = Chart("bars", [(i18n.strftime("%b %y" if step == "month" else ("%d %b" if step == "week" or i == 0 or time.localtime(k).tm_mday == 1 else "%d"),
+                                                k), mine_d[k]) for i, k in enumerate(keys[-60:])],
+                        tr(text["chart"], whose=whose))
+        t = Section(tr(text["table"], whose=whose), [tr(STEPS[step]), tr("Lives"), tr("Gifts"), tr("Diamonds"), tr("Estimated value"), tr("Gifters"), tr("Top gifter"), tr("Their diamonds")])
         for k in reversed(keys):
             r = per.get(k)
             top = r["who"].most_common(1)[0] if r and r["who"] else None
-            dv = money_by_currency([(val(h, r["host"][h]), rate_of(h)[1]) for h in mine if r["host"][h]]) if r and mine_d[k] else (f"{sym}{0.0:,.2f}" if one_sym else "–")
-            t.rows.append([bucket_name(k, step), lives.get(k, 0), f"{r['gifts']:,}" if r else "0", f"{mine_d[k]:,}", dv,
-                           len(r["who"]) if r else 0, name_of(r["users"][top[0]]) if top else "–", f"{top[1]:,}" if top else "–"])
+            dv = money_by_currency([(val(h, r["host"][h]), rate_of(h)[1]) for h in mine if r["host"][h]]) if r and mine_d[k] else (f"{sym}{i18n.fmt_num(0.0, 2)}" if one_sym else "–")
+            t.rows.append([bucket_name(k, step), lives.get(k, 0), i18n.fmt_int(r['gifts']) if r else "0", i18n.fmt_int(mine_d[k]), dv,
+                           len(r["who"]) if r else 0, name_of(r["users"][top[0]]) if top else "–", i18n.fmt_int(top[1]) if top else "–"])
             t.people.append(r["users"][top[0]] if top else None)
             t.when.append(None)
         v.tables.append(t)
-        g = Section(f"Who gave, {whose}", ["Gifter", "Diamonds", "Share", f"{STEPS[step]}s they gave in", "Best " + low, "Diamonds then"])
+        g = Section(tr("Who gave, {whose}", whose=whose), [tr("Gifter"), tr("Diamonds"), tr("Share", ctx="part"), tr(text["gave_in"]), tr(text["best"]), tr("Diamonds then")])
         for k0, d0 in who.most_common(100):
             mine_steps = [(per[k]["who"][k0], k) for k in per if per[k]["who"].get(k0)]
             bd, bk = max(mine_steps)
-            g.rows.append([name_of(users[k0]), f"{d0:,}", _pct(d0, total), f"{len(mine_steps)} of {len(active)}", bucket_name(bk, step), f"{bd:,}"])
+            g.rows.append([name_of(users[k0]), i18n.fmt_int(d0), _pct(d0, total), tr("{n} of {total}", n=len(mine_steps), total=len(active)), bucket_name(bk, step), i18n.fmt_int(bd)])
             g.people.append(users[k0])
             g.when.append(None)
         v.tables.append(g)
     if len(hosts) > 1 or not total:  # every configured account, step by step and in total
         order = sorted(hosts, key=lambda h: -sum(per[k]["host"][h] for k in per))
-        a = Section(f"Every account, {STEPS[step].lower()} by {STEPS[step].lower()} (diamonds)", [STEPS[step]] + ["@" + h for h in order] + ["All accounts"])
+        a = Section(tr(_STEP_TEXT[step]["every"]), [tr(STEPS[step])] + ["@" + h for h in order] + [tr("All accounts")])
         for k in reversed(keys):
             r = per.get(k)
-            a.rows.append([bucket_name(k, step)] + [f"{r['host'][h]:,}" if r else "0" for h in order] + [f"{sum(r['host'].values()):,}" if r else "0"])
+            a.rows.append([bucket_name(k, step)] + [i18n.fmt_int(r['host'][h]) if r else "0" for h in order] + [i18n.fmt_int(sum(r['host'].values())) if r else "0"])
             a.people.append(None)
             a.when.append(None)
         v.tables.append(a)
         every = sum(per[k]["host"][h] for k in per for h in hosts)
-        s = Section("Every account, the whole period", ["Account", "Diamonds", "Estimated value", "Share of all accounts", "Gifts", "Gifters",
-                                                        f"{STEPS[step]}s with gifts", "Against the period before"])
+        s = Section(tr("Every account, the whole period"), [tr("Account"), tr("Diamonds"), tr("Estimated value"), tr("Share of all accounts"), tr("Gifts"), tr("Gifters"),
+                                                        tr(_STEP_TEXT[step]["with_gifts"]), tr("Against the period before")])
         for h in order:
             d = sum(per[k]["host"][h] for k in per)
             hg = [(k_, e) for t0, hh, k_, _d, e in gifts if hh == h]
             pd_ = sum(dd for b in (previous or {}).get(h) or [] for _e, _k, dd in _gifts(b)) if previous is not None else None
             r_, s_ = rate_of(h)
-            s.rows.append(["@" + h, f"{d:,}", money(d, r_, s_), _pct(d, every), f"{sum(int(e.get('count') or 1) for _k, e in hg):,}",
+            s.rows.append(["@" + h, i18n.fmt_int(d), money(d, r_, s_), _pct(d, every), i18n.fmt_int(sum(int(e.get('count') or 1) for _k, e in hg)),
                            len({k_ for k_, _e in hg if k_}), sum(1 for k in per if per[k]["host"][h]), change(d, pd_)])
             s.people.append(None)
             s.when.append(None)
         v.tables.append(s)
-    v.note = ("Counted from the gifts this app saw while it was connected to each live, at the time each gift arrived. "
-              "Money is the diamonds times each account's own value of a diamond.")
+    v.note = (tr("Counted from the gifts this app saw while it was connected to each live, at the time each gift arrived. "
+              "Money is the diamonds times each account's own value of a diamond."))
     return v
 
 
@@ -1201,10 +1287,10 @@ def report_html(title: str, subtitle: str, views: list[View], sym: str = "$") ->
                 out += ["<tr>"] + [f"<td>{e(str(c))}</td>" for c in r] + ["</tr>"]
             out += ["</table>"]
             if len(sec.rows) > 25:
-                out += [f"<div class='note'>and {len(sec.rows) - 25:,} more rows in the app</div>"]
+                out += ["<div class='note'>", e(tr("and {n} more rows in the app", n=i18n.fmt_int(len(sec.rows) - 25))), "</div>"]
         if v.note:
             out += [f"<div class='note'>{e(v.note)}</div>"]
-    out += ["<p class='note'>Numbers cover what the app saw while it was connected; money is an estimate from diamonds.</p>",
+    out += ["<p class='note'>", e(tr("Numbers cover what the app saw while it was connected; money is an estimate from diamonds.")), "</p>",
             "</body></html>"]
     return "".join(out)
 
@@ -1216,9 +1302,9 @@ def year_cards(broadcasts: list[dict], year: int) -> list[dict]:
     if not bl:
         return []
     h = headline(bl)
-    out = [{"kind": "recap", "kicker": f"{year} IN REVIEW", "title": "What a year!", "sub": f"{h['lives']:,} lives · {_hours(h['seconds'])} live",
-            "tiles": [("Lives", f"{h['lives']:,}"), ("Hours live", f"{h['seconds'] / 3600:,.0f}"), ("Diamonds", cards.short(h["diamonds"])),
-                      ("Gifters", cards.short(h["gifters"])), ("Comments", cards.short(h["comments"])), ("New followers", cards.short(h["follows"]))],
+    out = [{"kind": "recap", "kicker": tr("{year} IN REVIEW", year=year), "title": tr("What a year!"), "sub": tr("{lives} lives · {hours} live", lives=i18n.fmt_int(h['lives']), hours=_hours(h['seconds'])),
+            "tiles": [(tr("Lives"), i18n.fmt_int(h['lives'])), (tr("Hours live"), i18n.fmt_num(h['seconds'] / 3600, 0)), (tr("Diamonds"), cards.short(h["diamonds"])),
+                      (tr("Gifters"), cards.short(h["gifters"])), (tr("Comments"), cards.short(h["comments"])), (tr("New followers"), cards.short(h["follows"]))],
             "count": h["diamonds"], "date": str(year)}]
     tot: Counter = Counter()
     users: dict[str, dict] = {}
@@ -1227,12 +1313,12 @@ def year_cards(broadcasts: list[dict], year: int) -> list[dict]:
             tot[key_of(r)] += r["diamonds"]
             users[key_of(r)] = r
     if tot:
-        out.append({"kind": "gifters", "kicker": f"TOP GIFTERS OF {year}", "title": "Thank you!", "sub": f"{len(tot):,} gifters · {h['diamonds']:,} diamonds",
+        out.append({"kind": "gifters", "kicker": tr("TOP GIFTERS OF {year}", year=year), "title": tr("Thank you!"), "sub": tr("{count} gifters · {diamonds} diamonds", count=i18n.fmt_int(len(tot)), diamonds=i18n.fmt_int(h['diamonds'])),
                     "rows": [{"name": (users[k].get("nickname") or "").strip() or "@" + (users[k].get("handle") or "viewer"),
                               "handle": users[k].get("handle") or "", "value": int(d), "id": users[k].get("id") or ""}
-                             for k, d in tot.most_common(5)], "unit": "diamonds", "date": str(year)})
+                             for k, d in tot.most_common(5)], "unit": tr("diamonds"), "date": str(year)})
     best = max(bl, key=lambda b: (b.get("a") or {}).get("peak_viewers") or 0)
     if (best.get("a") or {}).get("peak_viewers"):
-        out.append({"kind": "milestone", "kicker": f"BIGGEST LIVE OF {year}", "title": "Biggest live!", "value": int(best["a"]["peak_viewers"]),
-                    "unit": "watching at once", "sub": _date(best["start"]), "date": str(year)})
+        out.append({"kind": "milestone", "kicker": tr("BIGGEST LIVE OF {year}", year=year), "title": tr("Biggest live!"), "value": int(best["a"]["peak_viewers"]),
+                    "unit": tr("watching at once"), "sub": _date(best["start"]), "date": str(year)})
     return out

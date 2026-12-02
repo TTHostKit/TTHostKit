@@ -4,34 +4,61 @@ import time
 import webbrowser
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QListWidget, QListWidgetItem
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QListWidget, QListWidgetItem, QWidget
 
 from ...db import SEARCH_NEWEST
 from ..rows import CATEGORIES, EventRow, kinds_for
+from ..fitbar import TabStrip
 from ..widgets import add_account, AutoList, Card, EmptyState, SearchBox, Segmented, button, label
 from .base import Page
+from ...i18n import tr, ntr
+from .. import rtl
+
+
+def dots_icon() -> QIcon:
+    """Three dots, for the button that opens a row's menu (the same sign the app's tables use)."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QColor, QPainter, QPixmap
+    from .. import theme
+    pm = QPixmap(32, 32)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(theme.current().text2))
+    for dx in (-10, 0, 10):
+        p.drawEllipse(QPointF(16 + dx, 16), 3, 3)
+    p.end()
+    return QIcon(pm)
 
 
 class ActivityPage(Page):
     PAGE = 80
 
     def __init__(self, win):
-        self.search = SearchBox("Search activity")
-        super().__init__(win, "Activity", "Everything noticed, newest first", [self.search], scroll=False)
+        self.search = SearchBox(tr("Search activity"))
+        super().__init__(win, tr("Activity"), tr("Everything noticed, newest first"), [self.search], scroll=False)
         bar = QHBoxLayout()
         bar.setSpacing(10)
-        self.cat = Segmented(CATEGORIES, "all")
+        # a TabStrip: its tabs keep their names at any width (what does not fit waits in "More kinds")
+        self.cat = TabStrip([(k, tr(t)) for k, t in CATEGORIES], "all", more_text=tr("More kinds"))
+        self.cat.setAccessibleName(tr("Kind of activity"))
         self.cat.changed.connect(lambda _k: self.refresh(reset=True))
         bar.addWidget(self.cat)
         bar.addStretch(1)
         self.acc = QComboBox()
-        self.acc.setMinimumWidth(180)
+        self.acc.setMinimumWidth(150)
+        self.acc.setToolTip(tr("Whose activity to show"))
+        self.acc.setAccessibleName(tr("Account"))
         self.acc.currentIndexChanged.connect(lambda _i: self.refresh(reset=True))
         bar.addWidget(self.acc)
         self.days = QComboBox()
-        for d, t in ((1, "Last 24 hours"), (7, "Last 7 days"), (30, "Last 30 days"), (0, "All time")):
+        for d, t in ((1, tr("Last 24 hours")), (7, tr("Last 7 days")), (30, tr("Last 30 days")), (0, tr("All time"))):
             self.days.addItem(t, d)
         self.days.setCurrentIndex(1)
+        self.days.setToolTip(tr("How far back to look"))
+        self.days.setAccessibleName(tr("Period"))
         self.days.currentIndexChanged.connect(lambda _i: self.refresh(reset=True))
         bar.addWidget(self.days)
         self.body.addLayout(bar)
@@ -46,12 +73,14 @@ class ActivityPage(Page):
         self.list.customContextMenuRequested.connect(self._menu)
         self.list.setProperty("exportName", "activity")
         self.list.export_rows = self._export_rows
-        self.list.setToolTip("Double-click to open. Right-click to replay the moment, see the person or the account.")
+        self.list.setToolTip(tr("Press › at the end of a row (or double-click it) to open its link. ⋯ or a right-click replays "
+                             "the moment, shows the person or the account."))
+        self.list.setAccessibleName(tr("Activity"))
         card.add(self.list, 1)
-        self.empty = EmptyState("activity", "Nothing here yet",
-                                "Posts, lives, guests, profile changes and alerts will show up in this timeline.")
+        self.empty = EmptyState("activity", tr("Nothing here yet"),
+                                tr("Posts, lives, guests, profile changes and alerts will show up in this timeline."))
         card.add(self.empty)
-        self.more = button("Load more", "chevron-right", "ghost", "Show older events")
+        self.more = button(tr("Load more"), rtl.icon_name("chevron-right"), "ghost", tr("Show older events"))
         self.more.clicked.connect(self._more)
         card.add(self.more)
         self.count = label("", "small")
@@ -70,8 +99,7 @@ class ActivityPage(Page):
             it = self.list.item(i)
             w = self.list.itemWidget(it)
             if w is not None:
-                h = w.layout().totalHeightForWidth(width) if w.layout().hasHeightForWidth() else w.sizeHint().height()
-                it.setSizeHint(QSize(width, w.height()))  # two lines when there is a message, one when not
+                it.setSizeHint(QSize(width, w.maximumHeight()))  # two lines when there is a message, one when not
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -95,7 +123,7 @@ class ActivityPage(Page):
         d = self.days.currentData() or 0
         evs = self.db.events(kinds_for(self.cat.value()), self.acc.currentData(), self.search.text().strip(),
                              time.time() - d * 86400 if d else 0, 200000)
-        return (["Date and time", "Account", "Kind", "What", "Detail", "Link"],
+        return ([tr("Date and time"), tr("Account"), tr("Kind"), tr("What"), tr("Detail"), tr("Link")],
                 [[time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(e["ts"])), e["handle"] or "", e["kind"], e["title"] or "",
                   e["body"] or "", e["url"] or ""] for e in evs])
 
@@ -115,12 +143,44 @@ class ActivityPage(Page):
         it = QListWidgetItem()
         it.setData(Qt.UserRole, e["url"])
         if e["url"]:
-            it.setToolTip("Double-click to open " + e["url"])
+            it.setToolTip(tr("Double-click to open {url}", url=e["url"]))
         if at is None:
             self.list.addItem(it)
         else:
             self.list.insertItem(at, it)
-        self.list.setItemWidget(it, EventRow(dict(e)))
+        self.list.setItemWidget(it, self._row(dict(e)))
+
+    def _row(self, ev: dict) -> QWidget:
+        """The event and, at its end, what can be done with it, in sight: ⋯ is the menu a right-click opens, › opens
+        the event's link (the same thing a double-click does)."""
+        host = QWidget()
+        host.ev = ev
+        row = EventRow(ev)
+        h = QHBoxLayout(host)
+        h.setContentsMargins(0, 0, 6, 0)
+        h.setSpacing(2)
+        h.addWidget(row, 1)
+        more = button("", kind="ghost", tip=tr("Replay the moment, the person, the account and more (the same menu as a right-click)"))
+        more.setIcon(dots_icon())
+        more.setIconSize(QSize(16, 16))
+        more.setAccessibleName(tr("More about this event"))
+        more.clicked.connect(lambda _=False, b=more, ev=ev: self._menu_at(ev, b))
+        buttons = [more]
+        if ev.get("url"):
+            go = button("", rtl.icon_name("chevron-right"), "ghost", tr("Open {url}", url=ev["url"]))
+            go.setAccessibleName(tr("Open the link of this event"))
+            go.clicked.connect(lambda _=False, url=ev["url"]: self.win.open_url(url))
+            buttons.append(go)
+        for b in buttons:
+            b.setFixedSize(26, 22)
+            h.addWidget(b, 0, Qt.AlignVCenter)
+        host.setToolTip(row.toolTip())
+        host.setFixedHeight(row.maximumHeight())
+        return host
+
+    def _menu_at(self, ev: dict, b) -> None:
+        from ..dive import event_menu
+        event_menu(self.win, self.list, ev, b.mapToGlobal(b.rect().bottomLeft()))
 
     def refresh(self, reset: bool = False):
         if reset:
@@ -169,4 +229,4 @@ class ActivityPage(Page):
         self.empty.setVisible(not evs)
         self.list.setVisible(bool(evs))
         self.more.setVisible(len(evs) > self.limit)
-        self.count.setText(f"Showing {min(len(evs), self.limit)} event{'s' if len(evs) != 1 else ''}" if evs else "")
+        self.count.setText(ntr("Showing {n} event", "Showing {n} events", min(len(evs), self.limit)) if evs else "")

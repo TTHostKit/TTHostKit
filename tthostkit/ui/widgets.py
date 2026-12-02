@@ -14,8 +14,10 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QAbstractSl
                                QBoxLayout, QComboBox, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
                                QLayout, QLineEdit, QListWidget, QProgressBar, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
 
-from . import icons, theme
+from . import icons, rtl, theme
 from ..logic import human_count
+from .. import i18n
+from ..i18n import tr
 
 
 def T() -> theme.Theme:
@@ -204,8 +206,11 @@ class Pill(QWidget):
         }.get(tone, (t.text2, t.hover))
         self._text = ("● " if self.dot and text else "") + text
         self._fg, self._bg = QColor(fg), QColor(bg)
-        w = QFontMetrics(self._font).horizontalAdvance(self._text) + 18 if text else 0
-        self.setFixedSize(w, self.HEIGHT)
+        fm = QFontMetrics(self._font)
+        w = fm.horizontalAdvance(self._text) + 18 if text else 0
+        # 20 high for Latin text; taller scripts (Gujarati, Devanagari, Bengali, Thai) get the room they need.
+        # The dot is the first letter of the text, so it sits at the start: at the right in a right-to-left language.
+        self.setFixedSize(w, max(self.HEIGHT, fm.boundingRect(self._text).height() + 4) if text else self.HEIGHT)
         self._apply_visibility()
         self.update()
 
@@ -318,7 +323,7 @@ def add_account(combo, acc, text: str | None = None) -> None:
     if combo.iconSize().width() != 20:
         combo.setIconSize(QSize(20, 20))
     if acc is None:
-        combo.addItem(icons.icon("users", T().text2, 18), text or "All accounts", None)
+        combo.addItem(icons.icon("users", T().text2, 18), text or tr("All accounts"), None)
         return
     a = dict(acc)
     pm = round_pixmap(a.get("avatar_path"), 40, a.get("handle") or "", a.get("nickname") or a.get("handle") or "")
@@ -427,6 +432,7 @@ class StatCard(Card):
         self.add(top)
         if inline:
             self.trend = ElideLabel("", "small", Qt.ElideRight)
+            self.trend.whole_or_none = True   # a short note beside a count: whole, or only in the tooltip
             self.trend.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             top.addWidget(self.trend, 1)
             self.value = label("–", "stat")
@@ -448,11 +454,43 @@ class StatCard(Card):
         self.trend.setText(trend)
 
 
+class WrapLabel(QLabel):
+    """Wrapped text that always has the height its words need at the width it was given, however narrow
+    its place and whatever it sits in (a stack, a splitter and an aligned layout do not ask a label how
+    tall it is at the width they give it, which is how wrapped text came to be cut off)."""
+
+    def __init__(self, text: str = "", role: str = "", sel: bool = False):
+        super().__init__(text)
+        if role:
+            self.setProperty("role", role)
+        self.setWordWrap(True)
+        self.setMinimumWidth(60)
+        if sel:
+            self.setTextInteractionFlags(Qt.TextSelectableByMouse)
+
+    def _fit(self) -> None:
+        h = self.heightForWidth(max(self.width(), self.minimumWidth()))
+        if h > 0 and h != self.minimumHeight():
+            self.setMinimumHeight(h)
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self._fit()
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._fit()
+
+    def event(self, e):
+        if e.type() in (e.Type.FontChange, e.Type.StyleChange, e.Type.Polish):
+            self._fit()
+        return super().event(e)
+
+
 class EmptyState(QWidget):
     def __init__(self, icon: str, title: str, text: str = "", action: QPushButton | None = None, compact: bool = False):
         super().__init__()
         v = QVBoxLayout(self)
-        v.setAlignment(Qt.AlignCenter)
         v.setSpacing(8)
         v.setContentsMargins(20, 18 if compact else 40, 20, 18 if compact else 40)
         t = T()
@@ -462,18 +500,28 @@ class EmptyState(QWidget):
         ic.setAlignment(Qt.AlignCenter)
         ic.setStyleSheet(f"background: {t.accent_soft}; border-radius: {sz // 2}px;")
         ic.setPixmap(icons.pixmap(icon, t.accent if not t.dark else "#B9B0FF", 20 if compact else 26))
+        # The content is kept in the middle by the two stretches, not by aligning the layout or the text: an
+        # aligned item is given the height of its text on ONE line, so in a narrow place the wrapped text was cut.
+        v.addStretch(1)
         v.addWidget(ic, 0, Qt.AlignHCenter)
-        tl = label(title, "h3" if compact else "h2")
+        tl = WrapLabel(title, "h3" if compact else "h2")
         tl.setAlignment(Qt.AlignCenter)
         v.addWidget(tl)
         if text:
-            tx = label(text, "muted", wrap=True)
-            tx.setAlignment(Qt.AlignCenter)
-            tx.setMaximumWidth(380)
-            v.addWidget(tx, 0, Qt.AlignHCenter)
+            tx = WrapLabel(text, "muted")
+            tx.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+            tx.setMaximumWidth(380)   # a comfortable line; in a wider place it sits in the middle
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(0)
+            row.addStretch(1)
+            row.addWidget(tx, 1000)
+            row.addStretch(1)
+            v.addLayout(row)
         if action:
             v.addSpacing(6)
             v.addWidget(action, 0, Qt.AlignHCenter)
+        v.addStretch(1)
 
 
 class Toggle(QCheckBox):
@@ -535,7 +583,8 @@ class Toggle(QCheckBox):
         p.setBrush(c)
         p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
         d = r.height() - 6
-        x = 3 + (r.width() - d - 6) * self._pos
+        travel = r.width() - d - 6
+        x = 3 + travel * (1.0 - self._pos if rtl.is_rtl(self) else self._pos)   # on = at the end: the left in Arabic
         p.setBrush(QColor("white"))
         p.drawEllipse(QRectF(x + 0.5, 3.5, d, d))
 
@@ -608,6 +657,8 @@ SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
     "length": "clock", "battles": "sparkles", "topics": "message", "timing": "clock", "lifecycle": "trending-up", "winback": "heart",
     "funnel": "filter", "cohorts": "users", "followers_back": "user-plus", "shared": "eye", "hosts": "users",
     "grid": "grid", "list": "list", "forecast": "trending-up", "postlive": "film", "rival": "users",
+    "postlens": "film", "postscore": "list", "postgrowth": "trending-up", "posttimes": "clock",
+    "giving": "chart", "thanks": "send", "studio": "smartphone", "income": "chart",
 }
 
 
@@ -654,8 +705,11 @@ class Segmented(QFrame):
         for k, b in self.buttons.items():
             fm = b.fontMetrics()
             text = self._full[k] if (not compact or b.isChecked()) else ""
-            icon = 0 if b.icon().isNull() else 22
-            total += (22 + icon + fm.horizontalAdvance(text) + 8) if text else 34
+            # what the button itself asks for: its words, 8 px of padding each side, a 1 px border each side, and
+            # the 15 px icon with its 4 px gap. (This used to add some 15 px a button too many, so a row of tabs
+            # shrank to icons while its words still fitted.)
+            icon = 0 if b.icon().isNull() else 19
+            total += (fm.horizontalAdvance(text) + 18 + icon) if text else 34
         return total
 
     def sizeHint(self) -> QSize:
@@ -699,10 +753,12 @@ class Segmented(QFrame):
 
 
 class SearchBox(QLineEdit):
-    def __init__(self, placeholder: str = "Search"):
+    def __init__(self, placeholder: str = ""):
         super().__init__()
-        self.setPlaceholderText(placeholder)
+        self.setPlaceholderText(placeholder or tr("Search"))
         self.setProperty("search", "true")
+        # The room for the magnifier is "padding-left" in the style sheet in every language: Qt gives a
+        # right-to-left box that room at its right, where the magnifier is drawn.
         self.setClearButtonEnabled(True)
         self.setMinimumWidth(220)
 
@@ -710,7 +766,8 @@ class SearchBox(QLineEdit):
         super().paintEvent(e)
         p = QPainter(self)
         pm = icons.pixmap("search", T().muted, 15)
-        p.drawPixmap(10, (self.height() - 15) // 2, pm)
+        at = rtl.visual_rect(self, QRect(10, (self.height() - 15) // 2, 15, 15))
+        p.drawPixmap(at.x(), at.y(), pm)
 
 
 class AreaChart(QWidget):
@@ -722,13 +779,14 @@ class AreaChart(QWidget):
         self.setMouseTracking(True)
         self.setMinimumHeight(200)
         self.hover: int | None = None
-        self.label = "Followers"
-        self.empty_text = "History builds up as checks run"
+        rtl.keep_ltr(self)   # time runs left to right in every language
+        self.label = tr("Followers")
+        self.empty_text = tr("History builds up as checks run")
         self.floor: float | None = None  # lowest value the axis may show (0 for counts)
 
-    def set_points(self, pts: list[tuple[float, float]], label: str = "Followers") -> None:
+    def set_points(self, pts: list[tuple[float, float]], label: str = "") -> None:
         self.points = [(float(t), float(v)) for t, v in pts if v is not None]
-        self.label = label
+        self.label = label or tr("Followers")
         self.hover = None
         self.update()
 
@@ -762,7 +820,7 @@ class AreaChart(QWidget):
 
     def paintEvent(self, _e):
         t = T()
-        p = QPainter(self)
+        p = rtl.painter(self)
         p.setRenderHint(QPainter.Antialiasing)
         area = self._geom()
         f = QFont(self.font())
@@ -788,7 +846,7 @@ class AreaChart(QWidget):
             p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             val = vmax - (vmax - vmin) * i / 4
             p.setPen(QColor(t.muted))
-            txt = f"{int(round(val)):,}" if (vmax - vmin) < 2000 else human_count(int(round(val)))
+            txt = i18n.fmt_int(int(round(val))) if (vmax - vmin) < 2000 else human_count(int(round(val)))
             p.drawText(QRectF(0, y - 8, area.left() - 8, 16), Qt.AlignRight | Qt.AlignVCenter, txt)
         # x labels
         n = 4 if tmax > tmin else 1
@@ -796,9 +854,12 @@ class AreaChart(QWidget):
             tt = tmin + (tmax - tmin) * i / max(1, n)
             x = area.left() + area.width() * i / max(1, n)
             fmt = "%d %b" if tmax - tmin > 2 * 86400 else "%H:%M"
-            s = time.strftime(fmt, time.localtime(tt))
+            s = i18n.strftime(fmt, tt)
             p.setPen(QColor(t.muted))
-            p.drawText(QRectF(x - 40, area.bottom() + 6, 80, 16), Qt.AlignCenter, s)
+            over = 0.0
+            if i18n.is_rtl():   # "1 ديسمبر" is wider than "01 Dec": the last date is moved in, not cut by the edge
+                over = max(0.0, x + p.fontMetrics().horizontalAdvance(s) / 2 - (self.width() - 2))
+            p.drawText(QRectF(x - 40 - over, area.bottom() + 6, 80, 16), Qt.AlignCenter, s)
         pts = [self._map(area, tmin, tmax, vmin, vmax, a, b) for a, b in self.points]
         if len(pts) == 1:  # one reading: draw it as a flat line across the range
             pts = [QPointF(area.left(), pts[0].y()), QPointF(area.right(), pts[0].y())]
@@ -838,8 +899,9 @@ class AreaChart(QWidget):
             p.setPen(QPen(QColor(t.surface), 2))
             p.setBrush(QColor(t.accent))
             p.drawEllipse(hp, 5, 5)
-            txt = f"{int(hv):,} {self.label.lower()}"
-            sub = time.strftime("%d %b %Y, %H:%M", time.localtime(ht))
+            # i18n: on a chart, under the pointer: a number and what it counts, as in "1,234 followers"
+            txt = tr("{n} {what}", n=i18n.fmt_int(int(hv)), what=self.label.lower())
+            sub = i18n.fmt_date(ht, "datetime")
             fm = QFontMetrics(f)
             w = max(fm.horizontalAdvance(txt), fm.horizontalAdvance(sub)) + 20
             bx = min(max(area.left(), hp.x() - w / 2), area.right() - w)
@@ -862,6 +924,7 @@ class Sparkline(QWidget):
         super().__init__(parent)
         self.vals: list[float] = []
         self.setFixedSize(84, 26)
+        rtl.keep_ltr(self)   # a small chart over time
 
     def set(self, vals: list[float]):
         self.vals = [v for v in vals if v is not None][-40:]
@@ -917,6 +980,15 @@ def elide(text: str, width: int, font: QFont | None = None) -> str:
 
 def flatten(text: str) -> str:
     return " ".join((text or "").split())
+
+
+def _mirrored_in(layout: QLayout, area: QRect, item: QRect) -> QRect:
+    """Where a layout that places its items by hand puts one: the place worked out from the left, or its mirror
+    image inside the layout's area when the widget is right to left (Qt's own layouts do this themselves)."""
+    w = layout.parentWidget()
+    if w is None or w.layoutDirection() != Qt.RightToLeft:
+        return item
+    return QRect(2 * area.x() + area.width() - item.x() - item.width(), item.y(), item.width(), item.height())
 
 
 class FlowLayout(QLayout):
@@ -988,7 +1060,7 @@ class FlowLayout(QLayout):
             for it, wd in line:
                 if not dry:
                     h = it.sizeHint().height()
-                    it.setGeometry(QRect(x, y + (line_h - h) // 2, wd, h))
+                    it.setGeometry(_mirrored_in(self, rect, QRect(x, y + (line_h - h) // 2, wd, h)))
                 x += wd + self._gap
             y += line_h + self._gap
         return max(0, y - self._gap - rect.y())
@@ -1085,7 +1157,7 @@ class TileLayout(QLayout):
         h = self._row_h()
         for k, it in enumerate(live):
             r, c = divmod(k, cols)
-            it.setGeometry(QRect(rect.x() + c * (wd + self._gap), rect.y() + r * (h + self._gap), wd, h))
+            it.setGeometry(_mirrored_in(self, rect, QRect(rect.x() + c * (wd + self._gap), rect.y() + r * (h + self._gap), wd, h)))
 
 
 class Reflow(QObject):
@@ -1152,6 +1224,7 @@ class Split(QSplitter):
         self.key, self.need = key, need
         self.stacked_first = stacked_first  # height of the first panel when the two are stacked (0 = let Qt share it)
         self._restored = False
+        self._default: list[int] | None = None  # the share of the width each panel has until the user drags the divider
         self.setHandleWidth(handle)
         self.setChildrenCollapsible(False)
         t = T()
@@ -1166,10 +1239,22 @@ class Split(QSplitter):
 
     def addWidget(self, w) -> None:
         super().addWidget(w)
-        self.handle(self.count() - 1).setToolTip("Drag to resize the panels")
+        self.handle(self.count() - 1).setToolTip(tr("Drag to resize the panels"))
+
+    SMALLEST = 0.1   # no panel is given less than this share of the width, whatever was remembered
+
+    def setSizes(self, sizes) -> None:
+        if self._default is None and self.orientation() == Qt.Horizontal and len(sizes) > 1 and all(x > 0 for x in sizes):
+            self._default = [int(x) for x in sizes]   # the first sizes the page gives are its intended shares
+        super().setSizes(sizes)
+
+    def _sound(self, sizes) -> bool:
+        """Whether these widths leave every panel wide enough to read."""
+        ok = isinstance(sizes, list) and len(sizes) == self.count() and all(isinstance(x, int) and x > 0 for x in sizes)
+        return bool(ok and min(sizes) >= self.SMALLEST * sum(sizes))
 
     def _moved(self, *_a) -> None:
-        if self.key and self.orientation() == Qt.Horizontal:
+        if self.key and self.orientation() == Qt.Horizontal and self._sound(self.sizes()):
             ui_state()["split." + self.key] = self.sizes()
             self._save.start()
 
@@ -1180,10 +1265,19 @@ class Split(QSplitter):
             self.restore()
 
     def restore(self) -> None:
+        """Side by side again: the widths the user chose, or else the page's own shares. Never whatever the
+        panels happened to measure while they were stacked or the window was small (that left one panel a
+        sliver after the window came back from the tray)."""
+        if self.orientation() != Qt.Horizontal or self.count() < 2:
+            return
         sizes = ui_state().get("split." + self.key) if self.key else None
-        ok = isinstance(sizes, list) and len(sizes) == self.count() and all(isinstance(x, int) and x > 0 for x in sizes)
-        if ok and self.orientation() == Qt.Horizontal:
-            self.setSizes(sizes)
+        if not self._sound(sizes):
+            sizes = self._default
+        if not self._sound(sizes):
+            sizes = [1] * self.count()
+        room = max(self.count(), self.width() - self.handleWidth() * (self.count() - 1))
+        total = sum(sizes)
+        super().setSizes([max(1, round(room * x / total)) for x in sizes])
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
@@ -1328,8 +1422,14 @@ class ElideLabel(QLabel):
     def text(self) -> str:
         return self._full
 
+    whole_or_none = False   # True: a note that does not fit whole is left out (it stays in the tooltip), never cut to "All g…"
+
     def _apply(self) -> None:
-        super().setText(self.fontMetrics().elidedText(self._full, self._mode, max(10, self.width() - 2)))
+        room = max(10, self.width() - 2)
+        if self.whole_or_none and self.fontMetrics().horizontalAdvance(self._full) > room:
+            super().setText("")
+            return
+        super().setText(self.fontMetrics().elidedText(self._full, self._mode, room))
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from . import APP_ID, APP_NAME, AUMID, OLD_APP_ID, __version__, paths, plat
+from .i18n import tr
 
 log = logging.getLogger("tthostkit")
 RUN_KEY = plat.RUN_KEY
@@ -120,28 +121,25 @@ def open_database(path: Path, backups: Path, tell=None):
                 side.replace(Path(str(aside) + ext))
     except OSError as e:
         raise RuntimeError(f"The database is damaged and could not be moved aside: {e}") from e
-    newest = sorted(backups.glob(f"{path.stem}-????-??-??.sqlite3"))[-1:] if backups.is_dir() else []
+    newest = paths.daily_copies(backups)[-1:]
     what = ""
     if newest:
         try:
             shutil.copy2(newest[0], path)
             db = try_open()
             day = newest[0].stem[-10:]
-            what = (f"The database was damaged and could not be read. The backup from {day} was put in its place, so anything "
-                    f"saved after that day is missing from the lists. Recordings and chat files are not affected. "
-                    f"The damaged file was kept as {aside.name}.")
+            what = (tr("The database was damaged and could not be read. The backup from {day} was put in its place, so anything saved after that day is missing from the lists. Recordings and chat files are not affected. The damaged file was kept as {name}.", day=day, name=aside.name))
             log.warning("database restored from the backup of %s", day)
             if tell:
-                tell("Database restored from a backup", what)
+                tell(tr("Database restored from a backup"), what)
             return db, what
         except (sqlite3.DatabaseError, OSError) as e:
             log.error("the backup %s could not be used either: %s", newest[0].name, e)
             Path(path).unlink(missing_ok=True)
     db = Database(path)
-    what = (f"The database was damaged and could not be read, and there was no backup to use. The app has started with an "
-            f"empty one. Recordings and chat files are still in the data folder. The damaged file was kept as {aside.name}.")
+    what = (tr("The database was damaged and could not be read, and there was no backup to use. The app has started with an empty one. Recordings and chat files are still in the data folder. The damaged file was kept as {name}.", name=aside.name))
     if tell:
-        tell("Database could not be read", what)
+        tell(tr("Database could not be read"), what)
     return db, what
 
 
@@ -223,15 +221,27 @@ def main(argv: list[str] | None = None) -> int:
                             paths.PROJECT_DIR, launch_command(True), env_override=bool(paths.env("SETTINGS_DIR")))
     settings = Settings()
     dp = settings.data_paths().ensure()
+    renamed = [] if args.screenshots else paths.adopt_names(dp)   # the database and log of a version up to 2.1
     setup_logging(dp, settings.get("general.log_level"))
-    for line in moved:
+    from . import transfer
+    transfer.apply_at_start(settings)  # data imported from another PC while the app was running takes its place now, before the database is opened
+    for line in moved + renamed:
         log.info("rename to %s: %s", APP_NAME, line)
     log.info("%s %s starting (python %s)", APP_NAME, __version__, sys.version.split()[0])
-    try:
-        set_autostart(bool(settings.get("general.start_with_windows")))
-    except OSError as e:
-        log.warning("autostart: %s", e)
+    from . import hostdata
+    hostdata.keep_summaries(dp.cache / "summaries", tidy=True)  # finished lives are not parsed again at every start
+    # A screenshot or demo run uses its own settings folder, and its settings say nothing about this PC:
+    # it must not switch the real "Start with Windows" entry on or off.
+    if not args.screenshots and not paths.env("SETTINGS_DIR") and not paths.env("DEMO"):
+        try:
+            set_autostart(bool(settings.get("general.start_with_windows")))
+        except OSError as e:
+            log.warning("autostart: %s", e)
 
+    from . import i18n
+    from .ui import langpick, rtl
+    i18n.set_language(langpick.resolve(settings))   # before any text is made and any window is built
+    rtl.apply(app)
     theme.apply(app, args.theme or settings.get("general.theme"))
 
     def tell(title: str, text: str) -> None:
@@ -244,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         if (paths.PROJECT_DIR / ".update.json").exists():
             raise                    # an update has just been installed: the launcher puts the old version back
         if not args.screenshots:
-            tell("Cannot start", f"The database could not be opened.\n\n{e}\n\nThe details are in the log: {dp.logs}")
+            tell(tr("Cannot start"), tr("The database could not be opened.\n\n{e}\n\nThe details are in the log: {logs}", e=e, logs=dp.logs))
         return 1
     if not args.screenshots:
         backup_soon(db, dp.root / "Backups")
@@ -255,7 +265,8 @@ def main(argv: list[str] | None = None) -> int:
     from .updater import finish_note
     note = finish_note()
     if note:
-        db.add_event("update", f"Updated to {APP_NAME} {note.get('to')}", f"from {note.get('from')}")
+        db.add_event("update", tr("Updated to {app_name} {to}", app_name=APP_NAME, to=note.get('to')),
+                     tr("from {value}", value=note.get('from')))  # i18n: under "Updated to TT HostKit 2.1.1": the version it was before)
     win = MainWindow(app, settings, db, engine)
     app._export_hook.win = win
     if not args.screenshots:
@@ -281,6 +292,9 @@ def main(argv: list[str] | None = None) -> int:
         runner.start()
     elif not (args.minimized and settings.get("general.start_minimized")):
         win.show_window()
+    if not args.screenshots:
+        from .ui import firstrun
+        firstrun.maybe_open(win)    # first start with no accounts: a short, skippable setup
     from .updater import confirm_started
     confirm_started()               # an update is final only now that the new version has come up
     rc = app.exec()

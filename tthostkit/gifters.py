@@ -11,13 +11,16 @@ from collections import Counter
 
 from .battle import battles_from_events
 from .battle import in_battle as during_battle
+from . import i18n
+from .i18n import N_, tr
 
-SEGMENTS = [("whale", "Whale", "Gives a large share of all your diamonds"),
-            ("regular", "Regular", "Gives in live after live"),
-            ("new", "New", "Started giving in your most recent lives"),
-            ("lapsed", "Lapsed", "Used to give, missing from your recent lives"),
-            ("oneoff", "One-time", "Gave in a single live only"),
-            ("occasional", "Occasional", "Gives now and then")]
+# (key, name, what it means): the two texts are marked here and translated by whoever shows them, tr(name)
+SEGMENTS = [("whale", N_("Whale"), N_("Gives a large share of all your diamonds")),   # i18n: a kind of gifter: one of the biggest
+            ("regular", N_("Regular"), N_("Gives in live after live")),               # i18n: a kind of gifter
+            ("new", N_("New"), N_("Started giving in your most recent lives")),       # i18n: a kind of gifter
+            ("lapsed", N_("Lapsed"), N_("Used to give, missing from your recent lives")),   # i18n: a kind of gifter
+            ("oneoff", N_("One-time"), N_("Gave in a single live only")),             # i18n: a kind of gifter
+            ("occasional", N_("Occasional"), N_("Gives now and then"))]               # i18n: a kind of gifter
 SEGMENT_NAME = {k: n for k, n, _d in SEGMENTS}
 
 
@@ -209,29 +212,33 @@ def patterns(p: dict, one_live: bool) -> list[str]:
     out: list[str] = []
     d = p["diamonds"]
     if d <= 0:
-        return ["No gifts from this person in the lives covered here."]
+        return [tr("No gifts from this person in the lives covered here.")]
     if not one_live and p["lives_total"] > 1:
-        out.append(f"Gave in {p['lives_gave']} of {p['lives_total']} lives" +
-                   (f", and was in the room for {p['lives_seen']}" if p["lives_seen"] > p["lives_gave"] else "") + ".")
-        word = {"rising": "Giving more lately", "fading": "Giving less lately", "steady": "Giving about the same as before",
-                "new": "Too few lives yet to call a trend"}[p["trend"]]
-        out.append(word + (f" ({p['trend_change']:+.0%} against their earlier lives)." if p["trend"] in ("rising", "fading") else "."))
+        if p["lives_seen"] > p["lives_gave"]:
+            out.append(tr("Gave in {gave} of {total} lives, and was in the room for {seen}.", gave=p['lives_gave'], total=p['lives_total'], seen=p['lives_seen']))
+        else:
+            out.append(tr("Gave in {gave} of {total} lives.", gave=p['lives_gave'], total=p['lives_total']))
+        change = f"{p['trend_change']:+.0%}"
+        out.append({"rising": tr("Giving more lately ({change} against their earlier lives).", change=change),
+                    "fading": tr("Giving less lately ({change} against their earlier lives).", change=change),
+                    "steady": tr("Giving about the same as before."),
+                    "new": tr("Too few lives yet to call a trend.")}[p["trend"]])
     if p["first_gift_min"] is not None:
-        out.append(f"First gift usually comes about {p['first_gift_min']:.0f} minutes into the live.")
+        out.append(tr("First gift usually comes about {first_gift_min} minutes into the live.", first_gift_min=i18n.fmt_num(p['first_gift_min'], 0)))
     a, b, c = p["thirds"]
     if max(a, b, c) >= 0.55 and p["gift_events"] >= 4:
-        where = ["the first third", "the middle", "the last third"][[a, b, c].index(max(a, b, c))]
-        out.append(f"{max(a, b, c):.0%} of their diamonds come in {where} of a live.")
+        text = [N_("{share} of their diamonds come in the first third of a live."), N_("{share} of their diamonds come in the middle of a live."),
+                N_("{share} of their diamonds come in the last third of a live.")][[a, b, c].index(max(a, b, c))]
+        out.append(tr(text, share=f"{max(a, b, c):.0%}"))
     if p["in_battle"] and d:
-        out.append(f"{p['in_battle'] / d:.0%} of their diamonds were sent during battles.")
+        out.append(tr("{in_battle:.0%} of their diamonds were sent during battles.", in_battle=p['in_battle'] / d))
     if p["with_guest"] and d:
-        out.append(f"{p['with_guest'] / d:.0%} were sent while a guest was on screen.")
+        out.append(tr("{with_guest:.0%} were sent while a guest was on screen.", with_guest=p['with_guest'] / d))
     fav = p["favourites"]
     if fav:
-        out.append(f"Favourite gift: {fav[0]['gift']} ({fav[0]['count']:,} sent, {fav[0]['share']:.0%} of their diamonds).")
+        out.append(tr("Favourite gift: {gift} ({count} sent, {share:.0%} of their diamonds).", gift=fav[0]['gift'], count=i18n.fmt_int(fav[0]['count']), share=fav[0]['share']))
     if p["biggest"] and p["usual_gift"] and p["biggest"]["diamonds"] >= 5 * p["usual_gift"] and p["gift_events"] >= 5:
-        out.append(f"Usually sends about {p['usual_gift']:,.0f} diamonds at a time; the biggest single gift was "
-                   f"{p['biggest']['diamonds']:,}.")
+        out.append(tr("Usually sends about {usual_gift} diamonds at a time; the biggest single gift was {diamonds}.", usual_gift=i18n.fmt_num(p['usual_gift'], 0), diamonds=i18n.fmt_int(p['biggest']['diamonds'])))
     return out
 
 

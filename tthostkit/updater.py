@@ -8,11 +8,17 @@ updated with `git pull --ff-only` instead. Any failure rolls back to the backup,
 and so does a new version that cannot start (see launch.pyw).
 
 The checksum catches a damaged or swapped download. It comes from the same
-release as the zip, so it does not protect against someone who controls the
-project's GitHub account; that needs a signing key the project does not have yet.
+release as the zip, so on its own it proves nothing about who made the release.
+That is what the signature is for: the build signs the checksum list with the
+project's key, and once this copy carries the public half (update_key.py) it
+installs nothing whose list is not signed with it. The key is a secret of the
+GitHub repository, so this stops a release whose files were swapped by anyone
+who cannot run the project's own build; it cannot stop someone who can.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import io
 import json
@@ -28,7 +34,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, paths, plat
+from . import __version__, ed25519, paths, plat, update_key
+from .i18n import tr
 
 log = logging.getLogger("tthostkit.updater")
 
@@ -42,6 +49,7 @@ KEEP = {".venv", ".git", "docs/screenshots"}
 # Top-level names an update never writes or removes, whatever a download holds.
 NEVER = {".venv", ".git", ".claude", "dist", "work-orders", ".update.json", ".update-failed.json"}
 MARKER, FAILED = ".update.json", ".update-failed.json"
+SIG_NAME = "SHA256SUMS.txt.sig"
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -69,6 +77,7 @@ class Release:
     published: str
     sums_url: str = ""      # the release's SHA256SUMS.txt
     zip_name: str = ""      # the zip's name, as that file lists it
+    sig_url: str = ""       # SHA256SUMS.txt.sig: the project's signature of that file
 
     @property
     def version(self) -> str:
@@ -99,11 +108,12 @@ def latest_release(proxy: str = "", include_prerelease: bool = False) -> Release
     assets = data.get("assets", [])
     pick = next((a for a in assets if a["name"].lower().endswith(".zip") and a["name"].lower().startswith("tthostkit")), None)
     sums = next((a["browser_download_url"] for a in assets if a["name"] == "SHA256SUMS.txt"), "")
+    sig = next((a["browser_download_url"] for a in assets if a["name"] == SIG_NAME), "")
     # Only the zip the release itself publishes is ever installed. GitHub's automatic "source code" zip has no
     # checksum to check it against, so it is not used as a stand-in.
     return Release(tag=data["tag_name"], name=data.get("name") or data["tag_name"], notes=data.get("body") or "",
                    zip_url=pick["browser_download_url"] if pick else "", html_url=data["html_url"],
-                   published=data.get("published_at") or "", sums_url=sums, zip_name=pick["name"] if pick else "")
+                   published=data.get("published_at") or "", sums_url=sums, zip_name=pick["name"] if pick else "", sig_url=sig)
 
 
 def check(proxy: str = "", include_prerelease: bool = False) -> tuple[bool, Release | None]:
@@ -126,7 +136,7 @@ def _extract_root(zf: zipfile.ZipFile) -> str:
     for n in zf.namelist():
         if n.endswith("tthostkit/__init__.py"):
             return n[: -len("tthostkit/__init__.py")]
-    raise RuntimeError("downloaded archive does not contain the tthostkit package")
+    raise RuntimeError(tr("downloaded archive does not contain the tthostkit package"))
 
 
 def expected_sha256(sums_text: str, name: str) -> str:
@@ -142,10 +152,46 @@ def verify(blob: bytes, sums_text: str, name: str) -> None:
     """Raise unless `blob` is the file the release's checksum list says `name` is."""
     want = expected_sha256(sums_text, name)
     if not want:
-        raise RuntimeError(f"the release's checksum list does not name {name}, so the download cannot be checked")
+        raise RuntimeError(tr("the release's checksum list does not name {name}, so the download cannot be checked", name=name))
     got = hashlib.sha256(blob).hexdigest()
     if got != want:
-        raise RuntimeError(f"the download does not match the release's checksum (expected {want[:12]}…, got {got[:12]}…)")
+        raise RuntimeError(tr("the download does not match the release's checksum (expected {want}…, got {got}…)", want=want[:12], got=got[:12]))
+
+
+def _keys(keys: tuple[str, ...] | None = None) -> list[bytes]:
+    out = []
+    for k in (update_key.PUBLIC_KEYS if keys is None else keys):
+        try:
+            raw = base64.b64decode(k, validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        if len(raw) == 32:
+            out.append(raw)
+    return out
+
+
+def signing_on(keys: tuple[str, ...] | None = None) -> bool:
+    """Whether this copy carries the project's key, and so insists on signed releases."""
+    listed = update_key.PUBLIC_KEYS if keys is None else keys
+    return bool(listed)
+
+
+def check_signature(sums: bytes, sig_text: str, keys: tuple[str, ...] | None = None) -> None:
+    """Raise unless `sig_text` (base64) is a signature of the checksum list, byte for byte, made with one of
+    the project's keys. With no key in this copy there is nothing to check against, and nothing is checked."""
+    if not signing_on(keys):
+        return
+    usable = _keys(keys)
+    if not usable:  # a key is listed but unreadable: refusing is the safe reading, not "no key"
+        raise RuntimeError(tr("this copy's update key cannot be read, so the release cannot be checked; install it from the website instead"))
+    sigs = []
+    for line in sig_text.split()[:8]:  # one signature a line; two while one key replaces another
+        try:
+            sigs.append(base64.b64decode(line, validate=True))
+        except (binascii.Error, ValueError):
+            continue
+    if not any(ed25519.verify(k, sums, sig) for k in usable for sig in sigs):
+        raise RuntimeError(tr("the release's checksum list is not signed with the project's key; nothing was installed"))
 
 
 def extract(blob: bytes, stage: Path) -> None:
@@ -168,11 +214,18 @@ def extract(blob: bytes, stage: Path) -> None:
 
 def download_and_stage(rel: Release, proxy: str = "") -> Path:
     if not rel.zip_url or not rel.sums_url or not rel.zip_name:
-        raise RuntimeError("this release has no download that can be checked; install it from the website instead")
+        raise RuntimeError(tr("this release has no download that can be checked; install it from the website instead"))
+    if signing_on() and not rel.sig_url:
+        raise RuntimeError(tr("this release is not signed with the project's key; nothing was installed"))
     with _client(proxy) as c:
         r = c.get(rel.sums_url)
         r.raise_for_status()
-        sums = r.text
+        sums_raw = r.content
+        if signing_on():
+            r = c.get(rel.sig_url)
+            r.raise_for_status()
+            check_signature(sums_raw, r.text)                # the list itself, before it is believed
+        sums = sums_raw.decode("utf-8", "replace")
         r = c.get(rel.zip_url)
         r.raise_for_status()
         blob = r.content
@@ -183,7 +236,7 @@ def download_and_stage(rel: Release, proxy: str = "") -> Path:
         init = (stage / "tthostkit" / "__init__.py").read_text(encoding="utf-8")
         if f'__version__ = "{rel.version}"' not in init:
             # installing it would leave the app still "older" than the release, and it would update again for ever
-            raise RuntimeError(f"release {rel.tag} holds a different version than its tag says")
+            raise RuntimeError(tr("release {tag} holds a different version than its tag says", tag=rel.tag))
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
         raise
@@ -230,11 +283,11 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
     if _is_git_checkout(root):
         code, out = _run(["git", "pull", "--ff-only"], cwd=root)
         if code != 0:
-            raise RuntimeError("git pull failed: " + out.strip()[-300:])
+            raise RuntimeError(tr("git pull failed: {output}", output=out.strip()[-300:]))
         code, out = _run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", str(root / "requirements.txt")])
         if code != 0:
-            raise RuntimeError("pip install failed: " + out.strip()[-300:])
-        return "updated with git pull"
+            raise RuntimeError(tr("pip install failed: {output}", output=out.strip()[-300:]))
+        return tr("updated with git pull")
     stage = download_and_stage(rel, proxy)
     names = managed_names(stage)
     backup = Path(tempfile.mkdtemp(prefix="tthostkit-backup-"))
@@ -246,11 +299,11 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
             args += ["--proxy", proxy]
         code, out = _run(args)
         if code != 0:
-            raise RuntimeError("pip install failed: " + out.strip()[-300:])
+            raise RuntimeError(tr("pip install failed: {output}", output=out.strip()[-300:]))
         code, out = _run([py, "-X", "utf8", "-c", "import tthostkit.app, tthostkit.engine, tthostkit.ui.main_window"],
                          cwd=root, timeout=120)
         if code != 0:
-            raise RuntimeError("new version failed its import check: " + out.strip()[-300:])
+            raise RuntimeError(tr("new version failed its import check: {output}", output=out.strip()[-300:]))
     except Exception:
         log.exception("update failed - rolling back")
         _copy_tree(backup, root, names)
@@ -262,7 +315,7 @@ def apply(rel: Release, proxy: str = "", root: Path | None = None) -> str:
     # uses the marker to put the old version back.
     (root / MARKER).write_text(json.dumps({"from": __version__, "to": rel.version, "ts": time.time(),
                                            "backup": str(backup), "names": names}), encoding="utf-8")
-    return f"updated {__version__} -> {rel.version}"
+    return tr("updated {old} -> {new}", old=__version__, new=rel.version)
 
 
 def undo_update(root: Path, why: str = "") -> bool:

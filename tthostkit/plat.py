@@ -13,6 +13,8 @@ import sys
 import time
 from pathlib import Path
 
+from .i18n import tr
+
 log = logging.getLogger("tthostkit.plat")
 
 IS_WIN = sys.platform == "win32"
@@ -72,8 +74,8 @@ def ffmpeg_candidates() -> list[Path]:
 def ffmpeg_hint() -> str:
     """One plain sentence on how to get ffmpeg on this system."""
     if IS_MAC:
-        return "ffmpeg was not found. In Terminal, run: brew install ffmpeg  (Homebrew is at brew.sh)."
-    return "ffmpeg was not found. In PowerShell, run: winget install Gyan.FFmpeg"
+        return tr("ffmpeg was not found. In Terminal, run: brew install ffmpeg  (Homebrew is at brew.sh).")
+    return tr("ffmpeg was not found. In PowerShell, run: winget install Gyan.FFmpeg")
 
 
 def script(name: str) -> Path:
@@ -245,4 +247,4 @@ def mac_notify(title: str, body: str, sound: str = "") -> None:
     until the app is a signed bundle with its own alert permission."""
     r = subprocess.run(["/usr/bin/osascript", "-e", mac_notify_script(title, body, sound)], capture_output=True, text=True, timeout=15)
     if r.returncode != 0:
-        raise RuntimeError((r.stderr or "the Mac refused the alert").strip()[:200])
+        raise RuntimeError((r.stderr or tr("the Mac refused the alert")).strip()[:200])

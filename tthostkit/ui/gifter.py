@@ -13,13 +13,19 @@ from ..logic import human_ago, who
 from . import theme
 from .pages.insights import fill, make_table
 from .people import as_person, person_menu
+from .tablelook import row_look
 from .widgets import (AreaChart, Card, CardHeader, FlowLayout, Pill, Segmented, StatCard, TileLayout, button, flatten,
                       label)
+from ..i18n import tr, ntr, N_
+from .. import i18n
 
-SCOPES = [("all", "All time"), ("90", "90 days"), ("30", "30 days"), ("7", "7 days"), ("one", "One live")]
+SCOPES = [("all", N_("All time")), ("90", N_("90 days")), ("30", N_("30 days")), ("7", N_("7 days")), ("one", N_("One live"))]
+# The same choices as they read in the middle of the line under the name: "Giving to X · all time · 12 lives covered."
+SCOPE_IN_LINE = {"all": N_("all time"), "90": N_("90 days"), "30": N_("30 days"), "7": N_("7 days"), "one": N_("one live")}
 SEG_TONE = {"whale": "warning", "regular": "success", "new": "accent", "lapsed": "danger", "oneoff": "neutral",
             "occasional": "neutral"}
-TREND = {"rising": "Rising", "fading": "Fading", "steady": "Steady", "new": "New"}
+# i18n: how one person's giving is going, on a small badge beside their name
+TREND = {"rising": N_("Rising"), "fading": N_("Fading"), "steady": N_("Steady"), "new": N_("New")}
 
 
 class GifterWindow(QWidget):
@@ -36,8 +42,8 @@ class GifterWindow(QWidget):
         self.setObjectName("Root")
         t = theme.current()
         self.setStyleSheet(f"QWidget#Root {{ background: {t.bg}; }}")
-        name = who(self.user["nickname"], self.user["handle"]) if self.user["handle"] else (self.user["nickname"] or "Viewer")
-        self.setWindowTitle(f"Gifter profile · {flatten(name)} - {APP_NAME}")
+        name = who(self.user["nickname"], self.user["handle"]) if self.user["handle"] else (self.user["nickname"] or tr("Viewer"))
+        self.setWindowTitle(tr("Gifter profile · {name} - {app_name}", name=flatten(name), app_name=APP_NAME))
         self.resize(1040, 760)
         self.setMinimumSize(640, 480)
         self.bl = hostdata.broadcasts(win.db, acc["id"], 400)  # oldest first
@@ -63,11 +69,11 @@ class GifterWindow(QWidget):
         head.addWidget(self.seg_pill)
         self.trend_pill = Pill()
         head.addWidget(self.trend_pill)
-        prof = button("Profile", "user", "", "Open their TikTok profile in the in-app browser")
+        prof = button(tr("Profile"), "user", "", tr("Open their TikTok profile in the in-app browser"))
         prof.clicked.connect(lambda: self.user["handle"] and win.browse(self.user["handle"]))
         prof.setEnabled(bool(self.user["handle"]))
         head.addWidget(prof)
-        more = button("More", "sliders", "ghost", "Copy their username, start watching them and more")
+        more = button(tr("More"), "sliders", "ghost", tr("Copy their username, start watching them and more"))
         more.clicked.connect(lambda: person_menu(win, more, self.user, more.mapToGlobal(more.rect().bottomLeft())))
         head.addWidget(more)
         v.addLayout(head)
@@ -75,14 +81,14 @@ class GifterWindow(QWidget):
         v.addWidget(self.sub)
 
         bar = FlowLayout(spacing=10)
-        self.scope = Segmented(SCOPES, "one" if key else "all")
+        self.scope = Segmented([(k, tr(text)) for k, text in SCOPES], "one" if key else "all")
         self.scope.changed.connect(lambda _k: self.refresh())
         bar.addWidget(self.scope)
         self.live_pick = QComboBox()
         self.live_pick.setMinimumWidth(240)
-        self.live_pick.setToolTip("Which live to look at")
+        self.live_pick.setToolTip(tr("Which live to look at"))
         for b in reversed(self.bl):
-            self.live_pick.addItem(time.strftime("%a %d %b %Y, %H:%M", time.localtime(b["start"])), b["key"])
+            self.live_pick.addItem(i18n.fmt_date(b["start"], "full_datetime"), b["key"])
         if key:
             i = self.live_pick.findData(key)
             if i >= 0:
@@ -93,23 +99,23 @@ class GifterWindow(QWidget):
 
         tiles = TileLayout(min_width=150, spacing=10, max_cols=4)
         self.tiles: dict[str, StatCard] = {}
-        for k, icon, cap, tone in (("diamonds", "gift", "Diamonds", "warning"), ("value", "trending-up", "Estimated value", "success"),
-                                   ("rank", "sparkles", "Rank among gifters", "accent"), ("lives", "radio", "Lives", "live"),
-                                   ("avg", "activity", "Average per live", "info"), ("biggest", "gift", "Biggest gift", "warning"),
-                                   ("first", "clock", "First gift, minutes in", "accent"), ("seen", "eye", "Last seen", "info")):
+        for k, icon, cap, tone in (("diamonds", "gift", tr("Diamonds"), "warning"), ("value", "trending-up", tr("Estimated value"), "success"),
+                                   ("rank", "sparkles", tr("Rank among gifters"), "accent"), ("lives", "radio", tr("Lives"), "live"),
+                                   ("avg", "activity", tr("Average per live"), "info"), ("biggest", "gift", tr("Biggest gift"), "warning"),
+                                   ("first", "clock", tr("First gift, minutes in"), "accent"), ("seen", "eye", tr("Last seen"), "info")):
             c = StatCard(icon, cap, tone)
             self.tiles[k] = c
             tiles.addWidget(c)
         v.addLayout(tiles)
 
         pc = Card()
-        pc.add(CardHeader("What stands out", "sparkles", "Only what the numbers support"))
+        pc.add(CardHeader(tr("What stands out"), "sparkles", tr("Only what the numbers support")))
         self.patterns = label("", "", wrap=True, sel=True)
         pc.add(self.patterns)
         v.addWidget(pc)
 
         cc = Card()
-        self.chart_head = CardHeader("Diamonds per live", "trending-up")
+        self.chart_head = CardHeader(tr("Diamonds per live"), "trending-up")
         cc.add(self.chart_head)
         self.chart = AreaChart()
         self.chart.setMinimumHeight(170)
@@ -118,22 +124,28 @@ class GifterWindow(QWidget):
         v.addWidget(cc)
 
         self.lives_card = Card()
-        self.lives_card.add(CardHeader("Live by live", "radio", "Double-click a live to look inside it"))
-        self.lives_t = make_table(["Live", "Diamonds", "Gifts", "Comments", "First gift", "Rank", "Share of that live"])
+        self.lives_card.add(CardHeader(tr("Live by live"), "radio", tr("The arrow at the end of a row looks inside that live")))
+        self.lives_t = make_table([tr("Live"), tr("Diamonds"), tr("Gifts"), tr("Comments"), tr("First gift"), tr("Rank"), tr("Share of that live")])
         self.lives_t.on_double(self._open_live)
+        self.lives_t.setAccessibleName(tr("Live by live"))
+        row_look(self.lives_t, primary_tip=tr("Look inside this live (Enter, or double-click the row)"))
         self.lives_card.add(self.lives_t)
         v.addWidget(self.lives_card)
 
         self.gifts_card = Card()
-        self.gifts_card.add(CardHeader("Every gift in this live", "gift", "Double-click one to watch the moment in Replay"))
-        self.gifts_t = make_table(["Time", "Gift", "Diamonds", "During"], stretch=1)
+        self.gifts_card.add(CardHeader(tr("Every gift in this live"), "gift", tr("The arrow at the end of a row plays that moment in Replay")))
+        self.gifts_t = make_table([tr("Time"), tr("Gift"), tr("Diamonds"), tr("During")], stretch=1)
         self.gifts_t.on_double(self._replay)
+        self.gifts_t.setAccessibleName(tr("Every gift in this live"))
+        row_look(self.gifts_t, primary_tip=tr("Watch this moment in Replay (Enter, or double-click the row)"))
         self.gifts_card.add(self.gifts_t)
         v.addWidget(self.gifts_card)
 
         fc = Card()
-        fc.add(CardHeader("Favourite gifts", "heart"))
-        self.fav_t = make_table(["Gift", "Sent", "Diamonds", "Share of their giving"])
+        fc.add(CardHeader(tr("Favourite gifts"), "heart"))
+        self.fav_t = make_table([tr("Gift"), tr("Sent"), tr("Diamonds"), tr("Share of their giving")])
+        self.fav_t.setAccessibleName(tr("Favourite gifts"))
+        row_look(self.fav_t)
         fc.add(self.fav_t)
         v.addWidget(fc)
         v.addStretch(1)
@@ -152,24 +164,31 @@ class GifterWindow(QWidget):
         self.live_pick.setVisible(self.scope.value() == "one")
         p = gifters.profile(self.bl, self.user, days=days, key=key, rate=self.rate)
         self.p = p
-        self.seg_pill.set(gifters.SEGMENT_NAME[p["segment"]], SEG_TONE[p["segment"]])
-        self.seg_pill.setToolTip(dict((k, d) for k, _n, d in gifters.SEGMENTS)[p["segment"]])
-        self.trend_pill.set(TREND[p["trend"]], {"rising": "success", "fading": "danger"}.get(p["trend"], "neutral"))
+        self.seg_pill.set(tr(gifters.SEGMENT_NAME[p["segment"]]), SEG_TONE[p["segment"]])
+        self.seg_pill.setToolTip(tr(dict((k, d) for k, _n, d in gifters.SEGMENTS)[p["segment"]]))
+        self.trend_pill.set(tr(TREND[p["trend"]]), {"rising": "success", "fading": "danger"}.get(p["trend"], "neutral"))
         host = who(self.acc.get("nickname"), self.acc["handle"])
-        self.sub.setText(f"Giving to {flatten(host)} · " + ("one live" if one else dict(SCOPES)[self.scope.value()].lower())
-                         + f" · {p['lives_total']} live{'s' if p['lives_total'] != 1 else ''} covered. "
-                         "Covers only lives this app was connected to.")
+        # i18n: {period} is one of: all time, 90 days, 30 days, 7 days, one live
+        self.sub.setText(ntr("Giving to {host} · {period} · {n} live covered. Covers only lives this app was connected to.",
+                             "Giving to {host} · {period} · {n} lives covered. Covers only lives this app was connected to.",
+                             p["lives_total"], host=flatten(host),
+                             period=tr(SCOPE_IN_LINE["one" if one else self.scope.value()])))
         tl = self.tiles
-        tl["diamonds"].set(f"{p['diamonds']:,}", f"{p['items']:,} gifts")
-        tl["value"].set(ins.money(p["diamonds"], self.rate, self.sym), f"at {self.sym}{self.rate:g} per diamond")
-        tl["rank"].set(f"#{p['rank']}" if p["rank"] else "–", f"of {p['gifters']:,} · {p['share']:.0%} of all diamonds")
-        tl["lives"].set(f"{p['lives_gave']} of {p['lives_total']}", f"in the room for {p['lives_seen']}")
-        tl["avg"].set(f"{p['avg_per_live']:,.0f}", "in lives they gave in")
+        tl["diamonds"].set(i18n.fmt_int(p["diamonds"]), ntr("{n} gift", "{n} gifts", int(p["items"])))
+        tl["value"].set(ins.money(p["diamonds"], self.rate, self.sym), tr("at {sym}{rate} per diamond", sym=self.sym, rate=f"{self.rate:g}"))
+        tl["rank"].set(f"#{p['rank']}" if p["rank"] else "–", # i18n: under a rank such as #3: "of 120 · 4% of all diamonds" (of 120 gifters)
+                       tr("of {gifters} · {share} of all diamonds", gifters=i18n.fmt_int(p["gifters"]), share=f"{p['share']:.0%}"))
+        # i18n: lives they gave in, of the lives covered: "3 of 12"; under it "in the room for 7" (lives)
+        tl["lives"].set(tr("{n} of {total}", n=p["lives_gave"], total=p["lives_total"]),
+                        tr("in the room for {lives_seen}", lives_seen=p['lives_seen']))
+        tl["avg"].set(i18n.fmt_num(p["avg_per_live"], 0), tr("in lives they gave in"))
         big = p["biggest"]
-        tl["biggest"].set(f"{big['diamonds']:,}" if big else "–", f"{big['gift']} ×{big['count']}" if big else "")
-        tl["first"].set(f"{p['first_gift_min']:.0f}" if p["first_gift_min"] is not None else "–", "typical")
+        tl["biggest"].set(i18n.fmt_int(big["diamonds"]) if big else "–", f"{big['gift']} ×{big['count']}" if big else "")
+        tl["first"].set(f"{p['first_gift_min']:.0f}" if p["first_gift_min"] is not None else "–",
+                        tr("typical"))  # i18n: under "First gift, minutes in": the usual number, not an exact one
         tl["seen"].set(human_ago(time.time() - p["last_seen"]) if p["last_seen"] else "–",
-                       "first " + time.strftime("%d %b %Y", time.localtime(p["first_seen"])) if p["first_seen"] else "")
+                       # i18n: under "Last seen": the first time this person was seen, "first 05 Mar 2026"
+                       tr("first {date}", date=i18n.fmt_date(p["first_seen"], "medium")) if p["first_seen"] else "")
         tl["avg"].setVisible(not one)
         tl["lives"].setVisible(not one)
         from .. import hostintel
@@ -179,27 +198,27 @@ class GifterWindow(QWidget):
         if when:
             lines.append(when)
         self.patterns.setText("\n".join("•  " + s for s in lines))
-        self.chart_head.title.setText("Running total inside this live" if one else "Diamonds per live")
+        self.chart_head.title.setText(tr("Running total inside this live") if one else tr("Diamonds per live"))
         pts = p["series"]
-        self.chart.empty_text = "No gifts here" if not pts else "One point only: nothing to draw yet"
-        self.chart.set_points(pts if len(pts) > 1 else [], "Diamonds")
+        self.chart.empty_text = tr("No gifts here") if not pts else tr("One point only: nothing to draw yet")
+        self.chart.set_points(pts if len(pts) > 1 else [], tr("Diamonds"))
         self.lives_card.setVisible(not one)
         self.gifts_card.setVisible(one)
         if one:
             d = p["lives"][0] if p["lives"] else {"gifts": []}
             self.cur_gifts = d["gifts"]
-            fill(self.gifts_t, [[ins.clock(g["pos"]), f"{g['gift']} ×{g['count']}", f"{g['diamonds']:,}",
-                                 " · ".join(x for x, on in (("battle", g["battle"]), ("guest on screen", g["guest"])) if on) or "–"]
+            fill(self.gifts_t, [[ins.clock(g["pos"]), f"{g['gift']} ×{g['count']}", i18n.fmt_int(g["diamonds"]),
+                                 " · ".join(x for x, on in ((tr("battle"), g["battle"]), (tr("guest on screen"), g["guest"])) if on) or "–"]
                                 for g in d["gifts"]], max_rows=12)
         else:
             rows = [x for x in reversed(p["lives"]) if x["present"]]
             self.cur_lives = rows
-            fill(self.lives_t, [[time.strftime("%a %d %b %Y, %H:%M", time.localtime(x["start"])), f"{x['diamonds']:,}",
+            fill(self.lives_t, [[i18n.fmt_date(x["start"], "full_datetime"), i18n.fmt_int(x["diamonds"]),
                                  x["items"], x["comments"],
-                                 f"{x['first_gift_min']:.0f} min" if x["first_gift_min"] is not None else "–",
-                                 f"#{x['rank']} of {x['gifters']}" if x["rank"] else "–", f"{x['share']:.0%}"]
+                                 tr("{m} min", m=f"{x['first_gift_min']:.0f}") if x["first_gift_min"] is not None else "–",
+                                 tr("#{rank} of {n}", rank=x["rank"], n=x["gifters"]) if x["rank"] else "–", f"{x['share']:.0%}"]
                                 for x in rows], max_rows=10)
-        fill(self.fav_t, [[f["gift"], f"{f['count']:,}", f"{f['diamonds']:,}", f"{f['share']:.0%}"] for f in p["favourites"]],
+        fill(self.fav_t, [[f["gift"], i18n.fmt_int(f["count"]), i18n.fmt_int(f["diamonds"]), f"{f['share']:.0%}"] for f in p["favourites"]],
              max_rows=8)
 
     def _open_live(self, row: int, _c: int) -> None:

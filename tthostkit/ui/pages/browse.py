@@ -18,10 +18,12 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWi
                                QVBoxLayout, QWidget)
 
 from ...logic import human_count, who
-from .. import theme
+from .. import rtl, theme
 from ..viewer import VideoSurface
 from ..widgets import AutoList, Avatar, Card, Pill, SearchBox, button, flatten, label, set_icon
 from .base import Page
+from ... import i18n
+from ...i18n import tr
 
 HOME = "https://www.tiktok.com/"
 VIDEO_RE = re.compile(r"tiktok\.com/@([^/?#]+)/video/(\d+)")
@@ -69,7 +71,7 @@ class PlayerPanel(QFrame):
         self.title.setTextFormat(Qt.PlainText)
         self.title.setWordWrap(True)
         top.addWidget(self.title, 1)
-        close = button("", "x", "ghost", "Close player (Esc)")
+        close = button("", "x", "ghost", tr("Close player (Esc)"))
         close.clicked.connect(self.close_player)
         top.addWidget(close)
         v.addLayout(top)
@@ -79,23 +81,24 @@ class PlayerPanel(QFrame):
         v.addWidget(self.video, 1)
         self.seek = QSlider(Qt.Horizontal)
         self.seek.setRange(0, 0)
+        rtl.keep_ltr(self.seek)   # a video's own time line: left to right in every language
         self.seek.sliderMoved.connect(lambda p: self.player.setPosition(p))
         v.addWidget(self.seek)
         ctl = QHBoxLayout()
         ctl.setSpacing(6)
-        self.play_btn = button("", "pause", "ghost", "Play / pause (Space)")
+        self.play_btn = button("", "pause", "ghost", tr("Play / pause (Space)"))
         self.play_btn.clicked.connect(self.toggle)
-        self.mute_btn = button("", "volume", "ghost", "Mute / unmute")
+        self.mute_btn = button("", "volume", "ghost", tr("Mute / unmute"))
         self.mute_btn.clicked.connect(self._mute)
         self.time = label("0:00 / 0:00", "small")
         ctl.addWidget(self.play_btn)
         ctl.addWidget(self.mute_btn)
         ctl.addWidget(self.time)
         ctl.addStretch(1)
-        self.save_btn = button("Save", "download", "", "Save to your Library")
+        self.save_btn = button(tr("Save"), "download", "", tr("Save to your Library"))
         self.save_btn.clicked.connect(self._save)
         ctl.addWidget(self.save_btn)
-        ext = button("", "external-link", "ghost", "Open in your web browser")
+        ext = button("", "external-link", "ghost", tr("Open in your web browser"))
         ext.clicked.connect(lambda: self.url and webbrowser.open(self.url))
         ctl.addWidget(ext)
         v.addLayout(ctl)
@@ -110,7 +113,7 @@ class PlayerPanel(QFrame):
         self.player.positionChanged.connect(self._pos)
         self.player.durationChanged.connect(lambda d: self.seek.setRange(0, d))
         self.player.playbackStateChanged.connect(self._state)
-        self.player.errorOccurred.connect(lambda _e, m: self.video.set_message(f"Can't play this video: {m}"))
+        self.player.errorOccurred.connect(lambda _e, m: self.video.set_message(tr("Can't play this video: {m}", m=m)))
         self._req = 0
         self.hide()
 
@@ -128,7 +131,7 @@ class PlayerPanel(QFrame):
         self.save_btn.setVisible(bool(a) and not (row and row["downloaded"]))
         self.player.stop()
         self.video.clear()
-        self.video.set_message("Loading video…")
+        self.video.set_message(tr("Loading video…"))
         self.show()
         fut = self.page.engine.submit(self.page.engine.playable_file(url, post_id))
 
@@ -145,7 +148,7 @@ class PlayerPanel(QFrame):
         if req != self._req or not self.isVisible():
             return
         if not path:
-            self.video.set_message("Couldn't load this video.\n" + (err or "")[:160])
+            self.video.set_message(tr("Couldn't load this video.\n{error}", error=(err or "")[:160]))
             return
         self.video.set_message("")
         self.player.setSource(QUrl.fromLocalFile(path))
@@ -177,7 +180,7 @@ class PlayerPanel(QFrame):
             self.page.db.add_post(a["id"], {"id": self.post_id, "url": self.url, "created_ts": None}, baseline=True)
         self.page.engine.download_post(a["id"], self.post_id)
         self.save_btn.hide()
-        self.page.win.toast("Saving to your Library…")
+        self.page.win.toast(tr("Saving to your Library…"))
 
     def close_player(self):
         self.player.stop()
@@ -207,12 +210,12 @@ class RailItem(QWidget):
         v.addWidget(label(f"@{a['handle']}", "small"))
         h.addLayout(v, 1)
         if a["is_live"]:
-            h.addWidget(Pill("LIVE", "live"))
+            h.addWidget(Pill(tr("LIVE"), "live"))   # i18n: a badge on an account that is live now
 
 
 class BrowsePage(Page):
     def __init__(self, win):
-        super().__init__(win, "Browse", "TikTok, inside the app", scroll=False)
+        super().__init__(win, tr("Browse"), tr("TikTok, inside the app"), scroll=False)
         self.view = None
         self.handle: str | None = None
         self._load_failed = False
@@ -221,20 +224,25 @@ class BrowsePage(Page):
 
         rail = Card(pad=10, spacing=8)
         rail.setFixedWidth(270)
-        self.search = SearchBox("Find account")
+        self.search = SearchBox(tr("Find account"))
         self.search.textChanged.connect(self._fill_rail)
         rail.add(self.search)
-        home = button("  TikTok home", "globe", "ghost", "Open the TikTok home page")
-        home.setStyleSheet("text-align: left; padding-left: 10px;")
+        home = button("  " + tr("TikTok home"), "globe", "ghost", tr("Open the TikTok home page"))
+        side = "left"   # the start of the line in every language: Qt reads "left" as "right" when right to left
+        home.setStyleSheet(f"text-align: {side}; padding-{side}: 10px;")
         home.clicked.connect(lambda: self._open(None))
         rail.add(home)
         self.rail = AutoList()
         self.rail.setProperty("noExport", True)
         self.rail.itemClicked.connect(lambda it: self._open(it.data(Qt.UserRole)))
         rail.add(self.rail)
-        self.sign_btn = button("  Sign in to TikTok", "user", "ghost",
-                               "Optional: sign in on TikTok's own page. Your password is never seen by this app.")
-        self.sign_btn.setStyleSheet("text-align: left; padding-left: 10px;")
+        self.sign_btn = button("  " + tr("Sign in to TikTok"), "user", "ghost",
+                               tr("Optional: sign in on TikTok's own page. Your password is never seen by this app."))
+        self.sign_btn.setStyleSheet(f"text-align: {side}; padding-{side}: 10px;")
+        # 270 fits the English words; a language with longer ones gets the room its longest button needs
+        fm = self.sign_btn.fontMetrics()
+        rail.setFixedWidth(max(270, max(fm.horizontalAdvance("  " + s) for s in (
+            tr("TikTok home"), tr("Sign in to TikTok"), tr("Signed in · Sign out"))) + 90))
         self.sign_btn.clicked.connect(self._sign_clicked)
         rail.add(self.sign_btn)
         rw = QVBoxLayout()
@@ -267,7 +275,7 @@ class BrowsePage(Page):
         self.s_bio.setTextFormat(Qt.PlainText)
         sv.addWidget(self.s_bio)
         sh.addLayout(sv, 1)
-        self.watch_btn = button("Watch live", "play", "live", "Open the live in the in-app viewer")
+        self.watch_btn = button(tr("Watch live"), "play", "live", tr("Open the live in the in-app viewer"))
         self.watch_btn.clicked.connect(lambda: self.handle and self.win.watch(self.handle))
         sh.addWidget(self.watch_btn)
         self.strip.add(sh)
@@ -283,16 +291,16 @@ class BrowsePage(Page):
         bar = QHBoxLayout()
         bar.setContentsMargins(10, 8, 10, 8)
         bar.setSpacing(4)
-        self.b_back = button("", "chevron-left", "ghost", "Back")
-        self.b_fwd = button("", "chevron-right", "ghost", "Forward")
-        self.b_reload = button("", "refresh-cw", "ghost", "Reload")
+        self.b_back = button("", rtl.icon_name("chevron-left"), "ghost", tr("Back"))
+        self.b_fwd = button("", rtl.icon_name("chevron-right"), "ghost", tr("Forward"))
+        self.b_reload = button("", "refresh-cw", "ghost", tr("Reload"))
         for b in (self.b_back, self.b_fwd, self.b_reload):
             bar.addWidget(b)
         self.url = label("", "small")
         self.url.setTextInteractionFlags(Qt.TextSelectableByMouse)
         bar.addSpacing(6)
         bar.addWidget(self.url, 1)
-        ext = button("", "external-link", "ghost", "Open in your web browser")
+        ext = button("", "external-link", "ghost", tr("Open in your web browser"))
         ext.clicked.connect(lambda: self.view and webbrowser.open(self.view.url().toString()))
         bar.addWidget(ext)
         bv.addLayout(bar)
@@ -308,7 +316,7 @@ class BrowsePage(Page):
         self.host = QVBoxLayout()
         self.host.setContentsMargins(0, 0, 0, 0)
         bv.addLayout(self.host, 1)
-        self.placeholder = QLabel("Pick an account on the left")
+        self.placeholder = QLabel(tr("Pick an account on the left"))
         self.placeholder.setAlignment(Qt.AlignCenter)
         self.placeholder.setProperty("role", "muted")
         self.host.addWidget(self.placeholder, 1)
@@ -337,7 +345,7 @@ class BrowsePage(Page):
 
     def _sign_state(self, signed: bool):
         try:
-            self.sign_btn.setText("  Signed in · Sign out" if signed else "  Sign in to TikTok")
+            self.sign_btn.setText("  " + (tr("Signed in · Sign out") if signed else tr("Sign in to TikTok")))
             set_icon(self.sign_btn, "check" if signed else "user")
             if signed and self.view is not None and "/login" in self.view.url().toString():
                 self.view.setUrl(QUrl(self._url()))  # leave the login page once it worked
@@ -348,7 +356,7 @@ class BrowsePage(Page):
         sess = self._session()
         if sess.signed_in:
             from PySide6.QtWidgets import QMessageBox
-            if QMessageBox.question(self, "Sign out of TikTok", "Forget your TikTok sign-in on this PC?")                     == QMessageBox.Yes:
+            if QMessageBox.question(self, tr("Sign out of TikTok"), tr("Forget your TikTok sign-in on this PC?"))                     == QMessageBox.Yes:
                 sess.sign_out()
                 if self.view is not None:
                     self.view.reload()
@@ -397,8 +405,10 @@ class BrowsePage(Page):
         # a blank white page explains nothing: say what is wrong and how to fix it
         self._load_failed = True
         t = theme.current()
-        self.notice.setText("TikTok can't be reached. Check that your VPN is connected, then "
-                            f"<a href='retry:' style='color:{t.accent}'>try again</a>.")
+        # i18n: keep <a href='retry:'> and </a> as they are, round the words of the link
+        self.notice.setText(tr("TikTok can't be reached. Check that your VPN is connected, then "
+                               "<a href='retry:'>try again</a>.")
+                            .replace("href='retry:'", f"href='retry:' style='color:{t.accent}'"))
         self.notice.setStyleSheet(f"background: {t.warning_soft}; color: {t.text}; padding: 8px 14px;")
         try:
             self.notice.linkActivated.disconnect()
@@ -414,8 +424,10 @@ class BrowsePage(Page):
             self.notice.hide()
             return
         t = theme.current()
-        self.notice.setText(f"Live video can't play in this embedded browser. "
-                            f"<a href='watch:{handle}' style='color:{t.accent}'>Watch @{handle} in the live viewer →</a>")
+        # i18n: keep <a href='watch:'> and </a> as they are, round the words of the link
+        self.notice.setText(tr("Live video can't play in this embedded browser. "
+                               "<a href='watch:'>Watch @{handle} in the live viewer →</a>", handle=handle)
+                            .replace("href='watch:'", f"href='watch:{handle}' style='color:{t.accent}'"))
         self.notice.setStyleSheet(f"background: {t.warning_soft}; color: {t.text}; padding: 8px 14px;")
         try:
             self.notice.linkActivated.disconnect()
@@ -454,11 +466,14 @@ class BrowsePage(Page):
             return
         self.s_avatar.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])
         self.s_name.setText(flatten(a.get("nickname") or a["handle"]))
-        self.s_live.set("LIVE" if a["is_live"] else "", "live")
-        bits = [f"@{a['handle']}"]
-        for k, n in (("followers", "followers"), ("hearts", "likes"), ("videos", "posts")):
+        self.s_live.set(tr("LIVE") if a["is_live"] else "", "live")
+        bits = [i18n.isolate(f"@{a['handle']}")]
+        # i18n: under an account's name: "12.3K followers  ·  1.2M likes  ·  48 posts"
+        for k, n in (("followers", tr("{n} followers", n=human_count(a.get("followers")))),
+                     ("hearts", tr("{n} likes", n=human_count(a.get("hearts")))),
+                     ("videos", tr("{n} posts", n=human_count(a.get("videos"))))):
             if a.get(k) is not None:
-                bits.append(f"{human_count(a[k])} {n}")
+                bits.append(n)
         self.s_meta.setText("  ·  ".join(bits))
         bio = flatten(a.get("signature") or "")
         self.s_bio.setText(bio[:90] + ("…" if len(bio) > 90 else ""))

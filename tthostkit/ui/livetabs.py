@@ -8,28 +8,34 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
+from . import rtl
 from .people import ROLE, as_person, enable_people
 from .widgets import StatCard, TileLayout, button, flatten, label
+from ..i18n import tr, N_
+from .. import i18n
 
-# The same tabs, in the same order, in the live viewer and in Replay.
-TABS = [("chat", "Chat", "message"), ("gifts", "Gifts", "gift"), ("gifters", "Top gifters", "crown"),
-        ("ranking", "Ranking", "trending-up"), ("people", "People", "users"), ("guests", "Guests", "user-plus"),
-        ("stats", "Stats", "chart")]
+# The same tabs, in the same order, in the live viewer and in Replay. Whoever draws a name calls tr() on it.
+TABS = [("chat", N_("Chat"), "message"), ("gifts", N_("Gifts"), "gift"), ("gifters", N_("Top gifters"), "crown"),
+        ("ranking", N_("Ranking"), "trending-up"), ("people", N_("People"), "users"), ("guests", N_("Guests"), "user-plus"),
+        ("stats", N_("Stats"), "chart")]
 
 # The same numbers, in the same order. `now` is the caption in a live, `then` in a replay.
-TILES = [("viewers", "eye", "Watching now", "Watching then", "info"), ("peak", "trending-up", "Peak viewers", "Peak so far", "info"),
-         ("total_viewers", "users", "Total viewers", "Total viewers so far", "info"),
-         ("time", "clock", "Time live", "Into the live", "accent"),
-         ("comments", "message", "Comments", "Comments so far", "accent"), ("gifts", "gift", "Gifts", "Gifts so far", "warning"),
-         ("diamonds", "sparkles", "Diamonds", "Diamonds so far", "warning"),
-         ("gifters", "crown", "Gifters", "Gifters so far", "warning"),
-         ("follows", "user-plus", "New follows", "Follows so far", "live"), ("likes", "heart", "Likes", "Likes so far", "live")]
+TILES = [("viewers", "eye", N_("Watching now"), N_("Watching then"), "info"),
+         ("peak", "trending-up", N_("Peak viewers"), N_("Peak so far"), "info"),
+         ("total_viewers", "users", N_("Total viewers"), N_("Total viewers so far"), "info"),
+         ("time", "clock", N_("Time live"), N_("Into the live"), "accent"),
+         ("comments", "message", N_("Comments"), N_("Comments so far"), "accent"),
+         ("gifts", "gift", N_("Gifts"), N_("Gifts so far"), "warning"),
+         ("diamonds", "sparkles", N_("Diamonds"), N_("Diamonds so far"), "warning"),
+         ("gifters", "crown", N_("Gifters"), N_("Gifters so far"), "warning"),
+         ("follows", "user-plus", N_("New follows"), N_("Follows so far"), "live"),
+         ("likes", "heart", N_("Likes"), N_("Likes so far"), "live")]
 
 
 def person_text(u: dict) -> str:
     nick = flatten(u.get("nickname") or "")[:28]
     h = u.get("handle") or ""
-    return f"{nick}  @{h}" if nick and h else (nick or (f"@{h}" if h else "viewer"))
+    return f"{nick}  @{h}" if nick and h else (nick or (f"@{h}" if h else tr("viewer")))
 
 
 class StatsGrid(QWidget):
@@ -40,7 +46,7 @@ class StatsGrid(QWidget):
         lay = TileLayout(self, min_width=140, spacing=10, max_cols=3)
         self.cards: dict[str, StatCard] = {}
         for key, icon, now, then, tone in TILES:
-            c = StatCard(icon, then if replay else now, tone)
+            c = StatCard(icon, tr(then if replay else now), tone)
             self.cards[key] = c
             lay.addWidget(c)
 
@@ -76,7 +82,8 @@ class QuickTable(QWidget):
         t.setHorizontalHeaderLabels(headers)
         t.verticalHeader().hide()
         t.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
-        t.verticalHeader().setDefaultSectionSize(25)
+        # 25 px a row, more when the words of the language in use are taller than that leaves room for (Thai, Devanagari)
+        t.verticalHeader().setDefaultSectionSize(max(25, t.fontMetrics().boundingRect(" ".join(headers)).height() + 6))
         t.setShowGrid(False)
         t.setEditTriggers(QAbstractItemView.NoEditTriggers)
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -90,9 +97,12 @@ class QuickTable(QWidget):
                 hh.setSectionResizeMode(col, QHeaderView.Stretch)
             else:  # set widths, never measured (cheap), but the user can drag them
                 hh.setSectionResizeMode(col, QHeaderView.Interactive)
-                hh.resizeSection(col, widths.get(col, 80))
+                w = widths.get(col, 80)
+                if i18n.language() != i18n.SOURCE:   # the widths were set for the English headings: a longer one gets its room
+                    w = max(w, hh.fontMetrics().horizontalAdvance(headers[col]) + 26)
+                hh.resizeSection(col, w)
         hh.setSectionsClickable(True)
-        hh.setToolTip("Click a heading to sort. Drag the edge of a heading to size the column.")
+        hh.setToolTip(tr("Click a heading to sort. Drag the edge of a heading to size the column."))
         hh.sectionClicked.connect(self._sort_by)
         self._sort: tuple[int, bool] | None = None  # (column, ascending); None = best first, as given
         self._stretch = stretch
@@ -100,7 +110,7 @@ class QuickTable(QWidget):
             t.setToolTip(tip)
         enable_people(t, win, gifter=gifter, double_click=True)
         v.addWidget(t, 1)
-        self.more = button("Show 100 more", "chevron-right", "ghost", "Show the next 100")
+        self.more = button(tr("Show 100 more"), rtl.icon_name("chevron-right"), "ghost", tr("Show the next 100"))
         self.more.clicked.connect(self._more)
         self.more.hide()
         from .export import export_button
@@ -172,38 +182,38 @@ class QuickTable(QWidget):
         left = len(self.rows) - len(shown)
         self.more.setVisible(left > 0)
         if left > 0:
-            self.more.setText(f" Show {min(100, left)} more  ·  {left:,} not shown")
+            self.more.setText(" " + tr("Show {n} more  ·  {left} not shown", n=min(100, left), left=i18n.fmt_int(left)))
 
 
 def gifter_rows(rows: list[dict]) -> list[tuple[tuple, dict]]:
     """rows: [{id, handle, nickname, diamonds, gifts}] best first -> table rows with rank and share."""
     total = sum(r["diamonds"] for r in rows) or 1
-    return [((i, person_text(r), f"{r['diamonds']:,}", r.get("gifts") or "", f"{r['diamonds'] / total:.0%}"), r)
+    return [((i, person_text(r), i18n.fmt_int(r["diamonds"]), r.get("gifts") or "", f"{r['diamonds'] / total:.0%}"), r)
             for i, r in enumerate(rows, 1)]
 
 
 def rank_rows(rows: list[dict]) -> list[tuple[tuple, dict]]:
     """rows: [{id, handle, nickname, score}] best first -> table rows."""
-    return [((i, person_text(r), f"{int(r.get('score') or 0):,}" if r.get("score") else ""), r)
+    return [((i, person_text(r), i18n.fmt_int(int(r.get("score") or 0)) if r.get("score") else ""), r)
             for i, r in enumerate(rows, 1)]
 
 
 def gifter_table(win, gifter: Callable[[dict], None] | None = None) -> QuickTable:
-    q = QuickTable(win, ["#", "Gifter", "Diamonds", "Gifts", "Share"], {0: 44, 2: 96, 3: 64, 4: 64}, 1, gifter,
-                   "Who has given most. Double-click for their profile, right-click for their Gifter profile and more.")
+    q = QuickTable(win, ["#", tr("Gifter"), tr("Diamonds"), tr("Gifts"), tr("Share")], {0: 44, 2: 96, 3: 64, 4: 64}, 1, gifter,
+                   tr("Who has given most. The arrow at the end of a row opens their profile; the three dots open their Gifter profile and more."))
     q.export_name = "top_gifters"
     return q
 
 
 def rank_table(win, gifter: Callable[[dict], None] | None = None) -> QuickTable:
-    q = QuickTable(win, ["#", "Viewer", "TikTok points"], {0: 44, 2: 120}, 1, gifter,
-                   "TikTok's own leaderboard for this room, in TikTok's points.")
+    q = QuickTable(win, ["#", tr("Viewer"), tr("TikTok points")], {0: 44, 2: 120}, 1, gifter,
+                   tr("TikTok's own leaderboard for this room, in TikTok's points."))
     q.export_name = "tiktok_ranking"
     return q
 
 
-RANK_NOTE = ("TikTok's own leaderboard for this room. TikTok sends only its current top few; everyone it has ranked is "
-             "kept here, best score first. It can count giving from before this app connected, so it differs from Top gifters.")
+RANK_NOTE = N_("TikTok's own leaderboard for this room. TikTok sends only its current top few; everyone it has ranked is "
+               "kept here, best score first. It can count giving from before this app connected, so it differs from Top gifters.")
 
 
 def note(text: str) -> QWidget:

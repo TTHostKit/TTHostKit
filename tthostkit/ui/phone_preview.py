@@ -19,8 +19,10 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from .. import plat
+from .. import i18n, plat
 from ..notifier import TAGS
+from ..i18n import tr, N_
+from . import rtl
 
 PHONE_W, PHONE_H = 412, 892          # a common phone screen, in the units a web page sees
 
@@ -70,16 +72,17 @@ EMOJI = {"red_circle": "🔴", "black_circle": "⚫", "movie_camera": "🎥", "b
          "film_projector": "📽️", "inbox_tray": "📥", "warning": "⚠️", "bell": "🔔"}
 
 # The app's own wording for each alert, with a made-up account. Shown in this order; only the kinds whose
-# phone switch is on are drawn.
+# phone switch is on are drawn. The texts are translated when they are drawn (sample_alerts); "Nova" and "Orion"
+# are made-up names and the file line is a file name: those stay as they are.
 SAMPLES = [
-    ("live_start", "Nova is LIVE", "Tap Watch to open the stream", "now"),
-    ("guest_watched", "Nova joined Orion's live as a guest", "Nova", "2 min ago"),
-    ("new_post", "Nova posted a new video", "Behind the scenes of tonight's live", "18 min ago"),
-    ("new_story", "Nova added to their story", "", "25 min ago"),
-    ("followers_milestone", "Nova passed 10,000 followers", "9,987 → 10,004", "1 h ago"),
-    ("recording_done", "Recording of Nova saved", "nova_live.mp4 · 812 MB · 1:42:10", "2 h ago"),
-    ("live_end", "Nova's live ended", "Lasted 1:42:10", "2 h ago"),
-    ("app_update", "TT HostKit 2.1.0 is available", "", "yesterday"),
+    ("live_start", N_("Nova is LIVE"), N_("Tap Watch to open the stream"), N_("now")),   # i18n: when an alert arrived: this moment
+    ("guest_watched", N_("Nova joined Orion's live as a guest"), "Nova", N_("2 min ago")),
+    ("new_post", N_("Nova posted a new video"), N_("Behind the scenes of tonight's live"), N_("18 min ago")),
+    ("new_story", N_("Nova added to their story"), "", N_("25 min ago")),
+    ("followers_milestone", N_("Nova passed 10,000 followers"), "9,987 → 10,004", N_("1 h ago")),
+    ("recording_done", N_("Recording of Nova saved"), "nova_live.mp4 · 812 MB · 1:42:10", N_("2 h ago")),
+    ("live_end", N_("Nova's live ended"), N_("Lasted 1:42:10"), N_("2 h ago")),
+    ("app_update", N_("TT HostKit 2.1.0 is available"), "", N_("yesterday")),
 ]
 
 
@@ -89,7 +92,7 @@ def sample_alerts(settings, limit: int = 5) -> list[dict]:
     for kind, title, body, when in SAMPLES:
         if not settings.get(f"notify.ev.{kind}.ntfy"):
             continue
-        out.append({"kind": kind, "title": f"{EMOJI.get(TAGS.get(kind, 'bell'), '🔔')} {title}", "body": body, "when": when,
+        out.append({"kind": kind, "title": f"{EMOJI.get(TAGS.get(kind, 'bell'), '🔔')} {tr(title)}", "body": tr(body), "when": tr(when),
                     "priority": int(settings.get(f"notify.ev.{kind}.priority") or 3)})
         if len(out) >= limit:
             break
@@ -98,6 +101,10 @@ def sample_alerts(settings, limit: int = 5) -> list[dict]:
 
 class _Screen(QWidget):
     """The phone's body and wallpaper, painted; the alerts sit on top as ordinary widgets."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        rtl.keep_ltr(self)   # a drawing of a phone: the same way round in every language
 
     def paintEvent(self, _e):  # noqa: N802
         p = QPainter(self)
@@ -126,7 +133,7 @@ class AlertPreview(QDialog):
 
     def __init__(self, settings, icon_png: Path, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("How alerts look on your phone")
+        self.setWindowTitle(tr("How alerts look on your phone"))
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setStyleSheet("QDialog { background: #14161d; } QLabel { background: transparent; }")
         outer = QVBoxLayout(self)
@@ -139,7 +146,7 @@ class AlertPreview(QDialog):
         v.setContentsMargins(22, 58, 22, 26)
         v.setSpacing(8)
         now = dt.datetime.now()
-        day = QLabel(f"{now:%A}, {now.day} {now:%B}")
+        day = QLabel(i18n.strftime("%A, %-d %B", now.timetuple()))
         day.setAlignment(Qt.AlignCenter)
         day.setStyleSheet("color: rgba(255,255,255,0.85); font-size: 15px; font-weight: 600;")
         clock = QLabel(f"{now:%H:%M}")
@@ -154,22 +161,24 @@ class AlertPreview(QDialog):
         for a in alerts:
             v.addWidget(self._alert(a, icon))
         if not alerts:
-            none = QLabel("No event is set to reach your phone.\nSwitch on the phone column for the events you want.")
+            none = QLabel(tr("No event is set to reach your phone.\nSwitch on the phone column for the events you want."))
             none.setAlignment(Qt.AlignCenter)
             none.setWordWrap(True)
             none.setStyleSheet("color: rgba(255,255,255,0.8); font-size: 14px;")
             v.addWidget(none)
         v.addStretch(1)
         on = bool(settings.get("notify.ntfy_enabled"))
-        note = ("These are examples, with a made-up account, of the events whose phone switch is on."
-                if on else "Phone alerts are switched off, so nothing is sent yet. These examples show what would arrive "
-                           "once “ntfy push to phone” is on.")
-        cap = QLabel(note + " The exact look depends on the phone. To check a real phone, use “Send test to phone”.")
+        note = (tr("These are examples, with a made-up account, of the events whose phone switch is on. "
+                   "The exact look depends on the phone. To check a real phone, use “Send test to phone”.")
+                if on else tr("Phone alerts are switched off, so nothing is sent yet. These examples show what would arrive "
+                              "once “ntfy push to phone” is on. "
+                              "The exact look depends on the phone. To check a real phone, use “Send test to phone”."))
+        cap = QLabel(note)
         cap.setWordWrap(True)
         cap.setFixedWidth(372)
         cap.setStyleSheet("color: #aab0c0; font-size: 12px;")
         outer.addWidget(cap, 0, Qt.AlignHCenter)
-        close = QPushButton("Close")
+        close = QPushButton(tr("Close"))
         close.clicked.connect(self.accept)
         outer.addWidget(close, 0, Qt.AlignRight)
 
@@ -187,7 +196,7 @@ class AlertPreview(QDialog):
         ic.setPixmap(icon)
         ic.setFixedSize(20, 20)
         top.addWidget(ic)
-        app = QLabel("ntfy" + ("  ·  high priority" if a["priority"] >= 4 else ""))
+        app = QLabel(tr("ntfy  ·  high priority") if a["priority"] >= 4 else "ntfy")
         app.setStyleSheet("color: #5b6170; font-size: 11px; font-weight: 600;")
         top.addWidget(app)
         top.addStretch(1)

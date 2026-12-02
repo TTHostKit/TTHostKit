@@ -16,7 +16,8 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen,
                            QRadialGradient)
 
-from .. import cards, plat
+from .. import cards, i18n, plat
+from ..i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -230,7 +231,7 @@ def _rows(p: QPainter, body: QRectF, card: dict, br: dict, u: float, progress: f
               QColor(cards.text_on(br["accent2"])) if first else QColor("#FFFFFF"), Qt.AlignCenter)
         value = int(round(row["value"] * grow))
         vw = box.width() * 0.34
-        _text(p, QRectF(box.right() - vw - 24 * u, box.top() + rh * 0.10, vw, rh * 0.62), f"{value:,}",
+        _text(p, QRectF(box.right() - vw - 24 * u, box.top() + rh * 0.10, vw, rh * 0.62), i18n.fmt_int(value),
               _font(DISPLAY, rh * 0.36, QFont.Bold), QColor("#FFFFFF"), Qt.AlignRight | Qt.AlignVCenter)
         nx = bx + bd / 2 + 30 * u
         _text(p, QRectF(nx, box.top() + rh * 0.10, box.right() - vw - 40 * u - nx, rh * 0.62), row["name"],
@@ -259,7 +260,7 @@ def _battle(p: QPainter, body: QRectF, card: dict, br: dict, u: float, progress:
         _text(p, QRectF(box.left(), box.top(), box.width(), 50 * u), side["name"], _font(TEXT, 34 * u, QFont.DemiBold),
               _col("#FFFFFF", 0.82), align | Qt.AlignVCenter)
         lead = (mine >= theirs) if i == 0 else (theirs > mine)
-        _text(p, QRectF(box.left(), box.top() + 56 * u, box.width(), 150 * u), f"{score:,}", _font(DISPLAY, 124 * u, QFont.Bold),
+        _text(p, QRectF(box.left(), box.top() + 56 * u, box.width(), 150 * u), i18n.fmt_int(score), _font(DISPLAY, 124 * u, QFont.Bold),
               QColor("#FFFFFF") if lead else _col("#FFFFFF", 0.62), align | Qt.AlignVCenter, shrink_to=0.35)
     by = top + 240 * u
     track = QRectF(body.left(), by, body.width(), 34 * u)
@@ -289,7 +290,7 @@ def _number(p: QPainter, body: QRectF, card: dict, br: dict, u: float, progress:
     value = card["value"] if progress >= 1 else cards.count_at(card["value"], progress)
     bh = min(300 * u, body.height() * 0.5)
     box = QRectF(body.left(), body.top() + max(0.0, body.height() - bh - 80 * u) * 0.25, body.width(), bh)
-    _text(p, box, f"{value:,}", _font(DISPLAY, 250 * u, QFont.Bold), QColor("#FFFFFF"), Qt.AlignLeft | Qt.AlignVCenter, shrink_to=0.3)
+    _text(p, box, i18n.fmt_int(value), _font(DISPLAY, 250 * u, QFont.Bold), QColor("#FFFFFF"), Qt.AlignLeft | Qt.AlignVCenter, shrink_to=0.3)
     _text(p, QRectF(body.left(), box.bottom() + 6 * u, body.width(), 64 * u), card.get("unit") or "", _font(TEXT, 46 * u, QFont.DemiBold), hi)
 
 
@@ -327,12 +328,12 @@ def _guide(p: QPainter, w: int, h: int) -> None:
     p.setBrush(Qt.NoBrush)
     p.drawRect(QRectF(l, t, w - l - r, h - t - b))
     f = _font(TEXT, 30, QFont.DemiBold)
-    for rect, text in ((QRectF(0, 0, w, t), "TikTok's top bar"), (QRectF(0, h - b, w, b), "Caption, sound and navigation"),):
+    for rect, text in ((QRectF(0, 0, w, t), tr("TikTok's top bar")), (QRectF(0, h - b, w, b), tr("Caption, sound and navigation")),):
         _text(p, rect, text, f, QColor("#FFFFFF"), Qt.AlignCenter)
     p.save()
     p.translate(w - r / 2, h / 2)
     p.rotate(90)
-    _text(p, QRectF(-300, -r / 2, 600, r), "TikTok's buttons", f, QColor("#FFFFFF"), Qt.AlignCenter)
+    _text(p, QRectF(-300, -r / 2, 600, r), tr("TikTok's buttons"), f, QColor("#FFFFFF"), Qt.AlignCenter)
     p.restore()
 
 
@@ -400,7 +401,7 @@ def render_video(ffmpeg: str, out: str | Path, frame_at, size: str = "9x16", sec
                 pass
             tail = proc.stderr.read().decode("utf-8", "replace")
             if proc.wait(timeout=600) != 0 or not out.exists():
-                raise RuntimeError(tail.strip()[-300:] or "ffmpeg failed")
+                raise RuntimeError(tail.strip()[-300:] or tr("ffmpeg failed"))
         except Exception as e:  # noqa: BLE001 - reported to the user
             err = str(e)
             log.warning("animated card not made: %s", err)

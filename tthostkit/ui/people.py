@@ -1,5 +1,6 @@
-"""One right-click menu for a person, used by every list that shows viewers, gifters,
-followers or guests: view their profile, copy their username, see their history, start watching."""
+"""One menu for a person, used by every list that shows viewers, gifters, followers or guests:
+view their profile, copy their username, see their history, start watching. It opens from the ⋯
+button at the end of the person's row, from a right-click, or from the Menu key."""
 from __future__ import annotations
 
 import webbrowser
@@ -10,6 +11,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QAbstractItemView, QListWidget, QMenu, QTableWidget
 
 from . import icons, theme
+from ..i18n import tr
 
 ROLE = Qt.UserRole + 41  # an item's person: {"handle", "nickname", "id"}
 
@@ -54,37 +56,44 @@ def build_menu(win, parent, user: dict | None, history: Callable[[dict], None] |
         m.addSeparator()
     if u is not None:
         handle = u["handle"]
-        title = m.addAction((u["nickname"] or "Viewer") + (f"  @{handle}" if handle else ""))
+        title = m.addAction((u["nickname"] or tr("Viewer")) + (f"  @{handle}" if handle else ""))
         title.setEnabled(False)
-        a = m.addAction(icons.icon("user", t.text2, 16), "View profile", lambda: win.browse(handle))
-        b = m.addAction(icons.icon("external-link", t.text2, 16), "Open profile in web browser",
+        a = m.addAction(icons.icon("user", t.text2, 16), tr("View profile"), lambda: win.browse(handle))
+        b = m.addAction(icons.icon("external-link", t.text2, 16), tr("Open profile in web browser"),
                         lambda: webbrowser.open(profile_url(handle)))
-        c = m.addAction(icons.icon("copy", t.text2, 16), "Copy @username",
-                        lambda: (QGuiApplication.clipboard().setText("@" + handle), win.toast("Username copied")))
+        c = m.addAction(icons.icon("copy", t.text2, 16), tr("Copy @username"),
+                        lambda: (QGuiApplication.clipboard().setText("@" + handle), win.toast(tr("Username copied"))))
         from . import drill as _drill
         what = _drill.person_label(parent)
         if what:  # this screen knows which lives it is showing: the detail behind this person's numbers
             m.addAction(icons.icon("list", t.text2, 16), what, lambda: _drill.open_person(win, parent, u))
         if gifter is not None:
-            m.addAction(icons.icon("gift", t.text2, 16), "Gifter profile", lambda: gifter(u))
-            m.addAction(icons.icon("message", t.text2, 16), "Copy a message for them", lambda: _copy_message(win, parent, u))
+            m.addAction(icons.icon("gift", t.text2, 16), tr("Gifter profile"), lambda: gifter(u))
+            m.addAction(icons.icon("message", t.text2, 16), tr("Copy a message for them"), lambda: _copy_message(win, parent, u))
         if history is not None:
-            m.addAction(icons.icon("heart", t.text2, 16), "Supporter history", lambda: history(u))
+            m.addAction(icons.icon("heart", t.text2, 16), tr("Supporter history"), lambda: history(u))
         if hasattr(win, "search_for"):
             who_text = "@" + handle if handle else u["nickname"]
-            m.addAction(icons.icon("search", t.text2, 16), "Find their comments and gifts",
+            m.addAction(icons.icon("search", t.text2, 16), tr("Find their comments and gifts"),
                         lambda: win.search_for(who_text))
         watched = bool(handle) and win.db.account(handle=handle.lower()) is not None
         if watched:
-            w = m.addAction(icons.icon("users", t.text2, 16), "Already watched - open in Accounts",
+            w = m.addAction(icons.icon("users", t.text2, 16), tr("Already watched - open in Accounts"),
                             lambda: _open_account(win, handle))
         else:
-            w = m.addAction(icons.icon("user-plus", t.text2, 16), "Start watching this account",
+            w = m.addAction(icons.icon("user-plus", t.text2, 16), tr("Start watching this account"),
                             lambda: _watch(win, handle))
+        if not watched and (u["id"] or handle):  # an account that is watched is removed on the Accounts page instead
+            from . import erase as _erase
+            m.addSeparator()
+            m.addAction(icons.icon("trash", t.text2, 16), tr("Erase this person's data…"), lambda: _erase.open_erase(win, parent, u))
+            if _erase.erase.on_list(win.db, u):
+                m.addAction(icons.icon("rotate-ccw", t.text2, 16), tr("Store this person's data again…"),
+                            lambda: _erase.ask_allow(win, parent, u))
         if not handle:  # TikTok has not told us their username yet (a guest who has not chatted)
             for act in (a, b, c, w):
                 act.setEnabled(False)
-            note = m.addAction("Username not known yet")
+            note = m.addAction(tr("Username not known yet"))
             note.setEnabled(False)
     return m
 
@@ -99,14 +108,14 @@ def _copy_message(win, parent, user: dict) -> None:
     a = dict(acc) if acc else {}
     text = hostintel.winback_message(str(win.engine.acc_get(a, "winback.template")), user, a.get("nickname") or a.get("handle") or "my")
     QGuiApplication.clipboard().setText(text)
-    win.toast("Message copied. Paste it where you want to send it.")
+    win.toast(tr("Message copied. Paste it where you want to send it."))
 
 
 def _watch(win, handle: str) -> None:
     aid = win.db.add_account(handle)
     win.engine.accounts_changed.emit()
     win.engine.check_now(aid)
-    win.toast(f"Now watching @{handle}", "success")
+    win.toast(tr("Now watching @{handle}", handle=handle), "success")
 
 
 def _open_account(win, handle: str) -> None:
@@ -121,11 +130,12 @@ def _open_account(win, handle: str) -> None:
 def enable_people(view, win, getter: Callable[[int], dict | None] | None = None,
                   history: Callable[[dict], None] | None = None, double_click: bool = False,
                   gifter: Callable[[dict], None] | None = None) -> None:
-    """Give a table or list the right-click person menu.
+    """Give a table or list the person menu, with its ⋯ button at the end of every row.
 
     The person comes from `getter(row)` when given, otherwise from the ROLE data stored on the
     clicked item (or the first item of its row). double_click=True also opens the profile on a
-    double-click, for lists that have no other double-click action."""
+    double-click (and on the row's chevron, and on Enter), for lists that have no other
+    double-click action."""
     def person_at(pos: QPoint) -> dict | None:
         ix = view.indexAt(pos)
         if not ix.isValid():
@@ -146,7 +156,7 @@ def enable_people(view, win, getter: Callable[[int], dict | None] | None = None,
     view.setContextMenuPolicy(Qt.CustomContextMenu)
     view.customContextMenuRequested.connect(menu)
     if not view.toolTip():
-        view.setToolTip("Right-click a person to view their profile")
+        view.setToolTip(tr("The three dots at the end of a row (or a right-click) open that person's profile and more"))
     if double_click and isinstance(view, QAbstractItemView):
         def dbl(ix) -> None:
             u = as_person(getter(ix.row()) if getter is not None else (ix.data(ROLE) or (
@@ -154,10 +164,15 @@ def enable_people(view, win, getter: Callable[[int], dict | None] | None = None,
             if u and u["handle"]:
                 win.browse(u["handle"])
         view.doubleClicked.connect(dbl)
+    if isinstance(view, QAbstractItemView):   # the buttons at the end of each row, and people drawn as people
+        from .tablelook import row_look
+        look = row_look(view, menu_tip=tr("Profile, username, history and more for this person (the same menu as a right-click)"))
+        if double_click and not look.primary_tip:
+            look.primary_tip = tr("View this person's profile (Enter, or double-click the row)")
 
 
 def tag(item, user: dict | None):
-    """Remember who a list or table item is about, for the right-click menu. Returns the item."""
+    """Remember who a list or table item is about, for the person menu. Returns the item."""
     u = as_person(user)
     if u is not None and item is not None:
         item.setData(ROLE, u)

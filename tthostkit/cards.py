@@ -9,9 +9,12 @@ from __future__ import annotations
 import re
 import time
 
+from . import i18n
+from .i18n import tr, N_
+
 SIZES: dict[str, tuple[int, int]] = {"9x16": (1080, 1920), "1x1": (1080, 1080), "16x9": (1920, 1080)}
-SIZE_NAMES = [("9x16", "9:16 vertical (TikTok, Reels, Shorts)"), ("1x1", "1:1 square (feed post)"),
-              ("16x9", "16:9 wide (YouTube)")]
+SIZE_NAMES = [("9x16", N_("9:16 vertical (TikTok, Reels, Shorts)")), ("1x1", N_("1:1 square (feed post)")),
+              ("16x9", N_("16:9 wide (YouTube)"))]
 
 # TikTok draws its own buttons and caption over a vertical video. These are the parts of a
 # 1080x1920 frame it covers, as (left, top, right, bottom) insets. TikTok publishes no exact
@@ -87,11 +90,11 @@ def brand(account: dict | None, get) -> dict:
 
 # -- the cards --------------------------------------------------------------------------------
 def _name(u: dict) -> str:
-    return (u.get("nickname") or "").strip() or ("@" + u["handle"] if u.get("handle") else "A viewer")
+    return (u.get("nickname") or "").strip() or ("@" + u["handle"] if u.get("handle") else tr("A viewer"))
 
 
 def _date(ts: float) -> str:
-    return time.strftime("%d %b %Y", time.localtime(ts)) if ts else ""
+    return i18n.strftime("%d %b %Y", ts) if ts else ""
 
 
 def short(n: float) -> str:
@@ -100,7 +103,7 @@ def short(n: float) -> str:
     for div, suf in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
         if abs(n) >= div * 10 or (abs(n) >= div and suf != "K"):
             return f"{n / div:.1f}".rstrip("0").rstrip(".") + suf
-    return f"{int(n):,}"
+    return i18n.fmt_int(int(n))
 
 
 def gifters_card(summary: dict, when: float = 0, top: int = 5) -> dict | None:
@@ -109,22 +112,26 @@ def gifters_card(summary: dict, when: float = 0, top: int = 5) -> dict | None:
             for r in summary.get("gifters", [])[:top]]
     if not rows:
         return None
-    return {"kind": "gifters", "kicker": "TOP GIFTERS", "title": "Thank you!",
-            "sub": f"{summary['totals']['gifters']:,} gifters · {summary['totals']['diamonds']:,} diamonds",
-            "rows": rows, "unit": "diamonds", "date": _date(when)}
+    return {"kind": "gifters", "kicker": tr("TOP GIFTERS"), "title": tr("Thank you!"),
+            "sub": tr("{gifters} gifters · {diamonds} diamonds", gifters=i18n.fmt_int(summary['totals']['gifters']),
+                      diamonds=i18n.fmt_int(summary['totals']['diamonds'])),
+            "rows": rows, "unit": tr("diamonds"), "date": _date(when)}  # i18n: "diamonds" stands under the numbers on a share card
 
 
 def battle_card(bt: dict, host_name: str, when: float = 0) -> dict | None:
     """One battle's result."""
     if not bt or not bt.get("sides"):
         return None
-    res = {"won": "WON", "lost": "LOST", "draw": "DRAW"}.get(bt.get("result") or "", "")
+    outcome = bt.get("result") if bt.get("result") in ("won", "lost", "draw") else ""
+    # i18n: the three below are the big word on a battle card, in capitals where the language has them
+    res = {"won": tr("WON"), "lost": tr("LOST"), "draw": tr("DRAW")}.get(outcome, "")
     mine = next((s for s in bt["sides"] if s.get("mine")), {})
     top = (mine.get("top") or [None])[0]
-    return {"kind": "battle", "kicker": "BATTLE RESULT", "title": {"WON": "Victory!", "LOST": "Good fight", "DRAW": "A draw"}.get(res, "Battle"),
+    return {"kind": "battle", "kicker": tr("BATTLE RESULT"), "title": {"won": tr("Victory!"), "lost": tr("Good fight"), "draw": tr("A draw")}.get(outcome) or tr("Battle"),
             "left": {"name": host_name, "score": int(bt.get("mine") or 0)},
-            "right": {"name": bt.get("opponent") or "Opponent", "score": int(bt.get("theirs") or 0)},
-            "result": res, "sub": f"Top supporter: {_name(top)} · {int(top.get('score') or 0):,}" if top else "",
+            "right": {"name": bt.get("opponent") or tr("Opponent"), "score": int(bt.get("theirs") or 0)},
+            "result": res, "outcome": outcome,
+            "sub": tr("Top supporter: {name} · {value}", name=_name(top), value=i18n.fmt_int(int(top.get('score') or 0))) if top else "",
             "series": [(float(t), int(a), int(b)) for t, a, b in bt.get("series") or []], "date": _date(when or bt.get("start") or 0)}
 
 
@@ -132,13 +139,14 @@ def recap_card(summary: dict, when: float = 0) -> dict:
     """The headline numbers of one live."""
     t = summary["totals"]
     s = int(t["duration"])
-    length = f"{s // 3600}h {s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m"
-    tiles = [("Time live", length), ("Peak viewers", short(t["peak_viewers"] or 0) if t.get("peak_viewers") else "–"),
-             ("Diamonds", short(t["diamonds"])), ("Gifts", short(t["gifts"])),
-             ("Comments", short(t["comments"])), ("New followers", short(t["follows"]))]
+    # i18n: a length of time on a share card, as short as it can be: "1h 15m", "45m"
+    length = tr("{h}h {m}m", h=s // 3600, m=f"{s % 3600 // 60:02d}") if s >= 3600 else tr("{m}m", m=s // 60)
+    tiles = [(tr("Time live"), length), (tr("Peak viewers"), short(t["peak_viewers"] or 0) if t.get("peak_viewers") else "–"),
+             (tr("Diamonds"), short(t["diamonds"])), (tr("Gifts"), short(t["gifts"])),
+             (tr("Comments"), short(t["comments"])), (tr("New followers"), short(t["follows"]))]
     g = summary.get("gifters") or []
-    return {"kind": "recap", "kicker": "LIVE RECAP", "title": "What a live!", "tiles": tiles, "count": int(t["diamonds"]),
-            "sub": f"Top gifter: {_name(g[0])} · {g[0]['diamonds']:,} diamonds" if g else "", "date": _date(when)}
+    return {"kind": "recap", "kicker": tr("LIVE RECAP"), "title": tr("What a live!"), "tiles": tiles, "count": int(t["diamonds"]),
+            "sub": tr("Top gifter: {name} · {diamonds} diamonds", name=_name(g[0]), diamonds=i18n.fmt_int(g[0]['diamonds'])) if g else "", "date": _date(when)}
 
 
 def _round_below(n: int) -> int:
@@ -162,12 +170,13 @@ def milestone_card(followers: list[tuple[float, int]], peaks: list[tuple[float, 
         mark = _round_below(last[1])
         crossed = next((t for (t0, n0), (t, n) in zip(pts, pts[1:]) if n0 < mark <= n), None)
         if mark >= 100 and crossed:
-            best = {"kind": "milestone", "kicker": "MILESTONE", "title": "Thank you!", "value": mark, "unit": "followers",
-                    "sub": f"Now {last[1]:,} and growing", "date": _date(crossed), "when": crossed}
+            best = {"kind": "milestone", "kicker": tr("MILESTONE"), "title": tr("Thank you!"), "value": mark, "unit": tr("followers"), "what": "followers",
+                    "sub": tr("Now {count} and growing", count=i18n.fmt_int(last[1])), "date": _date(crossed), "when": crossed}
     pk = [(t, int(n)) for t, n in peaks if n]
     if len(pk) >= 2 and pk[-1][1] > max(n for _t, n in pk[:-1]):
-        rec = {"kind": "milestone", "kicker": "NEW RECORD", "title": "Biggest live yet!", "value": pk[-1][1],
-               "unit": "watching at once", "sub": f"Previous best {max(n for _t, n in pk[:-1]):,}", "date": _date(pk[-1][0]),
+        rec = {"kind": "milestone", "kicker": tr("NEW RECORD"), "title": tr("Biggest live yet!"), "value": pk[-1][1],
+               "unit": tr("watching at once"), "what": "viewers",
+               "sub": tr("Previous best {count}", count=i18n.fmt_int(max(n for _t, n in pk[:-1]))), "date": _date(pk[-1][0]),
                "when": pk[-1][0]}
         if best is None or rec["when"] >= best["when"]:
             best = rec
@@ -180,17 +189,24 @@ def caption(card: dict | None, br: dict, tag: list[str] | None = None) -> str:
     host = "@" + br["handle"] if br.get("handle") else br.get("nickname", "")
     kind = (card or {}).get("kind")
     if kind == "gifters":
-        line = f"Thank you to tonight's top gifters on {host}'s live!"
+        line = tr("Thank you to tonight's top gifters on {host}'s live!", host=host)
         tag = tag if tag is not None else ["@" + r["handle"] for r in card["rows"] if r.get("handle")]
     elif kind == "battle":
-        res = {"WON": "won", "LOST": "lost", "DRAW": "drew"}.get(card.get("result") or "", "played")
-        line = f"{host} {res} the battle {card['left']['score']:,} to {card['right']['score']:,} against {card['right']['name']}!"
+        said = dict(host=host, mine=i18n.fmt_int(card['left']['score']), theirs=i18n.fmt_int(card['right']['score']), name=card['right']['name'])
+        line = {"won": tr("{host} won the battle {mine} to {theirs} against {name}!", **said),
+                "lost": tr("{host} lost the battle {mine} to {theirs} against {name}!", **said),
+                "draw": tr("{host} drew the battle {mine} to {theirs} against {name}!", **said),
+                }.get(card.get("outcome") or "") or tr("{host} played the battle {mine} to {theirs} against {name}!", **said)
     elif kind == "milestone":
-        line = f"{host} just hit {card['value']:,} {card['unit']}! {card['title']}"
+        said = dict(host=host, value=i18n.fmt_int(card['value']), unit=card['unit'])
+        line = (tr("{host} just hit {value} followers!", **said) if card.get("what") == "followers" else
+                tr("{host} just hit {value} watching at once!", **said) if card.get("what") == "viewers" else
+                tr("{host} just hit {value} {unit}!", **said)) + f" {card['title']}"
     elif kind == "recap":
-        line = f"{host}'s live in numbers: " + ", ".join(f"{v} {k.lower()}" for k, v in card["tiles"][1:4]) + "."
+        peak, diamonds, gifts = (v for _k, v in card["tiles"][1:4])
+        line = tr("{host}'s live in numbers: {peak} peak viewers, {diamonds} diamonds, {gifts} gifts.", host=host, peak=peak, diamonds=diamonds, gifts=gifts)
     else:
-        line = f"From {host}'s live."
+        line = tr("From {host}'s live.", host=host)
     parts = [line]
     if tag:
         parts.append(" ".join(dict.fromkeys(tag)))
@@ -238,7 +254,7 @@ def race_at(gifts: list[tuple[float, str, int]], names: dict[str, str], p: float
     out = []
     for i, (k, v) in enumerate(cur[:top]):
         was = before.get(k, i + 1.5)
-        out.append({"key": k, "name": names.get(k, "A viewer"), "value": v, "rank": i + (was - i) * 0.35 if q < 1 else float(i)})
+        out.append({"key": k, "name": names.get(k, tr("A viewer")), "value": v, "rank": i + (was - i) * 0.35 if q < 1 else float(i)})
     return out
 
 

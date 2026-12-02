@@ -7,8 +7,9 @@ import io
 import time
 
 from . import replay
+from .i18n import tr, N_
 
-KINDS = [("comment", "Chat"), ("gift", "Gifts"), ("follow", "Follows"), ("guest", "Guests"), ("battle", "Battles")]
+KINDS = [("comment", N_("Chat")), ("gift", N_("Gifts")), ("follow", N_("Follows")), ("guest", N_("Guests")), ("battle", N_("Battles"))]
 
 
 def _hay(it: dict) -> str:
@@ -61,18 +62,18 @@ def what(row: dict) -> str:
     if k == "comment":
         return row["text"]
     if k == "gift":
-        return f"sent {row['text']}"
+        return tr("sent {gift}", gift=row['text'])  # i18n: a cell beside the person's name: "sent Rose ×5"
     if k == "follow":
-        return "followed"
+        return tr("followed")
     if k == "guest":
-        return "joined on screen"
+        return tr("joined on screen")
     return row["text"]
 
 
 def to_csv(rows: list[dict]) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["When", "Host", "Type", "Username", "Name", "What", "Diamonds", "Minutes into live"])
+    w.writerow([tr("When"), tr("Host"), tr("Type"), tr("Username"), tr("Name"), tr("What"), tr("Diamonds"), tr("Minutes into live")])
     for r in rows:
         u = r["user"]
         w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r["ts"])), r["host"], r["kind"],

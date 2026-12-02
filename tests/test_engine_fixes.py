@@ -271,7 +271,7 @@ def rec(tmp_path, monkeypatch):
     eng, s, db, dp, (aid,) = make_engine(tmp_path, monkeypatch)
     FakeRecorder.made = []
     FakeRecorder.exits_at_once = True
-    monkeypatch.setattr("tthostkit.engine.Recorder", FakeRecorder)
+    monkeypatch.setattr("tthostkit.engine_record.Recorder", FakeRecorder)   # the file the recording code is in
     s.set("live.auto_record", True)
     db.update_account(aid, is_live=1)
     sess = types.SimpleNamespace(connected=True, ended=False, stream_url="http://stream.invalid/x", session_id=None)
@@ -747,7 +747,7 @@ def test_updating_note_is_cleared_when_the_update_fails(tmp_path, monkeypatch):
     async def broken(args, timeout=0, cwd=None):
         raise OSError("python not found")
 
-    monkeypatch.setattr("tthostkit.engine.run_proc", broken)
+    monkeypatch.setattr("tthostkit.engine_services.run_proc", broken)   # the file the update code is in
     with pytest.raises(OSError):
         asyncio.run(eng.run_updates())
     assert notes and notes[0] != "" and notes[-1] == ""

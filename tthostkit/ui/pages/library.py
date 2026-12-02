@@ -18,6 +18,8 @@ from ...paths import walk
 from .. import icons, theme
 from ..widgets import Split, FlowLayout, AutoList, AutoTable, top_aligned, Card, EmptyState, SearchBox, Segmented, button, flatten, label
 from ...recorder import safe_name
+from ... import i18n
+from ...i18n import N_, ntr, tr
 
 
 def listed(root: Path, pattern: str, folder: str | None = None) -> list[Path]:
@@ -91,13 +93,13 @@ class PostDelegate(QStyledItemDelegate):
     def _badges(d: dict, t) -> list[tuple[str, str]]:
         out = []
         if d.get("downloaded"):
-            out.append(("SAVED", t.success))
+            out.append((tr("SAVED"), t.success))     # i18n: a small badge on a post's picture; keep it very short
         elif d.get("error"):
-            out.append(("FAILED", t.warning))
+            out.append((tr("FAILED"), t.warning))    # i18n: a small badge on a post's picture; keep it very short
         if d.get("kind") == "story":
-            out.append(("STORY", t.accent))
+            out.append((tr("STORY"), t.accent))      # i18n: a small badge on a post's picture; keep it very short
         elif d.get("kind") == "photo":
-            out.append(("PHOTO", "#000000"))
+            out.append((tr("PHOTO"), "#000000"))     # i18n: a small badge on a post's picture; keep it very short
         return out
 
     @staticmethod
@@ -140,8 +142,9 @@ class PostDelegate(QStyledItemDelegate):
         small = QFont(opt.font)
         small.setPixelSize(9)
         small.setBold(True)
-        title = flatten(d.get("title") or "(no caption)")
-        when = time.strftime("%d %b %Y", time.localtime(d.get("created_ts") or d.get("seen_ts") or 0))
+        title = flatten(d.get("title") or tr("(no caption)"))
+        when = i18n.strftime("%d %b %Y", d.get("created_ts") or d.get("seen_ts") or 0)
+        start = Qt.AlignRight if opt.direction == Qt.RightToLeft else Qt.AlignLeft   # where a line of text begins
         length = ""
         if d.get("duration"):
             sec = int(d["duration"])
@@ -164,15 +167,15 @@ class PostDelegate(QStyledItemDelegate):
             f2.setWeight(QFont.DemiBold)
             p.setFont(f2)
             p.setPen(QColor(t.text))
-            tr = QRectF(r.left() + 7, img.bottom() + 4, r.width() - 14, 16)
-            p.drawText(tr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(title, Qt.ElideRight, int(tr.width())))
+            trect = QRectF(r.left() + 7, img.bottom() + 4, r.width() - 14, 16)
+            p.drawText(trect, start | Qt.AlignVCenter, p.fontMetrics().elidedText(title, Qt.ElideRight, int(trect.width())))
             f3 = QFont(opt.font)
             f3.setPixelSize(10)
             p.setFont(f3)
             p.setPen(QColor(t.muted))
             meta = when + (f" · {human_count(d['views'])}" if d.get("views") else "")
-            mr = QRectF(tr.left(), tr.bottom() + 1, tr.width(), 14)
-            p.drawText(mr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(meta, Qt.ElideRight, int(mr.width())))
+            mr = QRectF(trect.left(), trect.bottom() + 1, trect.width(), 14)
+            p.drawText(mr, start | Qt.AlignVCenter, p.fontMetrics().elidedText(meta, Qt.ElideRight, int(mr.width())))
         else:  # one line: picture, caption, when, length, views, badges
             r = QRectF(opt.rect.adjusted(2, 1, -2, -1))
             if sel or hover:
@@ -189,25 +192,27 @@ class PostDelegate(QStyledItemDelegate):
             f3.setPixelSize(11)
             p.setFont(f3)
             p.setPen(QColor(t.muted))
-            cols = [(human_count(d["views"]) + " views") if d.get("views") else "", length, when]
+            cols = [tr("{n} views", n=human_count(d["views"])) if d.get("views") else "", length, when]
             for text, wd in zip(cols, (86, 44, 84)):
+                wd = max(wd, p.fontMetrics().horizontalAdvance(text) + 10)   # the widths fit English; longer words get their room
                 x -= wd
                 p.drawText(QRectF(x, r.top(), wd - 6, r.height()), Qt.AlignRight | Qt.AlignVCenter, text)
             f2 = QFont(opt.font)
             f2.setPixelSize(12)
             p.setFont(f2)
             p.setPen(QColor(t.text))
-            tr = QRectF(img.right() + 10, r.top(), max(40.0, x - img.right() - 18), r.height())
-            p.drawText(tr, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(title, Qt.ElideRight, int(tr.width())))
+            trect = QRectF(img.right() + 10, r.top(), max(40.0, x - img.right() - 18), r.height())
+            p.drawText(trect, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(title, Qt.ElideRight, int(trect.width())))
         p.restore()
 
 
 def fmt_size(n: int) -> str:
-    for u in ("B", "KB", "MB", "GB"):
+    # i18n: sizes of files: bytes, kilobytes, megabytes, gigabytes, terabytes
+    for u in (N_("{n} B"), N_("{n} KB"), N_("{n} MB"), N_("{n} GB")):
         if n < 1024:
-            return f"{n:.0f} {u}"
+            return tr(u, n=f"{n:.0f}")
         n /= 1024
-    return f"{n:.1f} TB"
+    return tr("{n} TB", n=f"{n:.1f}")
 
 
 def save_copy(win, parent, d: dict) -> None:
@@ -218,14 +223,14 @@ def save_copy(win, parent, d: dict) -> None:
     from PySide6.QtWidgets import QFileDialog
     src = Path(d["file_path"])
     start = Path(QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)) / src.name
-    dest, _ = QFileDialog.getSaveFileName(parent, "Save a copy", str(start), f"*{src.suffix}")
+    dest, _ = QFileDialog.getSaveFileName(parent, tr("Save a copy"), str(start), f"*{src.suffix}")
     if not dest:
         return
     try:
         shutil.copy2(src, dest)
-        win.toast(f"Saved a copy to {Path(dest).name}", "success")
+        win.toast(tr("Saved a copy to {name}", name=Path(dest).name), "success")
     except OSError as e:
-        win.toast(f"Could not save: {e}", "danger")
+        win.toast(tr("Could not save: {error}", error=e), "danger")
 
 
 class LatestPosts(QListWidget):
@@ -250,7 +255,7 @@ class LatestPosts(QListWidget):
         self.customContextMenuRequested.connect(self._menu)
         self.itemDoubleClicked.connect(lambda it: self.win.open_post(it.data(Qt.UserRole)))
         self.setProperty("exportName", "latest_posts")
-        self.setToolTip("Double-click to open. Right-click to save, open or copy the link.")
+        self.setToolTip(tr("Double-click to open. Right-click to save, open or copy the link."))
         self.set_mode(ui_state().get(key, "grid"), save=False)
 
     def mode(self) -> str:
@@ -311,28 +316,28 @@ def post_menu(win, parent, d: dict, global_pos, siblings: list[dict] | None = No
     from PySide6.QtGui import QGuiApplication
     t = theme.current()
     m = QMenu(parent)
-    kind = "story" if d.get("kind") == "story" else "post"
     saved = bool(d.get("file_path")) and Path(d["file_path"]).exists()
     if saved:
-        m.addAction(icons.icon("play", t.text2), "Open", lambda: win.open_path(d["file_path"]))
-        m.addAction(icons.icon("download", t.text2), "Save a copy to…", lambda: save_copy(win, parent, d))
-        m.addAction(icons.icon("folder-open", t.text2), "Show in folder", lambda: win.reveal(d["file_path"]))
+        m.addAction(icons.icon("play", t.text2), tr("Open"), lambda: win.open_path(d["file_path"]))
+        m.addAction(icons.icon("download", t.text2), tr("Save a copy to…"), lambda: save_copy(win, parent, d))
+        m.addAction(icons.icon("folder-open", t.text2), tr("Show in folder"), lambda: win.reveal(d["file_path"]))
     else:
-        m.addAction(icons.icon("download", t.text2), "Download now",
+        m.addAction(icons.icon("download", t.text2), tr("Download now"),
                     lambda: (win.engine.download_post(d["account_id"], d["id"]),
-                             win.toast(f"Saving this {kind} to your library…")))
+                             win.toast(tr("Saving this story to your library…") if d.get("kind") == "story" else
+                                       tr("Saving this post to your library…"))))
     todo = [r for r in (siblings or []) if not (r.get("file_path") and Path(r["file_path"]).exists())]
     if len(todo) > 1:
         def all_():
             for r in todo:
                 win.engine.download_post(r["account_id"], r["id"])
-            win.toast(f"Saving {len(todo)} items to your library…")
-        m.addAction(icons.icon("download", t.text2), f"Download all not yet saved ({len(todo)})", all_)
+            win.toast(tr("Saving {count} items to your library…", count=len(todo)))
+        m.addAction(icons.icon("download", t.text2), tr("Download all not yet saved ({count})", count=len(todo)), all_)
     m.addSeparator()
     if d.get("url"):
-        m.addAction(icons.icon("compass", t.text2), "Open in browser tab", lambda: win.open_url(d["url"]))
-        m.addAction(icons.icon("copy", t.text2), "Copy link",
-                    lambda: (QGuiApplication.clipboard().setText(d["url"]), win.toast("Link copied")))
+        m.addAction(icons.icon("compass", t.text2), tr("Open in browser tab"), lambda: win.open_url(d["url"]))
+        m.addAction(icons.icon("copy", t.text2), tr("Copy link"),
+                    lambda: (QGuiApplication.clipboard().setText(d["url"]), win.toast(tr("Link copied"))))
     m.exec(global_pos)
 
 
@@ -350,23 +355,24 @@ class LibraryPanel(QWidget):
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(0, 0, 0, 0)
         self.body.setSpacing(12)
-        self.search = SearchBox("Search this library")
-        self.search.setFixedWidth(240)
-        self.folder_btn = button("Open folder", "folder-open", "", f"Open this account's files in {plat.FILES_APP}")
+        self.search = SearchBox(tr("Search this library"))
+        # 240 fits the English words; a language with longer ones gets the room they need
+        self.search.setFixedWidth(max(240, self.search.fontMetrics().horizontalAdvance(tr("Search this library")) + 48))
+        self.folder_btn = button(tr("Open folder"), "folder-open", "", tr("Open this account's files in {files_app}", files_app=tr(plat.FILES_APP)))
         bar = FlowLayout(spacing=10)
         self.summary = label("", "small")
         self.summary.setMinimumHeight(34)
         bar.addWidget(self.summary)
         bar.addWidget(self.search)
         self.show_all = QComboBox()
-        self.show_all.addItem("Saved only", True)
-        self.show_all.addItem("All tracked posts", False)
-        self.show_all.addItem("Stories", "stories")
+        self.show_all.addItem(tr("Saved only"), True)
+        self.show_all.addItem(tr("All tracked posts"), False)
+        self.show_all.addItem(tr("Stories"), "stories")
         self.show_all.currentIndexChanged.connect(lambda _i: self.refresh())
         bar.addWidget(self.show_all)
         from ..widgets import ui_state
-        self.view_mode = Segmented([("grid", "Grid"), ("list", "List")], ui_state().get("posts.view", "grid"))
-        self.view_mode.setToolTip("Small tiles, or one line a post")
+        self.view_mode = Segmented([("grid", tr("Grid")), ("list", tr("List"))], ui_state().get("posts.view", "grid"))
+        self.view_mode.setToolTip(tr("Small tiles, or one line a post"))
         self.view_mode.changed.connect(self._set_view)
         bar.addWidget(self.view_mode)
         bar.addWidget(self.folder_btn)
@@ -394,28 +400,31 @@ class LibraryPanel(QWidget):
         self.grid.export_rows = self._export_posts
         pc.add(self.grid, 1)
         self._set_view(self.view_mode.value(), save=False)
-        self.posts_empty = EmptyState("film", "No saved posts yet",
-                                      "New posts from watched accounts are downloaded here automatically. "
-                                      "Switch to 'All tracked posts' to see the baseline.")
+        self.posts_empty = EmptyState("film", tr("No saved posts yet"),
+                                      tr("New posts from watched accounts are downloaded here automatically. "
+                                      "Switch to 'All tracked posts' to see the baseline."))
         pc.add(self.posts_empty)
         self.stack.addWidget(pc)
         # recordings
         rc = Card(pad=8)
         self.rec = AutoTable(0, 4)
-        self.rec.setHorizontalHeaderLabels(["Recording", "Account", "Size", "Date"])
+        self.rec.setHorizontalHeaderLabels([tr("Recording"), tr("Account"), tr("Size"), tr("Date")])
         self.rec.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.rec.verticalHeader().hide()
         self.rec.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.rec.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.rec.setShowGrid(False)
-        self.rec.verticalHeader().setDefaultSectionSize(28)
+        # 28 fits Latin letters; taller scripts (Gujarati, Devanagari, Thai) get the height their font asks for
+        self.rec.verticalHeader().setDefaultSectionSize(max(28, self.rec.fontMetrics().height() + 8))
         self.rec.cellDoubleClicked.connect(lambda r, _c: self._replay_rec(self.rec.item(r, 0).data(Qt.UserRole)))
         self.rec.setContextMenuPolicy(Qt.CustomContextMenu)
         self.rec.customContextMenuRequested.connect(self._rec_menu)
-        self.rec.setToolTip("Double-click to replay with the chat and gifts. Right-click for more.")
+        from ..tablelook import row_look
+        row_look(self.rec, primary_tip=tr("Replay with the chat and gifts (Enter, or double-click the row)"))
+        self.rec.setToolTip(tr("The arrow at the end of a row replays it with the chat and gifts; the three dots open more."))
         rc.add(self.rec)
-        self.rec_empty = EmptyState("video", "No recordings", "Turn on auto-record in Settings → Live, or press "
-                                    "Record in the live viewer.")
+        self.rec_empty = EmptyState("video", tr("No recordings"), tr("Turn on auto-record in Settings → Live, or press "
+                                    "Record in the live viewer."))
         rc.add(self.rec_empty)
         self.stack.addWidget(top_aligned(rc))
         # chat logs
@@ -423,29 +432,31 @@ class LibraryPanel(QWidget):
         cl = Card(pad=8)
         tools = QHBoxLayout()
         tools.setSpacing(4)
-        self.log_sel = label("Saved chats", "h3")
+        self.log_sel = label(tr("Saved chats"), "h3")
         tools.addWidget(self.log_sel, 1)
-        self.b_log_open = button("", "external-link", "ghost", "Open the selected log file")
+        self.b_log_open = button("", "external-link", "ghost", tr("Open the selected log file"))
         self.b_log_open.clicked.connect(lambda: self._log_files() and self.win.open_path(self._log_files()[0]))
-        self.b_log_reveal = button("", "folder-open", "ghost", "Show in folder")
+        self.b_log_reveal = button("", "folder-open", "ghost", tr("Show in folder"))
         self.b_log_reveal.clicked.connect(lambda: self._log_files() and self.win.reveal(self._log_files()[0]))
-        self.b_log_del = button("", "trash", "danger", "Delete the selected chat logs (Del)")
-        self.b_log_del.clicked.connect(lambda: self._delete_logs(self._log_files(), "selected"))
-        self.b_log_more = button("", "sliders", "ghost", "More: delete old or all chat logs")
+        self.b_log_del = button("", "trash", "danger", tr("Delete the selected chat logs (Del)"))
+        self.b_log_del.clicked.connect(lambda: self._delete_logs(self._log_files(), self._what_selected()))
+        self.b_log_more = button("", "sliders", "ghost", tr("More: delete old or all chat logs"))
         self.b_log_more.clicked.connect(self._log_more_menu)
         for b in (self.b_log_open, self.b_log_reveal, self.b_log_del, self.b_log_more):
             tools.addWidget(b)
         cl.add(tools)
         self.logs = AutoList()
         self.logs.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.logs.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)   # a line too long for the panel shortens in its middle
+        self.logs.setTextElideMode(Qt.ElideMiddle)                      # (the account and the size stay in sight)
         self.logs.currentItemChanged.connect(self._show_log)
         self.logs.itemSelectionChanged.connect(self._log_selection_changed)
         self.logs.setContextMenuPolicy(Qt.CustomContextMenu)
         self.logs.customContextMenuRequested.connect(lambda p: self._log_more_menu(self.logs.viewport().mapToGlobal(p)))
         from PySide6.QtGui import QKeySequence, QShortcut
-        QShortcut(QKeySequence.Delete, self.logs, activated=lambda: self._delete_logs(self._log_files(), "selected"))
+        QShortcut(QKeySequence.Delete, self.logs, activated=lambda: self._delete_logs(self._log_files(), self._what_selected()))
         cl.add(self.logs)
-        self.logs_empty = EmptyState("message", "No chat logs", "Chat is saved while connected to a live room.", compact=True)
+        self.logs_empty = EmptyState("message", tr("No chat logs"), tr("Chat is saved while connected to a live room."), compact=True)
         cl.add(self.logs_empty)
         split.addWidget(top_aligned(cl))
         cv = Card(pad=12)
@@ -454,7 +465,7 @@ class LibraryPanel(QWidget):
         cv.add(self.chat_view, 1)
         self.chat_card = cv
         split.addWidget(cv)
-        split.setSizes([320, 700])
+        split.setSizes([410, 610])   # the list is wide enough for a whole line: account, day, time and size
         self.stack.addWidget(split)
         self.body.addWidget(self.stack, 1)
 
@@ -499,11 +510,11 @@ class LibraryPanel(QWidget):
             return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else ""
 
         rows = [self.grid.item(i).data(Qt.UserRole) for i in range(self.grid.count())]
-        return (["Account", "Published", "First seen", "Kind", "Caption", "Views", "Likes", "Seconds", "Saved", "Link"],
+        return ([tr("Account"), tr("Published"), tr("First seen"), tr("Kind"), tr("Caption"), tr("Views"), tr("Likes"), tr("Seconds"), tr("Saved"), tr("Link")],
                 [[p.get("handle") or "", when(p.get("created_ts")), when(p.get("seen_ts")), p.get("kind") or "",
                   p.get("title") or "", p.get("views") if p.get("views") is not None else "",
                   p.get("likes") if p.get("likes") is not None else "", round(p["duration"]) if p.get("duration") else "",
-                  "yes" if p.get("downloaded") else "no", p.get("url") or ""] for p in rows if isinstance(p, dict)])
+                  tr("yes") if p.get("downloaded") else tr("no"), p.get("url") or ""] for p in rows if isinstance(p, dict)])
 
     def _post_menu(self, pos):
         it = self.grid.itemAt(pos)
@@ -516,7 +527,7 @@ class LibraryPanel(QWidget):
         """Replay a recording together with its chat and gifts; plain playback when no saved live matches."""
         from ..replay import open_replay_for_file
         if open_replay_for_file(self.win, path) is None:
-            self.win.toast("No saved chat for this recording - opening the video on its own")
+            self.win.toast(tr("No saved chat for this recording - opening the video on its own"))
             self.win.open_path(path)
 
     def _rec_menu(self, pos) -> None:
@@ -526,12 +537,18 @@ class LibraryPanel(QWidget):
         path = it.data(Qt.UserRole)
         t = theme.current()
         m = QMenu(self.rec)
-        m.addAction(icons.icon("play", t.text2, 16), "Replay with chat and gifts", lambda: self._replay_rec(path))
-        m.addAction(icons.icon("external-link", t.text2, 16), "Open in your video player", lambda: self.win.open_path(path))
-        m.addAction(icons.icon("folder-open", t.text2, 16), "Show in folder", lambda: self.win.reveal(path))
+        m.addAction(icons.icon("play", t.text2, 16), tr("Replay with chat and gifts"), lambda: self._replay_rec(path))
+        m.addAction(icons.icon("external-link", t.text2, 16), tr("Open in your video player"), lambda: self.win.open_path(path))
+        m.addAction(icons.icon("folder-open", t.text2, 16), tr("Show in folder"), lambda: self.win.reveal(path))
+        m.addSeparator()
+        try:  # Keep for ever and Send to phone, the same two as on the Recordings page
+            from ..recstatus import add_recording_actions
+            add_recording_actions(m, self.win, path, self.refresh)
+        except Exception:  # noqa: BLE001 - the menu still opens without them
+            pass
         handle = Path(path).parent.name
         m.addSeparator()
-        m.addAction(icons.icon("user", t.text2, 16), f"View @{handle}'s profile", lambda: self.win.browse(handle))
+        m.addAction(icons.icon("user", t.text2, 16), tr("View @{handle}'s profile", handle=handle), lambda: self.win.browse(handle))
         m.exec(self.rec.viewport().mapToGlobal(pos))
 
     def refresh(self):
@@ -558,7 +575,8 @@ class LibraryPanel(QWidget):
                     it.setToolTip(flatten(r.get("title") or "")[:300])
                     self.grid.addItem(it)
             saved = sum(1 for r in rows if r["downloaded"])
-            self.summary.setText(f"{len(rows)} item{'s' if len(rows) != 1 else ''} · {saved} saved to disk")
+            self.summary.setText(" · ".join((ntr("{n} item", "{n} items", len(rows), n=len(rows)),
+                                             tr("{n} saved to disk", n=saved))))
             self.posts_empty.setVisible(not rows)
             self.grid.setVisible(bool(rows))
         elif key == "recordings":
@@ -572,12 +590,14 @@ class LibraryPanel(QWidget):
                 it = QTableWidgetItem(icons.icon("video", theme.current().text2), f.name)
                 it.setData(Qt.UserRole, str(f))
                 self.rec.setItem(i, 0, it)
-                live = " (recording)" if any(r.ts_path == f for r in self.engine.recorders.values()) else ""
-                self.rec.setItem(i, 1, QTableWidgetItem("@" + f.parent.name + live))
+                live = any(r.ts_path == f for r in self.engine.recorders.values())
+                # i18n: an account whose live is being recorded right now
+                self.rec.setItem(i, 1, QTableWidgetItem(tr("@{handle} (recording)", handle=f.parent.name) if live
+                                                        else "@" + f.parent.name))
                 self.rec.setItem(i, 2, QTableWidgetItem(fmt_size(st.st_size)))
-                self.rec.setItem(i, 3, QTableWidgetItem(time.strftime("%d %b %Y %H:%M", time.localtime(st.st_mtime))))
-            self.summary.setText(f"{len(files)} recording{'s' if len(files) != 1 else ''} · "
-                                 + fmt_size(sum(st.st_size for _f, st in files)))
+                self.rec.setItem(i, 3, QTableWidgetItem(i18n.strftime("%d %b %Y %H:%M", st.st_mtime)))
+            self.summary.setText(" · ".join((ntr("{n} recording", "{n} recordings", len(files), n=len(files)),
+                                             fmt_size(sum(st.st_size for _f, st in files)))))
             self.rec_empty.setVisible(not files)
             self.rec.setVisible(bool(files))
         else:
@@ -590,11 +610,12 @@ class LibraryPanel(QWidget):
                 it = QListWidgetItem(icons.icon("message", theme.current().text2),
                                      f"@{f.parent.name}  ·  {f.stem.replace('_', ' ')}  ·  {fmt_size(st.st_size)}")
                 it.setData(Qt.UserRole, str(f))
+                it.setToolTip(it.text())   # a line shortened by a narrow panel can be read in full by pointing at it
                 self.logs.addItem(it)
                 if str(f) == cur:
                     self.logs.setCurrentItem(it)
             self.logs.blockSignals(False)
-            self.summary.setText(f"{len(files)} chat log{'s' if len(files) != 1 else ''}")
+            self.summary.setText(ntr("{n} chat log", "{n} chat logs", len(files), n=len(files)))
             self.logs_empty.setVisible(not files)
             self.chat_card.setVisible(bool(files))
             self.logs.setVisible(bool(files))
@@ -613,11 +634,16 @@ class LibraryPanel(QWidget):
 
     def _log_selection_changed(self):
         n = len(self.logs.selectedItems())
-        self.log_sel.setText(f"{n} selected" if n > 1 else "Saved chats")
+        self.log_sel.setText(tr("{n} selected", n=n) if n > 1 else tr("Saved chats"))
         for b in (self.b_log_open, self.b_log_reveal, self.b_log_del):
             b.setEnabled(n > 0)
         self.b_log_open.setEnabled(n == 1)
         self.b_log_reveal.setEnabled(n == 1)
+
+    @staticmethod
+    def _what_selected() -> str:
+        # i18n: which chat logs are about to be deleted, in brackets in the question: "(1.2 MB, selected)"
+        return tr("selected")
 
     def _active_logs(self) -> set[str]:
         return {str(s.chatlog) for s in self.engine.sessions.values() if getattr(s, "chatlog", None)}
@@ -627,18 +653,18 @@ class LibraryPanel(QWidget):
         m = QMenu(self)
         sel = self._log_files()
         if sel:
-            m.addAction(icons.icon("trash", t.danger), f"Delete selected ({len(sel)})",
-                        lambda: self._delete_logs(sel, "selected"))
+            m.addAction(icons.icon("trash", t.danger), tr("Delete selected ({count})", count=len(sel)),
+                        lambda: self._delete_logs(sel, self._what_selected()))
             m.addSeparator()
         allf = self._all_log_files()
         for days in (7, 30, 90):
             old = [f for f in allf if _older(f, time.time() - days * 86400)]
-            a = m.addAction(icons.icon("clock", t.text2), f"Delete older than {days} days ({len(old)})",
-                            lambda o=old, d=days: self._delete_logs(o, f"older than {d} days"))
+            a = m.addAction(icons.icon("clock", t.text2), tr("Delete older than {days} days ({count})", days=days, count=len(old)),
+                            lambda o=old, d=days: self._delete_logs(o, tr("older than {d} days", d=d)))
             a.setEnabled(bool(old))
         m.addSeparator()
-        a = m.addAction(icons.icon("trash", t.danger), f"Delete all chat logs for this account ({len(allf)})",
-                        lambda: self._delete_logs(allf, "all"))
+        a = m.addAction(icons.icon("trash", t.danger), tr("Delete all chat logs for this account ({count})", count=len(allf)),
+                        lambda: self._delete_logs(allf, tr("all")))   # i18n: which chat logs, in brackets: "(1.2 MB, all)"
         a.setEnabled(bool(allf))
         if pos is None:
             pos = self.b_log_more.mapToGlobal(self.b_log_more.rect().bottomLeft())
@@ -652,14 +678,25 @@ class LibraryPanel(QWidget):
         files = [f for f in files if str(f) not in busy]
         if not files:
             if skip:
-                self.win.toast("That chat log is still being written by a live connection", "danger")
+                self.win.toast(tr("That chat log is still being written by a live connection"), "danger")
+            return
+        files, spared = self._ask_about_kept(files)
+        if files is None:
+            return
+        if not files:
+            self.win.toast(tr("Left alone: the chat of a live whose recording is marked Keep for ever"))
             return
         size = sum(f.stat().st_size for f in files if f.exists())
-        msg = (f"Move {len(files)} chat log{'s' if len(files) != 1 else ''} ({fmt_size(size)}, {what}) to the "
-               "Recycle Bin? You can restore them from there.")
+        # i18n: {what} says which ones: "selected", "all" or "older than 30 days"
+        msg = ntr("Move {n} chat log ({size}, {what}) to the Recycle Bin? You can restore them from there.",
+                  "Move {n} chat logs ({size}, {what}) to the Recycle Bin? You can restore them from there.",
+                  len(files), n=len(files), size=fmt_size(size), what=what)
         if skip:
-            msg += f"\n\n{len(skip)} log still being written by a live connection will be kept."
-        if QMessageBox.question(self, "Delete chat logs", msg) != QMessageBox.Yes:
+            msg += "\n\n" + tr("{count} log still being written by a live connection will be kept.", count=len(skip))
+        if spared:
+            msg += "\n\n" + ntr("{n} chat log of a recording marked Keep for ever will be left alone.",
+                                "{n} chat logs of a recording marked Keep for ever will be left alone.", spared, n=spared)
+        if QMessageBox.question(self, tr("Delete chat logs"), msg) != QMessageBox.Yes:
             return
         failed = [f for f in files if f.exists() and not QFile.moveToTrash(str(f))]
         gone = {str(f) for f in files} - {str(f) for f in failed}
@@ -669,9 +706,55 @@ class LibraryPanel(QWidget):
         self.chat_view.clear()
         self.refresh()
         if failed:
-            self.win.toast(f"{len(failed)} log(s) could not be moved to the Recycle Bin", "danger")
+            self.win.toast(tr("{count} log(s) could not be moved to the Recycle Bin", count=len(failed)), "danger")
         else:
-            self.win.toast(f"Moved {len(gone)} chat log{'s' if len(gone) != 1 else ''} to the Recycle Bin", "success")
+            self.win.toast(ntr("Moved {n} chat log to the Recycle Bin", "Moved {n} chat logs to the Recycle Bin",
+                               len(gone), n=len(gone)), "success")
+
+    def _ask_about_kept(self, files: list[Path]) -> tuple[list[Path] | None, int]:
+        """The chat log of a live whose recording is marked Keep for ever is never deleted without a
+        question of its own. Returns (the files to go on with, how many were left alone); the files are
+        None when the user cancelled, or when it could not be worked out what is kept (then nothing goes)."""
+        from ... import recstatus
+        try:
+            guard = recstatus.protected(self.engine.dp, self.db)
+        except Exception:  # noqa: BLE001 - not knowing what is kept is a reason to delete nothing
+            self.win.toast(tr("The list of recordings kept for ever could not be read, so no chat log was deleted"), "danger")
+            return None, 0
+        marked = [f for f in files if guard.covers(f)]
+        if not marked:
+            return files, 0
+        others = [f for f in files if f not in marked]
+        hit = self._kept_question(marked, others)
+        if hit == "every":
+            return files, 0
+        if hit == "spare":
+            return others, len(marked)
+        return None, 0
+
+    def _kept_question(self, marked: list[Path], others: list[Path]) -> str | None:
+        """Ask about the chat logs of recordings kept for ever, by name: "every" (delete these too), "spare"
+        (leave them alone) or None (cancel)."""
+        from PySide6.QtWidgets import QMessageBox
+        n = len(marked)
+        names = "\n".join("•  " + f.name for f in marked[:6]) + ("\n•  " + tr("and {n} more", n=n - 6) if n > 6 else "")
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(tr("Chat of a recording kept for ever"))
+        box.setText((tr("This chat log belongs to a live whose recording is marked Keep for ever:") if n == 1
+                     else tr("{n} of these chat logs belong to lives whose recordings are marked Keep for ever:", n=n))
+                    + "\n\n" + names + "\n\n"
+                    + tr("Without its chat log, a replay of that recording shows no chat and no gifts. "
+                         "The recording itself and its Keep for ever mark are not touched."))
+        spare = box.addButton(tr("Leave it alone") if n == 1 and not others else tr("Delete only the others") if others
+                              else tr("Leave them alone"), QMessageBox.AcceptRole)
+        every = box.addButton(tr("Delete it anyway") if n == 1 else tr("Delete these too"), QMessageBox.DestructiveRole)
+        cancel = box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(spare)
+        box.setEscapeButton(cancel)
+        box.exec()
+        hit = box.clickedButton()
+        return "every" if hit is every else "spare" if hit is spare else None
 
     def _show_log(self, cur, _prev):
         if cur is None:
@@ -685,6 +768,9 @@ class LibraryPanel(QWidget):
             self.chat_view.setPlainText(str(e))
             return
         import html
+        # Right to left: every line starts at the right with its time, and a name or a comment in another
+        # script keeps its own order inside it (before, "Ivo sent Perfume ×1" came out in pieces).
+        own, d = i18n.own, (" dir='rtl'" if i18n.is_rtl() else "")
         for ln in lines:
             try:
                 r = json.loads(ln)
@@ -697,21 +783,27 @@ class LibraryPanel(QWidget):
             u = r.get("user") or {}
             who = html.escape(u.get("nickname") or u.get("handle") or "")
             if kind == "comment":
-                txt = r.get("text", "") or ("[sticker]" if r.get("emotes") else "")
+                txt = r.get("text", "") or (tr("[sticker]") if r.get("emotes") else "")
                 if q and q not in txt.lower() and q not in who.lower():
                     continue
-                out.append(f"<div style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
-                           f"<b style='color:{t.accent2}'>{who}</b> {html.escape(txt)}</div>")
+                out.append(f"<div{d} style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
+                           f"<b style='color:{t.accent2}'>{own(who)}</b> {own(html.escape(txt))}</div>")
             elif kind == "gift":
-                out.append(f"<div style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
-                           f"<b style='color:{t.warning}'>{who}</b> sent {html.escape(r.get('gift', ''))} ×{r.get('count', 1)}"
-                           f" <span style='color:{t.muted}'>({r.get('diamonds', 0)} diamonds)</span></div>")
+                # i18n: a line of a saved chat: who sent which gift, how many times
+                sent = tr("{who} sent {gift} ×{count}", who=f"<b style='color:{t.warning}'>{who}</b>",
+                          gift=html.escape(r.get('gift', '')), count=r.get('count', 1))
+                worth = tr("({n} diamonds)", n=r.get('diamonds', 0))
+                out.append(f"<div{d} style='margin:3px 0'><span style='color:{t.muted}'>{ts}</span> "
+                           f"{sent} <span style='color:{t.muted}'>{worth}</span></div>")
             elif kind == "connect":
-                out.append(f"<div style='margin:8px 0;color:{t.muted}'>— connected to room {r.get('room_id')} · "
-                           f"{html.escape(r.get('title') or '')} —</div>")
+                # i18n: a line of a saved chat: the app joined a live room; {title} is the live's own title
+                joined = tr("— connected to room {room} · {title} —", room=r.get('room_id'), title=html.escape(r.get('title') or ''))
+                out.append(f"<div{d} style='margin:8px 0;color:{t.muted}'>{joined}</div>")
             elif kind == "guests":
-                names = ", ".join(html.escape(g.get("nickname") or g.get("handle") or ("Guest #" + str(g.get("id", ""))[-6:]))
+                names = ", ".join(html.escape(g.get("nickname") or g.get("handle") or tr("Guest #{id}", id=str(g.get("id", ""))[-6:]))
                                   for g in r.get("guests", []) if not g.get("left"))
-                out.append(f"<div style='margin:3px 0;color:{t.info}'>Guests: {names}</div>")
-        self.chat_view.setHtml("".join(out) or f"<p style='color:{t.muted}'>Empty log</p>")
+                guests = tr("Guests: {names}", names=names)
+                out.append(f"<div{d} style='margin:3px 0;color:{t.info}'>{guests}</div>")
+        empty = tr("Empty log")
+        self.chat_view.setHtml("".join(out) or f"<p style='color:{t.muted}'>{empty}</p>")
         self.chat_view.verticalScrollBar().setValue(self.chat_view.verticalScrollBar().maximum())

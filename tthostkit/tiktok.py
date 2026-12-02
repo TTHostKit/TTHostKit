@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths, plat
+from .i18n import tr
 
 log = logging.getLogger("tthostkit.tiktok")
 
@@ -92,8 +93,8 @@ def parse_profile_html(html: str, handle: str) -> Profile:
     u = ui.get("user") or {}
     if status in (10202, 10221, 10222) or not u:
         if status == 10222:
-            raise NotFound(f"@{handle} is private now, so TikTok shows nothing about it")
-        raise NotFound(f"@{handle} not found (status {status})")
+            raise NotFound(tr("@{handle} is private now, so TikTok shows nothing about it", handle=handle))
+        raise NotFound(tr("@{handle} not found (status {status})", handle=handle, status=status))
     st = ui.get("statsV2") or ui.get("stats") or {}
 
     def num(k: str) -> int | None:
@@ -159,7 +160,7 @@ class TikTokClient:
         except RequestException as e:
             raise Blocked(f"network error: {e}") from e
         if r.status_code == 404:
-            raise NotFound(f"@{handle} not found")
+            raise NotFound(tr("@{handle} not found", handle=handle))
         if r.status_code != 200:
             raise TikTokError(f"HTTP {r.status_code}")
         return parse_profile_html(r.text, handle)
@@ -366,7 +367,7 @@ def parse_stories(data: list, handle: str) -> list[dict]:
         except (TypeError, ValueError):
             ts = tiktok_id_ts(sid)
         s = out.setdefault(sid, {"id": sid, "kind": "story", "media": "video", "created_ts": ts,
-                                 "title": (m.get("desc") or "").strip() or "Story",
+                                 "title": (m.get("desc") or "").strip() or "Story",   # stored, and compared in engine_posts: stays English
                                  "duration": video.get("duration") or None, "views": stats.get("playCount"),
                                  "likes": stats.get("diggCount"), "thumb_url": video.get("cover") or "",
                                  "url": f"https://www.tiktok.com/@{handle}/video/{sid}"})

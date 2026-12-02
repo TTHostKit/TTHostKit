@@ -94,7 +94,7 @@ def test_person_menu_items(tmp_path):
     texts = lambda m: [a.text() for a in m.actions() if not a.isSeparator()]  # noqa: E731
     m = people.build_menu(win, None, {"handle": "@new.demo", "nickname": "New"}, history=lambda u: calls.append(("hist", u["handle"])))
     assert texts(m) == ["New  @new.demo", "View profile", "Open profile in web browser", "Copy @username",
-                        "Supporter history", "Start watching this account"]
+                        "Supporter history", "Start watching this account", "Erase this person's data…"]
     by = {a.text(): a for a in m.actions()}
     by["View profile"].trigger()
     by["Supporter history"].trigger()
@@ -103,7 +103,7 @@ def test_person_menu_items(tmp_path):
     assert db.account(handle="new.demo") is not None
     assert "Already watched - open in Accounts" in texts(people.build_menu(win, None, {"handle": "watched.demo"}))
     nameless = people.build_menu(win, None, {"id": "123", "nickname": ""})
-    assert [a.text() for a in nameless.actions() if a.isEnabled()] == []  # no username yet: nothing to open
+    assert [a.text() for a in nameless.actions() if a.isEnabled() and not a.isSeparator()] == ["Erase this person's data…"]  # no username yet: nothing to open, but their id is enough to erase them
     assert people.build_menu(win, None, None) is None
     assert people.profile_url("@a.b") == "https://www.tiktok.com/@a.b"
     # a table remembers who each row is about

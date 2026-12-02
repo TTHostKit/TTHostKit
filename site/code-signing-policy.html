@@ -24,12 +24,17 @@
 </div></header>
 <main>
 <section class="page"><div class="wrap"><span class="eyebrow">Trust</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
-<p><b>Status: releases are not signed yet.</b> TT HostKit is preparing to apply to the SignPath Foundation for free code signing for open-source projects. Until that is accepted, <code>TTHostKit-Setup.exe</code> is unsigned, Windows shows its "Windows protected your PC" warning, and every release publishes SHA-256 checksums so a download can be checked.</p>
+<p><b>Status: the installer is not signed for Windows yet.</b> TT HostKit is preparing to apply to the SignPath Foundation for free code signing for open-source projects. Until that is accepted, <code>TTHostKit-Setup.exe</code> is unsigned, Windows shows its "Windows protected your PC" warning, and every release publishes SHA-256 checksums so a download can be checked.</p>
+<p>Separately, from version 2.2.0 the app checks its own updates: the release's list of checksums is signed with a key that belongs to this project, and the app refuses an update whose list is not signed with it. That is not a Windows code-signing certificate and does not remove the warning. See <a href="#the-projects-own-update-key">The project's own update key</a>.</p>
 <p>Once the project is accepted, releases will carry this statement:</p>
 <div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
 <p>The certificate belongs to the SignPath Foundation, so Windows will show <b>SignPath Foundation</b> as the publisher of the installer.</p>
 <h2 id="what-gets-signed">What gets signed</h2>
 <p>Only <code>TTHostKit-Setup.exe</code>, the installer, built from the source in <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. It contains this project's own files and nothing from anyone else; the full list is in the <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>.</p>
+<h2 id="the-projects-own-update-key">The project's own update key</h2>
+<p><code>SHA256SUMS.txt</code>, the list of checksums for the Windows files of a release, is signed in the build with an Ed25519 key. The signature is published beside it as <code>SHA256SUMS.txt.sig</code>. The private half is a secret of the GitHub repository, used only by the build; the public half is in the app (<code>tthostkit/update_key.py</code>). Before installing an update the app checks the signature on the list, then the download against the list, and installs nothing if either fails.</p>
+<p>From version 2.2.0 the checksum list of the Mac files (<code>SHA256SUMS-mac-*.txt</code>) is signed in the same way, with its signature beside it. Nothing checks that signature for you: it is there for anyone who wants to check a Mac download by hand.</p>
+<p>What this does not cover: the installer a person downloads by hand, the Windows and Mac install lines (they check the checksum only), and a git clone. It also cannot protect against someone who has taken over the repository itself.</p>
 <h2 id="how-a-release-is-built">How a release is built</h2>
 <ol class="steps">
 <li>A version tag (for example <code>v2.0.4</code>) is pushed to the repository.</li>
@@ -45,9 +50,9 @@
 </ol>
 <p>approved by hand for every release, and SignPath checks that the file came from this build of this repository.</p>
 <ol class="steps">
-<li>The same run attaches the installer, the zip and their SHA-256 checksums to a draft GitHub</li>
+<li>The same run attaches the installer, the zip, their SHA-256 checksums, the signature of</li>
 </ol>
-<p>release for the tag. The one step done by a person is reading that draft and publishing it; no file is downloaded and uploaded again by hand.</p>
+<p>that list and the install scripts to a draft GitHub release for the tag. The one step done by a person is reading that draft and publishing it; no file is downloaded and uploaded again by hand.</p>
 <h2 id="team-roles">Team roles</h2>
 <div class="tablewrap"><table><thead><tr><th>Role</th><th>Who</th></tr></thead><tbody><tr><td>Committers and reviewers</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Owners of the TTHostKit organisation</a></td></tr><tr><td>Approvers</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Owners of the TTHostKit organisation</a></td></tr></tbody></table></div>
 <p>The project has one maintainer, KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>), who writes the code, reviews every contribution from anyone else before it is merged, and approves each signing request. Everyone with access uses multi-factor sign-in on GitHub and on SignPath.</p>
@@ -65,7 +70,10 @@
 <p>off in Settings → Updates. Also the Python package index (PyPI): when the app updates itself, and once a day by default to keep the download tools current, which can be switched off in the same place.</p>
 <ul class="plain">
 <li><b>ntfy.sh</b>, only if the user switches on phone notifications. It is off by default.</li>
+<li><b>Discord or Telegram</b>, only if the user sets up alerts for a team with their own webhook or</li>
 </ul>
+<p>bot. It is off by default, and only the text of the chosen alerts is sent.</p>
+<p>The phone app, also off by default, is served by the user's own PC to devices on the user's own network and sends nothing to the internet.</p>
 <p>The full statement is on the <a href="https://tthostkit.github.io/privacy.html">privacy page</a>, and the installer links to it before anything is installed.</p>
 <h2 id="installing-and-removing">Installing and removing</h2>
 <p>The installer says what it will add (shortcuts, and starting with Windows, each with its own tick box) before it does anything, needs no administrator rights, and registers an uninstaller under Windows Settings → Apps. Uninstalling keeps the user's recordings, data and settings.</p>

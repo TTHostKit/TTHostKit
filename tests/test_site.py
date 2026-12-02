@@ -12,14 +12,19 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(scope="module")
-def site(tmp_path_factory):
+def builder(tmp_path_factory):
     spec = importlib.util.spec_from_file_location("build_site_for_test", ROOT / "scripts" / "build_site.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     out = tmp_path_factory.mktemp("site")
     mod.OUT = out / "site"
     mod.main()
-    return mod.OUT
+    return mod
+
+
+@pytest.fixture(scope="module")
+def site(builder):
+    return builder.OUT
 
 
 def pages(site: Path) -> dict[str, str]:
@@ -89,3 +94,29 @@ def test_help_pages_have_a_search_box_and_a_contents_list_and_others_do_not(site
 def test_the_privacy_page_says_what_the_site_really_does(site):
     html = pages(site)["privacy.html"]
     assert "no trackers or cookies" in html and "only script is the search box" in html
+
+
+def test_a_picture_a_document_names_before_it_exists_is_left_out_and_counted(builder, site):
+    """A document may name a screenshot that has not been taken yet: the page is built without it, the build says
+    so, and nothing on the site points at a file that is not there. A picture of the hand-written pages must exist."""
+    named = set()
+    for doc in builder.DOCS:
+        named |= set(re.findall(r"images/([a-z0-9_]+\.png)", (ROOT / "docs" / doc).read_text(encoding="utf-8")))
+    absent = sorted(n for n in named if not (ROOT / "docs" / "images" / n).is_file())
+    assert sorted(builder.MISSING) == absent
+    html = " ".join(pages(site).values())
+    for n in absent:
+        assert n.replace(".png", ".webp") not in html, n
+    for n in set(builder.EXTRA_IMAGES) | {f[5] for f in builder.FEATURES}:
+        assert (site / "img" / n.replace(".png", ".webp")).is_file(), n
+
+
+def test_the_home_page_speaks_to_hosts_helpers_and_families_and_the_privacy_page_is_complete(site):
+    all_pages = pages(site)
+    home = all_pages["index.html"]
+    for words in ("If you go live yourself", "If you help someone who goes live", "If you record friends and family"):
+        assert words in home, words
+    assert "Five browser sources" in all_pages["obs-overlays.html"] and "Three browser sources" not in " ".join(all_pages.values())
+    privacy = all_pages["privacy.html"]
+    for words in ("Discord or Telegram", "off by default", "Move to another PC", "Erase this person", "signed with the project"):
+        assert words in privacy, words

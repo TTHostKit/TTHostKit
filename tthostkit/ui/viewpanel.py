@@ -10,8 +10,10 @@ from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QLinearGradient,
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from .. import views
-from . import theme
+from . import rtl, theme
 from .widgets import AreaChart, Card, CardHeader, StatCard, TileLayout, flatten, label
+from ..i18n import tr
+from .. import i18n
 
 
 class Bars(QWidget):
@@ -20,6 +22,7 @@ class Bars(QWidget):
     def __init__(self):
         super().__init__()
         self.points: list[tuple[str, float]] = []
+        rtl.keep_ltr(self)   # bars in order of time or rank from the left, in every language
         self.setMinimumHeight(170)
         self.setMouseTracking(True)
         self._hover = -1
@@ -50,11 +53,11 @@ class Bars(QWidget):
 
     def paintEvent(self, _e) -> None:
         t = theme.current()
-        p = QPainter(self)
+        p = rtl.painter(self)
         p.setRenderHint(QPainter.Antialiasing)
         if not self.points:
             p.setPen(QColor(t.muted))
-            p.drawText(self.rect(), Qt.AlignCenter, "Nothing to chart")
+            p.drawText(self.rect(), Qt.AlignCenter, tr("Nothing to chart"))
             return
         left, top, bottom, w, h = self._geom()
         mx = max(v for _l, v in self.points) or 1.0
@@ -78,7 +81,7 @@ class Bars(QWidget):
             g.setColorAt(1, b)
             p.fillPath(path, QBrush(g))
             if show_values and v:
-                txt = f"{v:,.0f}" if v >= 10 or float(v).is_integer() else f"{v:,.1f}"
+                txt = i18n.fmt_num(v, 0) if v >= 10 or float(v).is_integer() else i18n.fmt_num(v, 1)
                 if fm.horizontalAdvance(txt) <= w + 6:
                     p.setPen(QColor(t.text2))
                     p.drawText(QRectF(left + i * w - 4, r.top() - 16, w + 8, 14), Qt.AlignCenter, txt)
@@ -122,6 +125,7 @@ class ViewPanel(QWidget):
         from .export import export_button
         from .pages.insights import fill, make_table
         from .drill import person_col
+        from .tablelook import row_look
         self.clear()
         self._shown = view
         head = Card()
@@ -132,6 +136,9 @@ class ViewPanel(QWidget):
             ans = label("\n".join("•  " + a for a in view.answer), "", wrap=True, sel=True)
             ans.setTextFormat(Qt.PlainText)
             head.add(ans)
+        if getattr(view, "actions", None):   # buttons a view brings: copy a text, save a table, open its import window
+            from .studio import action_row
+            head.add(action_row(self.page, view))
         self.v.addWidget(head)
         if view.tiles:
             host = QWidget()
@@ -141,19 +148,21 @@ class ViewPanel(QWidget):
                 c.set(tl.value, tl.note)
                 tiles.addWidget(c)
             self.v.addWidget(host)
-        if view.chart is not None and view.chart.points:
+        def draw(chart) -> None:
             cc = Card()
-            cc.add(CardHeader(view.chart.label or "Chart", "chart"))
-            if view.chart.kind == "line":
+            cc.add(CardHeader(chart.label or tr("Chart"), "chart"))
+            if chart.kind == "line":
                 ch = AreaChart()
                 ch.setMinimumHeight(170)
                 ch.floor = 0
-                ch.set_points(view.chart.points, view.chart.label)
+                ch.set_points(chart.points, chart.label)
             else:
                 ch = Bars()
-                ch.set_points(view.chart.points)
+                ch.set_points(chart.points)
             cc.add(ch)
             self.v.addWidget(cc)
+        if view.chart is not None and view.chart.points:
+            draw(view.chart)
         from .pages.insights import rows_that_fit
         shown = [sec for sec in view.tables if sec.rows]
         for sec in view.tables:
@@ -168,16 +177,29 @@ class ViewPanel(QWidget):
                 range(len(sec.headers)), key=lambda i: max((len(str(r[i])) for r in sec.rows[:60] if i < len(r)), default=0))
             tb = make_table(sec.headers, stretch=stretch)
             tb.setProperty("exportName", f"{view.key} {sec.title}")
+            tb.setAccessibleName(sec.title)
             playable = bool(jump and sec.when and any(sec.when))
-            sub = f"{len(sec.rows):,} rows" + (" · double-click one to play it" if playable else "")
-            c.add(CardHeader(sec.title, "list", sub, [export_button(self.page.win, tb)]))
-            c.add(tb)
             people = sec.people if sec.people and any(sec.people) else None
-            fill(tb, [[flatten(x) if isinstance(x, str) else x for x in r] for r in sec.rows], people=people, page=self.page,
-                 person_col=col, max_rows=room)
+            bits = [tr("{count} rows", count=i18n.fmt_int(len(sec.rows)))]
+            if playable:
+                bits.append(tr("the arrow at the end of a row plays that moment"))
+            if people:
+                bits.append(tr("the three dots at the end of a row open that person's profile and more"))
+            c.add(CardHeader(sec.title, "list", " · ".join(bits), [export_button(self.page.win, tb)]))
+            c.add(tb)
+            # what the columns are (people, categories, figures) and the buttons at the end of each row
+            look = row_look(tb, kinds=dict(getattr(sec, "kinds", None) or {}))
             if playable:
                 tb.on_double(lambda r, _c, sec=sec: jump(sec.when[r]) if r < len(sec.when) and sec.when[r] else None)
+                look.row_ok = lambda r, sec=sec, tb=tb: tb.src(r) < len(sec.when) and bool(sec.when[tb.src(r)])
+                look.primary_tip = tr("Play this moment in Replay (Enter, or double-click the row)")
+            fill(tb, [[flatten(x) if isinstance(x, str) else x for x in r] for r in sec.rows], people=people, page=self.page,
+                 person_col=col, max_rows=room)
+            look.forget()
             self.v.addWidget(c)
+        for chart in view.more:   # further charts (a curve per post) come after the tables, so the tables stay in sight
+            if chart.points:
+                draw(chart)
         if view.note:
             self.v.addWidget(label(view.note, "small", wrap=True))
         self.v.addStretch(1)

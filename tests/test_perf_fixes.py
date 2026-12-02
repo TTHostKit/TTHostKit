@@ -146,7 +146,7 @@ def everything_shown(s) -> dict[str, str]:
         for period in ("all", "30"):
             r = api.insight(tab, s.nova, period)
             assert r["view"] is not None, (tab, period, r)
-            if period == "all":
+            if period == "all" and not tab.startswith("post"):   # (the three post views: no post is saved here)
                 assert not r["empty"], (tab, r)                      # every view has something to say about this data
             out[f"insight {tab} {period}"] = json.dumps(r, sort_keys=True)
     ppl = api.people(s.nova, "all")
@@ -169,7 +169,7 @@ def everything_shown(s) -> dict[str, str]:
 
 # -- 1. the lighter events give the same views, to the letter --------------------------------------------
 def test_events_without_pictures_links_give_every_view_unchanged(saved, monkeypatch):
-    assert len(companion.INSIGHTS) == 13
+    assert len(companion.INSIGHTS) == 19
     light = everything_shown(saved)
     newest = hostdata.grouped(saved.db, saved.nova)[0]
     ev = hostdata.load_broadcast(newest)[1]

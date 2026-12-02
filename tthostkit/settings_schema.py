@@ -7,12 +7,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import plat
+from .i18n import N_, tr
 
 # Event kinds that can notify. Order is the order shown in Settings.
 EVENT_KINDS: list[tuple[str, str]] = [
     ("live_start", "Account went live"),
     ("live_end", "Live ended"),
     ("new_post", "New post"),
+    ("post_takeoff", "A post is taking off"),
     ("new_story", "New story"),
     ("guest_join", "Guest joined a watched host"),
     ("guest_watched", "Watched account is a guest elsewhere"),
@@ -32,6 +34,8 @@ EVENT_KINDS: list[tuple[str, str]] = [
     ("low_live", "A live far below your usual"),
     ("report", "Monthly report ready"),
     ("postlive", "Digest after a live ready"),
+    ("missed_live", "A live was not recorded, or only in part"),
+    ("live_reminder", "A planned live is about to start"),
 ]
 
 # Defaults per event: (toast, ntfy, ntfy priority 1-5)
@@ -39,6 +43,7 @@ _EVENT_DEFAULTS = {
     "live_start": (True, True, 4),
     "live_end": (False, False, 2),
     "new_post": (True, True, 3),
+    "post_takeoff": (True, True, 3),
     "new_story": (True, True, 3),
     "guest_join": (True, False, 3),
     "guest_watched": (True, True, 4),
@@ -58,7 +63,10 @@ _EVENT_DEFAULTS = {
     "low_live": (False, False, 2),
     "report": (True, False, 2),
     "postlive": (True, False, 2),
+    "missed_live": (True, True, 4),
+    "live_reminder": (True, True, 4),
 }
+_TEAM_EVENTS = {"live_start", "live_end", "post_takeoff", "record_live", "error", "postlive"}  # on by default for Discord and Telegram
 
 
 @dataclass
@@ -92,6 +100,7 @@ def _f(*a, **k) -> Field:
 
 SCHEMA: list[Section] = [
     Section("general", "General", "settings", [
+        _f("general.language", "str", "", "Language"),
         _f("general.theme", "choice", "dark", "Theme", choices=[("dark", "Dark"), ("light", "Light"), ("system", "Follow Windows")]),
         _f("general.sidebar", "choice", "pinned", "Sidebar", "Auto-hide shows an icon rail that opens when you hover it.", choices=[("pinned", "Pinned open"), ("auto", "Auto-hide")]),
         _f("general.start_with_windows", "bool", True, plat.START_LABEL,
@@ -100,6 +109,12 @@ SCHEMA: list[Section] = [
         _f("general.close_to_tray", "bool", False, "Close button hides to tray", "Quit from the tray menu."),
         _f("general.confirm_quit", "bool", False, "Ask before quitting"),
         _f("general.log_level", "choice", "INFO", "Log level", choices=[("DEBUG", "Debug"), ("INFO", "Info"), ("WARNING", "Warning"), ("ERROR", "Error")]),
+        _f("areas.browse", "bool", True, "Browse", group="Show these areas"),
+        _f("areas.analytics", "bool", True, "Analytics", group="Show these areas"),
+        _f("areas.search", "bool", True, "Search", group="Show these areas"),
+        _f("areas.activity", "bool", True, "Activity", group="Show these areas"),
+        _f("areas.recordings", "bool", True, "Recordings", group="Show these areas"),
+        _f("areas.copilot", "bool", True, "Live co-pilot", group="Show these areas"),
     ]),
     Section("monitor", "Monitoring", "activity", [
         _f("monitor.profile_interval", "int", 900, "Profile check interval", "Followers, nickname, bio, avatar.", 60, 86400, 60, " s", per_account=True, group="Intervals"),
@@ -143,6 +158,7 @@ SCHEMA: list[Section] = [
         _f("live.record_container", "choice", "mp4", "Recording format", "Recorded as .ts (crash-safe), then remuxed if mp4/mkv.", choices=[("mp4", "MP4 (remux after)"), ("mkv", "MKV (remux after)"), ("ts", "TS (raw)")]),
         _f("live.record_max_hours", "float", 6.0, "Maximum recording length", "", 0.5, 48, 0.5, " h", per_account=True),
         _f("live.min_free_gb", "float", 5.0, "Stop recording below free space", "", 0.5, 500, 0.5, " GB"),
+        _f("live.disk_warn_gb", "float", 10.0, "Warn when free space is below", "", 0.5, 1000, 0.5, " GB"),
     ]),
     Section("guests", "Guests & audience", "users", [
         _f("guests.detect", "bool", True, "Detect guests in watched rooms", "Reads the multi-guest layout of connected rooms.", per_account=True),
@@ -194,6 +210,9 @@ SCHEMA: list[Section] = [
         _f("analytics.post_window_h", "int", 24, "Posts: a live counts as following if within", "Hours between a post and the start of the next live.", 1, 168, 1, " h", group="Analytics"),
         _f("analytics.post_norm_lives", "int", 10, "Posts: compare with my last", "Your usual is the middle rate of this many lives before.", 2, 100, 1, " lives", group="Analytics"),
         _f("analytics.post_min_sample", "int", 2, "Posts: a gap needs at least", "A gap between posting and going live is only called best with this many posts.", 1, 50, 1, " posts", group="Analytics"),
+        _f("analytics.post_usual_min", "int", 5, "Posts: your usual needs at least", "A post is compared with your usual only when this many other posts have a reading at the same age.", 2, 50, 1, " posts", group="Analytics"),
+        _f("analytics.post_slot_min", "int", 3, "Posts: a best day or hour needs at least", "A day or an hour is only named best for posting with this many posts in it.", 2, 50, 1, " posts", group="Analytics"),
+        _f("analytics.takeoff_multiple", "float", 3.0, "Posts: taking off means", "A recent post with this many times your usual views at the same age.", 1.5, 50.0, 0.5, " times usual", per_account=True, group="Analytics"),
         _f("analytics.viewer_hour", "bool", True, "Best times: diamonds per viewer hour", "Adds this measure to the Best times heatmap.", group="Analytics"),
         _f("winback.template", "str", "Hi {name}, we have missed you in {host}'s lives. Hope to see you again soon!", "Message for a supporter gone quiet", "Copied to the clipboard for you to send yourself. You can use {name}, {username}, {host} and {days}.", per_account=True, group="Win back"),
     ]),
@@ -220,12 +239,25 @@ SCHEMA: list[Section] = [
         _f("postlive.drops", "int", 3, "Drop-offs to list", "", 0, 25, 1, group="After a live"),
         _f("postlive.drop_pct", "int", 20, "A drop-off is a fall of", "Viewers falling by this share from one minute to the next.", 5, 90, 5, " %", group="After a live"),
         _f("postlive.supporters", "int", 5, "Top gifters to check for new faces", "", 1, 50, 1, group="After a live"),
-        _f("overlay.enabled", "bool", False, "Overlays for OBS", "Serves a goal bar, a leaderboard and recent gifts as browser-source pages, on this PC only.", restart=True, group="Overlays"),
+        _f("overlay.enabled", "bool", False, "Overlays for OBS", "Serves five browser-source pages on this PC only: goal bar, gifter leaderboard, recent gifts, poll results and giveaway winner.", restart=True, group="Overlays"),
         _f("overlay.port", "int", 8765, "Port", "The pages are at http://127.0.0.1:<port>/ on this PC.", 1024, 65535, 1, restart=True, group="Overlays"),
         _f("overlay.rows", "int", 5, "Leaderboard rows", "", 1, 20, 1, group="Overlays"),
         _f("overlay.gifts", "int", 6, "Recent gifts shown", "", 1, 30, 1, group="Overlays"),
         _f("trigger.enabled", "bool", False, "Gift-tier triggers", "Writes a line to Triggers/events.jsonl and to the overlay server when a gift reaches a tier, for other tools.", group="Triggers"),
         _f("trigger.tiers", "str", "100, 1000, 5000", "Tiers (diamonds)", "A gift fires the highest tier it reaches.", group="Triggers"),
+        _f("schedule.remind_minutes", "int", 15, "Remind me before a planned live", "", 0, 240, 5, " min", group="Before you go live"),
+        _f("voice.enabled", "bool", False, "Speak alerts during a live", "", group="Voice alerts"),
+        _f("voice.muted", "bool", False, "Mute voice alerts for now", "", group="Voice alerts"),
+        _f("voice.gift", "choice", "speak", "A gift arrives", choices=[("off", "Nothing"), ("speak", "Say it"), ("sound", "Short sound")], group="Voice alerts"),
+        _f("voice.gift_min", "int", 100, "Only gifts worth at least", "", 0, 1000000, 10, " diamonds", group="Voice alerts"),
+        _f("voice.supporter", "choice", "speak", "A top supporter arrives", choices=[("off", "Nothing"), ("speak", "Say it"), ("sound", "Short sound")], group="Voice alerts"),
+        _f("voice.follower", "choice", "off", "A new follower", choices=[("off", "Nothing"), ("speak", "Say it"), ("sound", "Short sound")], group="Voice alerts"),
+        _f("voice.question", "choice", "off", "A question in chat", choices=[("off", "Nothing"), ("speak", "Say it"), ("sound", "Short sound")], group="Voice alerts"),
+        _f("voice.volume", "int", 80, "Voice volume", "", 0, 100, 5, " %", group="Voice alerts"),
+        _f("voice.speed", "int", 0, "Voice speed", "", -10, 10, 1, group="Voice alerts"),
+        _f("voice.name", "str", "", "Voice", "", group="Voice alerts"),
+        _f("voice.gap", "float", 1.5, "Pause between lines", "", 0.0, 30.0, 0.5, " s", group="Voice alerts"),
+        _f("voice.queue", "int", 5, "Lines that may wait", "", 1, 30, 1, group="Voice alerts"),
     ]),
     Section("copilot", "Live co-pilot", "eye", [
         _f("copilot.goal_kind", "choice", "diamonds", "Goal", choices=[("diamonds", "Diamonds"), ("follows", "New followers")]),
@@ -272,6 +304,11 @@ SCHEMA: list[Section] = [
         _f("notify.ntfy_topic", "str", "", "ntfy topic", "Random, generated on first run. Anyone who knows it can read your alerts.", group="Channels"),
         _f("notify.ntfy_token", "secret", "", "ntfy access token", "Only for a protected self-hosted server.", group="Channels"),
         _f("notify.ntfy_attach_images", "bool", True, "Attach cover/avatar images", group="Channels"),
+        _f("notify.discord_enabled", "bool", False, "Discord alerts for a team", group="Channels"),
+        _f("notify.discord_webhook", "secret", "", "Discord webhook link", group="Channels"),
+        _f("notify.telegram_enabled", "bool", False, "Telegram alerts for a team", group="Channels"),
+        _f("notify.telegram_token", "secret", "", "Telegram bot token", group="Channels"),
+        _f("notify.telegram_chat", "str", "", "Telegram chat ID", group="Channels"),
         _f("notify.dnd", "bool", False, "Do not disturb", "Suppresses every notification; events still go to Activity.", group="Quiet"),
         _f("notify.quiet_enabled", "bool", False, "Quiet hours", group="Quiet"),
         _f("notify.quiet_start", "time", "23:00", "Quiet from", group="Quiet"),
@@ -282,6 +319,8 @@ SCHEMA: list[Section] = [
         f for kind, label in EVENT_KINDS for f in (
             _f(f"notify.ev.{kind}.toast", "bool", _EVENT_DEFAULTS[kind][0], f"{label}: toast", per_account=True, group="Events"),
             _f(f"notify.ev.{kind}.ntfy", "bool", _EVENT_DEFAULTS[kind][1], f"{label}: ntfy", per_account=True, group="Events"),
+            _f(f"notify.ev.{kind}.discord", "bool", kind in _TEAM_EVENTS, f"{label}: Discord", group="Events"),
+            _f(f"notify.ev.{kind}.telegram", "bool", kind in _TEAM_EVENTS, f"{label}: Telegram", group="Events"),
             _f(f"notify.ev.{kind}.priority", "int", _EVENT_DEFAULTS[kind][2], f"{label}: ntfy priority", "", 1, 5, 1, group="Events"),
         )
     ]),
@@ -289,7 +328,9 @@ SCHEMA: list[Section] = [
         _f("companion.enabled", "bool", False, "Phone app", "Lets a phone you have paired open TT HostKit in its browser, on your own network only."),
         _f("companion.control", "bool", True, "Let the phone make changes", "Pause, check now, record, mark a moment, add an account. Off = the phone can only look."),
         _f("companion.port", "int", 8787, "Port", "The number at the end of the phone's address. Change it only if another program uses it.", 1024, 65535, 1),
-        _f("companion.token", "secret", "", "Pairing key", "Made for you. It is inside the code a phone scans. 'New key' on this page unpairs every phone."),
+        _f("companion.token", "secret", "", "Pairing key", "Made for you. It is inside the code a phone scans. 'New key' unpairs the phones on your own code; people you added keep their links."),
+        _f("companion.notes", "bool", False, "Show notes about viewers in the phone app", "Everyone paired can read them on a supporter's page. Off = notes stay on this PC.", group="Notes"),
+        _f("companion.view_notes", "bool", False, "View-only people may write notes", "Lets people with view-only access edit viewer notes and handover notes. Nothing else.", group="Notes"),
     ]),
     Section("capture", "Capture", "image", [
         _f("capture.hotkey", "str", "Ctrl+Shift+S", "Screenshot shortcut", "Works in every window of the app. Empty = no shortcut."),
@@ -314,7 +355,7 @@ SCHEMA: list[Section] = [
         _f("account.use_login", "bool", False, "Use my sign-in for checks"),
     ]),
     Section("network", "Network", "globe", [
-        _f("network.proxy", "str", "", "Proxy", "Empty = system route (NordVPN). e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080", restart=True),
+        _f("network.proxy", "str", "", "Proxy", "Empty = system route (including a VPN). e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080", restart=True),
         _f("network.impersonate", "choice", "chrome", "Browser impersonation", choices=[("chrome", "Chrome"), ("edge", "Edge"), ("safari", "Safari"), ("firefox", "Firefox")]),
         _f("network.connectivity_check", "bool", True, "Pause checks while offline", "Probes tiktok.com; if blocked (VPN off), checks wait instead of failing."),
         _f("network.offline_retry", "int", 60, "Offline retry", "", 10, 3600, 10, " s"),
@@ -356,6 +397,7 @@ SCHEMA: list[Section] = [
 # Plain-English help for every setting, written for people who are not technical.
 HELP: dict[str, str] = {
     # General
+    "general.language": "The language of the app. The English button beside it always switches back to English.",
     "general.theme": "Dark or light colours. 'Follow Windows' matches your Windows setting.",
     "general.sidebar": "Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it.",
     "general.start_with_windows": "Opens TT HostKit automatically when you sign in to Windows, so you never miss a live.",
@@ -363,6 +405,12 @@ HELP: dict[str, str] = {
     "general.close_to_tray": "On: X hides the window to the tray icon and keeps watching. Off: X closes the app completely.",
     "general.confirm_quit": "Asks 'Are you sure?' before quitting, so you don't stop watching by accident.",
     "general.log_level": "How much detail goes into the Logs page. Leave on Info unless you are reporting a problem.",
+    "areas.browse": "Shows Browse in the menu. Turn off if you never look at TikTok inside the app; nothing is deleted.",
+    "areas.analytics": "Shows Analytics in the menu. Turn off if you only record lives; nothing is deleted.",
+    "areas.search": "Shows Search in the menu. Turn off if you never search chats and people; nothing is deleted.",
+    "areas.activity": "Shows Activity in the menu. Turn off if you do not read the list of events; they are still kept.",
+    "areas.recordings": "Shows Recordings in the menu. Turn off if you do not record lives; files already saved stay.",
+    "areas.copilot": "Shows the Co-pilot buttons on Analytics and in the live viewer. Turn off if you never go live yourself; nothing is deleted.",
     # Monitoring
     "monitor.profile_interval": "How often to check each person's profile for new followers, name, bio and picture changes.",
     "monitor.posts_interval": "How often to look for new videos and photo posts.",
@@ -402,6 +450,7 @@ HELP: dict[str, str] = {
     "live.shrink_side": "For Custom. Makes the picture itself smaller, which saves the most space.",
     "live.shrink_codec": "H.265 makes the smallest file. H.264 is bigger but plays on anything, including old phones and editors.",
     "live.min_free_gb": "Stops recording if your disk gets this close to full.",
+    "live.disk_warn_gb": "Recording status warns when the recordings drive has less free space than this, before recording has to stop.",
     # Guests & audience
     "guests.detect": "Shows who joins the host on screen in multi-guest lives.",
     "guests.alert_every_guest": "Alert for every guest. Off: alert only when someone you watch joins as a guest.",
@@ -448,8 +497,23 @@ HELP: dict[str, str] = {
     "companion.control": "On: a paired phone can pause, check, record and add accounts. Off: it can only look. It can never delete.",
     "companion.port": "The port the phone app is served on. Windows may ask once to allow it on private networks: say yes.",
     "companion.token": "The secret inside the pairing code. Anyone on your Wi-Fi who has it can open the phone app, so keep it private.",
+    "companion.notes": "On: notes about viewers show in the phone app to everyone paired. Off: they are only on this PC.",
+    "companion.view_notes": "On: view-only people can also write viewer notes and handover notes. They still cannot change anything else.",
     "overlay.rows": "How many gifters the leaderboard overlay shows.",
     "overlay.gifts": "How many of the latest gifts the recent-gifts overlay shows.",
+    "schedule.remind_minutes": "An alert this long before a slot in your weekly plan (co-pilot → Before you go live). 0 = no reminders.",
+    "voice.enabled": "While the co-pilot is open for a live, the PC says the events chosen below. Nothing is sent to the live itself.",
+    "voice.muted": "Silences speech and sounds without changing your choices. The speaker button on the co-pilot does the same.",
+    "voice.gift": "What happens when a gift at or above the size below arrives: its sender and name are said, or a short sound plays.",
+    "voice.gift_min": "Smaller gifts stay silent, so a stream of roses does not talk over you.",
+    "voice.supporter": "When someone from your chosen segments (Supporter arrives, above) joins: 'Maya is here', or a short sound.",
+    "voice.follower": "When someone follows during the live. Off by default: in a busy live it is a lot of talking.",
+    "voice.question": "When a comment ends in a question mark, it is read out. Off by default.",
+    "voice.volume": "How loud the voice is. Sounds use your system's volume.",
+    "voice.speed": "0 is the voice's normal speed. Lower is slower, higher is faster.",
+    "voice.name": "The name of an installed voice. Empty = your system's default. Choose from a list in the co-pilot's Voice alerts.",
+    "voice.gap": "Silence left after each spoken line, so alerts never run together.",
+    "voice.queue": "When more lines than this are waiting, the oldest is dropped, so a gift storm never talks for minutes.",
     "copilot.auto_open": "Opens the co-pilot automatically when the account below goes live.",
     "copilot.my_handle": "Your own @username. The co-pilot treats this account as the host.",
     # Weekly digest
@@ -472,6 +536,9 @@ HELP: dict[str, str] = {
     "posts.track_performance": "Records each recent post's views and likes over time, so you can see how fast it grew.",
     "posts.sample_interval": "How often views and likes are noted. They are read during the normal posts check.",
     "posts.sample_days": "Posts older than this are no longer sampled.",
+    "analytics.post_usual_min": "A post is called above or below your usual only when at least this many other posts have a reading at the same age.",
+    "analytics.post_slot_min": "A day or an hour is only named the best time to post when it has at least this many posts.",
+    "analytics.takeoff_multiple": "A recent post is taking off when its views reach this many times the account's usual at the same age. Lower alerts more often.",
     # Notifications
     "notify.toast_enabled": "Shows pop-up notifications on this PC.",
     "notify.enabled": "Off: no pop-ups and no phone alerts. Each account can be switched off on its own; its activity is still recorded.",
@@ -483,6 +550,11 @@ HELP: dict[str, str] = {
     "notify.ntfy_topic": "Your private channel name for phone alerts. Anyone who knows it can read them, so keep it secret.",
     "notify.ntfy_token": "Only needed if you run your own password-protected ntfy server.",
     "notify.ntfy_attach_images": "Adds the profile picture or video cover to phone alerts.",
+    "notify.discord_enabled": "Sends the alerts ticked under Events to a Discord channel. Everyone in that channel can read them.",
+    "notify.discord_webhook": "Paste the webhook link from the channel's settings (Integrations, Webhooks). Keep it private: it lets anyone post there.",
+    "notify.telegram_enabled": "Sends the alerts ticked under Events to a Telegram chat through your own bot. Everyone in that chat can read them.",
+    "notify.telegram_token": "The token BotFather gave you for your bot. Keep it private: it lets anyone send as the bot.",
+    "notify.telegram_chat": "The number of the chat or group the bot posts in (a group's starts with -), or a public @channelname.",
     "notify.dnd": "Silences every alert. Everything is still recorded in Activity.",
     "notify.quiet_enabled": "Turns on quiet hours, for example overnight.",
     "notify.quiet_start": "When quiet hours begin.",
@@ -531,6 +603,7 @@ EVENT_HELP: dict[str, str] = {
     "live_start": "Someone you watch starts a live.",
     "live_end": "Their live finishes.",
     "new_post": "They post a new video or photo.",
+    "post_takeoff": "A recent post is getting several times the views that account's posts usually have at the same age. Once per post.",
     "new_story": "They add a new story.",
     "guest_join": "Someone joins a watched person's live on screen.",
     "guest_watched": "Someone you watch appears as a guest in another person's live.",
@@ -550,6 +623,8 @@ EVENT_HELP: dict[str, str] = {
     "low_live": "A live brought far fewer diamonds than your usual.",
     "report": "Last month's one-page report has been made.",
     "postlive": "The digest of the live that just ended has been made.",
+    "missed_live": "A live you record was not recorded, or only part of it was. The alert says why.",
+    "live_reminder": "A slot in your weekly plan (Before you go live) starts soon.",
 }
 
 for _s in SCHEMA:
@@ -600,3 +675,69 @@ def coerce(key: str, value: Any) -> Any:
         return "" if value is None else str(value)
     except (TypeError, ValueError, OverflowError):
         return f.default
+
+
+# -- How the Settings page lays the settings out. Nothing here changes what a setting is or does. ----------------
+# The settings most people need. In each section these show first and the rest sit under "Advanced";
+# the "Essentials" entry at the top of the section list shows all of them on one page.
+ESSENTIAL: frozenset[str] = frozenset({
+    "general.language", "general.theme", "general.start_with_windows", "general.close_to_tray",
+    "live.auto_record", "live.quality", "live.shrink",
+    "posts.auto_download", "stories.auto_download",
+    "notify.enabled", "notify.ntfy_enabled", "notify.quiet_enabled", "notify.quiet_start", "notify.quiet_end",
+    "notify.ev.live_start.toast", "notify.ev.new_post.toast",
+    "companion.enabled",
+    "storage.data_root", "storage.recordings", "storage.downloads",
+    "storage.auto_clean", "storage.keep_recordings_days", "storage.max_recordings_gb",
+    "updates.app_check", "updates.app_auto_install",
+})
+
+# "Show these areas": one switch per part of the menu that can be hidden. Settings and About can never be hidden,
+# so they have no switch. Always in view on the page, never under Advanced.
+AREA_KEYS: tuple[str, ...] = ("areas.browse", "areas.analytics", "areas.search", "areas.activity",
+                              "areas.recordings", "areas.copilot")
+
+# Keys shown before everything else in their section, whatever line they were added on.
+PINNED_FIRST: tuple[str, ...] = ("general.language",)
+
+# One line saying what a section is for, shown at the top of a section that has nothing in view but "Advanced".
+SECTION_SUMMARY: dict[str, str] = {
+    "general": "How the app looks and starts, and which parts of the menu are shown.",
+    "monitor": "How often each account is checked, and how the app paces itself. The usual values suit most people.",
+    "live": "What happens when someone goes live: joining the chat, the viewer, and recording.",
+    "guests": "Guests in a live, and looking out for people in a live's audience.",
+    "relations": "Keeping a copy of follower and following lists.",
+    "insights": "The value of a diamond, clips and the highlight reel.",
+    "goals": "Monthly goals, reports, take-home money, the forecast and how Analytics judges things.",
+    "livehelp": "Help while you are live: drop warnings, supporters arriving, battles, spam, overlays and the digest after a live.",
+    "copilot": "The small window that sits beside your live: its goal, its size and when it opens.",
+    "digest": "The one-page summary made once a week.",
+    "posts": "Watching and saving posts and stories.",
+    "notify": "Which alerts you get, where they go, and when they stay quiet.",
+    "phone": "TT HostKit in your phone's browser, on your own network.",
+    "capture": "Screenshots, recordings of the app, share cards, presentation mode and your brand kit.",
+    "account": "Using your own TikTok sign-in. Optional: everything works without it.",
+    "network": "Proxy and connection options. Leave these alone unless something cannot connect.",
+    "storage": "Where files are kept, and what is cleaned up by itself.",
+    "updates": "Updates of TT HostKit and of the download tools it uses.",
+}
+
+
+# What each switch of an event's row is for. The label of such a setting is "<event>: <this>".
+_EVENT_PART = {"toast": N_("toast"), "ntfy": "ntfy", "discord": "Discord", "telegram": "Telegram", "priority": N_("ntfy priority")}
+
+
+def shown_label(f: Field) -> str:
+    """A setting's name in the language in use. The schema itself stays English data."""
+    if f.key.startswith("notify.ev."):
+        kind, _, part = f.key[len("notify.ev."):].rpartition(".")
+        event = dict(EVENT_KINDS).get(kind)
+        if event and part in _EVENT_PART:
+            # i18n: the name of one alert switch, as in "Account went live: toast"
+            return tr("{event}: {what}", event=tr(event), what=tr(_EVENT_PART[part]))
+    return tr(f.label)
+
+
+def always_shown(key: str) -> bool:
+    """Whether the Settings page shows this setting without opening "Advanced"."""
+    return key in ESSENTIAL or key in AREA_KEYS

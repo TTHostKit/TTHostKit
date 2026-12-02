@@ -10,6 +10,7 @@ import shutil
 import time
 from pathlib import Path
 
+from .i18n import tr, N_
 from .tiktok import CREATE_NO_WINDOW, run_proc
 
 log = logging.getLogger("tthostkit.recorder")
@@ -39,6 +40,8 @@ class Recorder:
         self.stop_reason = ""
         self.exit_code: int | None = None
         self.last_errors: list[str] = []   # the last lines ffmpeg wrote before it ended
+        self.ended_at = 0.0                # when ffmpeg ended (0 while it runs)
+        self.ended_alone: bool | None = None   # True when ffmpeg ended by itself, before anybody asked it to stop
         self._watch: asyncio.Task | None = None
         self._errs: asyncio.Task | None = None
 
@@ -69,6 +72,7 @@ class Recorder:
                         tail.append(ln.strip()[:300])
                 self.last_errors = list(tail)
             code = await p.wait()
+            self.ended_at = self.ended_at or time.time()
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - reading the messages must never disturb the recording
@@ -94,7 +98,7 @@ class Recorder:
 
     async def start(self) -> None:
         if not Path(self.ffmpeg).exists():
-            raise FileNotFoundError(f"ffmpeg not found at {self.ffmpeg}")
+            raise FileNotFoundError(tr("ffmpeg not found at {path}", path=self.ffmpeg))
         self.ts_path.parent.mkdir(parents=True, exist_ok=True)
         self.ts_path = self._free(self.ts_path)  # another recording may have taken the name since
         args =[self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
@@ -116,12 +120,12 @@ class Recorder:
         while self.running:
             await asyncio.sleep(10)
             if time.time() - self.started > self.max_seconds:
-                self.stop_reason = "maximum length reached"
+                self.stop_reason = N_("maximum length reached")   # a key (kept with the recording's status): tr() where it is shown
                 await self.stop()
                 return
             try:
                 if shutil.disk_usage(self.ts_path.parent).free < self.min_free:
-                    self.stop_reason = "low disk space"
+                    self.stop_reason = N_("low disk space")
                     await self.stop()
                     return
             except OSError:
@@ -129,6 +133,8 @@ class Recorder:
 
     async def stop(self) -> Path | None:
         p = self.proc
+        if self.ended_alone is None:  # asked once: a second stop() of the same recording changes nothing
+            self.ended_alone = p is not None and p.returncode is not None
         if p is not None and p.returncode is None:
             try:
                 p.stdin.write(b"q")
@@ -140,6 +146,7 @@ class Recorder:
                     await p.wait()
                 except Exception:
                     pass
+        self.ended_at = self.ended_at or time.time()
         if self._watch and self._watch is not asyncio.current_task():
             self._watch.cancel()
         return await self.finalize()

@@ -1,9 +1,9 @@
 """TT HostKit - the live host's toolkit: a Windows tray app that watches public TikTok accounts.
 
 Until version 2.0.0 the app was called TikTok Watch, and until 2.0.1 this package was called
-tiktokwatch. The database and log files keep that name so existing data is found where it is."""
+tiktokwatch. The database and log files had that name up to 2.1; paths.adopt_names renames them at the first start."""
 
-__version__ = "2.1.1"
+__version__ = "2.2.0"
 APP_NAME = "TT HostKit"
 APP_ID = "TTHostKit"
 AUMID = "Local.TTHostKit.App"

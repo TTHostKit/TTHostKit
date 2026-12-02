@@ -10,6 +10,8 @@ from . import hostdata, hostkit, paths
 from . import insights as ins
 from .recorder import safe_name
 from .tiktok import run_proc
+from . import i18n
+from .i18n import tr, ntr
 
 log = logging.getLogger("tthostkit.hostjobs")
 
@@ -41,15 +43,15 @@ async def make_reel(engine, b: dict) -> tuple[str, str]:
     recs = ins.recordings_for(engine.dp.recordings / safe_name(b.get("handle") or ""), a["start"], a["end"],
                               b.get("recordings", []))
     if not recs:
-        return "", ("This broadcast was not recorded, so there is no video to cut. Turn on auto-record "
-                    "(Settings → Live) or press Record in the live viewer next time.")
+        return "", tr("This broadcast was not recorded, so there is no video to cut. Turn on auto-record "
+                      "(Settings → Live) or press Record in the live viewer next time.")
     hl = a.get("highlights") or []
     if not hl:
-        return "", "No highlights were found in this broadcast, so there is nothing to put in a reel."
+        return "", tr("No highlights were found in this broadcast, so there is nothing to put in a reel.")
     plan = hostkit.reel_plan(hl, recording_spans(recs), target_s=int(s.get("insights.reel_target")),
                              before=min(8, int(s.get("insights.clip_before"))), after=min(12, int(s.get("insights.clip_after"))))
     if not plan:
-        return "", "None of the highlights fall inside the recorded part of this broadcast."
+        return "", tr("None of the highlights fall inside the recorded part of this broadcast.")
     ffmpeg = paths.find_ffmpeg(s.get("live.ffmpeg_path"))
     folder = engine.dp.clips / safe_name(b.get("handle") or "account")
     tmp = folder / f"_reel_{int(time.time())}"
@@ -70,14 +72,14 @@ async def make_reel(engine, b: dict) -> tuple[str, str]:
             parts.append(part)
             kept += seg["length"]
         if not parts:
-            return "", "ffmpeg could not cut any of the moments. See Logs for details."
+            return "", tr("ffmpeg could not cut any of the moments. See Logs for details.")
         lst = tmp / "list.txt"
         lst.write_text(hostkit.reel_concat_list([str(p) for p in parts]), encoding="utf-8")
         code, _o, err = await run_proc(hostkit.reel_concat_args(ffmpeg, str(lst), str(out)), timeout=1800)
         if code != 0 or not out.exists() or out.stat().st_size == 0:
-            return "", "ffmpeg could not join the moments: " + (err.strip()[-200:] or "unknown error")
+            return "", tr("ffmpeg could not join the moments: {error}", error=err.strip()[-200:] or tr("unknown error"))
         secs = kept
-        return str(out), f"Reel made from {len(parts)} moment{'s' if len(parts) != 1 else ''} (about {int(secs)} s)"
+        return str(out), ntr("Reel made from {n} moment (about {secs} s)", "Reel made from {n} moments (about {secs} s)", len(parts), secs=int(secs))
     finally:
         for f in list(tmp.glob("*")):
             try:
@@ -103,7 +105,7 @@ def build_digest(engine, acc: dict, now: float | None = None, days: int = 7) -> 
     d = hostkit.digest([{"start": b["start"], "end": b["end"], "title": b["title"], "a": b["a"]} for b in hb],
                        points, sup, now, days)
     s = engine.settings
-    html = hostkit.digest_html(d, title=f"Weekly digest · {engine.who(acc)}", symbol=engine.money(acc)[1],
+    html = hostkit.digest_html(d, title=tr("Weekly digest · {who}", who=engine.who(acc)), symbol=engine.money(acc)[1],
                                rate=engine.money(acc)[0])
     return d, html
 
@@ -133,10 +135,10 @@ def run_digest(engine, now: float | None = None) -> list[str]:
         overrides = dict(acc.get("overrides") or {})
         if not s.get("digest.ntfy"):
             overrides["notify.ev.digest.ntfy"] = False
-        eid = engine.db.add_event("digest", f"Weekly digest · {engine.who(acc)}", d.get("headline", ""), acc["id"],
+        eid = engine.db.add_event("digest", tr("Weekly digest · {who}", who=engine.who(acc)), d.get("headline", ""), acc["id"],
                                   acc["handle"], "", {"file": str(f)})
-        sent = engine.notifier.notify("digest", f"Weekly digest · {engine.who(acc)}", d.get("headline", ""),
-                                      overrides=overrides, buttons=[("Open", f"openfile:{f}")])
+        sent = engine.notifier.notify("digest", tr("Weekly digest · {who}", who=engine.who(acc)), d.get("headline", ""),
+                                      overrides=overrides, buttons=[(tr("Open"), f"openfile:{f}")])
         if sent:
             engine.db.set_event_notified(eid, sent)
         engine.event_added.emit({"kind": "digest"})
@@ -175,8 +177,10 @@ def month_views(engine, acc: dict, start: float, end: float, prev_start: float |
             views.chat_topics(bl, prev)]
 
 
-def build_monthly(engine, acc: dict, start: float, end: float, prev_start: float | None, label: str) -> str | None:
-    """Write one host's report for a period. Returns the file, or None when there were no lives in it."""
+def build_monthly(engine, acc: dict, start: float, end: float, prev_start: float | None, label: str,
+                  shown: str | None = None) -> str | None:
+    """Write one host's report for a period. Returns the file, or None when there were no lives in it.
+    ``label`` names the file (English); ``shown`` is the same period as the report's heading says it, when that differs."""
     from . import views
     vs = month_views(engine, acc, start, end, prev_start)
     if not vs:
@@ -184,7 +188,8 @@ def build_monthly(engine, acc: dict, start: float, end: float, prev_start: float
     folder = engine.dp.exports / safe_name(acc["handle"])
     folder.mkdir(parents=True, exist_ok=True)
     f = folder / f"{safe_name(acc['handle'])}_report_{safe_name(label)}.html"
-    f.write_text(views.report_html(f"{engine.who(acc)} · {label}", f"@{acc['handle']} · made {time.strftime('%d %b %Y')}", vs,
+    f.write_text(views.report_html(f"{engine.who(acc)} · {shown or label}",
+                                   tr("@{handle} · made {date}", handle=acc['handle'], date=i18n.strftime('%d %b %Y')), vs,
                                    engine.money(acc)[1]), encoding="utf-8")
     return str(f)
 
@@ -203,18 +208,76 @@ def run_monthly(engine, now: float | None = None) -> list[str]:
     from . import views
     now = now or time.time()
     start, end, before = views.month_start(now, -1), views.month_start(now), views.month_start(now, -2)
-    label = time.strftime("%B %Y", time.localtime(start))
+    label = time.strftime("%B %Y", time.localtime(start))    # in the file name: English
+    shown = i18n.strftime("%B %Y", start)
     written: list[str] = []
     for acc in engine.db.accounts():
         try:
-            f = build_monthly(engine, acc, start, end, before, label)
+            f = build_monthly(engine, acc, start, end, before, label, shown)
         except Exception:  # noqa: BLE001 - one bad account must not stop the others
             log.exception("monthly report for %s", acc["handle"])
             continue
         if not f:
             continue
         written.append(f)
-        engine.emit_event("report", f"Monthly report · {engine.who(acc)}", f"{label} is ready", acc, data={"file": f},
-                          buttons=[("Open", f"openfile:{f}")])
+        engine.emit_event("report", tr("Monthly report · {who}", who=engine.who(acc)), tr("{label} is ready", label=shown), acc, data={"file": f},
+                          buttons=[(tr("Open"), f"openfile:{f}")])
     engine.db.x("INSERT OR REPLACE INTO meta VALUES('last_monthly', ?)", (time.strftime("%Y-%m", time.localtime(start)),))
     return written
+
+
+# -- a post that is taking off --------------------------------------------------------------------
+def post_takeoff(engine, acc: dict, listed: list[dict], now: float) -> int:
+    """Called after the views of recent posts have been noted. Raises one alert for each recent post that has
+    several times the views this account's posts usually have at the same age (postintel.takeoff says when).
+    Once per post: a post that already has an activity entry of this kind is skipped. Nothing is fetched, and
+    nothing is read at all unless a listed post is young enough. Returns how many alerts were raised."""
+    try:
+        import json
+
+        from . import postintel
+        if not engine.acc_get(acc, "posts.track_performance"):
+            return 0
+        lo, hi = postintel.TAKEOFF_AGES
+        if not any(p.get("kind") != "story" and p.get("created_ts") and lo <= now - p["created_ts"] <= hi + postintel.FRESH
+                   for p in listed):
+            return 0
+        since = now - 120 * 86400  # far enough back for the 20 most recent other posts
+        posts = engine.db.q("SELECT id, created_ts, title, url, kind, views, likes FROM posts WHERE account_id=? AND created_ts>=?",
+                            (acc["id"], since))
+        samples = engine.db.q("SELECT post_id, ts, views, likes FROM post_samples WHERE account_id=? AND ts>=? ORDER BY post_id, ts",
+                              (acc["id"], since))
+        told = set()
+        for r in engine.db.q("SELECT data FROM events WHERE kind='post_takeoff' AND account_id=? AND ts>=?", (acc["id"], now - hi - 7 * 86400)):
+            try:
+                told.add(str(json.loads(r["data"] or "{}").get("post_id") or ""))
+            except ValueError:
+                pass
+        hot = postintel.taking_off(posts, samples, now, float(engine.acc_get(acc, "analytics.takeoff_multiple")),
+                                   int(engine.settings.get("analytics.post_usual_min")), told)
+        for t in hot:
+            p = t["post"]
+            url = p.get("url") or ""
+            body = (tr("{views} views {age} after posting, {ratio} times the usual {usual} at that age.", views=i18n.fmt_int(t['views']),
+                       age=postintel._age(t['age']), ratio=i18n.fmt_num(t['ratio'], 1), usual=i18n.fmt_int(t['usual']))
+                    + " " + " ".join(str(p.get("title") or "").split())[:120]).strip()
+            engine.emit_event("post_takeoff", tr("{who}'s post is taking off", who=engine.who(acc)), body, acc, url,
+                              {"post_id": p["id"], "views": t["views"], "usual": t["usual"], "ratio": round(t["ratio"], 2)},
+                              image=acc.get("avatar_path") or "", buttons=[(tr("Open"), f"open:{url}"), (tr("Mute"), "mute")] if url else None)
+        return len(hot)
+    except Exception:  # noqa: BLE001 - an alert must never disturb the posts check
+        log.exception("take-off check for %s", acc.get("handle"))
+        return 0
+
+
+# -- the report of a live, to send to the host ------------------------------------------------------
+def live_report(engine, acc: dict) -> str:
+    """Save the report of the account's newest finished live in Exports (a web page and its text beside it).
+    Returns the page's path, or "" when there is no finished live or it could not be made. Never raises: the
+    digest and the alert after a live go ahead without it."""
+    try:
+        from . import report
+        return report.after_live(engine.db, engine.dp, engine.settings, acc)
+    except Exception:  # noqa: BLE001 - a report must never disturb monitoring
+        log.exception("report after the live of %s", acc.get("handle"))
+        return ""

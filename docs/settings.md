@@ -8,6 +8,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
+| Language | auto | The language of the app. The English button beside it always switches back to English. |
 | Theme | Dark | Dark or light colours. 'Follow Windows' matches your Windows setting. |
 | Sidebar | Pinned open | Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it. |
 | Start with Windows | On | Opens TT HostKit automatically when you sign in to Windows, so you never miss a live. |
@@ -15,6 +16,12 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Close button hides to tray | Off | On: X hides the window to the tray icon and keeps watching. Off: X closes the app completely. |
 | Ask before quitting | Off | Asks 'Are you sure?' before quitting, so you don't stop watching by accident. |
 | Log level | Info | How much detail goes into the Logs page. Leave on Info unless you are reporting a problem. |
+| Browse | On | Shows Browse in the menu. Turn off if you never look at TikTok inside the app; nothing is deleted. |
+| Analytics | On | Shows Analytics in the menu. Turn off if you only record lives; nothing is deleted. |
+| Search | On | Shows Search in the menu. Turn off if you never search chats and people; nothing is deleted. |
+| Activity | On | Shows Activity in the menu. Turn off if you do not read the list of events; they are still kept. |
+| Recordings | On | Shows Recordings in the menu. Turn off if you do not record lives; files already saved stay. |
+| Live co-pilot | On | Shows the Co-pilot buttons on Analytics and in the live viewer. Turn off if you never go live yourself; nothing is deleted. |
 
 ## Monitoring
 
@@ -61,6 +68,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Recording format | MP4 (remux after) | File type for recordings. MP4 plays everywhere. TS is the raw file and safest if the PC crashes. |
 | Maximum recording length | 6.0 h | Stops a recording after this long, so a forgotten live does not fill your disk. _(per-account)_ |
 | Stop recording below free space | 5.0 GB | Stops recording if your disk gets this close to full. |
+| Warn when free space is below | 10.0 GB | Recording status warns when the recordings drive has less free space than this, before recording has to stop. |
 
 ## Guests & audience
 
@@ -124,6 +132,9 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Posts: a live counts as following if within | 24 h | Hours between a post and the start of the next live. |
 | Posts: compare with my last | 10 lives | Your usual is the middle rate of this many lives before. |
 | Posts: a gap needs at least | 2 posts | A gap between posting and going live is only called best with this many posts. |
+| Posts: your usual needs at least | 5 posts | A post is called above or below your usual only when at least this many other posts have a reading at the same age. |
+| Posts: a best day or hour needs at least | 3 posts | A day or an hour is only named the best time to post when it has at least this many posts. |
+| Posts: taking off means | 3.0 times usual | A recent post is taking off when its views reach this many times the account's usual at the same age. Lower alerts more often. _(per-account)_ |
 | Best times: diamonds per viewer hour | On | Adds this measure to the Best times heatmap. |
 | Message for a supporter gone quiet | Hi {name}, we have missed you in {host}'s lives. Hope to see you again soon! | Copied to the clipboard for you to send yourself. You can use {name}, {username}, {host} and {days}. _(per-account)_ |
 
@@ -153,12 +164,25 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Drop-offs to list | 3 | How many of the biggest falls in viewers the digest lists. |
 | A drop-off is a fall of | 20 % | Viewers falling by this share from one minute to the next. |
 | Top gifters to check for new faces | 5 | The digest names anyone new among this many top gifters. |
-| Overlays for OBS | Off | Serves a goal bar, a leaderboard and recent gifts as browser-source pages, on this PC only. _(restart)_ |
+| Overlays for OBS | Off | Serves five browser-source pages on this PC only: goal bar, gifter leaderboard, recent gifts, poll results and giveaway winner. _(restart)_ |
 | Port | 8765 | The pages are at http://127.0.0.1:<port>/ on this PC. _(restart)_ |
 | Leaderboard rows | 5 | How many gifters the leaderboard overlay shows. |
 | Recent gifts shown | 6 | How many of the latest gifts the recent-gifts overlay shows. |
 | Gift-tier triggers | Off | Writes a line to Triggers/events.jsonl and to the overlay server when a gift reaches a tier, for other tools. |
 | Tiers (diamonds) | 100, 1000, 5000 | A gift fires the highest tier it reaches. |
+| Remind me before a planned live | 15 min | An alert this long before a slot in your weekly plan (co-pilot → Before you go live). 0 = no reminders. |
+| Speak alerts during a live | Off | While the co-pilot is open for a live, the PC says the events chosen below. Nothing is sent to the live itself. |
+| Mute voice alerts for now | Off | Silences speech and sounds without changing your choices. The speaker button on the co-pilot does the same. |
+| A gift arrives | Say it | What happens when a gift at or above the size below arrives: its sender and name are said, or a short sound plays. |
+| Only gifts worth at least | 100 diamonds | Smaller gifts stay silent, so a stream of roses does not talk over you. |
+| A top supporter arrives | Say it | When someone from your chosen segments (Supporter arrives, above) joins: 'Maya is here', or a short sound. |
+| A new follower | Nothing | When someone follows during the live. Off by default: in a busy live it is a lot of talking. |
+| A question in chat | Nothing | When a comment ends in a question mark, it is read out. Off by default. |
+| Voice volume | 80 % | How loud the voice is. Sounds use your system's volume. |
+| Voice speed | 0 | 0 is the voice's normal speed. Lower is slower, higher is faster. |
+| Voice | auto | The name of an installed voice. Empty = your system's default. Choose from a list in the co-pilot's Voice alerts. |
+| Pause between lines | 1.5 s | Silence left after each spoken line, so alerts never run together. |
+| Lines that may wait | 5 | When more lines than this are waiting, the oldest is dropped, so a gift storm never talks for minutes. |
 
 ## Live co-pilot
 
@@ -215,6 +239,11 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | ntfy topic | auto | Your private channel name for phone alerts. Anyone who knows it can read them, so keep it secret. |
 | ntfy access token | auto | Only needed if you run your own password-protected ntfy server. |
 | Attach cover/avatar images | On | Adds the profile picture or video cover to phone alerts. |
+| Discord alerts for a team | Off | Sends the alerts ticked under Events to a Discord channel. Everyone in that channel can read them. |
+| Discord webhook link | auto | Paste the webhook link from the channel's settings (Integrations, Webhooks). Keep it private: it lets anyone post there. |
+| Telegram alerts for a team | Off | Sends the alerts ticked under Events to a Telegram chat through your own bot. Everyone in that chat can read them. |
+| Telegram bot token | auto | The token BotFather gave you for your bot. Keep it private: it lets anyone send as the bot. |
+| Telegram chat ID | auto | The number of the chat or group the bot posts in (a group's starts with -), or a public @channelname. |
 | Do not disturb | Off | Silences every alert. Everything is still recorded in Activity. |
 | Quiet hours | Off | Turns on quiet hours, for example overnight. |
 | Quiet from | 23:00 | When quiet hours begin. |
@@ -229,6 +258,7 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Account went live | On | On | 4 |
 | Live ended | Off | Off | 2 |
 | New post | On | On | 3 |
+| A post is taking off | On | On | 3 |
 | New story | On | On | 3 |
 | Guest joined a watched host | On | Off | 3 |
 | Watched account is a guest elsewhere | On | On | 4 |
@@ -248,6 +278,8 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | A live far below your usual | Off | Off | 2 |
 | Monthly report ready | On | Off | 2 |
 | Digest after a live ready | On | Off | 2 |
+| A live was not recorded, or only in part | On | On | 4 |
+| A planned live is about to start | On | On | 4 |
 
 ## Phone app
 
@@ -257,6 +289,8 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Let the phone make changes | On | On: a paired phone can pause, check, record and add accounts. Off: it can only look. It can never delete. |
 | Port | 8787 | The port the phone app is served on. Windows may ask once to allow it on private networks: say yes. |
 | Pairing key | auto | The secret inside the pairing code. Anyone on your Wi-Fi who has it can open the phone app, so keep it private. |
+| Show notes about viewers in the phone app | Off | On: notes about viewers show in the phone app to everyone paired. Off: they are only on this PC. |
+| View-only people may write notes | Off | On: view-only people can also write viewer notes and handover notes. They still cannot change anything else. |
 
 ## Capture
 

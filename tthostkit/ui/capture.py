@@ -12,7 +12,8 @@ from PySide6.QtGui import QGuiApplication, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from .. import capture, plat
-from . import icons, theme
+from . import icons, rtl, theme
+from ..i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,8 @@ def account_row(win, handle: str) -> dict | None:
 
 
 def _save(win, pm: QPixmap, handle: str, what: str, noun: str) -> Path | None:
-    """Stamp, save and copy one picture of the app."""
+    """Stamp, save and copy one picture of the app. ``noun`` says which: "screenshot" or "panel picture"."""
+    panel = noun != "screenshot"
     from . import share
     img = pm.toImage()
     acc = account_row(win, handle)
@@ -95,17 +97,22 @@ def _save(win, pm: QPixmap, handle: str, what: str, noun: str) -> Path | None:
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if not img.save(str(dest), "PNG"):
-            raise OSError("the picture could not be written")
+            raise OSError(tr("the picture could not be written"))
     except OSError as e:
         log.warning("%s not saved: %s", noun, e)
-        win.toast(f"Could not save the {noun}: {e}", "danger")
+        win.toast(tr("Could not save the panel picture: {e}", e=e) if panel else tr("Could not save the screenshot: {e}", e=e), "danger")
         return None
     copied = bool(win.settings.get("capture.clipboard"))
     if copied:  # the picture, and for a host a drafted caption with it
         from .. import cards
         share.copy_with_caption(img, cards.caption(None, br) if br else "")
     win.last_capture = dest
-    win.toast(f"{noun.capitalize()} saved{' and copied' if copied else ''} · {dest.parent.name}/{dest.name}", "success")
+    where = {"folder": dest.parent.name, "file": dest.name}
+    if panel:
+        text = tr("Panel picture saved and copied · {folder}/{file}", **where) if copied else tr("Panel picture saved · {folder}/{file}", **where)
+    else:
+        text = tr("Screenshot saved and copied · {folder}/{file}", **where) if copied else tr("Screenshot saved · {folder}/{file}", **where)
+    win.toast(text, "success")
     return dest
 
 
@@ -121,7 +128,7 @@ def screenshot(win, window: QWidget | None = None) -> Path | None:
     for w in hide:
         w.show()
     if pm.isNull():
-        win.toast("Could not take the screenshot", "danger")
+        win.toast(tr("Could not take the screenshot"), "danger")
         return None
     return _save(win, pm, account_of(window), "", "screenshot")
 
@@ -151,7 +158,7 @@ def save_panel(win, panel: QWidget) -> Path | None:
     """One board as a picture: no sidebar, no settings, nothing else in the post."""
     pm = panel.grab()
     if pm.isNull():
-        win.toast("Could not capture this panel", "danger")
+        win.toast(tr("Could not capture this panel"), "danger")
         return None
     return _save(win, pm, account_of(panel.window()), panel_name(panel), "panel picture")
 
@@ -169,12 +176,12 @@ def add_panel_actions(menu: QMenu, win, panel: QWidget) -> None:
     if menu.actions():
         menu.addSeparator()
     name = panel_name(panel)
-    menu.addAction(icons.icon("image", t.text2, 16), f"Save as image: {name}", lambda: save_panel(win, panel))
+    menu.addAction(icons.icon("image", t.text2, 16), tr("Save as image: {name}", name=name), lambda: save_panel(win, panel))
     rec = recording(win)
     if rec.active:
-        menu.addAction(icons.icon("stop", t.live, 16), "Stop recording", rec.stop)
+        menu.addAction(icons.icon("stop", t.live, 16), tr("Stop recording"), rec.stop)
     else:
-        menu.addAction(icons.icon("record", t.live, 16), f"Record this: {name}", lambda: record_panel(win, panel))
+        menu.addAction(icons.icon("record", t.live, 16), tr("Record this: {name}", name=name), lambda: record_panel(win, panel))
 
 
 def open_folder(win) -> None:
@@ -214,7 +221,7 @@ class RecBadge(QWidget):
         self.time = label("0:00", "h3")
         self.time.setMinimumWidth(40)
         h.addWidget(self.time)
-        stop = button("", "stop", "ghost", "Stop recording")
+        stop = button("", "stop", "ghost", tr("Stop recording"))
         stop.clicked.connect(on_stop)
         h.addWidget(stop)
         self._drag = None
@@ -267,7 +274,7 @@ class Recording:
             return False
         ffmpeg = paths.find_ffmpeg(win.settings.get("live.ffmpeg_path"))
         if not ffmpeg_ready(ffmpeg):
-            win.toast("Recording needs ffmpeg. See About for how to get it.", "danger")
+            win.toast(tr("Recording needs ffmpeg. See About for how to get it."), "danger")
             return False
         window = window or target_window(win)
         pres = getattr(win, "_presentation", None)
@@ -284,17 +291,17 @@ class Recording:
         want_sound = bool(win.settings.get("capture.sound"))
         if plat.IS_MAC and not getattr(win, "_mac_rec_told", False):      # said once each time the app is opened
             win._mac_rec_told = True
-            win.toast("Your Mac may ask to let TT HostKit record the screen. Allow it in System Settings, "
-                      "Privacy & Security, Screen Recording, then start the recording again.")
+            win.toast(tr("Your Mac may ask to let TT HostKit record the screen. Allow it in System Settings, "
+                      "Privacy & Security, Screen Recording, then start the recording again."))
         if not self.rec.start(window, dest, sound=want_sound, size=cards.SIZES.get(shape), panel=panel,
                               brand=share.brand_for(win, acc) if acc else None):
-            win.toast("Could not start recording: " + (self.rec._err or "this window cannot be recorded"), "danger")
+            win.toast(tr("Could not start recording: {reason}", reason=self.rec._err or tr("this window cannot be recorded")), "danger")
             self.rec.deleteLater()
             self.rec = None
             return False
         if want_sound and self.rec.sound is None:
-            win.toast("Recording without sound: the app's players could not be recorded" if plat.IS_MAC
-                      else "Recording without sound: the PC's sound could not be read")
+            win.toast(tr("Recording without sound: the app's players could not be recorded") if plat.IS_MAC
+                      else tr("Recording without sound: the PC's sound could not be read"))
         self.badge = RecBadge(self.stop)
         self.badge.place_on(window)
         self.badge.show()
@@ -324,15 +331,15 @@ class Recording:
             self.badge.close()
             self.badge = None
         self.rec.stop()
-        self.win.toast("Finishing the recording…")
+        self.win.toast(tr("Finishing the recording…"))
 
     def _done(self, path: str, err: str) -> None:
         if err or not path:
-            self.win.toast("The recording could not be saved: " + (err or "unknown reason"), "danger")
+            self.win.toast(tr("The recording could not be saved: {reason}", reason=err or tr("unknown reason")), "danger")
         else:
             p = Path(path)
             self.win.last_capture = p
-            self.win.toast(f"Recording saved · {p.parent.name}/{p.name}", "success")
+            self.win.toast(tr("Recording saved · {folder}/{file}", folder=p.parent.name, file=p.name), "success")
         rec, self.rec = self.rec, None
         if self._clock is not None:  # already stopped by stop()
             self._clock.deleteLater()
@@ -358,15 +365,15 @@ def save_last_seconds(win) -> bool:
     handle = front if front in recs else (next(iter(recs)) if len(recs) == 1 else "")
     if not handle:
         if recs:
-            win.toast("Several lives are being recorded: open the one you want first")
+            win.toast(tr("Several lives are being recorded: open the one you want first"))
         elif front:
-            win.toast(f"@{front}'s live is not being recorded, so there is nothing to cut. Start recording it first.")
+            win.toast(tr("@{front}'s live is not being recorded, so there is nothing to cut. Start recording it first.", front=front))
         else:
-            win.toast("No live is being recorded, so there is nothing to cut. Start recording a live first.")
+            win.toast(tr("No live is being recorded, so there is nothing to cut. Start recording a live first."))
         return False
     ffmpeg = paths.find_ffmpeg(win.settings.get("live.ffmpeg_path"))
     if not ffmpeg_ready(ffmpeg):
-        win.toast("Saving a moment needs ffmpeg. See About for how to get it.", "danger")
+        win.toast(tr("Saving a moment needs ffmpeg. See About for how to get it."), "danger")
         return False
     seconds = int(win.settings.get("capture.instant_seconds"))
     src = recs[handle].ts_path
@@ -382,10 +389,10 @@ def save_last_seconds(win) -> bool:
         if box in keep:
             keep.remove(box)
         if err:
-            win.toast("The moment could not be saved: " + err, "danger")
+            win.toast(tr("The moment could not be saved: {reason}", reason=err), "danger")
         else:
             win.last_capture = Path(path)
-            win.toast(f"Saved the last {seconds} seconds · Clips/{Path(path).parent.name}/{Path(path).name}", "success")
+            win.toast(tr("Saved the last {seconds} seconds · Clips/{folder}/{file}", seconds=seconds, folder=Path(path).parent.name, file=Path(path).name), "success")
 
     box.done.connect(finished)
 
@@ -394,13 +401,13 @@ def save_last_seconds(win) -> bool:
         try:
             r = subprocess.run(args, capture_output=True, text=True, creationflags=plat.NO_WINDOW, timeout=120)
             if r.returncode != 0 or not dest.exists() or dest.stat().st_size < 1024:
-                err = (r.stderr or "nothing could be cut yet").strip()[-200:]
+                err = (r.stderr or tr("nothing could be cut yet")).strip()[-200:]
         except Exception as e:  # noqa: BLE001 - reported to the user
             err = str(e)
         box.done.emit(str(dest), err)
 
     threading.Thread(target=work, name="last-seconds", daemon=True).start()
-    win.toast(f"Saving the last {seconds} seconds of @{handle}'s live…")
+    win.toast(tr("Saving the last {seconds} seconds of @{handle}'s live…", seconds=seconds, handle=handle))
     return True
 
 
@@ -413,6 +420,7 @@ class SafeOverlay(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.win = win
+        rtl.keep_ltr(self)   # a picture of TikTok's own screen: never mirrored
         win.installEventFilter(self)
 
     def eventFilter(self, obj, ev) -> bool:
@@ -441,8 +449,8 @@ class SafeOverlay(QWidget):
         p.setPen(QPen(QColor(255, 59, 92, 220), 1.5, Qt.DashLine))
         p.drawRect(QRectF(l, t, w - l - r, h - t - b))
         p.setPen(QColor(255, 255, 255, 230))
-        p.drawText(QRectF(0, 0, w, t), Qt.AlignCenter, "TikTok's top bar")
-        p.drawText(QRectF(0, h - b, w, b), Qt.AlignCenter, "Caption, sound and navigation")
+        p.drawText(QRectF(0, 0, w, t), Qt.AlignCenter, tr("TikTok's top bar"))
+        p.drawText(QRectF(0, h - b, w, b), Qt.AlignCenter, tr("Caption, sound and navigation"))
 
 
 class Presentation:
@@ -480,7 +488,7 @@ class Presentation:
         self._esc.activatedAmbiguously.connect(self.leave)  # a page with its own Esc must not swallow this one
         self.sync_guide()
         key = str(win.settings.get("capture.present_hotkey") or "")
-        win.toast("Presentation mode · " + (key + " or " if key else "") + "Esc to leave")
+        win.toast(tr("Presentation mode · {key} or Esc to leave", key=key) if key else tr("Presentation mode · Esc to leave"))
 
     def leave(self) -> None:
         win = self.win
@@ -534,28 +542,28 @@ def build_menu(win, parent: QWidget) -> QMenu:
     t = theme.current()
     m = QMenu(parent)
     key = str(win.settings.get("capture.hotkey") or "")
-    a = m.addAction(icons.icon("camera", t.text2, 16), "Screenshot", lambda: screenshot(win, win))
+    a = m.addAction(icons.icon("camera", t.text2, 16), tr("Screenshot"), lambda: screenshot(win, win))
     if key:
         a.setShortcut(QKeySequence(key))
         a.setShortcutVisibleInContextMenu(True)
-    a.setToolTip("Save a picture of the app window and copy it")
+    a.setToolTip(tr("Save a picture of the app window and copy it"))
     rec = recording(win)
     r = m.addAction(icons.icon("stop" if rec.active else "record", t.live, 16),
-                    "Stop recording" if rec.active else "Record", lambda: rec.stop() if rec.active else rec.start(win))
+                    tr("Stop recording") if rec.active else tr("Record"), lambda: rec.stop() if rec.active else rec.start(win))
     rkey = str(win.settings.get("capture.record_hotkey") or "")
     if rkey:
         r.setShortcut(QKeySequence(rkey))
         r.setShortcutVisibleInContextMenu(True)
     secs = int(win.settings.get("capture.instant_seconds"))
-    last = m.addAction(icons.icon("film", t.text2, 16), f"Save the last {secs} seconds", lambda: save_last_seconds(win))
-    last.setToolTip("Cuts the moment that just happened out of the live recording that is running")
+    last = m.addAction(icons.icon("film", t.text2, 16), tr("Save the last {secs} seconds", secs=secs), lambda: save_last_seconds(win))
+    last.setToolTip(tr("Cuts the moment that just happened out of the live recording that is running"))
     lkey = str(win.settings.get("capture.instant_hotkey") or "")
     if lkey:
         last.setShortcut(QKeySequence(lkey))
         last.setShortcutVisibleInContextMenu(True)
     m.addSeparator()
     pres = presentation(win)
-    pm = m.addAction("Presentation mode")
+    pm = m.addAction(tr("Presentation mode"))
     pm.setCheckable(True)
     pm.setChecked(pres.active)
     pkey = str(win.settings.get("capture.present_hotkey") or "")
@@ -563,28 +571,28 @@ def build_menu(win, parent: QWidget) -> QMenu:
         pm.setShortcut(QKeySequence(pkey))
         pm.setShortcutVisibleInContextMenu(True)
     pm.triggered.connect(lambda _on: pres.toggle())
-    sz = m.addAction("TikTok safe-zone guide")
+    sz = m.addAction(tr("TikTok safe-zone guide"))
     sz.setCheckable(True)
     sz.setChecked(bool(win.settings.get("capture.safe_zone")))
-    sz.setToolTip("Marks where TikTok's own buttons and caption sit, in presentation mode and on card previews")
+    sz.setToolTip(tr("Marks where TikTok's own buttons and caption sit, in presentation mode and on card previews"))
     sz.toggled.connect(lambda on: (win.settings.set("capture.safe_zone", bool(on)), pres.sync_guide()))
     m.addSeparator()
-    snd = m.addAction("Record sound")
+    snd = m.addAction(tr("Record sound"))
     snd.setCheckable(True)
     snd.setChecked(bool(win.settings.get("capture.sound")))
     snd.setEnabled(not rec.active)
     snd.toggled.connect(lambda on: win.settings.set("capture.sound", bool(on)))
     if plat.IS_MAC:                                             # a Mac cannot read back its speakers; the app's own players are recorded
-        snd.setText("Record sound (the live, replay and post players only)")
-    size = m.addMenu("Recording shape")
+        snd.setText(tr("Record sound (the live, replay and post players only)"))
+    size = m.addMenu(tr("Recording shape"))
     size.setEnabled(not rec.active)
-    for val, text in (("window", "As the window"), ("9x16", "9:16 vertical (TikTok, Reels, Shorts)"), ("1x1", "1:1 square (feed post)"),
-                      ("16x9", "16:9 wide (YouTube)")):
+    for val, text in (("window", tr("As the window")), ("9x16", tr("9:16 vertical (TikTok, Reels, Shorts)")), ("1x1", tr("1:1 square (feed post)")),
+                      ("16x9", tr("16:9 wide (YouTube)"))):
         s = size.addAction(text, lambda v=val: win.settings.set("capture.shape", v))
         s.setCheckable(True)
         s.setChecked(win.settings.get("capture.shape") == val)
     m.addSeparator()
-    m.addAction(icons.icon("folder-open", t.text2, 16), "Open Screenshots folder", lambda: open_folder(win))
+    m.addAction(icons.icon("folder-open", t.text2, 16), tr("Open Screenshots folder"), lambda: open_folder(win))
     return m
 
 

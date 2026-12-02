@@ -9,22 +9,27 @@ from PySide6.QtWidgets import QHBoxLayout, QTextBrowser
 from .. import theme
 from ..widgets import Card, SearchBox, Segmented, Toggle, button, label
 from .base import Page
+from ...i18n import tr
+from .. import rtl
 
 LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
 class LogsPage(Page):
     def __init__(self, win):
-        self.search = SearchBox("Filter log lines")
-        openb = button("Open log folder", "folder-open", "", "Open the log files - useful when reporting a problem")
-        super().__init__(win, "Logs", "What the app is doing, live", [self.search, openb], scroll=False)
+        self.search = SearchBox(tr("Filter log lines"))
+        openb = button(tr("Open log folder"), "folder-open", "", tr("Open the log files - useful when reporting a problem"))
+        back = button(tr("About"), rtl.icon_name("chevron-left"), "ghost", tr("Back to About, where Logs lives"))
+        back.setAccessibleName(tr("Back to About"))
+        super().__init__(win, tr("Logs"), tr("What the app is doing, live"), [back, self.search, openb], scroll=False)
         openb.clicked.connect(lambda: self.win.open_path(self.engine.dp.logs))
+        back.clicked.connect(lambda: self.win.go("about"))
         bar = QHBoxLayout()
-        self.level = Segmented([("DEBUG", "All"), ("INFO", "Info"), ("WARNING", "Warnings"), ("ERROR", "Errors")], "INFO")
+        self.level = Segmented([("DEBUG", tr("All")), ("INFO", tr("Info")), ("WARNING", tr("Warnings")), ("ERROR", tr("Errors"))], "INFO")
         self.level.changed.connect(lambda _k: self.refresh(force=True))
         bar.addWidget(self.level)
         bar.addStretch(1)
-        bar.addWidget(label("Follow", "muted"))
+        bar.addWidget(label(tr("Follow", ctx="log"), "muted"))   # i18n: a switch: keep showing the newest lines of the log as they arrive
         self.follow = Toggle(True)
         bar.addWidget(self.follow)
         self.body.addLayout(bar)
@@ -52,7 +57,7 @@ class LogsPage(Page):
             st = f.stat()
             sig = (st.st_size, st.st_mtime, self.level.value(), self.search.text())
         except OSError:
-            self.view.setPlainText("No log file yet.")
+            self.view.setPlainText(tr("No log file yet."))
             return
         if sig == self._sig and not force:
             return

@@ -93,20 +93,20 @@ def test_a_database_from_a_newer_version_is_used_as_it_is(tmp_path):
 
 
 def test_one_backup_a_day_and_only_the_newest_are_kept(tmp_path):
-    db = Database(tmp_path / "tiktokwatch.sqlite3")
+    db = Database(tmp_path / "tthostkit.sqlite3")
     db.add_account("nova")
     day = 86400
     start = time.mktime((2026, 11, 1, 12, 0, 0, 0, 0, -1))
     made = [db.daily_backup(tmp_path / "Backups", keep=3, now=start + i * day) for i in range(5)]
     assert all(made) and db.daily_backup(tmp_path / "Backups", keep=3, now=start + 4 * day + 60) is None   # one a day
     left = sorted(f.name for f in (tmp_path / "Backups").iterdir())
-    assert left == ["tiktokwatch-2026-11-03.sqlite3", "tiktokwatch-2026-11-04.sqlite3", "tiktokwatch-2026-11-05.sqlite3"]
+    assert left == ["tthostkit-2026-11-03.sqlite3", "tthostkit-2026-11-04.sqlite3", "tthostkit-2026-11-05.sqlite3"]
     copy = Database(tmp_path / "Backups" / left[-1])
     assert [a["handle"] for a in copy.accounts()] == ["nova"] and copy.check() == "ok"
 
 
 def test_a_damaged_database_is_moved_aside_and_the_newest_backup_restored(tmp_path):
-    p, backups = tmp_path / "tiktokwatch.sqlite3", tmp_path / "Backups"
+    p, backups = tmp_path / "tthostkit.sqlite3", tmp_path / "Backups"
     db = Database(p)
     db.add_account("nova")
     db.daily_backup(backups)
@@ -117,21 +117,21 @@ def test_a_damaged_database_is_moved_aside_and_the_newest_backup_restored(tmp_pa
     db2, what = open_database(p, backups, lambda title, text: told.append((title, text)))
     assert [a["handle"] for a in db2.accounts()] == ["nova"]
     assert "backup" in what and told and "Recordings and chat files are not affected" in told[0][1]
-    kept = list(tmp_path.glob("tiktokwatch.damaged-*.sqlite3"))
+    kept = list(tmp_path.glob("tthostkit.damaged-*.sqlite3"))
     assert len(kept) == 1 and kept[0].read_bytes().startswith(b"this is not")      # never deleted
 
 
 def test_a_damaged_database_with_no_backup_starts_empty_and_keeps_the_file(tmp_path):
-    p = tmp_path / "tiktokwatch.sqlite3"
+    p = tmp_path / "tthostkit.sqlite3"
     p.write_bytes(b"garbage" * 500)
     told = []
     db, what = open_database(p, tmp_path / "Backups", lambda title, text: told.append(title))
     assert db.accounts() == [] and "no backup" in what and told
-    assert list(tmp_path.glob("tiktokwatch.damaged-*.sqlite3"))
+    assert list(tmp_path.glob("tthostkit.damaged-*.sqlite3"))
 
 
 def test_a_healthy_database_opens_without_a_word(tmp_path):
-    p = tmp_path / "tiktokwatch.sqlite3"
+    p = tmp_path / "tthostkit.sqlite3"
     Database(p).add_account("nova")
     told = []
     db, what = open_database(p, tmp_path / "Backups", lambda *a: told.append(a))

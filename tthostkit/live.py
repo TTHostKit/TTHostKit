@@ -16,6 +16,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
+from .i18n import tr, N_
+
 log = logging.getLogger("tthostkit.live")
 
 QUALITY_ORDER = ["FULL_HD1", "HD1", "SD1", "SD2"]
@@ -151,6 +153,9 @@ class LiveSession:
                  spot_handles: set[str] | None = None, reconnects: int = 5, end_grace: int = 90,
                  resolver: Callable[[str], dict | None] | None = None):
         self.resolver = resolver
+        # Given a line for the chat log, returns it without the people who asked to be erased, or None when
+        # nothing of it is left to write (erase.guard). None here: every line is written as it is.
+        self.keep_out: Callable[[dict], dict | None] | None = None
         self.handle = handle
         self.account_id = account_id
         self.emit = emit
@@ -236,7 +241,7 @@ class LiveSession:
                 if attempts > self.reconnects:
                     break
                 # still live? wait a little then try again
-                self.emit("status", {"text": f"Reconnecting ({attempts}/{self.reconnects})"})
+                self.emit("status", {"text": tr("Reconnecting ({attempts}/{total})", attempts=attempts, total=self.reconnects)})
                 try:
                     await asyncio.wait_for(self._stop.wait(), min(5 * attempts, 30))
                 except asyncio.TimeoutError:
@@ -361,14 +366,14 @@ class LiveSession:
             u = self._seen(e.user, "follow", "")
             self.stats.follows += 1
             self._log({"t": "follow", "user": u, "ts": time.time()})
-            self.emit("social", {"user": u, "action": "followed the host"})
+            self.emit("social", {"user": u, "action": N_("followed the host")})   # also a key ("follow" in action): whoever shows it calls tr()
 
         @c.on(E.ShareEvent)
         async def _on_share(e):
             u = self._seen(e.user, "share", "")
             self.stats.shares += 1
             self._log({"t": "share", "user": u, "ts": time.time()})
-            self.emit("social", {"user": u, "action": "shared the live"})
+            self.emit("social", {"user": u, "action": N_("shared the live")})
 
         @c.on(E.RoomUserSeqEvent)
         async def _on_seq(e):
@@ -443,7 +448,7 @@ class LiveSession:
         @c.on(E.DisconnectEvent)
         async def _on_disc(_e):
             self.connected = False
-            self.emit("status", {"text": "Disconnected"})
+            self.emit("status", {"text": tr("Disconnected")})
 
         async def _count(e):  # which kinds of message this room sends: saved with the log, to diagnose new features
             n = type(e).__name__
@@ -522,7 +527,7 @@ class LiveSession:
             changed = True
             self.emit("guest_join", {"guest": gi})
             if uid in self.spot_ids or (gi["handle"] and gi["handle"].lower() in self.spot_handles):
-                self.emit("spotted", {"user": gi, "kind": "guest", "detail": "on screen as a guest"})
+                self.emit("spotted", {"user": gi, "kind": "guest", "detail": tr("on screen as a guest")})
         if changed:
             self._log({"t": "guests", "guests": list(self.guests.values()), "ts": time.time()})
             self._emit_stats(force=True)
@@ -624,6 +629,10 @@ class LiveSession:
     def _log(self, rec: dict) -> None:
         if not self._fh:
             return
+        if self.keep_out is not None:
+            rec = self.keep_out(rec)
+            if rec is None:
+                return
         line = json.dumps(rec, ensure_ascii=False, default=str) + "\n"
         with self._fh_lock:  # markers are written from the window's thread, everything else from the room's
             fh = self._fh
