@@ -111,7 +111,7 @@ def test_the_family_is_exactly_these_files():
 
 def test_every_method_is_still_a_method_of_engine_and_lives_where_the_table_says():
     from tthostkit.engine import Engine
-    assert sum(len(v) for v in METHODS.values()) == 93
+    assert sum(len(v) for v in METHODS.values()) == 94
     for part, names in METHODS.items():
         for name in names:
             fn = _raw(Engine, name)
