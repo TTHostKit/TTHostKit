@@ -820,7 +820,7 @@ class ReplayPanel(QWidget):
             if self._people is None:  # the whole live's audience: built the first time the tab is opened
                 from .. import analytics
                 from .pages.scorecards import AudiencePanel
-                self._people = AudiencePanel(self)
+                self._people = AudiencePanel(self, fills=True)
                 self._people.max_rows = 18
                 self._people.set_rows(analytics.audience(self._events_all), tr("Everyone seen in the whole live."))
                 self.people_host.layout().addWidget(self._people)

@@ -538,7 +538,7 @@ class LiveViewer(QWidget):
         rl.addWidget(self.viewers, 1)
 
         from .pages.scorecards import AudiencePanel
-        self.people = AudiencePanel(self)  # everyone seen since the app connected, with what they did
+        self.people = AudiencePanel(self, fills=True)  # everyone seen since the app connected, with what they did
         self.people.max_rows = 18
 
         self.guests = QListWidget()

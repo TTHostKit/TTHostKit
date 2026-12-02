@@ -265,9 +265,13 @@ class AudiencePanel(QWidget):
     ROLE_COUNT = {"Gifter": N_("{n} gifters"), "Chatter": N_("{n} chatters"), "Supporter": N_("{n} followed or shared"),
                   "Liker": N_("{n} likers"), "Watcher": N_("{n} only watched")}
 
-    def __init__(self, page):
+    def __init__(self, page, fills: bool = False):
+        """`fills`: the panel has a whole tab to itself (the live viewer, Replay). Its summary, filter and
+        search then stay at the top and the list takes all the height that is left, scrolling inside. Without
+        it (a card on a page that scrolls) the list is as tall as its rows, up to `max_rows`."""
         super().__init__()
         self.page = page
+        self.fills = fills
         self.rows: list[dict] = []
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -287,7 +291,14 @@ class AudiencePanel(QWidget):
         v.addLayout(bar)
         self.table = make_table([tr("Person"), tr("Role"), tr("Diamonds"), tr("Gifts"), tr("Comments"), tr("Likes"), tr("Joined"), tr("Follow / share")])
         self.table.setProperty("exportName", "people")
-        v.addWidget(self.table)
+        if fills:
+            from PySide6.QtWidgets import QSizePolicy
+            self.table.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+            self.table.setMinimumHeight(120)
+            v.addWidget(self.table, 1)
+        else:
+            v.addWidget(self.table)
+            v.addStretch(1)     # spare height goes under the list, never between the summary, the filter and the list
         self.max_rows = 12
 
     def set_rows(self, rows: list[dict], note: str = "") -> None:
@@ -308,7 +319,7 @@ class AudiencePanel(QWidget):
         fill(self.table, [[flatten(person(r)), tr(self.ROLE_NAME.get(r["role"], r["role"])), i18n.fmt_int(r['diamonds']) if r["diamonds"] else "",
                            r["gifts"] or "", r["comments"] or "", i18n.fmt_int(r['likes']) if r["likes"] else "",
                            r["joins"] or "", " ".join(x for x, on in ((tr("followed"), r["follows"]), (tr("shared"), r["shares"])) if on)]
-                          for r in rows], people=rows, page=self.page, max_rows=self.max_rows,
+                          for r in rows], people=rows, page=self.page, max_rows=self.max_rows, fit=not self.fills,
              _keep=getattr(self, "_same", None) == (role, q))
         self._same = (role, q)
         self.table.verticalScrollBar().setValue(bar)

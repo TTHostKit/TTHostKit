@@ -664,6 +664,14 @@ class AccountsPage(Page):
             room = self.detail_scroll.viewport().height() - self.section_row.height() - self.dv.spacing() - 8
             self.relations.set_room(room)
             if self.section.value() != "overview":
+                self._tabs_to_top()
+                QTimer.singleShot(0, self._tabs_to_top)   # once the page has taken the list's new height
+        except RuntimeError:
+            pass
+
+    def _tabs_to_top(self) -> None:
+        try:
+            if self.section.value() != "overview":
                 self.detail_scroll.verticalScrollBar().setValue(max(0, self.section_row.y() - 4))
         except RuntimeError:
             pass

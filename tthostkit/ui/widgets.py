@@ -1385,11 +1385,27 @@ class Doing(QWidget):
 
 class FitStack(QStackedWidget):
     """A stack that is only as big as the page it is showing. (A plain one is as wide and tall as
-    its biggest page, so one wide tab would push every other tab off the window.)"""
+    its biggest page, so one wide tab would push every other tab off the window.)
+
+    Put it on a page with `fitted()`: page.addWidget(stack.fitted(), 1). Qt works out the height of a stack
+    for a given width from every page in it, the hidden ones too, so a short list on one tab was stretched
+    down to the height of the longest other tab. The holder that fitted() gives asks the shown page only."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.currentChanged.connect(lambda _i: self.updateGeometry())
+        self._told: QSize | None = None
+        self._holder: QWidget | None = None
+        self.currentChanged.connect(lambda _i: self._nudge())
+
+    def fitted(self) -> QWidget:
+        if self._holder is None:
+            self._holder = _FitHolder(self)
+        return self._holder
+
+    def _nudge(self) -> None:
+        self.updateGeometry()
+        if self._holder is not None:
+            self._holder.updateGeometry()
 
     def sizeHint(self) -> QSize:
         w = self.currentWidget()
@@ -1398,6 +1414,48 @@ class FitStack(QStackedWidget):
     def minimumSizeHint(self) -> QSize:
         w = self.currentWidget()
         return w.minimumSizeHint() if w else super().minimumSizeHint()
+
+    def event(self, e) -> bool:
+        # the page on show changed size after it was shown (its list was filled, or emptied): say so
+        if e.type() == QEvent.LayoutRequest:
+            w = self.currentWidget()
+            hint = w.sizeHint() if w is not None else None
+            if hint is not None and hint != self._told:
+                self._told = hint
+                self._nudge()
+        return super().event(e)
+
+
+class _FitHolder(QWidget):
+    """What a FitStack sits in on its page (see FitStack.fitted). It has no layout of its own on purpose:
+    a layout would ask the stack's hidden pages for their height again."""
+
+    def __init__(self, stack: FitStack):
+        super().__init__()
+        self.stack = stack
+        stack.setParent(self)
+        sp = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        sp.setHeightForWidth(True)
+        self.setSizePolicy(sp)
+
+    def sizeHint(self) -> QSize:
+        return self.stack.sizeHint()
+
+    def minimumSizeHint(self) -> QSize:
+        return self.stack.minimumSizeHint()
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        w = self.stack.currentWidget()
+        if w is not None and w.hasHeightForWidth():
+            return max(w.heightForWidth(width), w.minimumSizeHint().height())
+        return self.stack.sizeHint().height()
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self.stack.setGeometry(self.rect())
 
 
 class ElideLabel(QLabel):
@@ -1468,6 +1526,23 @@ class SmoothScroll(QObject):
             w = w.parentWidget()
         return None
 
+    @staticmethod
+    def _on_a_row(bar, goal: int, direction: int) -> int:
+        """In a list of rows the wheel stops on the edge of a row, so no row is left cut at the top."""
+        from PySide6.QtWidgets import QAbstractItemView
+        from . import wholerows
+        view = bar.parentWidget()
+        while view is not None and not isinstance(view, QAbstractItemView):
+            if isinstance(view, QAbstractScrollArea) or view.isWindow():
+                return goal
+            view = view.parentWidget()
+        if view is None or view.verticalScrollBar() is not bar:
+            return goal
+        new = wholerows.snapped(view, goal, bar.maximum())
+        if new == bar.value() and goal != bar.value():   # rounding must never swallow the turn of the wheel
+            new = max(bar.minimum(), min(bar.maximum(), new + direction * wholerows.row_step(view)))
+        return new
+
     def eventFilter(self, obj, e) -> bool:
         if e.type() != QEvent.Wheel or not isinstance(obj, QWidget):
             return False
@@ -1500,6 +1575,7 @@ class SmoothScroll(QObject):
         running = anim is not None and anim.state() == QPropertyAnimation.Running
         base = self._target.get(key, bar.value()) if running else bar.value()
         goal = max(bar.minimum(), min(bar.maximum(), base - round(dy / 120 * self.STEP)))
+        goal = self._on_a_row(bar, goal, direction)
         self._target[key] = goal
         if anim is None:
             anim = QPropertyAnimation(bar, b"value", bar)

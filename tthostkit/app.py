@@ -196,6 +196,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)
     from .ui.widgets import SmoothScroll
     app._smooth_scroll = SmoothScroll(app)  # one natural wheel feel everywhere
+    from .ui.wholerows import WholeRows
+    app._whole_rows = WholeRows(app)  # no list shows a row cut in half at its edge
     from .ui.export import ExportHook
     app._export_hook = ExportHook(app)  # every list can be exported from its right-click menu
 

@@ -245,12 +245,17 @@ class RelationsPanel(QWidget):
         so the list and its scroll bar are always on screen together."""
         if height != self._room:
             self._room = height
+            self.setMinimumHeight(max(0, height))   # the page can then always bring the tabs to its top
             self._fit_height(self.model.rowCount())
 
     def _fit_height(self, n: int) -> None:
         """As tall as its rows, but never taller than the room on screen; then it scrolls inside."""
         hdr = self.table.horizontalHeader().height() + 2 * self.table.frameWidth() + 2
         chrome = self.summary.sizeHint().height() + self._bar.heightForWidth(max(200, self.width())) + 52
+        if not self.table.isHidden() and self.table.minimumHeight() == self.table.maximumHeight():
+            # everything of the panel that is not the table, measured: the note that a read is under way,
+            # the "Show more" button and the card's own edges count too, or the button ends up off screen
+            chrome = max(chrome, self.sizeHint().height() - self.table.maximumHeight())
         fit = max(5, (self._room - chrome - hdr) // self.row_h) if self._room else VISIBLE
         h = hdr + min(n, fit) * self.row_h
         if self.table.height() != h:
@@ -364,8 +369,8 @@ class RelationsPanel(QWidget):
         self.more.setVisible(left > 0)
         self.more.setText(" " + (tr("Show {n} more", n=SHOWN) if q else
                                  tr("Show {n} more  ·  {left} not shown", n=SHOWN, left=i18n.fmt_int(left))))
-        self._fit_height(len(rows))
         self.table.setVisible(bool(rows))
+        self._fit_height(len(rows))
         self.empty.setVisible(not rows)
         if not rows:
             fresh = not (q or c["total"])

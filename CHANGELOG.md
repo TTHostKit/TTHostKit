@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.2 - 2026-12-03
+
+- **No row is cut in half.** A row that does not fit whole at the top or bottom edge of a table or list is not drawn until it fits, and the mouse wheel stops on the edge of a row. Lists of cards and picture grids are left as they were.
+- **The People tab fills its tab** in the live viewer and in Replay. The summary, the filter and the search stay at the top, and the table takes the rest of the height with its header in place. Before, the table stayed a few rows tall and the spare height was spread between the parts.
+- **A tab is as tall as what it shows.** In Analytics and in a past live, a tab took the height of the tallest other tab, so a short list was stretched over a page of empty space and the page scrolled for nothing.
+- **Followers and Following: "Show more" stays on screen.** The list is sized to the room under the tabs, counting the button, so the list, its scroll bar and the button are in view together.
+
 ## 2.2.1 - 2026-12-02
 
 - **Lives are noticed sooner.** Each account is checked for a live every 60 seconds instead of 120. Around the time of day an account usually goes live (from half an hour before to an hour after, going by its lives of the last four weeks) the checks run twice as often, never under 30 seconds; switch this off with **Settings → Monitoring → Check more often near usual live times**. A single failed look is tried again after 15 seconds, the longest wait after repeated failures is 10 minutes instead of an hour, and while TikTok cannot be reached the app tests every 20 seconds instead of 60. More checks mean more traffic to TikTok; if it starts limiting you, raise the interval.

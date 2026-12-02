@@ -62,7 +62,7 @@ class BroadcastView(QWidget):
         bar.addWidget(report_button(self.win, acc, b))  # the report of this live, to send to the host
         v.addLayout(bar)
         self.stack = FitStack()
-        v.addWidget(self.stack, 1)
+        v.addWidget(self.stack.fitted(), 1)
         self.show_tab("replay")
 
     def show_tab(self, key: str) -> None:
@@ -298,7 +298,7 @@ class PastLives(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         self.stack = FitStack()
-        v.addWidget(self.stack, 1)
+        v.addWidget(self.stack.fitted(), 1)
         self.lives = LivesList(self.win, acc["id"] if acc else None, title=tr("Past lives") if title is None else title, on_open=self.open_broadcast)   # a title that is given is given translated
         self.stack.addWidget(self.lives)
         self.lives.refresh()

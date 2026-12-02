@@ -706,7 +706,7 @@ class InsightsPage(Page):
         self.empty = SummaryPanel()           # what a view says when it has nothing to show yet (_show_empty)
         self._empty_is: tuple | None = None
         self.stack.addWidget(self.empty)
-        self.body.addWidget(self.stack, 1)
+        self.body.addWidget(self.stack.fitted(), 1)
 
     # -- building ----------------------------------------------------------------
     def _build_broadcasts(self) -> QWidget:
