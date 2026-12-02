@@ -286,7 +286,7 @@ def test_trend_alone(tmp_path):
     from tthostkit import home
     _s, db, _dp = make(tmp_path)
     aid = db.account(handle="nova.demo")["id"]
-    t = home.trend(db, aid, 3)
+    t = home.trend(db, aid, 3, now=time.time() + 1)   # a second on: the reading made exactly three days ago is out, whatever the clock's step
     assert len(t["points"]) == 2 and t["change"] == 10 and t["text"].endswith("followers · +10 in this range")
     assert home.trend(db, None, 7)["points"] == [] and home.trend(db, 999, 7)["text"] == ""
 
