@@ -135,7 +135,8 @@ jobs:
           path: dist/TTHostKit-*-x64.msix
           if-no-files-found: error
       - name: Install it, signed with a throwaway test certificate
-        shell: pwsh
+        # Windows PowerShell, not pwsh: on the runner PowerShell 7 cannot load the Appx module
+        shell: powershell
         run: |
           $msix = (Get-ChildItem dist/TTHostKit-*-x64.msix).FullName
           $test = Join-Path $env:RUNNER_TEMP 'test.msix'
@@ -152,10 +153,10 @@ jobs:
           Add-AppxPackage -Path $test
           $pkg = Get-AppxPackage -Name JayminPatel.TTHostKit
           if (-not $pkg) { throw 'The package did not install' }
-          "PKG_DIR=$($pkg.InstallLocation)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "PKG_FAMILY=$($pkg.PackageFamilyName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PKG_DIR=$($pkg.InstallLocation)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
+          "PKG_FAMILY=$($pkg.PackageFamilyName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
       - name: Check the installed copy
-        shell: pwsh
+        shell: powershell
         run: |
           $py = Join-Path $env:PKG_DIR 'python\python.exe'
           Set-Location $env:PKG_DIR  # so 'import tthostkit' finds the installed copy, not this checkout
@@ -190,7 +191,7 @@ jobs:
           if ($n -lt 15) { throw 'Too few pages were drawn' }
       - name: Remove the test install
         if: always()
-        shell: pwsh
+        shell: powershell
         run: Get-AppxPackage -Name JayminPatel.TTHostKit | Remove-AppxPackage
 
   # ---- a draft release, with the files this run built ---------------------------------------

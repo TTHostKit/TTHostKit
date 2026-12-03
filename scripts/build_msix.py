@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +47,45 @@ def makeappx() -> Path:
     if not found:
         raise SystemExit("makeappx.exe was not found: install the Windows SDK.")
     return found[-1]
+
+
+def _cert_entry(data: bytes) -> int | None:
+    """Where in a Windows program file (exe/dll/pyd) its signature entry sits, or None if it is not one."""
+    if data[:2] != b"MZ" or len(data) < 0x40:
+        return None
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0":
+        return None
+    opt = pe + 24
+    magic = struct.unpack_from("<H", data, opt)[0]
+    return opt + (112 if magic == 0x20B else 96) + 8 * 4  # data directory 4: the certificate table
+
+
+def broken_signature(data: bytes) -> bool:
+    """True when the file says it carries a signature that is not there (it would run past the end of the file)."""
+    at = _cert_entry(data)
+    if at is None:
+        return False
+    off, size = struct.unpack_from("<II", data, at)
+    return size != 0 and off + size > len(data)
+
+
+def drop_broken_signatures(folder: Path) -> list[Path]:
+    """The Python that uv fetches ships some DLLs (vcruntime140, tcl86t, tk86t) whose signature was cut off but
+    whose header still points at it. Windows loads them, but signtool cannot sign a package that holds one
+    (error 0x800700C1), and the Store signs the package. Clearing the header's pointer makes them plain unsigned
+    files, which is what they already are."""
+    fixed = []
+    for p in folder.rglob("*"):
+        if p.suffix.lower() not in (".exe", ".dll", ".pyd") or not p.is_file():
+            continue
+        data = bytearray(p.read_bytes())
+        if broken_signature(data):
+            struct.pack_into("<II", data, _cert_entry(data), 0, 0)
+            p.chmod(0o666)
+            p.write_bytes(bytes(data))
+            fixed.append(p)
+    return fixed
 
 
 def python_runtime() -> Path:
@@ -115,6 +155,14 @@ def main() -> None:
          str(ROOT / "assets" / "app_512.png"), str(LAYOUT / "Images"), sizes])
     manifest = (ROOT / "msix" / "AppxManifest.xml").read_text(encoding="utf-8").replace("@VERSION4@", ver4)
     (LAYOUT / "AppxManifest.xml").write_text(manifest, encoding="utf-8")
+
+    print("== program files with a cut-off signature (signing the package would fail)")
+    for p in drop_broken_signatures(LAYOUT):
+        print("  cleared:", p.relative_to(LAYOUT))
+    left = [p for p in LAYOUT.rglob("*") if p.suffix.lower() in (".exe", ".dll", ".pyd") and p.is_file()
+            and broken_signature(p.read_bytes())]
+    if left:
+        raise SystemExit(f"still a cut-off signature in: {left}")
 
     print("== packing")
     out = DIST / f"TTHostKit-{ver}-x64.msix"

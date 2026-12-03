@@ -57,3 +57,30 @@ def test_manifest_identity_and_images():
     used |= {ve.get("Square150x150Logo"), ve.get("Square44x44Logo")}
     assert {u.split("\\", 1)[1] for u in used} <= set(ICONS)
     assert all(u.startswith("Images\\") for u in used)
+
+
+def _pe(cert_offset: int, cert_size: int, length: int = 1024) -> bytes:
+    """A minimal 64-bit Windows program header whose certificate entry says (offset, size)."""
+    import struct  # noqa: PLC0415
+    data = bytearray(length)
+    data[:2] = b"MZ"
+    struct.pack_into("<I", data, 0x3C, 0x80)
+    data[0x80:0x84] = b"PE\0\0"
+    struct.pack_into("<H", data, 0x80 + 24, 0x20B)
+    struct.pack_into("<II", data, 0x80 + 24 + 112 + 32, cert_offset, cert_size)
+    return bytes(data)
+
+
+def test_a_cut_off_signature_is_cleared_so_the_package_can_be_signed(tmp_path):
+    from scripts.build_msix import broken_signature, drop_broken_signatures  # noqa: PLC0415
+    cut = tmp_path / "python" / "DLLs" / "tcl86t.dll"
+    cut.parent.mkdir(parents=True)
+    cut.write_bytes(_pe(1024, 7408))          # the signature would start at the end of the file
+    whole = tmp_path / "python" / "ok.dll"
+    whole.write_bytes(_pe(512, 256))          # a signature that is really there is left alone
+    text = tmp_path / "python" / "notes.dll"
+    text.write_bytes(b"not a program")
+    assert broken_signature(cut.read_bytes()) and not broken_signature(whole.read_bytes())
+    assert drop_broken_signatures(tmp_path) == [cut]
+    assert not broken_signature(cut.read_bytes())
+    assert len(cut.read_bytes()) == 1024 and whole.read_bytes() == _pe(512, 256)
