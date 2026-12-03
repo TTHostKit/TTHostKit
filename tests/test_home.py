@@ -311,8 +311,21 @@ def win(app, tmp_path_factory):
     s, db, dp = make(tmp_path)
     db.update_account(db.account(handle="trail.demo")["id"], is_live=1, live_since=time.time() - 600, live_title="Q and A")
     theme.apply(app, "dark")
+    # The home screen's facts are read on a helper thread. They are held back until a test has looked at the page
+    # as it is before they arrive; on a slow machine (the Mac build) they were sometimes back before the look.
+    import threading
+    from tthostkit.ui.pages import dashboard as dash
+    gate, read = threading.Event(), dash.home.overview
+
+    def held(*a, **k):
+        gate.wait(30)
+        return read(*a, **k)
+
+    mp.setattr(dash.home, "overview", held)
     w = MainWindow(app, s, db, Engine(s, db, dp))
+    w.facts_may_come = gate
     yield w
+    gate.set()
     for p in list(w.pages.values()):
         if hasattr(p, "shutdown"):
             p.shutdown()
@@ -331,6 +344,7 @@ def wait(app, cond, seconds: float = 20.0) -> None:
 
 
 def loaded(win, app):
+    win.facts_may_come.set()
     win.go("dashboard")
     page = win.page("dashboard")
     wait(app, lambda: page.data is not None and not page._busy)
@@ -392,9 +406,11 @@ def test_the_page_is_there_at_once_and_fills_in(win, app):
         win.go("dashboard")
         page = win.page("dashboard")
         assert page.data is None and page.skeletons and all(isinstance(s, dash.SkeletonCard) for s in page.skeletons)
+        win.facts_may_come.set()
         wait(app, lambda: page.data is not None)
         reload(page, app)
     finally:
+        win.facts_may_come.set()
         app.removeEventFilter(spy)
     assert spy.stray == []
     assert not page.skeletons

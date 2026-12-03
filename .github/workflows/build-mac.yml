@@ -154,7 +154,7 @@ jobs:
           while IFS= read -r f; do echo "--- $f"; tail -n 60 "$f"; done < "$RUNNER_TEMP/logs.txt"
           n="$(ls "$RUNNER_TEMP/pages"/*.png 2>/dev/null | wc -l | tr -d ' ')"
           echo "pages drawn: $n"
-          [ "$rc" = 0 ] || { echo "the app did not end cleanly"; exit 1; }
+          [ "$rc" = 0 ] || { python3 mac/crash_report.py 40 || true; echo "the app did not end cleanly"; exit 1; }
           [ "$n" -ge 15 ] || { echo "too few pages were drawn"; exit 1; }
           [ -s "$RUNNER_TEMP/logs.txt" ] || { echo "the app wrote no log"; exit 1; }
           if xargs grep -l -E "CRITICAL|unhandled exception" < "$RUNNER_TEMP/logs.txt" >/dev/null 2>&1; then echo "the app logged an unhandled error"; exit 1; fi
