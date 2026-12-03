@@ -628,7 +628,7 @@ def download() -> str:
             "<p>From version 2.2.0 that list is signed with the project's own key, and the app checks the signature before it installs an update. "
             "The installer itself is not signed for Windows yet, which is why the blue box appears.</p>"
             '<p>How releases are built, and the plan to sign them, is in the <a href="code-signing-policy.html">code signing policy</a>.</p></div></div>')
-    return inner("Free for Windows 10 and 11", f"Download {NAME}", "Two ways to install. Both end with the same app; pick the one you are comfortable with.", body) + final()
+    return inner("Free for Windows 10 and 11", f"Download {NAME}", "Two ways to install. Both end with the same app; pick the one you are comfortable with. On a Mac? <a href=\"#mac\">Go to the Mac beta</a>, installed with one line in Terminal.", body) + final()
 
 
 def privacy() -> str:
