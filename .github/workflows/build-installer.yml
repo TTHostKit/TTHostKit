@@ -99,6 +99,100 @@ jobs:
       #     wait-for-completion: true
       #     output-artifact-directory: signed
 
+  # ---- the Microsoft Store package -----------------------------------------------------------
+  # Built from the same source, kept as the build artifact TTHostKit-msix and NOT attached to the
+  # release: it is uploaded to Partner Center by hand, and the Store signs it after certification.
+  # The steps after the build install it on this runner, signed with a throwaway certificate made
+  # here for the purpose, and prove the app inside it imports, knows it is the Store copy, and
+  # draws every page.
+  msix:
+    name: Build the Microsoft Store package
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12.10"
+      - name: Check the tag matches the version in the code
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' tthostkit/__init__.py | tr -d '\r')"
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match version $VERSION in tthostkit/__init__.py" >&2; exit 1; }
+      - name: Build the package
+        run: |
+          python -m pip install --quiet uv==0.12.17
+          python scripts/build_msix.py
+      - name: Keep the package (unsigned; the Store signs it)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: TTHostKit-msix
+          path: dist/TTHostKit-*-x64.msix
+          if-no-files-found: error
+      - name: Install it, signed with a throwaway test certificate
+        shell: pwsh
+        run: |
+          $msix = (Get-ChildItem dist/TTHostKit-*-x64.msix).FullName
+          $test = Join-Path $env:RUNNER_TEMP 'test.msix'
+          Copy-Item $msix $test
+          $subject = ([xml](Get-Content msix/AppxManifest.xml)).Package.Identity.Publisher
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $subject -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.19={text}')
+          $pfx = Join-Path $env:RUNNER_TEMP 'test.pfx'
+          $pw = ConvertTo-SecureString -String 'throwaway' -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pw | Out-Null
+          Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $pw | Out-Null
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $signtool sign /fd SHA256 /f $pfx /p throwaway $test
+          if ($LASTEXITCODE -ne 0) { throw 'The test copy could not be signed' }
+          Add-AppxPackage -Path $test
+          $pkg = Get-AppxPackage -Name JayminPatel.TTHostKit
+          if (-not $pkg) { throw 'The package did not install' }
+          "PKG_DIR=$($pkg.InstallLocation)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PKG_FAMILY=$($pkg.PackageFamilyName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Check the installed copy
+        shell: pwsh
+        run: |
+          $py = Join-Path $env:PKG_DIR 'python\python.exe'
+          Set-Location $env:PKG_DIR  # so 'import tthostkit' finds the installed copy, not this checkout
+          & $py -s -X utf8 -c "import tthostkit, tthostkit.app, tthostkit.engine, PySide6, yt_dlp, gallery_dl, TikTokLive; from tthostkit import plat; print('installed:', tthostkit.__version__, 'packaged:', plat.PACKAGED)"
+          if ($LASTEXITCODE -ne 0) { throw 'The installed app does not import' }
+          # the same check from inside the package, where the app must see that it is the Store copy
+          $out = Join-Path $env:RUNNER_TEMP 'inside.txt'
+          Invoke-CommandInDesktopPackage -PackageFamilyName $env:PKG_FAMILY -AppId TTHostKit -Command $py `
+            -Args "-s -X utf8 -c `"import sys, pathlib; sys.path.insert(0, r'$env:PKG_DIR'); import tthostkit.plat as p; pathlib.Path(r'$out').write_text(str(p.PACKAGED))`""
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $out); $i++) { Start-Sleep -Seconds 1 }
+          $inside = Get-Content $out -ErrorAction SilentlyContinue
+          "inside the package, PACKAGED = $inside"
+          if ($inside -ne 'True') { throw 'Inside the package the app does not know it is the Store copy' }
+      - name: Start the app and draw every page (demo data)
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          TTHOSTKIT_DEMO: "1"
+          PYTHONFAULTHANDLER: "1"
+        run: |
+          $py = Join-Path $env:PKG_DIR 'python\python.exe'
+          $demo = Join-Path $env:RUNNER_TEMP 'demo'
+          $pages = Join-Path $env:RUNNER_TEMP 'pages'
+          Set-Location $env:PKG_DIR
+          & $py -s -X utf8 (Join-Path $env:PKG_DIR 'scripts\demo_seed.py') $demo
+          $env:TTHOSTKIT_SETTINGS_DIR = Join-Path $demo 'settings'
+          & $py -s -X utf8 (Join-Path $env:PKG_DIR 'launch.pyw') --no-engine --screenshots $pages
+          $rc = $LASTEXITCODE
+          $n = @(Get-ChildItem $pages -Filter *.png -ErrorAction SilentlyContinue).Count
+          "the app ended with code $rc; pages drawn: $n"
+          if ($rc -ne 0) { throw 'The app did not end cleanly' }
+          if ($n -lt 15) { throw 'Too few pages were drawn' }
+      - name: Remove the test install
+        if: always()
+        shell: pwsh
+        run: Get-AppxPackage -Name JayminPatel.TTHostKit | Remove-AppxPackage
+
   # ---- a draft release, with the files this run built ---------------------------------------
   # The files go from the build straight to a DRAFT release for the tag, so nobody downloads and
   # re-uploads them by hand. A draft is not public and the app's updater does not see it: a team

@@ -3850,6 +3850,7 @@
   "Updated to {app_name} {to}": "อัปเดตเป็น {app_name} {to} แล้ว",
   "Updated: {names}": "อัปเดตแล้ว: {names}",
   "Updates": "อัปเดต",
+  "Updates come from the Microsoft Store": "การอัปเดตมาจาก Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "อัปเดตมาจากรุ่นของ {app_name} บน GitHub เว็บไซต์: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "อัปเดตของ TT HostKit และเครื่องมือดาวน์โหลดที่ใช้",
   "Updating tools…": "กำลังอัปเดตเครื่องมือ…",

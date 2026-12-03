@@ -34,6 +34,25 @@ FILES_APP = "Finder" if IS_MAC else "File Explorer"
 MENU_PLACE = "menu bar" if IS_MAC else "tray"
 
 
+def _packaged() -> bool:
+    """True when this copy runs from the Microsoft Store package (MSIX). Windows answers that itself: a process
+    inside a package has a package name, any other process gets APPMODEL_ERROR_NO_PACKAGE (15700)."""
+    if not IS_WIN:
+        return False
+    try:
+        import ctypes
+        n = ctypes.c_uint32(0)
+        return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(n), None) != 15700
+    except Exception:  # noqa: BLE001  (Windows before 8 has no such call: not a package)
+        return False
+
+
+# The Store copy cannot change its own files (Windows keeps them read-only) and gets new versions from the Store,
+# so its updaters are off. It starts through its own name, which stays the same from one Store version to the next.
+PACKAGED = _packaged()
+STORE_ALIAS = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Microsoft" / "WindowsApps" / "tthostkit.exe"
+
+
 def user_name() -> str:
     return os.environ.get("USERNAME") or os.environ.get("USER") or "user"
 
@@ -110,6 +129,8 @@ def app_bundle(project_dir: Path) -> Path | None:
 
 def launch_args(project_dir: Path, extra: list[str]) -> list[str]:
     """The command that starts the app, as a list."""
+    if PACKAGED:
+        return [str(STORE_ALIAS), *extra]
     app = app_bundle(project_dir)
     if app:
         return ["/usr/bin/open", "-n", str(app), "--args", *extra]

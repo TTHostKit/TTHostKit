@@ -3913,6 +3913,7 @@
   "Updated to {app_name} {to}": "Na-update sa {app_name} {to}",
   "Updated: {names}": "Na-update: {names}",
   "Updates": "Updates",
+  "Updates come from the Microsoft Store": "Nanggagaling ang mga update sa Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Galing ang mga update sa {app_name} releases sa GitHub. Website: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "Mga update ng TT HostKit at ng mga download tool na gamit nito.",
   "Updating tools…": "Ina-update ang tools…",

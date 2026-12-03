@@ -3909,6 +3909,7 @@
   "Updated to {app_name} {to}": "{app_name} {to} sürümüne güncellendi",
   "Updated: {names}": "Güncellendi: {names}",
   "Updates": "Güncellemeler",
+  "Updates come from the Microsoft Store": "Güncellemeler Microsoft Store'dan gelir",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Güncellemeler GitHub'daki {app_name} sürümlerinden gelir. Web sitesi: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "TT HostKit ve kullandığı indirme araçlarının güncellemeleri.",
   "Updating tools…": "Araçlar güncelleniyor…",

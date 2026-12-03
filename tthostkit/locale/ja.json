@@ -3862,6 +3862,7 @@
   "Updated to {app_name} {to}": "{app_name} {to}にアップデートしました",
   "Updated: {names}": "アップデートしました:{names}",
   "Updates": "アップデート",
+  "Updates come from the Microsoft Store": "アップデートは Microsoft Store から届きます",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "アップデートはGitHubの{app_name}リリースから提供されます。ウェブサイト:{website}",
   "Updates of TT HostKit and of the download tools it uses.": "TT HostKitと、使用するダウンロードツールのアップデート。",
   "Updating tools…": "ツールをアップデート中…",

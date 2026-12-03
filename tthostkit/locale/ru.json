@@ -4023,6 +4023,7 @@
   "Updated to {app_name} {to}": "Обновлено до {app_name} {to}",
   "Updated: {names}": "Обновлено: {names}",
   "Updates": "Обновления",
+  "Updates come from the Microsoft Store": "Обновления приходят из Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Обновления берутся из выпусков {app_name} на GitHub. Сайт: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "Обновления TT HostKit и инструментов загрузки, которыми он пользуется.",
   "Updating tools…": "Обновляем инструменты…",

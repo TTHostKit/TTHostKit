@@ -3862,6 +3862,7 @@
   "Updated to {app_name} {to}": "Đã cập nhật lên {app_name} {to}",
   "Updated: {names}": "Đã cập nhật: {names}",
   "Updates": "Cập nhật",
+  "Updates come from the Microsoft Store": "Bản cập nhật đến từ Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Cập nhật đến từ các bản phát hành {app_name} trên GitHub. Trang web: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "Cập nhật TT HostKit và các công cụ tải xuống mà nó dùng.",
   "Updating tools…": "Đang cập nhật công cụ…",

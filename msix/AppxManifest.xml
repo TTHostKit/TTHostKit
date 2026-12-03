@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Microsoft Store package's manifest. scripts/build_msix.py fills in @VERSION4@.
+     The Identity and PublisherDisplayName are the values Partner Center gave the product "TT HostKit"
+     (Store ID 9NXSNT6DMB8S); the Store refuses a package whose identity differs.
+     Two restricted capabilities, each explained in the Store submission:
+       runFullTrust            a desktop app (Python and Qt), not a sandboxed one
+       unvirtualizedResources  with the two Virtualization lines below, the app's settings, data and its
+                               "Start with Windows" entry go to the user's real folders and registry, the same
+                               ones the installer from GitHub uses, so moving between the two keeps every
+                               recording and statistic, and removing the app does not delete them. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+  <Identity Name="JayminPatel.TTHostKit"
+            Publisher="CN=C8FE42D9-79E8-4116-BE11-7DE6CF87A40F"
+            Version="@VERSION4@"
+            ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>TT HostKit</DisplayName>
+    <PublisherDisplayName>Jaymin Patel</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="TTHostKit" Executable="TTHostKit.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="TT HostKit"
+                          Description="Tools for TikTok LIVE hosts: alerts, recordings, statistics and a studio."
+                          BackgroundColor="transparent"
+                          Square150x150Logo="Images\Square150x150Logo.png"
+                          Square44x44Logo="Images\Square44x44Logo.png" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="TTHostKit.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="tthostkit.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

@@ -7,7 +7,7 @@ import collections
 import logging
 import time
 
-from . import paths
+from . import paths, plat
 from .tiktok import run_proc
 from .i18n import tr
 
@@ -196,6 +196,10 @@ class ServicesMixin:
             await asyncio.sleep(300)
 
     async def check_app_update(self, notify: bool = True) -> str:
+        if plat.PACKAGED:  # the Store copy is updated by the Microsoft Store, and its files are read-only
+            self.app_update_status = tr("Updates come from the Microsoft Store")
+            self.app_update_state.emit(self.app_update_status)
+            return self.app_update_status
         from . import updater
         loop = asyncio.get_running_loop()
         try:
@@ -242,6 +246,8 @@ class ServicesMixin:
             self._installing = False
 
     async def _install_app_update(self) -> str:
+        if plat.PACKAGED:  # the Store copy is updated by the Microsoft Store, and its files are read-only
+            return tr("Updates come from the Microsoft Store")
         from . import updater
         rel = self.app_update
         if rel is None:
@@ -303,6 +309,8 @@ class ServicesMixin:
         return specs
 
     async def run_updates(self) -> str:
+        if plat.PACKAGED:  # the Store copy is updated by the Microsoft Store, and its files are read-only
+            return tr("Updates come from the Microsoft Store")
         specs = self.update_specs()
         if not specs:
             return tr("nothing selected")

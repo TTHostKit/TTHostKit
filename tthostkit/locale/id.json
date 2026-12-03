@@ -3850,6 +3850,7 @@
   "Updated to {app_name} {to}": "Diperbarui ke {app_name} {to}",
   "Updated: {names}": "Diperbarui: {names}",
   "Updates": "Pembaruan",
+  "Updates come from the Microsoft Store": "Pembaruan datang dari Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Pembaruan datang dari rilis {app_name} di GitHub. Situs web: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "Pembaruan TT HostKit dan alat unduhan yang dipakainya.",
   "Updating tools…": "Memperbarui alat…",

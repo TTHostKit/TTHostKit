@@ -103,7 +103,9 @@ class AboutPage(Page):
         bh = bh2
         v.addSpacing(8)
         v.addLayout(bh)
-        self.app_msg = label(self.engine.app_update_status or tr("Updates come from the {app_name} releases on GitHub. Website: {website}", app_name=APP_NAME, website=WEBSITE.split('//')[1].rstrip('/')),
+        self.app_msg = label(self.engine.app_update_status
+                             or (tr("Updates come from the Microsoft Store") if plat.PACKAGED else
+                                 tr("Updates come from the {app_name} releases on GitHub. Website: {website}", app_name=APP_NAME, website=WEBSITE.split('//')[1].rstrip('/'))),
                              "small", wrap=True)
         v.addWidget(self.app_msg)
         self.upd_msg = label("", "small", wrap=True)

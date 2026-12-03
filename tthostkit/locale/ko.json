@@ -3862,6 +3862,7 @@
   "Updated to {app_name} {to}": "{app_name} {to}(으)로 업데이트됨",
   "Updated: {names}": "업데이트됨: {names}",
   "Updates": "업데이트",
+  "Updates come from the Microsoft Store": "업데이트는 Microsoft Store에서 제공됩니다",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "업데이트는 GitHub의 {app_name} 릴리스에서 와요. 웹사이트: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "TT HostKit과 사용하는 다운로드 도구의 업데이트예요.",
   "Updating tools…": "도구 업데이트 중…",

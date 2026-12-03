@@ -21,6 +21,8 @@ OLD_SERVER_NAME = f"{OLD_APP_ID}-{plat.user_name()}"  # a copy from before 2.0.0
 
 
 def launch_command(minimized: bool = True) -> str:
+    if plat.PACKAGED:  # the Store copy's folder changes with every version; its start name does not
+        return f'"{plat.STORE_ALIAS}"' + (" --minimized" if minimized else "")
     pyw = paths.venv_python(windowed=True)
     launcher = paths.PROJECT_DIR / "launch.pyw"
     return f'"{pyw}" -X utf8 "{launcher}"' + (" --minimized" if minimized else "")

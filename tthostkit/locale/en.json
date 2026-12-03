@@ -4,7 +4,7 @@
   "name": "English",
   "english": "English",
   "about": "The list of every text in the app. Written by scripts/i18n_extract.py: do not edit by hand.",
-  "count": 4831
+  "count": 4832
  },
  "strings": {
   "  Jump to…   Ctrl+K": {
@@ -19589,6 +19589,12 @@
    "files": [
     "tthostkit/companion_web/app.js",
     "tthostkit/settings_schema.py"
+   ]
+  },
+  "Updates come from the Microsoft Store": {
+   "files": [
+    "tthostkit/engine_services.py",
+    "tthostkit/ui/pages/about.py"
    ]
   },
   "Updates come from the {app_name} releases on GitHub. Website: {website}": {

@@ -3903,6 +3903,7 @@
   "Updated to {app_name} {to}": "{app_name} {to}-এ আপডেট হয়েছে",
   "Updated: {names}": "আপডেট হয়েছে: {names}",
   "Updates": "আপডেট",
+  "Updates come from the Microsoft Store": "আপডেট আসে Microsoft Store থেকে",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "আপডেট আসে GitHub-এ {app_name}-এর রিলিজ থেকে। ওয়েবসাইট: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "TT HostKit ও এর ব্যবহার করা ডাউনলোড টুলের আপডেট।",
   "Updating tools…": "টুল আপডেট হচ্ছে…",

@@ -8,3 +8,4 @@ docs/screenshots/
 *.sqlite3*
 .claude/
 dist/
+build/

@@ -3862,6 +3862,7 @@
   "Updated to {app_name} {to}": "已更新到 {app_name} {to}",
   "Updated: {names}": "已更新：{names}",
   "Updates": "更新",
+  "Updates come from the Microsoft Store": "更新来自 Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "更新来自 GitHub 上的 {app_name} 发布版本。网站：{website}",
   "Updates of TT HostKit and of the download tools it uses.": "TT HostKit 及其使用的下载工具的更新。",
   "Updating tools…": "正在更新工具…",

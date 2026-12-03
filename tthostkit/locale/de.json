@@ -3915,6 +3915,7 @@
   "Updated to {app_name} {to}": "Auf {app_name} {to} aktualisiert",
   "Updated: {names}": "Aktualisiert: {names}",
   "Updates": "Updates",
+  "Updates come from the Microsoft Store": "Updates kommen aus dem Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Updates kommen von den {app_name}-Versionen auf GitHub. Website: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "Updates von TT HostKit und den Download-Tools, die es nutzt.",
   "Updating tools…": "Tools werden aktualisiert …",

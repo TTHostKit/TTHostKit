@@ -3903,6 +3903,7 @@
   "Updated to {app_name} {to}": "Bijgewerkt naar {app_name} {to}",
   "Updated: {names}": "Bijgewerkt: {names}",
   "Updates": "Updates",
+  "Updates come from the Microsoft Store": "Updates komen via de Microsoft Store",
   "Updates come from the {app_name} releases on GitHub. Website: {website}": "Updates komen uit de releases van {app_name} op GitHub. Website: {website}",
   "Updates of TT HostKit and of the download tools it uses.": "Updates van TT HostKit en van de downloadtools die het gebruikt.",
   "Updating tools…": "Tools bijwerken…",

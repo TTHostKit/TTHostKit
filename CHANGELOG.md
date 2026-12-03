@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.4 - 2026-12-03
+
+- **Ready for the Microsoft Store.** Each release now also builds a Microsoft Store package (MSIX) from the same source, for the Store listing that is being prepared. The Store signs that package, so a copy installed from the Store opens without Windows' blue warning. The installer on GitHub is unchanged and still unsigned.
+- **The Store copy shares your data with the GitHub one.** Settings, recordings and statistics stay in the same folders, so you can move between the two without losing anything, and removing the Store copy does not delete them.
+- **The Store copy is updated by the Store.** Its own update check and its updates of the download tools (yt-dlp, gallery-dl) are switched off, and About says "Updates come from the Microsoft Store". Store rules do not let an app download new code, and a Store app's files cannot be changed. New download tools arrive with each Store update.
+- **Start with Windows works in the Store copy too.** It starts through the Store copy's own name, which stays the same from one version to the next.
+
 ## 2.2.3 - 2026-12-03
 
 - **Mac: leaving presentation mode no longer ends the app.** Now and then the Mac app closed by itself when presentation mode was left, most often after the theme had been changed. While the app was being restyled, its memory clean-up could delete parts of pages that had been thrown away, and the restyle then touched one that was gone. The clean-up now runs before a restyle and waits until it is over. This was seen in the automated Mac checks only, and the fix was tried there; the Mac version has still not been run on a real Mac. Windows is not known to have been affected, and gets the same change.
