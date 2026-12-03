@@ -155,40 +155,23 @@ jobs:
           if (-not $pkg) { throw 'The package did not install' }
           "PKG_DIR=$($pkg.InstallLocation)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
           "PKG_FAMILY=$($pkg.PackageFamilyName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
-      - name: Check the installed copy
+      - name: Check the installed copy, and have it draw every page (demo data)
+        # Windows lets no outside process start the programs in a package's folder, so the check runs
+        # inside the package (msix/ci_check.py) and leaves its answer in a file this step waits for.
         shell: powershell
+        timeout-minutes: 20
         run: |
           $py = Join-Path $env:PKG_DIR 'python\python.exe'
-          Set-Location $env:PKG_DIR  # so 'import tthostkit' finds the installed copy, not this checkout
-          & $py -s -X utf8 -c "import tthostkit, tthostkit.app, tthostkit.engine, PySide6, yt_dlp, gallery_dl, TikTokLive; from tthostkit import plat; print('installed:', tthostkit.__version__, 'packaged:', plat.PACKAGED)"
-          if ($LASTEXITCODE -ne 0) { throw 'The installed app does not import' }
-          # the same check from inside the package, where the app must see that it is the Store copy
-          $out = Join-Path $env:RUNNER_TEMP 'inside.txt'
+          $out = Join-Path $env:RUNNER_TEMP 'inside'
+          $check = (Resolve-Path 'msix\ci_check.py').Path
           Invoke-CommandInDesktopPackage -PackageFamilyName $env:PKG_FAMILY -AppId TTHostKit -Command $py `
-            -Args "-s -X utf8 -c `"import sys, pathlib; sys.path.insert(0, r'$env:PKG_DIR'); import tthostkit.plat as p; pathlib.Path(r'$out').write_text(str(p.PACKAGED))`""
-          for ($i = 0; $i -lt 60 -and -not (Test-Path $out); $i++) { Start-Sleep -Seconds 1 }
-          $inside = Get-Content $out -ErrorAction SilentlyContinue
-          "inside the package, PACKAGED = $inside"
-          if ($inside -ne 'True') { throw 'Inside the package the app does not know it is the Store copy' }
-      - name: Start the app and draw every page (demo data)
-        shell: pwsh
-        timeout-minutes: 15
-        env:
-          TTHOSTKIT_DEMO: "1"
-          PYTHONFAULTHANDLER: "1"
-        run: |
-          $py = Join-Path $env:PKG_DIR 'python\python.exe'
-          $demo = Join-Path $env:RUNNER_TEMP 'demo'
-          $pages = Join-Path $env:RUNNER_TEMP 'pages'
-          Set-Location $env:PKG_DIR
-          & $py -s -X utf8 (Join-Path $env:PKG_DIR 'scripts\demo_seed.py') $demo
-          $env:TTHOSTKIT_SETTINGS_DIR = Join-Path $demo 'settings'
-          & $py -s -X utf8 (Join-Path $env:PKG_DIR 'launch.pyw') --no-engine --screenshots $pages
-          $rc = $LASTEXITCODE
-          $n = @(Get-ChildItem $pages -Filter *.png -ErrorAction SilentlyContinue).Count
-          "the app ended with code $rc; pages drawn: $n"
-          if ($rc -ne 0) { throw 'The app did not end cleanly' }
-          if ($n -lt 15) { throw 'Too few pages were drawn' }
+            -Args "-s -X utf8 `"$check`" `"$env:PKG_DIR`" `"$out`""
+          $result = Join-Path $out 'result.json'
+          for ($i = 0; $i -lt 1080 -and -not (Test-Path $result); $i++) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $result)) { throw 'The check inside the package gave no answer in 18 minutes' }
+          $r = Get-Content $result -Raw -Encoding UTF8 | ConvertFrom-Json
+          $r.log
+          if (-not $r.ok) { $r.why; $r.output; throw 'The installed Store copy failed its check' }
       - name: Remove the test install
         if: always()
         shell: powershell
