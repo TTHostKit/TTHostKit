@@ -29,6 +29,11 @@ GOOGLE_VERIFY = "googlee1df1271748dc164.html"  # Google Search Console ownership
 REPO = "https://github.com/tthostkit/tthostkit"
 SETUP = REPO + "/releases/latest/download/TTHostKit-Setup.exe"  # always the newest release
 NAME = "TT HostKit"
+# The Microsoft Store listing, and Microsoft's own "Get it from Microsoft" badge (assets/ms-store-badge.svg, the
+# unaltered file from get.microsoft.com, served from this site because the site loads no third-party files)
+STORE = "https://apps.microsoft.com/detail/9NXSNT6DMB8S"
+STORE_BADGE = (f'<a class="store-badge" href="{STORE}" rel="noopener">'
+               '<img src="img/ms-store-badge.svg" alt="Get it from Microsoft" width="161" height="44"></a>')
 NOT_AFFILIATED = "Not affiliated with, endorsed by or sponsored by TikTok."
 
 CSS = """
@@ -76,6 +81,7 @@ border:1.6px solid transparent;transition:background .15s,border-color .15s,colo
 section:not(.dark):not(.hero):not(.page):not(.final) .btn.ghost{border-color:var(--ink);color:var(--ink)}
 section:not(.dark):not(.hero):not(.page):not(.final) .btn.ghost:hover{background:var(--ink);color:#fff}
 .cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:30px 0 16px}
+.store-badge{display:inline-flex;line-height:0}.store-badge img{display:block;height:44px;width:auto}
 .small{font-size:14px;color:var(--grey)}
 .ticks{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14.5px;padding:0;margin:0;list-style:none;color:var(--grey)}
 .hero .ticks,.page .ticks{color:var(--chrome)}
@@ -382,7 +388,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 def cta(ticks: bool = True) -> str:
     t = ('<ul class="ticks"><li>Records any public live</li><li>No TikTok login</li><li>Free, Windows 10 and 11</li><li>Stays on your PC</li></ul>' if ticks else "")
     return (f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
-            f'<a class="btn ghost" href="download.html">Other ways to install</a></div>{t}')
+            f'<a class="btn ghost" href="download.html">Other ways to install</a>{STORE_BADGE}</div>{t}')
 
 
 def have(name: str) -> bool:
@@ -404,7 +410,7 @@ def final() -> str:
     return ('<section class="final"><div class="box"><h2>Your next live, saved and understood.</h2>'
             '<p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p>'
             f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
-            '<a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a></div>'
+            '<a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a>' + STORE_BADGE + '</div>'
             '<div class="small">Free and open source.</div></div></section>')
 
 
@@ -609,6 +615,13 @@ def download() -> str:
               "<h3 style='margin-top:26px'>What you need</h3>"
             + ul(["Windows 10 or 11.", "An internet connection that can reach TikTok.", "About 1.5 GB of disk space for the app, plus room for your recordings."])
             + "</div></div>"
+            '<div class="card" id="store" style="margin-top:22px">' + svg("lock") + '<h3>Or get it from the Microsoft Store</h3>'
+            f'<div class="cta" style="margin:18px 0 12px">{STORE_BADGE}</div>'
+            + ul(["The Store copy is signed by Microsoft, so Windows shows no warning when you install it.",
+                  "It is the same app, and it shares your settings, recordings and statistics with a copy installed from this page.",
+                  "Updates come from the Store, not from the app's own update button.",
+                  "Recording needs ffmpeg, a free program that is not part of the app. Install it once with: winget install Gyan.FFmpeg"])
+            + "</div>"
             '<h2 style="margin-top:56px">Windows will warn you. Here is why, and the two clicks</h2>'
             '<p class="lead">The installer is not signed with a paid certificate, so Windows shows a blue “Windows protected your PC” box the first time. '
             "That box appears for any new program from a small developer.</p>"
@@ -896,6 +909,7 @@ def images() -> None:
     ban = Image.open(ROOT / "docs" / "promo" / "tthostkit_banner.png").convert("RGB")   # 1600x640 -> the 1200x630 link-preview shape
     ban = ban.resize((round(ban.width * 630 / ban.height), 630), Image.LANCZOS).crop((0, 0, 1200, 630))
     ban.save(OUT / "img" / "preview.png", optimize=True)
+    shutil.copy2(ROOT / "assets" / "ms-store-badge.svg", OUT / "img" / "ms-store-badge.svg")
     (OUT / "video").mkdir(exist_ok=True)                      # the promo film, made by scripts/make_video.py
     for f in sorted((ROOT / "docs" / "promo").glob("tthostkit_promo_*.*")):
         if f.suffix in (".mp4", ".jpg"):
