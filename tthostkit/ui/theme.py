@@ -129,6 +129,25 @@ def font_families(code: str | None = None) -> list[str]:
 
 
 def apply(app, mode: str) -> Theme:
+    """Give the app its font, colours and style sheet.
+
+    While Qt restyles, it walks every widget of the app, and that takes seconds and runs a great deal of
+    Python on the way. Python's clean-up of things nobody holds any more must not run in the middle of it:
+    it deletes the widgets of pages that were thrown away (a change of theme builds the pages anew), and Qt
+    then touches a widget that is gone. On a Mac that ended the app, now and then, when leaving presentation
+    mode. So the clean-up runs once before, and waits until the restyle is over."""
+    import gc
+    gc.collect()
+    held = gc.isenabled()
+    gc.disable()
+    try:
+        return _apply(app, mode)
+    finally:
+        if held:
+            gc.enable()
+
+
+def _apply(app, mode: str) -> Theme:
     global _current
     t = resolve(mode)
     _current = t

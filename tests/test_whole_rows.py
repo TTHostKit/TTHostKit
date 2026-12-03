@@ -109,3 +109,24 @@ def test_a_tab_is_as_tall_as_the_page_it_shows_not_as_the_tallest_hidden_one(app
     QApplication.processEvents()
     assert host.sizeHint().height() < tall / 3
     assert stack.geometry() == stack.fitted().rect()
+
+
+def test_nothing_is_cleaned_away_while_the_app_is_restyled(app, monkeypatch):
+    """Python's clean-up deleting a thrown-away widget in the middle of a restyle ended the app on a Mac."""
+    import gc
+
+    from tthostkit.ui import theme
+    seen = []
+    monkeypatch.setattr(theme, "_apply", lambda a, m: seen.append(gc.isenabled()) or "done")
+    assert gc.isenabled()
+    assert theme.apply(app, "dark") == "done" and seen == [False] and gc.isenabled()
+    gc.disable()
+    try:
+        theme.apply(app, "dark")
+        assert not gc.isenabled()          # it is left as it was found
+    finally:
+        gc.enable()
+    monkeypatch.setattr(theme, "_apply", lambda a, m: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        theme.apply(app, "dark")
+    assert gc.isenabled()                  # ... also when the restyle fails
