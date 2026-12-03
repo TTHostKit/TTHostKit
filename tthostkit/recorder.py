@@ -64,7 +64,7 @@ class Recorder:
         tail: collections.deque = collections.deque(maxlen=20)
         try:
             while True:
-                chunk = await p.stderr.read(4096)
+                chunk = await (p.stderr or p.stdout).read(4096)
                 if not chunk:
                     break
                 for ln in chunk.decode("utf-8", "replace").splitlines():
@@ -108,10 +108,10 @@ class Recorder:
             args += ["-http_proxy", self.proxy]
         args += ["-i", self.url, "-c", "copy", "-f", "mpegts", str(self.ts_path)]
         self.proc = await asyncio.create_subprocess_exec(
-            *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
+            *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)   # both: a launcher that is not ffmpeg complains on the other one
         self.started = time.time()
-        if self.proc.stderr is not None:
+        if (self.proc.stderr or self.proc.stdout) is not None:
             self._errs = asyncio.ensure_future(self._drain(self.proc))
         self._watch = asyncio.ensure_future(self._watchdog())
         log.info("recording %s -> %s", self.handle, self.ts_path)

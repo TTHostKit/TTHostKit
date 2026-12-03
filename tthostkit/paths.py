@@ -24,22 +24,70 @@ def env(name: str) -> str:
 FFMPEG_CANDIDATES = plat.ffmpeg_candidates()
 
 
-def find_ffmpeg(configured: str = "") -> str:
-    """Configured path if it exists, else PATH, else well-known install locations."""
+_RUNS: dict[tuple, bool] = {}   # (path, changed, size) -> whether that file answered as ffmpeg
+
+
+def ffmpeg_runs(path: str) -> bool:
+    """Whether the file at `path` really is an ffmpeg that starts: it is asked for its version, once (the answer
+    is kept until the file changes). A file named ffmpeg.exe is not always ffmpeg: a package manager's launcher
+    whose program was removed, or a copy of it in the wrong folder, ends at once with an error code, and every
+    recording made with it failed without a word. A file that takes too long to answer is given the benefit
+    of the doubt."""
+    import subprocess
+    try:
+        st = os.stat(path)
+        key = (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return False
+    if key not in _RUNS:
+        try:
+            r = subprocess.run([str(path), "-version"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=8, creationflags=plat.NO_WINDOW)
+            _RUNS[key] = r.returncode == 0 and b"ffmpeg" in r.stdout[:400].lower()
+        except subprocess.TimeoutExpired:
+            _RUNS[key] = True
+        except (OSError, ValueError):
+            _RUNS[key] = False
+    return _RUNS[key]
+
+
+def _ffmpeg_places(configured: str = "") -> list[str]:
+    """Every file that could be ffmpeg, best first: the one set in Settings, each one on PATH (not only the
+    first), the well-known install folders, and winget's packages."""
     import shutil
-    if configured and Path(configured).exists():
-        return configured
-    w = shutil.which("ffmpeg")
-    if w:
-        return w
+    out: list[str] = []
+
+    def add(x) -> None:
+        x = str(x) if x else ""
+        if x and x not in out and Path(x).exists():
+            out.append(x)
+
+    add(configured)
+    add(shutil.which("ffmpeg"))
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if folder.strip():
+            try:
+                add(shutil.which("ffmpeg", path=folder.strip().strip('"')))
+            except OSError:
+                pass
     for c in FFMPEG_CANDIDATES:
-        if c.exists():
-            return str(c)
+        add(c)
     wg = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
     if plat.IS_WIN and wg.exists():
         for hit in wg.glob("Gyan.FFmpeg*/**/bin/ffmpeg.exe"):
-            return str(hit)
-    return configured or "ffmpeg"
+            add(hit)
+    return out
+
+
+def find_ffmpeg(configured: str = "") -> str:
+    """The ffmpeg to use: the first of the path set in Settings, PATH and the well-known install locations
+    that really runs (see ffmpeg_runs). When none of them runs, the first that is there at all, as before,
+    so that what is said about it names a real file."""
+    places = _ffmpeg_places(configured)
+    for x in places:
+        if ffmpeg_runs(x):
+            return x
+    return places[0] if places else (configured or "ffmpeg")
 
 
 def settings_dir() -> Path:
