@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.3 - 2026-12-03
+
+- **Mac: leaving presentation mode no longer ends the app.** Now and then the Mac app closed by itself when presentation mode was left, most often after the theme had been changed. While the app was being restyled, its memory clean-up could delete parts of pages that had been thrown away, and the restyle then touched one that was gone. The clean-up now runs before a restyle and waits until it is over. This was seen in the automated Mac checks only, and the fix was tried there; the Mac version has still not been run on a real Mac. Windows is not known to have been affected, and gets the same change.
+
 ## 2.2.2 - 2026-12-03
 
 - **No row is cut in half.** A row that does not fit whole at the top or bottom edge of a table or list is not drawn until it fits, and the mouse wheel stops on the edge of a row. Lists of cards and picture grids are left as they were.
