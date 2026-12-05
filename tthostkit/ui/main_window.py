@@ -180,6 +180,39 @@ class NavButton(QPushButton):
             self._place_badge()
 
 
+class _SideButtons(QObject):
+    """The mouse's back and forward side buttons, in any main window: Back and Forward there. ONE filter for
+    the whole app, made once: a filter per window was asked about every event of the app, once per window
+    ever made, and a run that made many windows (the tests) slowed to a crawl. Browse keeps the buttons
+    for its web page."""
+    PRESS = QEvent.MouseButtonPress
+    SIDE = (Qt.BackButton, Qt.ForwardButton)
+
+    def eventFilter(self, obj, e) -> bool:
+        if e.type() != self.PRESS or e.button() not in self.SIDE:
+            return False
+        try:
+            win = obj.window() if isinstance(obj, QWidget) else None
+        except RuntimeError:
+            return False
+        if isinstance(win, MainWindow) and win.current_key != "browse":
+            win.nav_back() if e.button() == Qt.BackButton else win.nav_forward()
+            return True
+        return False
+
+
+_SIDE: _SideButtons | None = None
+
+
+def side_buttons() -> _SideButtons:
+    """The one side-button filter, installed on the app the first time it is asked for."""
+    global _SIDE
+    if _SIDE is None:
+        _SIDE = _SideButtons(QApplication.instance())
+        QApplication.instance().installEventFilter(_SIDE)
+    return _SIDE
+
+
 class MainWindow(QMainWindow):
     _settings_moved = Signal(object)  # settings can change on another thread (the phone app); handled on this one
     focus_changed = Signal(object)     # the account focus: an account id, or None for all accounts
@@ -519,7 +552,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Alt+Right"), self, activated=self.nav_forward)
         QShortcut(QKeySequence(QKeySequence.Back), self, activated=self.nav_back)
         QShortcut(QKeySequence(QKeySequence.Forward), self, activated=self.nav_forward)
-        QApplication.instance().installEventFilter(self)   # the mouse's side buttons go back and forward
+        side_buttons()   # the mouse's side buttons go back and forward (one filter for the whole app)
         from .capture import Hotkeys
         self._capture_keys = Hotkeys(self)
 
@@ -866,17 +899,6 @@ class MainWindow(QMainWindow):
         """Go back several screens at once (a click on the trail)."""
         self._restore(self.history.jump(steps, self._snapshot()))
 
-    def eventFilter(self, obj, e) -> bool:
-        """The mouse's back and forward side buttons, anywhere in this window. Browse keeps them for the web page."""
-        if e.type() == QEvent.MouseButtonPress and e.button() in (Qt.BackButton, Qt.ForwardButton):
-            try:
-                mine = isinstance(obj, QWidget) and obj.window() is self
-            except RuntimeError:
-                mine = False
-            if mine and self.current_key != "browse":
-                self.nav_back() if e.button() == Qt.BackButton else self.nav_forward()
-                return True
-        return super().eventFilter(obj, e)
 
     def show_page_named(self, key: str):
         def _f():

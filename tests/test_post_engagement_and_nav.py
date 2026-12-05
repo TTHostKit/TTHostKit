@@ -265,11 +265,15 @@ def test_the_mouse_side_buttons_go_back_and_forward(win, app):
     from PySide6.QtGui import QMouseEvent
     win.go("dashboard")
     win.go("accounts")
+    from tthostkit.ui.main_window import side_buttons
     target = win.page("accounts")
     ev = QMouseEvent(QEvent.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.BackButton, Qt.BackButton, Qt.NoModifier)
-    assert win.eventFilter(target, ev) is True and win.current_key == "dashboard"
+    assert side_buttons().eventFilter(target, ev) is True and win.current_key == "dashboard"
     ev = QMouseEvent(QEvent.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.ForwardButton, Qt.ForwardButton, Qt.NoModifier)
-    assert win.eventFilter(win.page("dashboard"), ev) is True and win.current_key == "accounts"
+    assert side_buttons().eventFilter(win.page("dashboard"), ev) is True and win.current_key == "accounts"
+    left = QMouseEvent(QEvent.MouseButtonPress, QPointF(5, 5), QPointF(5, 5), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+    assert side_buttons().eventFilter(target, left) is False                     # any other click passes straight on
+    assert side_buttons() is side_buttons()                                       # one filter, however many windows
 
 
 def test_the_sidebar_goes_to_the_side_the_setting_asks_for(win, app):
