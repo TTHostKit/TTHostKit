@@ -500,7 +500,7 @@ class LivePage(Page):
             return
         q = self.search.text().strip().lower().lstrip("@")
         fid = getattr(self.win, "focus_id", None)
-        if fid is not None and self.selected is not None and self.selected != fid:
+        if self.focus_moved() and fid is not None and self.selected is not None and self.selected != fid:
             self.selected = None   # the account focus moved on: this page shows the account in focus
         shown = self.win.focus_accounts(self.db.accounts())   # the account focus: only that account, or all of them
         accs = [a for a in shown if not q or q in a["handle"].lower() or q in (a.get("nickname") or "").lower()]

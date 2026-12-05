@@ -113,6 +113,7 @@ def test_posts_read_before_comments_were_noted_show_a_dash_not_zero():
     ("+12% on the period before", "success"),
     ("1,234", None), ("–", None), ("", None), (None, None), ("above", None),   # a category alone is a chip, not this
     ("Morning routine (behind the scenes)", None), ("3.2 times", None),
+    ("Studio tour (new)", None), ("Fight night (lost)", None),        # words with a bracket: no verdict, no colour
 ])
 def test_status_tone_reads_the_status_beside_a_figure(cell, tone):
     assert cells.status_tone(cell) == tone
@@ -293,13 +294,38 @@ def test_the_sidebar_goes_to_the_side_the_setting_asks_for(win, app):
     assert not win.side_right()                          # English reads left to right
 
 
-def test_the_navigation_bar_can_be_hidden(win, app):
+def test_back_and_forward_can_be_hidden_but_the_account_switch_stays(win, app):
     win.settings.set("general.nav_bar", False)
     win._settings_changed({"general.nav_bar"})
-    assert win.navbar.isHidden()
+    assert win.navbar.back_btn.isHidden() and win.navbar.fwd_btn.isHidden()
+    assert not win.navbar.isHidden() and not win.navbar.focus.isHidden()     # the one way to choose the account
     win.settings.set("general.nav_bar", True)
     win._settings_changed({"general.nav_bar"})
-    assert not win.navbar.isHidden()
+    assert not win.navbar.back_btn.isHidden() and not win.navbar.fwd_btn.isHidden()
+
+
+def test_a_chosen_account_is_said_at_the_top_of_every_page(win, app):
+    nova = next(a["id"] for a in win.db.accounts() if a["handle"] == "nova.demo")
+    win.set_focus(nova)
+    assert win.navbar.focus_note.text() == "Showing @nova.demo only" and not win.navbar.show_all.isHidden()
+    win.navbar.show_all.click()
+    assert win.focus_id is None and win.navbar.focus_note.isHidden() and win.navbar.show_all.isHidden()
+
+
+def test_opening_another_account_is_not_undone_by_the_next_refresh(win, app):
+    accs = {a["handle"]: a["id"] for a in win.db.accounts()}
+    win.set_focus(accs["nova.demo"])
+    win.go("live")
+    live = win.page("live")
+    live.select(accs["kiran.demo"])                                  # a toast's Watch, a right-click
+    live._data_sig = None
+    win._refresh_current()
+    assert live.selected == accs["kiran.demo"]
+    win.set_focus(accs["kiran.demo"])                                # a new focus is still followed
+    win.set_focus(accs["nova.demo"])
+    win.go("live")
+    assert live.selected in (None, accs["nova.demo"])
+    win.set_focus(None)
 
 
 def test_the_button_beside_the_pin_moves_the_menu_to_the_other_side(win, app):
@@ -478,3 +504,16 @@ def test_a_refresh_does_not_reload_the_open_section_of_an_account(win, app, monk
     page.section.buttons["following"].click()
     assert loads and loads[-1][0] == "following"                   # a section picked by the person still loads
     page.section.buttons["overview"].click()
+
+
+def test_saved_posts_keep_their_newest_counts(tmp_path):
+    db = Database(tmp_path / "c.sqlite3")
+    aid = db.add_account("nova.demo")
+    db.add_post(aid, {"id": "p1", "created_ts": 1.0, "views": 10, "likes": 1, "comments": 0, "shares": 0}, baseline=False)
+    db.update_post_counts(aid, [{"id": "p1", "views": 900, "likes": 80, "comments": 300, "shares": 12},
+                                {"id": "p1", "kind": "story", "views": 1}, {"id": "nope", "views": 5}])
+    r = db.one("SELECT views, likes, comments, shares FROM posts WHERE id='p1'")
+    assert (r["views"], r["likes"], r["comments"], r["shares"]) == (900, 80, 300, 12)
+    db.update_post_counts(aid, [{"id": "p1", "views": 950}])           # a listing without some counts keeps them
+    r = db.one("SELECT views, comments FROM posts WHERE id='p1'")
+    assert (r["views"], r["comments"]) == (950, 300)

@@ -507,7 +507,7 @@ class Presentation:
         win.setMinimumSize(self._before["min"])
         win.side.show()
         if getattr(win, "navbar", None) is not None:
-            win.navbar.setVisible(bool(win.settings.get("general.nav_bar")))
+            win.navbar.show()
         win._apply_sidebar_mode(animate=False)
         win.setGeometry(self._before["geometry"])
         if self._before.get("maximized"):

@@ -279,12 +279,15 @@ class MainWindow(QMainWindow):
     def _apply_areas(self) -> None:
         for key, b in self.nav.items():
             b.setVisible(not self.page_hidden(key))
-            if self.page_hidden(key):
-                self.history.drop_page(key)
         cur = self.stack.currentWidget()
         key = next((k for k, v in self.pages.items() if v is cur), None)
         if key and self.page_hidden(key):
             self.go("dashboard")
+        # after leaving it: leaving a hidden page put it in the history again, and Back then did nothing once
+        for k in self.nav:
+            if self.page_hidden(k):
+                self.history.drop_page(k)
+        self.navbar.update_state()
         self._apply_copilot_area()
 
     def _apply_copilot_area(self) -> None:
@@ -514,7 +517,7 @@ class MainWindow(QMainWindow):
         from .navbar import NavBar
         self.navbar = NavBar(self)
         cv.addWidget(self.navbar)   # in its place before it is shown: shown first, it flashed up as a window of its own
-        self.navbar.setVisible(bool(self.settings.get("general.nav_bar")))
+        self.navbar.show_history(bool(self.settings.get("general.nav_bar")))   # the account switch always stays
         self.navbar.fill_focus()
         self.stack = QStackedWidget()
         cv.addWidget(self.stack, 1)
@@ -991,7 +994,7 @@ class MainWindow(QMainWindow):
             self.sidebar_mode = self.settings.get("general.sidebar")
             self._apply_sidebar_mode()
         if "general.nav_bar" in keys:
-            self.navbar.setVisible(bool(self.settings.get("general.nav_bar")))
+            self.navbar.show_history(bool(self.settings.get("general.nav_bar")))
         if "general.language" in keys:
             self.apply_language()
         elif "general.theme" in keys:

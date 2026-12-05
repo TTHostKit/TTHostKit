@@ -505,7 +505,8 @@ VIEW_TABS = {"overview", "goals", "repeat", "length", "battles", "topics", "timi
 VIEWS_KEPT = 120  # views and summaries kept ready (a summary keeps each view of its lens, so 'See more' opens at once)
 READ_AHEAD = 3  # this many lives not yet read from disk are read off the window's thread before the page is shown
 # views made from nothing but the finished lives of the period on the bar: they are the same a minute later
-STEADY_TABS = {"repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts", "followers_back"}
+STEADY_TABS = {"repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts", "followers_back",
+               "explore"}   # made from the saved lives alone: drawn again when they change, not as the minutes pass
 NO_LIVE_NEEDED = {"posts", "followers", "reports", "hosts", "goals", "overview", "forecast", "postlive", "rival", "giving",
                   "postscore", "postgrowth", "posttimes"}
 POST_TABS = {"postscore", "postgrowth", "posttimes"}  # made from saved posts and their view readings alone (postintel)
@@ -1015,7 +1016,9 @@ class InsightsPage(Page):
             if cur in ids:
                 self.acc.setCurrentIndex(ids.index(cur))
             self.acc.blockSignals(False)
-        self.follow_focus(self.acc)   # the account focus picks the account here too (under All, the last one stays)
+        if self.focus_moved():
+            self.follow_focus(self.acc)   # a new focus picks the account here (under All, the last one stays); a
+            #                               link to another account (right-click → Insights, Back) is not undone
         aid = self.acc.currentData()
         self.acc.setVisible(False)   # one account picker in the app: the switch at the top; this box only follows it
         acc_now = self.db.account(aid) if aid else None

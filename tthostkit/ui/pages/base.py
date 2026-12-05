@@ -45,6 +45,16 @@ class Page(QWidget):
         pass
 
     # -- the account focus (MainWindow.set_focus): one account on every page, or all of them ----------------
+    def focus_moved(self) -> bool:
+        """True once each time the account focus has changed since this page last asked. A page follows the
+        focus only then: following it at every refresh pulled a page back to the focused account while
+        someone was looking at another one they had opened on purpose (a toast's Watch, a right-click)."""
+        fid = getattr(self.win, "focus_id", None)
+        if fid == getattr(self, "_focus_seen", object()):
+            return False
+        self._focus_seen = fid
+        return True
+
     def follow_focus(self, combo) -> bool:
         """Show the account in focus in this page's own account drop-down (items keyed by account id, None for
         all). True when that changed what the drop-down shows. Quietly: no change signal goes out."""

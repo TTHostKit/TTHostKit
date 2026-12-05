@@ -535,6 +535,10 @@ class RowLook(QStyledItemDelegate):
     def _paint_buttons(self, p: QPainter, cell: QRect, names: list[str], row: int, t) -> None:
         hot = row == self._hover or (self.view.currentIndex().isValid() and self.view.currentIndex().row() == row
                                      and self.view.hasFocus())
+        if not hot:
+            # drawn on the row under the pointer (or the keyboard's row) only: the same two marks on every row of a
+            # long list were noise. Their room stays kept, so nothing moves when they appear.
+            return
         x = cell.right() - 2 - ZONE * len(names)
         cy = cell.center().y() + 1
         fwd = -1 if self.view.layoutDirection() == Qt.RightToLeft else 1   # "open" points to the end of the row

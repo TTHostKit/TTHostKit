@@ -227,6 +227,25 @@ def test_the_panel_draws_a_slice_lists_a_cell_and_saves_a_view(app, lives, monke
     assert widgets.ui_state()[ui.LAST] == dict(p.spec)
 
 
+def test_the_drilled_cell_survives_the_page_asking_again(app, lives, monkeypatch):
+    """Analytics hands the lives over again (a minute passed, a live in progress): what is being read stays."""
+    from tthostkit.ui import explore as ui, widgets
+    monkeypatch.setattr(widgets, "_UI_STATE", {})
+    monkeypatch.setattr(ui, "save_ui_state", lambda: None)
+    p = ui.ExplorePanel()
+    page = FakePage()
+    p.load(page, {"id": 1, "handle": "nova.demo"}, lives)
+    p._use({"subject": "gift", "measure": "diamonds", "rows": "gift", "cols": "battle"})
+    p._picked("Lion", "yes")
+    assert [f.gift for f in p.drill_rows] == ["Lion"]
+    p.load(page, {"id": 1, "handle": "nova.demo"}, lives)            # the same lives: nothing is redrawn
+    assert [f.gift for f in p.drill_rows] == ["Lion"]
+    more = [dict(lives[0], events=lives[0]["events"] + [{"t": "gift", "ts": lives[0]["start"] + 650, "user": U(5, "Kai"),
+                                                         "gift": "Lion", "count": 1, "diamonds": 2999}]), lives[1]]
+    p.load(page, {"id": 1, "handle": "nova.demo"}, more)             # new gifts: drawn again, the cell kept
+    assert [f.gift for f in p.drill_rows] == ["Lion", "Lion"] and p.grid.sel == ("Lion", "yes")
+
+
 def test_the_panel_compares_with_the_period_before(app, lives, monkeypatch):
     from tthostkit.ui import explore as ui, widgets
     monkeypatch.setattr(widgets, "_UI_STATE", {})

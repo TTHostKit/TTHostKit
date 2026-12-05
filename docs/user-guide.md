@@ -49,6 +49,8 @@ You can take parts you never use out of the menu: see [Show these areas](#show-t
 
 ### Back and Forward
 
+*Changed in 2.3.1 (5 December 2026): the row of earlier pages is gone; right-click **Back** for the recent pages. While one account is chosen, the start of the bar says so ("Showing @… only") with **Show all accounts**. The Back and Forward bar setting now hides only Back and Forward: the account switch always stays.*
+
 A bar across the top of every page shows where you came from: the last few pages, then the page on show in bold. Click an earlier page to go straight back to it. **Back** and the forward arrow are at the top right. Each page comes back as you left it: the same account, the same tab and the same place down the page. **Alt+Left** and **Alt+Right**, and the back and forward side buttons of a mouse, do the same (in Browse those buttons go back and forward in the web page). Settings → General → **Back and Forward bar** hides the bar; the keys and mouse buttons still work.
 
 ### One account, or all of them
@@ -92,6 +94,8 @@ Open an account and press **Pin**, or right-click it anywhere → **Pin to the t
 ![Dashboard](images/dark_dashboard.png)
 
 Your home screen. It greets you, and at the top right has **Customise**, **Add account** and **Check all**.
+
+*Changed in 2.3.1 (5 December 2026): **Needs attention** says **All good** when nothing does, and a click on **Live right now**, **Recorded** or **New posts** opens Live, Recordings or Activity. **Check all** is now an ordinary button.*
 
 **Four counters** come first: live right now, recorded in 7 days, new posts in 7 days, and how many things need your attention. Point at **Needs attention** to read what they are.
 
@@ -219,6 +223,8 @@ The list on the left shows each account with its follower trend and a pill for L
 For the selected account:
 
 1. **Header:** name, @username, bio, followers, following, likes and posts, and **Pin**.
+*Changed in 2.3.1 (5 December 2026): the buttons are **Watch live** (while live), **Check now**, **More** and the **Monitoring** switch. **More** holds **Browse their TikTok**, **Overrides…** and **Stop watching and remove…**; the bin beside the switch is gone.*
+
 2. **Buttons:** **Check now**, **Watch live** (while live), **Browse**, **Overrides**, the **Monitoring** switch and the bin.
 3. **Overview:** the handover note, follower history and the latest posts.
 4. **Posts & stories:** everything saved. Right-click for Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab and Copy link.
@@ -229,6 +235,8 @@ For the selected account:
 **Overrides** gives one account its own check times, recording, downloads and alerts.
 
 **The handover note** is a short note "for whoever is on next": what is planned, what to watch for. Everyone paired with the phone app can read it. See [Working with a team](#working-with-a-team).
+
+*Changed in 2.3.1 (5 December 2026): remove an account with **More** → **Stop watching and remove…**; the rest is as below.*
 
 **Removing an account** (the bin) asks first. The box opens at once and counts the account's files in the background; it then offers **Also remove its library** with the number of files and their size. Tick it and its posts, stories, recordings, chat logs, clips and exports go to the Recycle Bin. A folder that holds recordings marked Keep for ever stays where it is, and so do folders another account shares.
 

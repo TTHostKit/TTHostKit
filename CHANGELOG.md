@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## 2.3.1 - 2026-12-05
+
+Smoother, clearer and easier to use with the keyboard: nothing blinks or jumps when the app refreshes, one account picker, and the review's fixes.
+
+- **Keyboard focus you can see.** Buttons, tabs and checkboxes show a clear ring when you move to them with Tab. A mouse click shows none.
+- **When one account is chosen, every page says so.** The top of the page reads "Showing @… only" with **Show all accounts**. The row of earlier pages there is gone; right-click **Back** for the recent pages.
+- **The account switch always stays.** Settings → General → Back and Forward bar now hides only Back and Forward.
+- **Opening another account sticks.** With an account chosen, a toast's **Watch** or a right-click into another account's Analytics is no longer pulled back to the chosen account a few seconds later.
+- **Accounts: fewer buttons.** **Watch live** (while live), **Check now**, **More** and the Monitoring switch. **More** has Browse, Overrides and Remove; the bin is no longer beside the switch.
+- **Dashboard.** **Needs attention** says **All good** when nothing does; **Live right now**, **Recorded** and **New posts** open their pages; **Check all** is an ordinary button, as the page keeps itself up to date.
+- **Tables.** The arrow and ⋯ at the end of a row show on the row under the pointer (or the keyboard's row) only.
+- **Settings** stay within a readable width on a wide window.
+- **Colours.** "Bad" (below usual, a fall) is a red-orange of its own, apart from the red of a live; grey text in the light theme is darker and easier to read.
+- **Explore** no longer clears the list you are reading once a minute; it keeps the cell you clicked when new gifts arrive.
+- **ffmpeg** is checked on a helper thread at start-up: the window and the live checks never wait for it.
+- **Post counts.** Views, likes, comments and shares of saved posts follow each listing, also with performance tracking off.
+- **Colour only for figures.** A title ending in "(new)" or "(lost)" is no longer coloured as if it were a verdict.
+- **Back** after hiding the page you were on works at the first press.
 
 - **No blinking, no lost place, when the app refreshes in the background.** The Accounts list and the list on the Live page were thrown away and built again at every background refresh (at least every 30 seconds), which blinked; now only a row whose name, picture, followers, state or "last live" wording changed is redrawn. On Accounts, a refresh no longer shows every section for a moment, no longer reloads the open section (Followers, Posts…) from the start or scrolls back to its tabs, and no longer pulls the page back to the account chosen in the switch at the top while you are reading another one. Measured on every page: a refresh with nothing new rebuilds nothing.
 - **A story check that fails says so.** When TikTok answers with a bot check (a JavaScript challenge) or the story lookup runs out of time, the check used to read as "no stories", so stories were missed and nothing said why. It is now an error on the account and in the log, and it is tried again at the next check. Stories last 24 hours, so a later check that gets through still finds them.

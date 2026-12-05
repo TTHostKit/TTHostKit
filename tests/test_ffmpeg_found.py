@@ -28,6 +28,26 @@ def alone(monkeypatch):
     monkeypatch.setattr(paths, "FFMPEG_CANDIDATES", [])
     monkeypatch.setenv("LOCALAPPDATA", os.devnull)
     monkeypatch.setattr(paths, "_RUNS", {})
+    monkeypatch.setattr(paths, "_PROBING", set())
+    monkeypatch.setattr(paths, "_may_wait", lambda: True)   # these tests are the helper thread that asks
+
+
+def test_the_window_thread_never_waits_for_the_answer(tmp_path, monkeypatch, alone):
+    """Asked on the window's thread (or the engine's loop) before the answer is known: the first file there is
+    used at once, as before 2.3.0, and the asking goes on in the background; the next lookup has the answer."""
+    import threading
+    import time
+    monkeypatch.setattr(paths, "_may_wait", lambda: threading.current_thread() is not threading.main_thread())
+    broken = _fake(tmp_path / "system32", "ffmpeg", -1 if plat.IS_WIN else 255, "Cannot find file at ../lib/ffmpeg.exe")
+    good = _fake(tmp_path / "choco", "ffmpeg", 0, "ffmpeg version 9.1 Copyright")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(broken.parent), str(good.parent)]))
+    assert os.path.samefile(paths.find_ffmpeg(""), broken)         # no waiting: the first one, unasked
+    for _ in range(200):                                           # the helper thread finds it does not run
+        if paths._RUNS:
+            break
+        time.sleep(0.05)
+    assert paths._RUNS and not any(paths._RUNS.values())
+    assert os.path.samefile(paths.find_ffmpeg(""), good)           # the next lookup passes it over
 
 
 def test_a_launcher_that_is_not_ffmpeg_is_passed_over(tmp_path, monkeypatch, alone):

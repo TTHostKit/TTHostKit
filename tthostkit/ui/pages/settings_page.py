@@ -594,6 +594,8 @@ class SettingsPage(Page):
         sa.setWidgetResizable(True)
         sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)   # last resort: nothing is ever out of reach
         inner = QWidget()
+        # at most 960 px wide: on a wide window a switch otherwise sat far across the page from its label
+        inner.setMaximumWidth(960)
         v = QVBoxLayout(inner)
         v.setContentsMargins(0, 0, 8, 0)
         v.setSpacing(12)

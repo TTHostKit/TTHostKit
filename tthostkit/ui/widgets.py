@@ -50,6 +50,9 @@ def button(text: str = "", icon: str = "", kind: str = "", tip: str = "", checka
         b.setToolTip(tip)
     b.setCheckable(checkable)
     b.setCursor(Qt.PointingHandCursor)
+    # focus from Tab (with the ring the theme draws), not from a click: Qt has no "focus-visible", and a ring left
+    # on every clicked button would be noise
+    b.setFocusPolicy(Qt.TabFocus)
     return b
 
 

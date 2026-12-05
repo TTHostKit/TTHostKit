@@ -463,6 +463,24 @@ class Database:
                 p.get("kind", "video"), p.get("duration"), p.get("views"), p.get("likes"), 1 if baseline else 0,
                 p.get("comments"), p.get("shares")))
 
+    def update_post_counts(self, account_id: int, listed: list[dict]) -> None:
+        """The newest views, likes, comments and shares of posts already saved, from a listing. A post row kept
+        the counts of the first listing for ever (INSERT OR IGNORE), so with performance tracking off the
+        Scoreboard showed them stale. A count the listing does not give keeps the one there."""
+        rows = [(p.get("views"), p.get("likes"), p.get("comments"), p.get("shares"), account_id, str(p["id"]))
+                for p in listed if p.get("id") and p.get("kind") != "story"]
+        if not rows:
+            return
+        with self._wlock:
+            c = self.conn()
+            try:
+                c.executemany("UPDATE posts SET views=COALESCE(?, views), likes=COALESCE(?, likes), comments=COALESCE(?, comments), "
+                              "shares=COALESCE(?, shares) WHERE account_id=? AND id=?", rows)
+                c.commit()
+            except sqlite3.Error:
+                c.rollback()   # as x(): a failed write must not keep the write lock from the next writer
+                raise
+
     def update_post(self, account_id: int, post_id: str, **fields: Any) -> None:
         cols = ", ".join(f"{k}=?" for k in fields)
         self.x(f"UPDATE posts SET {cols} WHERE account_id=? AND id=?", (*fields.values(), account_id, post_id))

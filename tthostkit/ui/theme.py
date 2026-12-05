@@ -46,16 +46,16 @@ DARK = Theme(
     border="#242938", border_strong="#323848", text="#ECEEF4", text2="#C3C8D4", muted="#7E879B",
     accent="#7C6CFF", accent2="#2DD4F0", accent_soft="#2A2550", on_accent="#FFFFFF",
     live="#FF3D68", live_soft="#3A1622", success="#2BD48A", success_soft="#13301F", warning="#F5B544",
-    warning_soft="#33280F", danger="#FF5C5C", info="#5AA9FF", chart="#8B7DFF", chart_fill="#7C6CFF",
+    warning_soft="#33280F", danger="#FF6B3D", info="#5AA9FF", chart="#8B7DFF", chart_fill="#7C6CFF",
     shadow="#000000",
 )
 
 LIGHT = Theme(
     name="light", bg="#F4F5F9", sidebar="#FFFFFF", surface="#FFFFFF", surface2="#F7F8FB", hover="#EEF0F6",
-    border="#E4E7EE", border_strong="#D3D8E2", text="#121624", text2="#3A4152", muted="#6B7385",
+    border="#E4E7EE", border_strong="#D3D8E2", text="#121624", text2="#3A4152", muted="#666E80",
     accent="#5B4BF5", accent2="#0FB5D6", accent_soft="#ECEAFF", on_accent="#FFFFFF",
     live="#E8264F", live_soft="#FDE7EC", success="#119E62", success_soft="#E2F6EC", warning="#C98510",
-    warning_soft="#FDF2DC", danger="#D93636", info="#2D7FE0", chart="#5B4BF5", chart_fill="#5B4BF5",
+    warning_soft="#FDF2DC", danger="#B8421A", info="#2D7FE0", chart="#5B4BF5", chart_fill="#5B4BF5",
     shadow="#1B2340",
 )
 
@@ -268,6 +268,7 @@ QToolTip {{ background: {t.surface2}; color: {t.text}; border: 1px solid {t.bord
 QPushButton[kind="crumb"] {{ background: transparent; border: none; border-radius: 6px; padding: 2px 6px; color: {t.muted}; font-size: 11px; }}
 QPushButton[kind="crumb"]:hover {{ background: {t.hover}; color: {t.text}; }}
 #NavHere {{ color: {t.text2}; font-weight: 600; padding: 2px 6px; }}
+#FocusNote {{ color: {t.accent if not t.dark else "#B9B0FF"}; font-weight: 600; }}
 QComboBox#FocusPick[focused="true"] {{ border: 1px solid {t.accent}; background: {t.accent_soft}; }}
 #Brand {{ font-size: 14px; font-weight: 600; letter-spacing: 0.2px; }}
 #BrandSub {{ color: {t.muted}; font-size: 11px; }}
@@ -300,6 +301,9 @@ QFrame[sep="true"] {{ background: {t.border}; max-height: 1px; min-height: 1px; 
 /* ---------- buttons ---------- */
 QPushButton {{ background: {t.surface2}; border: 1px solid {t.border_strong}; border-radius: 7px; padding: 3px 9px; font-weight: 500; color: {t.text}; }}
 QPushButton:hover {{ background: {t.hover}; }}
+/* keyboard focus, always visible (buttons take focus from Tab only, so a mouse click shows no ring: widgets.button) */
+QPushButton:focus, QCheckBox:focus, QRadioButton:focus, QToolButton:focus {{ border: 2px solid {t.accent if not t.dark else "#B9B0FF"}; }}
+QPushButton:focus {{ padding: 2px 8px; }}
 QPushButton:pressed {{ background: {t.border}; }}
 QPushButton:disabled {{ color: {t.muted}; background: {t.surface}; border-color: {t.border}; }}
 QPushButton[kind="primary"] {{ background: {t.accent}; border: 1px solid {t.accent}; color: {t.on_accent}; }}

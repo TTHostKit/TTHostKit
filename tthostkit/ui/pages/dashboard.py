@@ -825,7 +825,8 @@ class DashboardPage(Page):
     _trended = Signal(int, object)   # which read this is, what home.trend answered
 
     def __init__(self, win):
-        self.check_btn = button(tr("Check all"), "refresh-cw", "primary", tr("Check every account now (F5)"))
+        # not the loudest button: the page keeps itself up to date (it was the purple primary until 2.3.1)
+        self.check_btn = button(tr("Check all"), "refresh-cw", "", tr("Check every account now (F5)"))
         add = button(tr("Add account"), "user-plus", "", tr("Watch a new public TikTok account"))
         self.custom_btn = button(tr("Customise"), "sliders", "ghost", tr("Choose which sections this screen shows, and their order"))
         self.custom_btn.setAccessibleName(tr("Customise the home screen"))
@@ -849,6 +850,11 @@ class DashboardPage(Page):
         att = self.tiles["attention"]
         att.setCursor(Qt.PointingHandCursor)
         att.mousePressEvent = lambda e: QToolTip.showText(e.globalPosition().toPoint(), att.toolTip(), att)  # a click says what
+        # the other counters open the page that lists what they count
+        for tid, key in (("live", "live"), ("recorded", "recordings"), ("posts", "activity")):
+            c = self.tiles[tid]
+            c.setCursor(Qt.PointingHandCursor)
+            c.mousePressEvent = (lambda e, k=key: self.win.go(k) if e.button() == Qt.LeftButton else None)
 
         self.grid = ColumnsLayout()
         self.body.addLayout(self.grid)

@@ -154,12 +154,16 @@ Right-click them anywhere (a gifter, a follower, a guest, a chat name) and choos
 
 ### How do I stop watching an account?
 1. To pause it, open the account and switch **Monitoring** off, or right-click it and choose **Pause monitoring**.
+*Changed in 2.3.1 (5 December 2026): the bin is now under **More** → **Stop watching and remove…** on the account.*
+
 2. To remove it, open the account and press the bin icon. The box counts its saved files; tick **Also remove its library** and they go to the Recycle Bin. A folder with recordings marked Keep for ever stays where it is.
 
 ### How do I check an account right now?
 Open it and press **Check now**, or right-click it and choose **Check now**. **F5** checks every account.
 
 ### How do I give one account its own settings?
+*Changed in 2.3.1 (5 December 2026): **Overrides** is now under **More** on the account, here and in the answers below.*
+
 Open the account and press **Overrides**. You can set its own check times, recording, downloads and alerts. Settings marked **per account** on the Settings page are the ones you can override.
 
 ### How do I see an account's follower history?

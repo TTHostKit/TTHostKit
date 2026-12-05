@@ -633,7 +633,8 @@ def _tiles(f: _Facts, attention: list[str]) -> list[dict]:
         {"id": "posts", "label": tr("New posts · 7 days"), "icon": "film", "tone": "info", "value": posts, "note": "",
          "status": "info" if posts else ""},
         {"id": "attention", "label": tr("Needs attention"), "icon": "alert", "tone": "warning" if attention else "success",
-         "value": len(attention), "note": "" if attention else tr("all good"),
+         # i18n: the Needs attention counter when nothing needs attention
+         "value": len(attention) if attention else tr("All good"), "note": "",
          # an account that cannot be checked, or a live missed, is red; anything else to look at is amber
          "status": ("danger" if any(a.get("last_error") for a in f.enabled) or any(m["ts"] >= f.now - DAY for m in f.missed())
                     else "warning") if attention else "success"},

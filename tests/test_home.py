@@ -168,7 +168,7 @@ def test_sections_say_what_is_there_and_are_plain_data(tmp_path, no_helpers):
     assert list(tiles) == ["live", "recorded", "posts", "attention"]            # no "accounts watched"
     assert tiles["live"]["value"] == 0 and tiles["recorded"]["value"] == 2
     assert tiles["recorded"]["note"] in ("", "1 today", "2 today")              # "today" depends on the hour the test runs
-    assert tiles["attention"]["value"] == 0 and ov["attention"] == []
+    assert tiles["attention"]["value"] == "All good" and ov["attention"] == []   # said, not a 0 beside "all good"
 
 
 def test_hidden_sections_are_left_out_and_the_order_is_the_users(tmp_path, no_helpers):

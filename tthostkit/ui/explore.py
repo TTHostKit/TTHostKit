@@ -456,7 +456,16 @@ class ExplorePanel(Panel):
 
     # -- loading and drawing ------------------------------------------------------------------------------
     def load(self, page, acc: dict, hb: list[dict]) -> None:
+        """Analytics hands over the account's lives in the period. The same lives as last time (Analytics asks
+        again while a live is in progress, and after a change of tab): nothing is worked out or drawn again,
+        so the cell being read and the list under it stay as they are."""
         from .. import gifters
+        sig = (dict(acc or {}).get("id"), tuple((b.get("key"), b.get("end"), len(b.get("events") or ())) for b in hb),
+               page._bar("period") if hasattr(page, "_bar") else None, page._bar("compare") if hasattr(page, "_bar") else None,  # noqa: SLF001
+               page._rate())   # noqa: SLF001
+        if sig == getattr(self, "_loaded_sig", None) and self.page is page:
+            return
+        self._loaded_sig = sig
         self.page, self.acc, self.hb = page, dict(acc or {}), hb
         self.fs = [f for b in hb for f in ex.facts_of(b)]
         self.seg = gifters.segments(hb)["people"] if hb else {}
@@ -473,8 +482,9 @@ class ExplorePanel(Panel):
         self.s = s = ex.slice_(self.fs, self.spec, rate, self.seg)
         self.spec = s.spec
         self.prev = ex.slice_(self.prev_fs, self.spec, rate, self.seg) if self.prev_fs is not None else None
-        ui_state()[LAST] = dict(self.spec)
-        save_ui_state()
+        if ui_state().get(LAST) != self.spec:     # written only when the slice changed, not at every redraw
+            ui_state()[LAST] = dict(self.spec)
+            save_ui_state()
         kind = tr(ex.KINDS[s.spec["subject"]]).lower()
         self.res_head.title.setText(ex.title_of(s.spec))
         if not s.count:
@@ -506,7 +516,13 @@ class ExplorePanel(Panel):
         if how == "bars":
             self.bars.set_points([(r[:18], s.row_totals.get(r, 0)) for r in s.rows])
         self._fill_table()
-        self._show_drill(None, None)
+        # the cell being read stays chosen when the slice is drawn again with new lives (a live in progress)
+        keep = getattr(self, "_drilled", None)
+        if keep and keep[0] == self.spec and (keep[1] is None or keep[1] in s.rows) and (keep[2] in (None, "") or keep[2] in s.cols):
+            self._show_drill(keep[1], keep[2])
+            self.grid.sel = (keep[1], keep[2]) if two else None
+        else:
+            self._show_drill(None, None)
 
     def _fill_table(self) -> None:
         from .pages.insights import fill
@@ -546,6 +562,7 @@ class ExplorePanel(Panel):
     def _show_drill(self, r, c) -> None:
         from .pages.insights import fill
         s = self.s
+        self._drilled = (dict(self.spec), r, c) if s and (r is not None or c is not None) else None
         if not s or (r is None and c is None):
             self.drill_rows = []
             fill(self.drill, [])

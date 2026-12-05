@@ -98,7 +98,7 @@ def status_tone(cell) -> str | None:
     if not s or tone_of(s) is not None:     # a category on its own is a chip, drawn elsewhere
         return None
     m = _MARKED.match(s)
-    if m:
+    if m and is_number(m.group(1)):   # a figure with its mark: "1,234 (above)"; a title ending "(new)" is no verdict
         t = tone_of(m.group(2))
         if t is not None:
             return t

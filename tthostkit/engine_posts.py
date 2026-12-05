@@ -144,6 +144,7 @@ class PostsMixin:
                 self._spawn(self._fetch_thumb(acc["id"], p))
         now = time.time()
         self.db.update_account(acc["id"], last_posts_ts=now, posts_baselined=1)
+        self.db.update_post_counts(acc["id"], listed)   # the saved posts keep their newest counts
         self._sample_posts(acc, listed, now)
         from . import hostjobs
         hostjobs.post_takeoff(self, acc, listed, now)  # one alert, once, for a post far above this account's usual

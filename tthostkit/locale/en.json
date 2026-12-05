@@ -4,7 +4,7 @@
   "name": "English",
   "english": "English",
   "about": "The list of every text in the app. Written by scripts/i18n_extract.py: do not edit by hand.",
-  "count": 4918
+  "count": 4925
  },
  "strings": {
   "  Jump to…   Ctrl+K": {
@@ -633,11 +633,6 @@
   "A backup of the current database could not be made ({error}), so it was not replaced. The media files that were added stay.": {
    "files": [
     "tthostkit/transfer.py"
-   ]
-  },
-  "A bar over every page with where you came from, Back and Forward.": {
-   "files": [
-    "tthostkit/settings_schema.py"
    ]
   },
   "A battle": {
@@ -1645,6 +1640,12 @@
     "tthostkit/ui/pages/scorecards.py"
    ]
   },
+  "All good": {
+   "files": [
+    "tthostkit/home.py"
+   ],
+   "note": "the Needs attention counter when nothing needs attention"
+  },
   "All lives": {
    "files": [
     "tthostkit/companion_web/app.js"
@@ -2136,6 +2137,16 @@
     "tthostkit/ui/pages/dashboard.py"
    ]
   },
+  "Back and Forward at the top right of every page. The account switch beside them always stays.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
+  "Back and Forward at the top right. Alt+Left, Alt+Right and mouse side buttons work either way. The account switch always stays.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Back and Forward bar": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -2166,7 +2177,7 @@
     "tthostkit/ui/pages/pastlive.py"
    ]
   },
-  "Back to {page} (Alt+Left)": {
+  "Back to {page} (Alt+Left). Right-click for the recent pages.": {
    "files": [
     "tthostkit/ui/navbar.py"
    ],
@@ -2623,6 +2634,16 @@
   "Browse TikTok": {
    "files": [
     "tthostkit/ui/dive.py"
+   ]
+  },
+  "Browse their TikTok": {
+   "files": [
+    "tthostkit/ui/pages/accounts.py"
+   ]
+  },
+  "Browse their TikTok, give the account its own settings, or remove it": {
+   "files": [
+    "tthostkit/ui/pages/accounts.py"
    ]
   },
   "Browser impersonation": {
@@ -6968,11 +6989,6 @@
     "tthostkit/ui/firstrun.py"
    ]
   },
-  "Go back to {page}": {
-   "files": [
-    "tthostkit/ui/navbar.py"
-   ]
-  },
   "Go live at the same day and time next week so regulars know when to find you.": {
    "files": [
     "tthostkit/hostkit.py"
@@ -9745,6 +9761,11 @@
     "tthostkit/ui/pages/activity.py"
    ]
   },
+  "More actions for this account": {
+   "files": [
+    "tthostkit/ui/pages/accounts.py"
+   ]
+  },
   "More actions for this live": {
    "files": [
     "tthostkit/ui/viewer.py"
@@ -11329,8 +11350,7 @@
   "Nothing to go back to yet": {
    "files": [
     "tthostkit/ui/navbar.py"
-   ],
-   "note": "{page} is the name of a page: Dashboard, Analytics..."
+   ]
   },
   "Nothing to remove with these rules": {
    "files": [
@@ -12406,6 +12426,11 @@
    ]
   },
   "Overrides · {who}": {
+   "files": [
+    "tthostkit/ui/pages/accounts.py"
+   ]
+  },
+  "Overrides…": {
    "files": [
     "tthostkit/ui/pages/accounts.py"
    ]
@@ -15807,6 +15832,11 @@
     "tthostkit/ui/pages/accounts.py"
    ]
   },
+  "Show all accounts": {
+   "files": [
+    "tthostkit/ui/navbar.py"
+   ]
+  },
   "Show all advanced": {
    "files": [
     "tthostkit/ui/pages/settings_page.py"
@@ -15830,6 +15860,11 @@
   "Show each number's change against the period just before, of the same length": {
    "files": [
     "tthostkit/ui/pages/insights.py"
+   ]
+  },
+  "Show every account on every page again": {
+   "files": [
+    "tthostkit/ui/navbar.py"
    ]
   },
   "Show every saved live again": {
@@ -16022,6 +16057,12 @@
     "tthostkit/ui/pages/relations.py"
    ]
   },
+  "Showing @{handle} only": {
+   "files": [
+    "tthostkit/ui/navbar.py"
+   ],
+   "note": "at the top of every page while one account is chosen in the account switch"
+  },
   "Showing @{handle} · pick an account at the top": {
    "files": [
     "tthostkit/ui/pages/insights.py"
@@ -16111,11 +16152,6 @@
   "Shows where TikTok's own buttons and caption sit. A guide for checking only: it is never in the saved file.": {
    "files": [
     "tthostkit/ui/share.py"
-   ]
-  },
-  "Shows where you came from, with Back and Forward at the top right. Alt+Left, Alt+Right and mouse side buttons work too.": {
-   "files": [
-    "tthostkit/settings_schema.py"
    ]
   },
   "Shows who joins the host on screen in multi-guest lives.": {
@@ -16708,6 +16744,11 @@
    ]
   },
   "Stop watching and remove": {
+   "files": [
+    "tthostkit/ui/pages/accounts.py"
+   ]
+  },
+  "Stop watching and remove…": {
    "files": [
     "tthostkit/ui/pages/accounts.py"
    ]
@@ -21992,11 +22033,6 @@
   "all accounts": {
    "files": [
     "tthostkit/views.py"
-   ]
-  },
-  "all good": {
-   "files": [
-    "tthostkit/home.py"
    ]
   },
   "all time": {

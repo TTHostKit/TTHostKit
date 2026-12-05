@@ -541,8 +541,18 @@ class AccountsPage(Page):
         self.b_watch = button(tr("Watch live"), "play", "live", tr("Open their live with chat, gifts and guests"))
         self.b_over = button(tr("Overrides"), "sliders", "", tr("Give this account its own check times, recording and alert settings"))
         self.b_remove = button("", "trash", "danger", tr("Stop watching and remove"))
-        for b in (self.b_check, self.b_watch, self.b_open, self.b_over):
+        # One main action (Watch live, while the account is live), one everyday one (Check now), the Monitoring
+        # switch, and the rest under More: six buttons of the same weight made the row hard to read, and the
+        # remove bin sat next to the switch, one slip away. Browse, Overrides and Remove are in More's menu.
+        self.b_watch.setProperty("kind", "primary")
+        self.b_more = button(tr("More"), "chevron-down", "ghost", tr("Browse their TikTok, give the account its own settings, or remove it"))
+        self.b_more.setAccessibleName(tr("More actions for this account"))
+        self.b_more.clicked.connect(self._more_menu)
+        for b in (self.b_watch, self.b_check, self.b_more):
             acts.addWidget(b)
+        for b in (self.b_open, self.b_over, self.b_remove):   # reached through More: kept in the page, never on show
+            b.setParent(self.detail)
+            b.hide()
         mon = QWidget()
         mh = QHBoxLayout(mon)
         mh.setContentsMargins(8, 0, 0, 0)
@@ -550,7 +560,6 @@ class AccountsPage(Page):
         mh.addWidget(label(tr("Monitoring"), "muted"))
         self.d_enabled = Toggle()
         mh.addWidget(self.d_enabled)
-        mh.addWidget(self.b_remove)
         acts.addWidget(mon)
         hero.add(acts)
         self.d_status = label("", "small", wrap=True)
@@ -827,6 +836,16 @@ class AccountsPage(Page):
             self.section.buttons[sec].click()
         super().restore_nav(state)
 
+    def _more_menu(self) -> None:
+        """More's menu: Browse, Overrides, and Remove at the end, apart from the rest."""
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        m.addAction(tr("Browse their TikTok"), self.b_open.click)
+        m.addAction(tr("Overrides…"), self.b_over.click)
+        m.addSeparator()
+        m.addAction(tr("Stop watching and remove…"), self.b_remove.click)
+        m.exec(self.b_more.mapToGlobal(self.b_more.rect().bottomLeft()))
+
     def select(self, account_id: int) -> None:
         """Show this account (used by 'open in Accounts' from other pages)."""
         if self.search.text():
@@ -863,10 +882,8 @@ class AccountsPage(Page):
         # The account focus picks the account shown, but only when the focus CHANGES: applied at every refresh,
         # it pulled the page back to that account while someone was reading another one (5 December 2026).
         fid = getattr(self.win, "focus_id", None)
-        if fid != getattr(self, "_focus_seen", None):
-            self._focus_seen = fid
-            if fid is not None and fid != self.selected and self.db.account(fid):
-                self.selected = fid
+        if self.focus_moved() and fid is not None and fid != self.selected and self.db.account(fid):
+            self.selected = fid
         if self.unchanged((self.search.text(), self.selected)):
             if self.selected and self.isVisible() and (self.detail_empty.isVisible() or not self.d_name.isVisible()):
                 self._fill_detail()  # nothing changed, but the right side is empty: fill it

@@ -25,6 +25,27 @@ FFMPEG_CANDIDATES = plat.ffmpeg_candidates()
 
 
 _RUNS: dict[tuple, bool] = {}   # (path, changed, size) -> whether that file answered as ffmpeg
+_PROBING: set = set()            # keys being asked on a helper thread right now
+
+
+def _may_wait() -> bool:
+    """Whether this thread may wait for ffmpeg to answer: not the window's thread and not the engine's event
+    loop (asking there froze the window or held up every check for up to 8 s a file)."""
+    import asyncio
+    import threading
+    if threading.current_thread() is threading.main_thread():
+        return False
+    try:
+        asyncio.get_running_loop()
+        return False
+    except RuntimeError:
+        return True
+
+
+def warm_ffmpeg(configured: str = "") -> None:
+    """Ask every possible ffmpeg on a helper thread now, so that later lookups find the answers kept."""
+    import threading
+    threading.Thread(target=find_ffmpeg, args=(configured,), name="ffmpeg-probe", daemon=True).start()
 
 
 def ffmpeg_runs(path: str) -> bool:
@@ -39,6 +60,14 @@ def ffmpeg_runs(path: str) -> bool:
         key = (str(path), st.st_mtime_ns, st.st_size)
     except OSError:
         return False
+    if key not in _RUNS and not _may_wait():
+        # not asked yet, and this thread must not wait: ask on a helper thread, and give the file the benefit of
+        # the doubt meanwhile (what every version before 2.3.0 did with every file)
+        if key not in _PROBING:
+            import threading
+            _PROBING.add(key)
+            threading.Thread(target=lambda: (ffmpeg_runs(path), _PROBING.discard(key)), name="ffmpeg-probe", daemon=True).start()
+        return True
     if key not in _RUNS:
         try:
             r = subprocess.run([str(path), "-version"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,

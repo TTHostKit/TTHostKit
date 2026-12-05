@@ -243,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     hostdata.keep_summaries(dp.cache / "summaries", tidy=True)  # finished lives are not parsed again at every start
     # A screenshot or demo run uses its own settings folder, and its settings say nothing about this PC:
     # it must not switch the real "Start with Windows" entry on or off.
+    paths.warm_ffmpeg(str(settings.get("live.ffmpeg_path") or ""))   # ask which ffmpeg runs now, off the window's thread
     if not args.screenshots and not paths.env("SETTINGS_DIR") and not paths.env("DEMO"):
         try:
             set_autostart(bool(settings.get("general.start_with_windows")))
