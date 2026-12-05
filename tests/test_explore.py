@@ -173,7 +173,9 @@ def test_a_year_of_a_busy_account_slices_quickly():
     t2 = time.perf_counter()
     assert s.count == 300_000 and len(s.rows) == ex.TOP_ROWS
     print(f"facts {t1 - t0:.2f} s, slice {t2 - t1:.2f} s")
-    assert t2 - t1 < 3.0      # a slice of a year's gifts; the facts are made once per live and kept with it
+    # a slice of a year's gifts. Measured: 0.9 s on the developer's PC, 4.5 s on GitHub's Mac build machine
+    # (2.3.0). The bound catches a slice that has become many times slower, not a slow machine.
+    assert t2 - t1 < 20.0
 
 
 # -- the screen ----------------------------------------------------------------------------------------------
