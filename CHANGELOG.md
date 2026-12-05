@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **One account picker.** Activity, Recordings, Search and Analytics no longer have an account box of their own beside the switch at the top: the switch is the only one, and every page follows it. Analytics needs one account for its views; while the switch says All accounts it says which account it shows ("Showing @… · pick an account at the top"). The Follower trend card on the Dashboard keeps its own picker only while all accounts are shown. Recordings of an account no longer watched are still found by typing its name in the Recordings search box.
 - **"TikTok is limiting" says what pauses.** When TikTok refuses profile pages, only the profile checks rest (followers, likes, bio changes); the live check keeps running and lives are still seen and recorded. The Recordings status used to say a live might be seen late; it now says profile checks are paused until a time and that live checks and recording carry on.
 
 ## 2.3.0 - 2026-12-05

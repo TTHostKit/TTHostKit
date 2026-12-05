@@ -3149,6 +3149,7 @@
   "Show these areas": "显示这些区域",
   "Show {n} more": "再显示 {n} 个",
   "Show {n} more  ·  {left} not shown": "再显示 {n} 个  ·  还有 {left} 个未显示",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "显示最新的 {limit} 场直播。",
   "Showing {count} of {total}": "显示 {count}/{total}",
   "Showing {n} event": {

@@ -3149,6 +3149,7 @@
   "Show these areas": "Hiện các khu vực này",
   "Show {n} more": "Hiện thêm {n}",
   "Show {n} more  ·  {left} not shown": "Hiện thêm {n}  ·  còn {left} chưa hiện",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "Đang hiện {limit} live mới nhất.",
   "Showing {count} of {total}": "Đang hiện {count} trên {total}",
   "Showing {n} event": {

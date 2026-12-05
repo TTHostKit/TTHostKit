@@ -52,6 +52,7 @@ class SearchPage(Page):
         self.acc.setToolTip(tr("Whose lives to search"))
         self.acc.currentIndexChanged.connect(lambda _i: self._soon(0))
         self.pick_sets_focus(self.acc)
+        self.acc.hide()  # one account picker in the app: the switch at the top (MainWindow.set_focus); this box only follows it
         bar.addWidget(self.acc)
         self.period = QComboBox()
         for text, days in PERIODS:

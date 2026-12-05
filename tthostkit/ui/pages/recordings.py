@@ -438,7 +438,7 @@ class RecordingsPage(Page):
         self.acc = QComboBox()
         self.acc.setMinimumWidth(180)
         self.acc.setMaximumWidth(280)
-        self.acc.setToolTip(tr("Show the recordings of one account"))
+        self.acc.setToolTip(tr("Show the recordings of one account"))   # (hidden: the switch at the top picks it)
         self.acc.setAccessibleName(tr("Account"))
         self.folder_btn = button(tr("Open folder"), "folder-open", "", tr("Open the recordings folder in {files_app}", files_app=tr(plat.FILES_APP)))
         self.folder_btn.setAccessibleName(tr("Open the recordings folder"))
@@ -448,6 +448,7 @@ class RecordingsPage(Page):
         self.search.textChanged.connect(lambda _t: self._apply())
         self.acc.currentIndexChanged.connect(lambda _i: self._apply())
         self.acc.activated.connect(self._picked_account)
+        self.acc.hide()  # one account picker in the app: the switch at the top (MainWindow.set_focus); this box only follows it
 
         self._all: list[dict] = []
         self._names: dict[str, str] = {}      # folder key -> "Nickname (@handle)"

@@ -3232,6 +3232,7 @@
   "Show these areas": "Mostrar estas áreas",
   "Show {n} more": "Mostrar {n} más",
   "Show {n} more  ·  {left} not shown": "Mostrar {n} más  ·  {left} sin mostrar",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "Mostrando los {limit} lives más recientes.",
   "Showing {count} of {total}": "Mostrando {count} de {total}",
   "Showing {n} event": {

@@ -699,6 +699,7 @@ class TrendCard(SectionCard):
             self.acc.blockSignals(True)
             self.acc.setCurrentIndex(ids.index(s["account_id"]))
             self.acc.blockSignals(False)
+        self.acc.setVisible(len(ids) > 1)   # one account in focus at the top: nothing to pick here
         self.chart.set_points([(t, v) for t, v in s["points"]])
 
     def show_trend(self, t: dict) -> None:

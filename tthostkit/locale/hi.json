@@ -3182,6 +3182,7 @@
   "Show these areas": "ये हिस्से दिखाएँ",
   "Show {n} more": "{n} और दिखाएँ",
   "Show {n} more  ·  {left} not shown": "{n} और दिखाएँ  ·  {left} नहीं दिख रहे",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "सबसे नए {limit} लाइव दिख रहे हैं।",
   "Showing {count} of {total}": "{total} में से {count} दिख रहे हैं",
   "Showing {n} event": {

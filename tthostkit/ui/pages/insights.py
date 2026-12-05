@@ -638,12 +638,14 @@ class InsightsPage(Page):
     def __init__(self, win):
         self.acc = QComboBox()
         self.acc.setMinimumWidth(200)
+        # which account this page shows when the switch at the top says All accounts (the views need one)
+        self.acc_note = label("", "small")
         self.tab = LensTabs()
         self.digest_btn = button(tr("Weekly digest"), "chart", "", tr("Make this week's one-page summary now and open it"))
         self.copilot_btn = button(tr("Co-pilot"), "eye", "", tr("Open the always-on-top helper for your own live: new chatters, "
                                   "returning supporters, unanswered questions and your goal"))
         super().__init__(win, tr("Analytics"), tr("How the lives are going, who gives, who comes back, and what to do next"),
-                         [self.acc, self.digest_btn, self.copilot_btn])
+                         [self.acc, self.acc_note, self.digest_btn, self.copilot_btn])
         self.digest_btn.clicked.connect(self._digest_now)
         self.copilot_btn.clicked.connect(self._open_copilot)
         # one bar every view obeys: when, and compared with what; and what a diamond is worth
@@ -1015,7 +1017,12 @@ class InsightsPage(Page):
             self.acc.blockSignals(False)
         self.follow_focus(self.acc)   # the account focus picks the account here too (under All, the last one stays)
         aid = self.acc.currentData()
-        self.acc.setVisible(len(ids) > 1)
+        self.acc.setVisible(False)   # one account picker in the app: the switch at the top; this box only follows it
+        acc_now = self.db.account(aid) if aid else None
+        all_on = getattr(self.win, "focus_id", None) is None and len(ids) > 1
+        # i18n: shown on Analytics while the switch at the top says All accounts: which account the views are about
+        self.acc_note.setText(tr("Showing @{handle} · pick an account at the top", handle=acc_now["handle"]) if all_on and acc_now else "")
+        self.acc_note.setVisible(bool(self.acc_note.text()))
         every = ins.group_broadcasts([r for r in rows if r["account_id"] == aid]) if aid else []
         start, end = self._scope()
         bl = [b for b in every if start <= b["start"] < end]  # every view obeys the period

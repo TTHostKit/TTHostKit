@@ -404,3 +404,18 @@ def test_removing_the_account_in_focus_ends_the_focus(win, app):
     win.db.x("DELETE FROM accounts WHERE id=?", (extra,))
     win._accounts_changed()
     assert win.focus_id is None and win.navbar.focus.findData(extra) < 0
+
+
+def test_the_switch_at_the_top_is_the_only_account_picker(win, app):
+    win.set_focus(None)
+    for key in ("activity", "search", "recordings", "insights"):
+        win.go(key)
+        assert win.page(key).acc.isHidden(), key                   # the page's own box only follows the switch
+    page = win.page("insights")
+    page.tab.go("postscore")                                       # a view that needs no saved live: every account is offered
+    page.refresh(force=True)
+    assert page.acc_note.text().startswith("Showing @") and not page.acc_note.isHidden()
+    win.set_focus(page.acc.itemData(0))
+    page.refresh(force=True)
+    assert page.acc_note.isHidden()                                # one account at the top: nothing more to say
+    win.set_focus(None)

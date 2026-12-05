@@ -54,6 +54,7 @@ class ActivityPage(Page):
         self.acc.currentIndexChanged.connect(lambda _i: self.refresh(reset=True))
         self.pick_sets_focus(self.acc)
         bar.addWidget(self.acc)
+        self.acc.hide()  # one account picker in the app: the switch at the top (MainWindow.set_focus); this box only follows it
         self.days = QComboBox()
         for d, t in ((1, tr("Last 24 hours")), (7, tr("Last 7 days")), (30, tr("Last 30 days")), (0, tr("All time"))):
             self.days.addItem(t, d)

@@ -4,7 +4,7 @@
   "name": "English",
   "english": "English",
   "about": "The list of every text in the app. Written by scripts/i18n_extract.py: do not edit by hand.",
-  "count": 4917
+  "count": 4918
  },
  "strings": {
   "  Jump to…   Ctrl+K": {
@@ -16021,6 +16021,12 @@
     "tthostkit/ui/pages/insights.py",
     "tthostkit/ui/pages/relations.py"
    ]
+  },
+  "Showing @{handle} · pick an account at the top": {
+   "files": [
+    "tthostkit/ui/pages/insights.py"
+   ],
+   "note": "shown on Analytics while the switch at the top says All accounts: which account the views are about"
   },
   "Showing the newest {limit} lives.": {
    "files": [

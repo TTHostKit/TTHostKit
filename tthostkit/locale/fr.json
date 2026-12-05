@@ -3227,6 +3227,7 @@
   "Show these areas": "Afficher ces zones",
   "Show {n} more": "Afficher {n} de plus",
   "Show {n} more  ·  {left} not shown": "Afficher {n} de plus  ·  {left} non affichés",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "Affichage des {limit} lives les plus récents.",
   "Showing {count} of {total}": "{count} affichés sur {total}",
   "Showing {n} event": {

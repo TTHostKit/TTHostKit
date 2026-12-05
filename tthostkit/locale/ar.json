@@ -3374,6 +3374,7 @@
   "Show these areas": "عرض هذه الأقسام",
   "Show {n} more": "عرض {n} أخرى",
   "Show {n} more  ·  {left} not shown": "عرض {n} أخرى  ·  {left} غير معروضة",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "تُعرض أحدث {limit} بث.",
   "Showing {count} of {total}": "عرض {count} من {total}",
   "Showing {n} event": {

@@ -3286,6 +3286,7 @@
   "Show these areas": "Показывать разделы",
   "Show {n} more": "Показать ещё {n}",
   "Show {n} more  ·  {left} not shown": "Показать ещё {n}  ·  не показано: {left}",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "Показаны последние эфиры: {limit}.",
   "Showing {count} of {total}": "Показано {count} из {total}",
   "Showing {n} event": {

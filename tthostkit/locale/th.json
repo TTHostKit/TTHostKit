@@ -3137,6 +3137,7 @@
   "Show these areas": "แสดงส่วนเหล่านี้",
   "Show {n} more": "แสดงอีก {n}",
   "Show {n} more  ·  {left} not shown": "แสดงอีก {n}  ·  ยังไม่แสดง {left}",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "แสดง {limit} ไลฟ์ล่าสุด",
   "Showing {count} of {total}": "แสดง {count} จาก {total}",
   "Showing {n} event": {

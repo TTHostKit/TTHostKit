@@ -3137,6 +3137,7 @@
   "Show these areas": "Tampilkan area ini",
   "Show {n} more": "Tampilkan {n} lagi",
   "Show {n} more  ·  {left} not shown": "Tampilkan {n} lagi  ·  {left} belum ditampilkan",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "Menampilkan {limit} live terbaru.",
   "Showing {count} of {total}": "Menampilkan {count} dari {total}",
   "Showing {n} event": {

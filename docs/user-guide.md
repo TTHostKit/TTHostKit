@@ -53,6 +53,8 @@ A bar across the top of every page shows where you came from: the last few pages
 
 ### One account, or all of them
 
+*Changed 5 December 2026, after 2.3.0: Activity, Recordings, Search and Analytics no longer have an account box of their own; the switch at the top is the only one. While it says All accounts, Analytics names the account it shows beside its title.*
+
 The **account switch** at the top of every page, beside Back, says whose numbers the app shows: **All accounts**, or one account. Pick one and every page follows it: the Dashboard's cards and counters, Activity, Recordings, Search, the list on the Live page and Analytics. The switch is highlighted while one account is chosen, and the **✕** beside it goes back to all accounts. Picking an account in the account box of Activity, Recordings, Search or Analytics sets the switch too. The Accounts page keeps its whole list and shows the account that is chosen. Alerts still come for every account. The choice is remembered when the app closes.
 
 ### Four habits that work everywhere

@@ -3182,6 +3182,7 @@
   "Show these areas": "Deze onderdelen tonen",
   "Show {n} more": "Toon er nog {n}",
   "Show {n} more  ·  {left} not shown": "{n} meer tonen  ·  {left} niet getoond",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "De nieuwste {limit} lives worden getoond.",
   "Showing {count} of {total}": "{count} van {total} getoond",
   "Showing {n} event": {

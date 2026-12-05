@@ -3188,6 +3188,7 @@
   "Show these areas": "Bu alanları göster",
   "Show {n} more": "{n} tane daha göster",
   "Show {n} more  ·  {left} not shown": "{n} tane daha göster  ·  {left} gösterilmiyor",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "En yeni {limit} yayın gösteriliyor.",
   "Showing {count} of {total}": "{total} içinden {count} gösteriliyor",
   "Showing {n} event": {

@@ -3149,6 +3149,7 @@
   "Show these areas": "表示するエリア",
   "Show {n} more": "さらに{n}件表示",
   "Show {n} more  ·  {left} not shown": "さらに{n}件表示  ·  未表示{left}件",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "最新の{limit}回のライブを表示しています。",
   "Showing {count} of {total}": "{total}件中{count}件を表示",
   "Showing {n} event": {

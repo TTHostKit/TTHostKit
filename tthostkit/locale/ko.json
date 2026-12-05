@@ -3149,6 +3149,7 @@
   "Show these areas": "표시할 영역",
   "Show {n} more": "{n}개 더 보기",
   "Show {n} more  ·  {left} not shown": "{n}개 더 보기  ·  {left}개 숨김",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "최근 라이브 {limit}회를 표시하고 있어요.",
   "Showing {count} of {total}": "{total}개 중 {count}개 표시",
   "Showing {n} event": {

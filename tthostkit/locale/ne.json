@@ -3182,6 +3182,7 @@
   "Show these areas": "यी भाग देखाउनुहोस्",
   "Show {n} more": "थप {n} देखाउनुहोस्",
   "Show {n} more  ·  {left} not shown": "थप {n} देखाउनुहोस्  ·  {left} देखाइएको छैन",
+  "Showing @{handle} · pick an account at the top": "",
   "Showing the newest {limit} lives.": "पछिल्ला {limit} लाइभ देखाइँदै छ।",
   "Showing {count} of {total}": "{total} मध्ये {count} देखाइँदै",
   "Showing {n} event": {
