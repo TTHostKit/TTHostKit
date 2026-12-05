@@ -445,7 +445,9 @@ def _health(engine, settings, dp, out: dict) -> None:
         problems.append((4, tr("TikTok cannot be reached, so lives are not seen. Check the internet connection or the VPN; the app "
                             "tries again by itself."), None))
     if out["limited_until"] and records:
-        problems.append((5, tr("TikTok asked the app to rest until {clock}. A live that begins before then may be seen late. Nothing to do: checks start again by themselves.", clock=clock(limit)), None))
+        # Only the profile checks rest (engine_checks: kind "profile"); the live check uses TikTokLive's own route
+        # and keeps running, so a live is still seen and recorded. The message says so.
+        problems.append((5, tr("TikTok is limiting profile checks until {clock}, so followers, likes and bio changes update after that. Live checks and recording carry on. Nothing to do: the paused checks start again by themselves.", clock=clock(limit)), None))
     if out["disk_low"] and not out["disk_full"] and exists and records:
         problems.append((6, tr("{free} is free on the recordings drive. Recording stops below {stop_at}. Free some space, or choose another Recordings folder.", free=size(free), stop_at=size(stop_at)), {"action": "folder", "arg": folder, "label": tr("Open the folder")}))
     for a in failing[:3]:

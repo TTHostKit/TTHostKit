@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **"TikTok is limiting" says what pauses.** When TikTok refuses profile pages, only the profile checks rest (followers, likes, bio changes); the live check keeps running and lives are still seen and recorded. The Recordings status used to say a live might be seen late; it now says profile checks are paused until a time and that live checks and recording carry on.
+
 ## 2.3.0 - 2026-12-05
 
 Explore, account focus, post comments and shares, Back and Forward, and colour that says how a number stands.

@@ -19247,11 +19247,6 @@
     "tthostkit/settings_schema.py"
    ]
   },
-  "TikTok asked the app to rest until {clock}. A live that begins before then may be seen late. Nothing to do: checks start again by themselves.": {
-   "files": [
-    "tthostkit/recstatus.py"
-   ]
-  },
   "TikTok can be reached": {
    "files": [
     "tthostkit/selftest.py"
@@ -19296,6 +19291,11 @@
   "TikTok is limiting checks for now; next try {time}": {
    "files": [
     "tthostkit/engine_checks.py"
+   ]
+  },
+  "TikTok is limiting profile checks until {clock}, so followers, likes and bio changes update after that. Live checks and recording carry on. Nothing to do: the paused checks start again by themselves.": {
+   "files": [
+    "tthostkit/recstatus.py"
    ]
   },
   "TikTok is unreachable right now - check your internet or VPN connection.": {

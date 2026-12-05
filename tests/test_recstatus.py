@@ -306,6 +306,8 @@ def test_health_lists_what_is_in_the_way_most_serious_first(tmp_path, monkeypatc
     assert [p.split(",")[0].split(" ")[0] for p in h["problems"]] == ["ffmpeg", "Only", "Checking", "TikTok"]
     assert [f and f["action"] for f in h["fixes"]] == ["setting", "folder", "resume", None]
     assert all(p.endswith(".") and len(p) > 40 for p in h["problems"])               # whole sentences that say what to do
+    rest = h["problems"][3]                                      # a rest pauses profile checks only: the live check runs on
+    assert "profile checks" in rest and "Live checks and recording carry on" in rest and "seen late" not in rest
     healthy(monkeypatch, free_gb=7.0)
     e.paused, e.limit_until = False, 0.0
     h = recstatus.health(e, e.settings, dp)
