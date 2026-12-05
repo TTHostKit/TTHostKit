@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fil" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patakaran sa code signing | TT HostKit</title>
+<meta name="description" content="Paano binubuo at nilalagdaan ang mga release ng TT HostKit, sino ang nag-aapruba sa mga ito, at ang patakaran sa privacy.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/fil/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="Patakaran sa code signing | TT HostKit">
+<meta property="og:description" content="Paano binubuo at nilalagdaan ang mga release ng TT HostKit, sino ang nag-aapruba sa mga ito, at ang patakaran sa privacy.">
+<meta property="og:url" content="https://tthostkit.github.io/fil/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">Mga feature</a><a href="guide.html">Gabay</a><a href="help.html" class="keep">Paano ba…?</a><a href="privacy.html">Privacy</a><a href="download.html" class="dl">I-download</a></nav><details class="lang"><summary aria-label="Wika"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">Filipino</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="code-signing-policy.html" lang="fil" hreflang="fil" aria-current="true">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">Tiwala</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>Status: hindi pa nilalagdaan para sa Windows ang installer.</b> Naghahanda ang TT HostKit na mag-apply sa SignPath Foundation para sa libreng code signing ng mga open-source na proyekto. Hanggang hindi ito tinatanggap, hindi nilalagdaan ang <code>TTHostKit-Setup.exe</code>, ipinapakita ng Windows ang babalang "Windows protected your PC", at bawat release ay naglalathala ng SHA-256 checksum para masuri ang isang download.</p>
+<p><b>Nilalagdaan ang kopya mula sa Microsoft Store.</b> Mula sa bersyon 2.2.4, bawat release ay gumagawa rin ng Microsoft Store package (MSIX) mula sa parehong source. Nilalagdaan ng Store ang package na iyon, kaya ang kopyang na-install mula sa Store ay bumubukas nang walang babala. Hindi nagbago ang installer sa GitHub at hindi pa rin ito nilalagdaan.</p>
+<p>Hiwalay dito, mula sa bersyon 2.2.0, sinusuri ng app ang sarili nitong mga update: nilalagdaan ang listahan ng checksum ng release gamit ang susing pag-aari ng proyektong ito, at tinatanggihan ng app ang update na ang listahan ay hindi nilagdaan nito. Hindi iyon Windows code-signing certificate at hindi nito inaalis ang babala. Tingnan ang <a href="#the-projects-own-update-key">Ang sariling update key ng proyekto</a>.</p>
+<p>Kapag tinanggap na ang proyekto, magkakaroon ang mga release ng pahayag na ito:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>Ang certificate ay pag-aari ng SignPath Foundation, kaya ipapakita ng Windows ang <b>SignPath Foundation</b> bilang publisher ng installer.</p>
+<h2 id="what-gets-signed">Ano ang nilalagdaan</h2>
+<p>Ang <code>TTHostKit-Setup.exe</code> lang, ang installer, na ginawa mula sa source sa <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. Naglalaman ito ng sariling mga file ng proyektong ito at walang galing sa iba; ang buong listahan ay nasa <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>.</p>
+<h2 id="the-projects-own-update-key">Ang sariling update key ng proyekto</h2>
+<p>Ang <code>SHA256SUMS.txt</code>, ang listahan ng checksum para sa mga Windows file ng isang release, ay nilalagdaan sa build gamit ang Ed25519 key. Inilalathala ang lagda sa tabi nito bilang <code>SHA256SUMS.txt.sig</code>. Ang pribadong kalahati ay lihim ng GitHub repository, ginagamit lang ng build; ang pampublikong kalahati ay nasa app (<code>tthostkit/update_key.py</code>). Bago mag-install ng update, sinusuri ng app ang lagda sa listahan, tapos ang download laban sa listahan, at walang ini-install kung pumalya ang alinman.</p>
+<p>Mula sa bersyon 2.2.0, ang listahan ng checksum ng mga Mac file (<code>SHA256SUMS-mac-*.txt</code>) ay nilalagdaan sa parehong paraan, kasama ang lagda nito sa tabi. Walang sumusuri ng lagdang iyon para sa iyo: naroon ito para sa sinumang gustong suriin ang Mac download nang mano-mano.</p>
+<p>Ang hindi nito sakop: ang installer na dinownload ng tao nang mano-mano, ang mga install line ng Windows at Mac (checksum lang ang sinusuri nila), at ang git clone. Hindi rin ito makakaprotekta laban sa sinumang nakakuha na ng mismong repository.</p>
+<h2 id="how-a-release-is-built">Paano ginagawa ang isang release</h2>
+<ol class="steps">
+<li>Nagpu-push ng version tag (halimbawa <code>v2.0.4</code>) sa repository.</li>
+<li>Pinapatakbo ng GitHub Actions ang <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>sa Windows runner na hino-host ng GitHub. Walang binubuo sa personal na computer.</p>
+<ol class="steps">
+<li>Ini-zip ng build ang mga file na sinusubaybayan ng git at kino-compile ang installer. Pagkatapos ay ini-install nito ang resulta</li>
+</ol>
+<p>sa scratch folder, pinapatakbo roon ang mga test ng app at ina-uninstall ito.</p>
+<ol class="steps">
+<li>Pagkatapos ng pagtanggap, ipapadala ng parehong run ang installer sa SignPath. Mano-manong</li>
+</ol>
+<p>inaaprubahan ang bawat signing request para sa bawat release, at sinusuri ng SignPath na galing ang file sa build na ito ng repository na ito.</p>
+<ol class="steps">
+<li>Ikinakabit ng parehong run ang installer, ang zip, ang mga SHA-256 checksum nila, ang lagda ng</li>
+</ol>
+<p>listahang iyon at ang mga install script sa draft na GitHub release para sa tag. Ang tanging hakbang na ginagawa ng tao ay ang pagbasa sa draft na iyon at ang paglalathala nito; walang file na dinadownload at ina-upload muli nang mano-mano.</p>
+<h2 id="team-roles">Mga papel sa team</h2>
+<div class="tablewrap"><table><thead><tr><th>Papel</th><th>Sino</th></tr></thead><tbody><tr><td>Mga committer at reviewer</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Mga may-ari ng TTHostKit organisation</a></td></tr><tr><td>Mga approver</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Mga may-ari ng TTHostKit organisation</a></td></tr></tbody></table></div>
+<p>May isang maintainer ang proyekto, si KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>), na nagsusulat ng code, nagsusuri sa bawat kontribusyon ng iba bago ito i-merge, at nag-aaprubang bawat signing request. Ang lahat ng may access ay gumagamit ng multi-factor sign-in sa GitHub at sa SignPath.</p>
+<h2 id="privacy-policy">Patakaran sa privacy</h2>
+<p>Walang account at walang sariling server ang TT HostKit, at wala itong ipinapadalang telemetry, analytics o crash report sa kahit sino. Ang sine-save nito ay nananatili sa PC ng user.</p>
+<p>Para magawa ang trabaho nito, kumokonekta ito sa mga sumusunod, at wala nang iba:</p>
+<ul class="plain">
+<li><b>TikTok</b>, para i-check ang mga account na idinagdag ng user, magpatugtog at mag-record ng mga live, at magbasa ng live chat.</li>
+<li><b>Isang signing service (Euler Stream)</b> na ginagamit ng open-source na TikTokLive library para buksan ang</li>
+</ul>
+<p>koneksyon ng live chat. Tumatanggap ito ng username ng live na kinokonektahan.</p>
+<ul class="plain">
+<li><b>GitHub</b>, isang beses sa isang araw bilang default, para tingnan kung may mas bagong bersyon; puwede itong i-off</li>
+</ul>
+<p>sa Settings → Updates. Pati ang Python package index (PyPI): kapag ina-update ng app ang sarili nito, at isang beses sa isang araw bilang default para panatilihing napapanahon ang mga download tool, na puwedeng i-off sa parehong lugar.</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>, kung bubuksan lang ng user ang mga phone notification. Naka-off ito bilang default.</li>
+<li><b>Discord o Telegram</b>, kung magse-set up lang ang user ng mga alerto para sa team gamit ang sariling webhook o</li>
+</ul>
+<p>bot. Naka-off ito bilang default, at text lang ng mga piniling alerto ang ipinapadala.</p>
+<p>Ang phone app, na naka-off din bilang default, ay inihahain ng sariling PC ng user sa mga device sa sariling network ng user at walang ipinapadala sa internet.</p>
+<p>Ang buong pahayag ay nasa <a href="https://tthostkit.github.io/privacy.html">privacy page</a>, at ang installer ay nagli-link dito bago may ma-install.</p>
+<h2 id="installing-and-removing">Pag-install at pag-alis</h2>
+<p>Sinasabi ng installer kung ano ang idaragdag nito (mga shortcut, at pagsisimula kasama ng Windows, bawat isa ay may sariling tick box) bago ito gumawa ng anuman, hindi nangangailangan ng administrator rights, at nagrerehistro ng uninstaller sa Windows Settings → Apps. Pinananatili ng pag-uninstall ang mga recording, data at setting ng user.</p>
+<h2 id="reporting-a-problem">Pag-uulat ng problema</h2>
+<p>Kung naniniwala kang may nilagdaang file para sa proyektong ito na lumalabag sa mga patakaran ng SignPath, sumulat sa support@signpath.io. Para sa anumang iba pa, <a href="https://github.com/tthostkit/tthostkit/issues">magbukas ng issue</a>.</p></div></div></section><section class="final"><div class="box"><h2>Ang susunod mong live, naka-save at naiintindihan.</h2><p class="lead">Nire-record ang anumang public na TikTok live nang walang login. I-install nang isang beses; ang iba ay ginagawa nito mula sa system tray, at ang na-save nito ay nananatili sa iyong PC.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>I-download para sa Windows</a><a class="btn ghost" href="download.html">Iba pang paraan ng pag-install</a><a class="btn ghost" href="help.html">Paano ba…?</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Kunin mula sa Microsoft" width="161" height="44"></a></div><div class="small">Libre at open source.</div><div class="small dl-line">Na-download nang <span class="dl-count">51</span> beses, lahat ng bersyon pinagsama (ang Windows at Mac installer, ayon sa bilang ng GitHub; hindi kasama ang mga update).</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>Ang toolkit ng live host: i-record, balikan, at palaguin. Libre para sa Windows 10 at 11.</div></div>
+<div><h4>Ano ang ginagawa nito</h4><a href="index.html#features">Mga feature</a></div>
+<div><h4>Magsimula</h4><a href="download.html">I-download</a><a href="guide.html">User guide</a><a href="help.html">Paano ba…?</a><a href="phone.html">Sa iyong telepono</a><a href="troubleshooting.html">Pag-aayos ng problema</a><a href="settings.html">Lahat ng setting</a><a href="privacy.html">Privacy</a></div>
+<div><h4>Proyekto</h4><a href="https://github.com/tthostkit/tthostkit">Source code</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Pinakabagong release</a><a href="https://github.com/tthostkit/tthostkit/issues">Mag-ulat ng problema</a><a href="code-signing-policy.html">Patakaran sa code signing</a></div>
+</div>
+<div class="legal">Ang TT HostKit ay libre at open source (MIT), ginawa ni KIT (@kit.surii). Hindi ito kaanib, inendorso, o sinusuportahan ng TikTok. Ang TikTok ay trademark ng may-ari nito.</div>
+</div></footer>
+</body>
+</html>

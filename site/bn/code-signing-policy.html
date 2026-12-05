@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="bn" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>কোড সাইনিং নীতি | TT HostKit</title>
+<meta name="description" content="TT HostKit-এর রিলিজ কীভাবে তৈরি ও সাইন করা হয়, কে সেগুলো অনুমোদন করেন এবং গোপনীয়তা নীতি।">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/bn/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="কোড সাইনিং নীতি | TT HostKit">
+<meta property="og:description" content="TT HostKit-এর রিলিজ কীভাবে তৈরি ও সাইন করা হয়, কে সেগুলো অনুমোদন করেন এবং গোপনীয়তা নীতি।">
+<meta property="og:url" content="https://tthostkit.github.io/bn/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">বৈশিষ্ট্য</a><a href="guide.html">গাইড</a><a href="help.html" class="keep">কীভাবে করব…?</a><a href="privacy.html">গোপনীয়তা</a><a href="download.html" class="dl">ডাউনলোড</a></nav><details class="lang"><summary aria-label="ভাষা"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">বাংলা</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="code-signing-policy.html" lang="bn" hreflang="bn" aria-current="true">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">বিশ্বাস</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>অবস্থা: ইনস্টলারটি এখনো Windows-এর জন্য সই করা নয়।</b> TT HostKit ওপেন সোর্স প্রকল্পের জন্য বিনামূল্যে কোড সাইনিংয়ের উদ্দেশ্যে SignPath Foundation-এর কাছে আবেদন করার প্রস্তুতি নিচ্ছে। তা গৃহীত না হওয়া পর্যন্ত, <code>TTHostKit-Setup.exe</code> সই করা নয়, Windows তার "Windows protected your PC" সতর্কতা দেখায়, আর প্রতিটি রিলিজ SHA-256 checksum প্রকাশ করে, যাতে ডাউনলোড যাচাই করা যায়।</p>
+<p><b>Microsoft Store কপি সই করা।</b> সংস্করণ 2.2.4 থেকে প্রতিটি রিলিজ একই সোর্স থেকে একটি Microsoft Store প্যাকেজও (MSIX) বানায়। Store সেই প্যাকেজ সই করে, তাই Store থেকে ইনস্টল করা কপি সতর্কতা ছাড়াই খোলে। GitHub-এর ইনস্টলার বদলায়নি এবং এখনো সই করা নয়।</p>
+<p>আলাদাভাবে, সংস্করণ 2.2.0 থেকে অ্যাপ তার নিজের আপডেট যাচাই করে: রিলিজের checksum-এর তালিকা এই প্রকল্পের নিজের একটি কী দিয়ে সই করা, আর তালিকা সেই কী দিয়ে সই না হলে অ্যাপ আপডেট প্রত্যাখ্যান করে। এটি Windows কোড সাইনিং সার্টিফিকেট নয় এবং সতর্কতা সরায় না। দেখুন <a href="#the-projects-own-update-key">প্রকল্পের নিজের আপডেট কী</a>।</p>
+<p>প্রকল্প গৃহীত হলে রিলিজগুলোতে এই বিবৃতি থাকবে:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>সার্টিফিকেটটি SignPath Foundation-এর, তাই Windows ইনস্টলারের প্রকাশক হিসেবে <b>SignPath Foundation</b> দেখাবে।</p>
+<h2 id="what-gets-signed">কী সই করা হয়</h2>
+<p>শুধু <code>TTHostKit-Setup.exe</code>, ইনস্টলার, যা <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>-এর সোর্স থেকে বানানো। এতে এই প্রকল্পের নিজের ফাইল আছে, অন্য কারও কিছু নেই; পুরো তালিকা <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>-এ আছে।</p>
+<h2 id="the-projects-own-update-key">প্রকল্পের নিজের আপডেট কী</h2>
+<p><code>SHA256SUMS.txt</code>, একটি রিলিজের Windows ফাইলের checksum-এর তালিকা, বিল্ডে সই করা হয় একটি Ed25519 কী দিয়ে। সই তার পাশে <code>SHA256SUMS.txt.sig</code> হিসেবে প্রকাশিত হয়। প্রাইভেট অংশ GitHub রিপোজিটরির একটি গোপন তথ্য, শুধু বিল্ড ব্যবহার করে; পাবলিক অংশ অ্যাপে আছে (<code>tthostkit/update_key.py</code>)। আপডেট ইনস্টলের আগে অ্যাপ তালিকার সই যাচাই করে, তারপর ডাউনলোড তালিকার সঙ্গে মেলায়, আর কোনোটি ব্যর্থ হলে কিছুই ইনস্টল করে না।</p>
+<p>সংস্করণ 2.2.0 থেকে Mac ফাইলের checksum তালিকাও (<code>SHA256SUMS-mac-*.txt</code>) একই ভাবে সই করা হয়, তার পাশে সই থাকে। কিছুই আপনার জন্য সেই সই যাচাই করে না: যিনি হাতে একটি Mac ডাউনলোড যাচাই করতে চান তাঁর জন্য এটি আছে।</p>
+<p>যা এটি ধরে না: কেউ হাতে যে ইনস্টলার ডাউনলোড করে, Windows ও Mac-এর ইনস্টল লাইন (সেগুলো শুধু checksum যাচাই করে), আর একটি git clone। যে ব্যক্তি রিপোজিটরিটিই দখল করেছে তার বিরুদ্ধেও এটি রক্ষা করতে পারে না।</p>
+<h2 id="how-a-release-is-built">একটি রিলিজ কীভাবে বানানো হয়</h2>
+<ol class="steps">
+<li>রিপোজিটরিতে একটি সংস্করণ ট্যাগ (যেমন <code>v2.0.4</code>) পুশ করা হয়।</li>
+<li>GitHub Actions একটি GitHub-হোস্ট করা Windows runner-এ <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>চালায়। কোনো ব্যক্তিগত কম্পিউটারে কিছু বানানো হয় না।</p>
+<ol class="steps">
+<li>বিল্ড git যে ফাইল ট্র্যাক করে তা zip করে ও ইনস্টলার কম্পাইল করে। তারপর ফলাফল</li>
+</ol>
+<p>একটি অস্থায়ী ফোল্ডারে ইনস্টল করে, সেখানে অ্যাপের টেস্ট চালায় ও আনইনস্টল করে।</p>
+<ol class="steps">
+<li>গৃহীত হওয়ার পর, একই রান ইনস্টলারটি SignPath-এ পাঠাবে। প্রতিটি রিলিজের জন্য সাইনিংয়ের অনুরোধ</li>
+</ol>
+<p>হাতে অনুমোদন করা হয়, আর SignPath যাচাই করে যে ফাইলটি এই রিপোজিটরির এই বিল্ড থেকে এসেছে।</p>
+<ol class="steps">
+<li>একই রান ইনস্টলার, zip, তাদের SHA-256 checksum, সেই তালিকার সই</li>
+</ol>
+<p>ও ইনস্টল স্ক্রিপ্ট ট্যাগের জন্য একটি খসড়া GitHub রিলিজে জুড়ে দেয়। একজন মানুষ যে একটি ধাপ করেন তা হলো সেই খসড়া পড়া ও প্রকাশ করা; কোনো ফাইল হাতে ডাউনলোড করে আবার আপলোড করা হয় না।</p>
+<h2 id="team-roles">দলের ভূমিকা</h2>
+<div class="tablewrap"><table><thead><tr><th>ভূমিকা</th><th>কে</th></tr></thead><tbody><tr><td>Committers ও reviewers</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Owners of the TTHostKit organisation</a></td></tr><tr><td>Approvers</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Owners of the TTHostKit organisation</a></td></tr></tbody></table></div>
+<p>প্রকল্পের একজন রক্ষণাবেক্ষক আছেন, KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>), যিনি কোড লেখেন, অন্য কারও প্রতিটি অবদান মার্জের আগে পর্যালোচনা করেন, ও প্রতিটি সাইনিং অনুরোধ অনুমোদন করেন। অ্যাক্সেস আছে এমন সবাই GitHub ও SignPath-এ মাল্টি-ফ্যাক্টর সাইন-ইন ব্যবহার করেন।</p>
+<h2 id="privacy-policy">গোপনীয়তা নীতি</h2>
+<p>TT HostKit-এর কোনো অ্যাকাউন্ট নেই, নিজের কোনো সার্ভারও নেই, আর এটি কাউকে কোনো টেলিমেট্রি, অ্যানালিটিক্স বা ক্র্যাশ রিপোর্ট পাঠায় না। এটি যা সংরক্ষণ করে তা ব্যবহারকারীর PC-তেই থাকে।</p>
+<p>কাজ করার জন্য এটি নিচের সঙ্গে সংযোগ করে, আর আর কিছুর সঙ্গে নয়:</p>
+<ul class="plain">
+<li><b>TikTok</b>, ব্যবহারকারীর যোগ করা অ্যাকাউন্ট চেক করতে, লাইভ চালাতে ও রেকর্ড করতে এবং লাইভ চ্যাট পড়তে।</li>
+<li><b>একটি সাইনিং সার্ভিস (Euler Stream)</b> যা ওপেন সোর্স TikTokLive লাইব্রেরি</li>
+</ul>
+<p>লাইভ চ্যাট সংযোগ খুলতে ব্যবহার করে। সংযোগ করা লাইভের ইউজারনেম এটি পায়।</p>
+<ul class="plain">
+<li><b>GitHub</b>, ডিফল্টে দিনে একবার, নতুন সংস্করণ আছে কি না দেখতে; এটি</li>
+</ul>
+<p>Settings → Updates-এ বন্ধ করা যায়। সঙ্গে Python package index (PyPI): অ্যাপ নিজে আপডেট হওয়ার সময়, আর ডাউনলোড টুল হালনাগাদ রাখতে ডিফল্টে দিনে একবার, যা একই জায়গায় বন্ধ করা যায়।</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>, শুধু ব্যবহারকারী ফোন নোটিফিকেশন চালু করলে। ডিফল্টে এটি বন্ধ।</li>
+<li><b>Discord বা Telegram</b>, শুধু ব্যবহারকারী নিজের webhook বা</li>
+</ul>
+<p>bot দিয়ে দলের জন্য অ্যালার্ট সেট করলে। ডিফল্টে এটি বন্ধ, আর শুধু বাছা অ্যালার্টের লেখা পাঠানো হয়।</p>
+<p>ফোন অ্যাপও ডিফল্টে বন্ধ, এটি ব্যবহারকারীর নিজের PC থেকে ব্যবহারকারীর নিজের নেটওয়ার্কের ডিভাইসগুলোকে পরিবেশন করা হয় এবং ইন্টারনেটে কিছু পাঠায় না।</p>
+<p>পুরো বিবৃতি <a href="https://tthostkit.github.io/privacy.html">privacy page</a>-এ আছে, আর ইনস্টলার কিছু ইনস্টলের আগে সেখানে লিংক দেয়।</p>
+<h2 id="installing-and-removing">ইনস্টল ও সরানো</h2>
+<p>ইনস্টলার কিছু করার আগে বলে এটি কী যোগ করবে (শর্টকাট, ও Windows-এর সঙ্গে শুরু হওয়া, প্রতিটির নিজের টিক বাক্সসহ), অ্যাডমিনিস্ট্রেটর অধিকার লাগে না, আর Windows Settings → Apps-এর নিচে একটি আনইনস্টলার নিবন্ধন করে। আনইনস্টল করলে ব্যবহারকারীর রেকর্ডিং, ডেটা ও সেটিং থেকে যায়।</p>
+<h2 id="reporting-a-problem">সমস্যা জানানো</h2>
+<p>আপনি যদি মনে করেন এই প্রকল্পের জন্য সই করা কোনো ফাইল SignPath-এর নিয়ম ভাঙছে, তাহলে support@signpath.io-তে লিখুন। অন্য সবকিছুর জন্য <a href="https://github.com/tthostkit/tthostkit/issues">open an issue</a>।</p></div></div></section><section class="final"><div class="box"><h2>আপনার পরের লাইভ, সংরক্ষিত ও বোধগম্য।</h2><p class="lead">লগইন ছাড়াই যেকোনো পাবলিক TikTok লাইভ রেকর্ড করে। একবার ইনস্টল করুন; বাকিটা সিস্টেম ট্রে থেকে নিজেই হয়, আর যা সংরক্ষিত হয় তা আপনার PC-তেই থাকে।</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Windows-এর জন্য ডাউনলোড করুন</a><a class="btn ghost" href="download.html">ইনস্টল করার অন্য উপায়</a><a class="btn ghost" href="help.html">কীভাবে করব…?</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Microsoft থেকে নিন" width="161" height="44"></a></div><div class="small">বিনামূল্যে ও ওপেন সোর্স।</div><div class="small dl-line"><span class="dl-count">51</span> বার ডাউনলোড হয়েছে, সব সংস্করণ মিলিয়ে (GitHub যেভাবে গোনে সেই Windows ও Mac ইনস্টলার; আপডেট গোনা হয় না)।</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>লাইভ হোস্টের টুলকিট: রেকর্ড করুন, আবার দেখুন ও বাড়ুন। Windows 10 ও 11-এর জন্য বিনামূল্যে।</div></div>
+<div><h4>এটি কী করে</h4><a href="index.html#features">বৈশিষ্ট্য</a></div>
+<div><h4>শুরু করুন</h4><a href="download.html">ডাউনলোড</a><a href="guide.html">ব্যবহারকারী গাইড</a><a href="help.html">কীভাবে করব…?</a><a href="phone.html">আপনার ফোনে</a><a href="troubleshooting.html">সমস্যা সমাধান</a><a href="settings.html">সব সেটিংস</a><a href="privacy.html">গোপনীয়তা</a></div>
+<div><h4>প্রকল্প</h4><a href="https://github.com/tthostkit/tthostkit">সোর্স কোড</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">সর্বশেষ রিলিজ</a><a href="https://github.com/tthostkit/tthostkit/issues">সমস্যা জানান</a><a href="code-signing-policy.html">কোড সাইনিং নীতি</a></div>
+</div>
+<div class="legal">TT HostKit বিনামূল্যে ও ওপেন সোর্স (MIT), KIT (@kit.surii) এটি তৈরি করেছে। এটি TikTok-এর সঙ্গে সংশ্লিষ্ট নয় এবং TikTok-এর অনুমোদিত বা পৃষ্ঠপোষকতাপ্রাপ্ত নয়। TikTok তার মালিকের ট্রেডমার্ক।</div>
+</div></footer>
+</body>
+</html>

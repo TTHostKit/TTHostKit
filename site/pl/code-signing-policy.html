@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pl" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zasady podpisywania kodu | TT HostKit</title>
+<meta name="description" content="Jak buduje się i podpisuje wydania TT HostKit, kto je zatwierdza, oraz polityka prywatności.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/pl/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="Zasady podpisywania kodu | TT HostKit">
+<meta property="og:description" content="Jak buduje się i podpisuje wydania TT HostKit, kto je zatwierdza, oraz polityka prywatności.">
+<meta property="og:url" content="https://tthostkit.github.io/pl/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">Funkcje</a><a href="guide.html">Przewodnik</a><a href="help.html" class="keep">Jak zrobić…?</a><a href="privacy.html">Prywatność</a><a href="download.html" class="dl">Pobierz</a></nav><details class="lang"><summary aria-label="Język"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">Polski</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="code-signing-policy.html" lang="pl" hreflang="pl" aria-current="true">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">Zaufanie</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>Status: instalator nie jest jeszcze podpisany dla Windows.</b> TT HostKit przygotowuje wniosek do SignPath Foundation o bezpłatne podpisywanie kodu dla projektów open source. Dopóki wniosek nie zostanie przyjęty, <code>TTHostKit-Setup.exe</code> jest niepodpisany, Windows pokazuje ostrzeżenie „Windows protected your PC”, a każde wydanie publikuje sumy kontrolne SHA-256, żeby można było sprawdzić pobrany plik.</p>
+<p><b>Kopia z Microsoft Store jest podpisana.</b> Od wersji 2.2.4 każde wydanie buduje też z tego samego kodu źródłowego pakiet Microsoft Store (MSIX). Store podpisuje ten pakiet, więc kopia zainstalowana ze Store otwiera się bez ostrzeżenia. Instalator na GitHubie się nie zmienił i nadal jest niepodpisany.</p>
+<p>Osobno: od wersji 2.2.0 aplikacja sprawdza własne aktualizacje. Lista sum kontrolnych wydania jest podpisana kluczem należącym do tego projektu, a aplikacja odrzuca aktualizację, której lista nie jest nim podpisana. To nie jest certyfikat podpisywania kodu dla Windows i nie usuwa ostrzeżenia. Zobacz <a href="#the-projects-own-update-key">Własny klucz aktualizacji projektu</a>.</p>
+<p>Gdy projekt zostanie przyjęty, wydania będą zawierać to oświadczenie:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>Certyfikat należy do SignPath Foundation, więc Windows pokaże <b>SignPath Foundation</b> jako wydawcę instalatora.</p>
+<h2 id="what-gets-signed">Co jest podpisywane</h2>
+<p>Tylko <code>TTHostKit-Setup.exe</code>, instalator, zbudowany ze źródeł z <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. Zawiera pliki tego projektu i nic od nikogo innego; pełna lista jest w <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">informacjach o składnikach zewnętrznych</a>.</p>
+<h2 id="the-projects-own-update-key">Własny klucz aktualizacji projektu</h2>
+<p><code>SHA256SUMS.txt</code>, lista sum kontrolnych plików wydania dla Windows, jest podpisywana podczas budowania kluczem Ed25519. Podpis jest publikowany obok, jako <code>SHA256SUMS.txt.sig</code>. Część prywatna jest sekretem repozytorium GitHub i używa jej tylko build; część publiczna jest w aplikacji (<code>tthostkit/update_key.py</code>). Przed instalacją aktualizacji aplikacja sprawdza podpis na liście, potem pobrany plik względem listy, a jeśli któreś sprawdzenie zawiedzie, niczego nie instaluje.</p>
+<p>Od wersji 2.2.0 lista sum kontrolnych plików dla Mac (<code>SHA256SUMS-mac-*.txt</code>) jest podpisywana w ten sam sposób, a jej podpis leży obok. Nic nie sprawdza tego podpisu za Ciebie: jest dla każdego, kto chce sprawdzić pobranie dla Mac ręcznie.</p>
+<p>Czego to nie obejmuje: instalatora pobranego ręcznie, linii instalacyjnych dla Windows i Mac (sprawdzają tylko sumę kontrolną) oraz klonu z gita. Nie chroni też przed kimś, kto przejął samo repozytorium.</p>
+<h2 id="how-a-release-is-built">Jak budowane jest wydanie</h2>
+<ol class="steps">
+<li>Do repozytorium trafia tag wersji (na przykład <code>v2.0.4</code>).</li>
+<li>GitHub Actions uruchamia <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>na maszynie z Windows hostowanej przez GitHub. Nic nie jest budowane na komputerze osobistym.</p>
+<ol class="steps">
+<li>Build pakuje do zip pliki śledzone przez git i kompiluje instalator. Potem instaluje wynik</li>
+</ol>
+<p>w folderze tymczasowym, uruchamia tam testy aplikacji i odinstalowuje ją.</p>
+<ol class="steps">
+<li>Po przyjęciu wniosku ten sam przebieg wyśle instalator do SignPath. Każde wydanie wymaga ręcznego</li>
+</ol>
+<p>zatwierdzenia prośby o podpis, a SignPath sprawdza, że plik pochodzi z tego buildu tego repozytorium.</p>
+<ol class="steps">
+<li>Ten sam przebieg dołącza instalator, zip, ich sumy kontrolne SHA-256, podpis</li>
+</ol>
+<p>tej listy i skrypty instalacyjne do szkicu wydania GitHub dla tagu. Jedyny krok wykonywany przez człowieka to przeczytanie tego szkicu i opublikowanie go; żaden plik nie jest ponownie pobierany i wgrywany ręcznie.</p>
+<h2 id="team-roles">Role w zespole</h2>
+<div class="tablewrap"><table><thead><tr><th>Rola</th><th>Kto</th></tr></thead><tbody><tr><td>Autorzy zmian i recenzenci</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Właściciele organizacji TTHostKit</a></td></tr><tr><td>Zatwierdzający</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Właściciele organizacji TTHostKit</a></td></tr></tbody></table></div>
+<p>Projekt ma jednego opiekuna, KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>), który pisze kod, przegląda każdy wkład od kogokolwiek innego przed włączeniem i zatwierdza każdą prośbę o podpis. Każdy z dostępem loguje się wieloskładnikowo na GitHubie i w SignPath.</p>
+<h2 id="privacy-policy">Polityka prywatności</h2>
+<p>TT HostKit nie ma konta ani własnego serwera i nikomu nie wysyła telemetrii, analityki ani raportów o awariach. To, co zapisuje, zostaje na komputerze użytkownika.</p>
+<p>Aby działać, łączy się z poniższymi usługami i z niczym poza nimi:</p>
+<ul class="plain">
+<li><b>TikTok</b>, aby sprawdzać dodane konta, odtwarzać i nagrywać live’y oraz czytać czat na żywo.</li>
+<li><b>Usługa podpisująca (Euler Stream)</b>, której używa biblioteka TikTokLive o otwartym kodzie do otwarcia</li>
+</ul>
+<p>połączenia z czatem na żywo. Dostaje nazwę użytkownika live’a, z którym się łączy.</p>
+<ul class="plain">
+<li><b>GitHub</b>, domyślnie raz dziennie, aby sprawdzić, czy jest nowsza wersja; można to wyłączyć</li>
+</ul>
+<p>w Settings → Updates. Także indeks pakietów Python (PyPI): gdy aplikacja aktualizuje się sama oraz domyślnie raz dziennie, aby utrzymać aktualne narzędzia do pobierania, co można wyłączyć w tym samym miejscu.</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>, tylko jeśli użytkownik włączy powiadomienia na telefon. Domyślnie wyłączone.</li>
+<li><b>Discord lub Telegram</b>, tylko jeśli użytkownik ustawi alerty dla zespołu przy użyciu własnego webhooka lub</li>
+</ul>
+<p>bota. Domyślnie wyłączone, a wysyłany jest tylko tekst wybranych alertów.</p>
+<p>Aplikacja na telefon, także domyślnie wyłączona, jest serwowana przez komputer użytkownika na urządzenia w jego własnej sieci i niczego nie wysyła do internetu.</p>
+<p>Pełne oświadczenie jest na <a href="https://tthostkit.github.io/privacy.html">stronie prywatności</a>, a instalator odsyła do niego, zanim cokolwiek zainstaluje.</p>
+<h2 id="installing-and-removing">Instalacja i usuwanie</h2>
+<p>Instalator mówi, co doda (skróty i uruchamianie razem z Windows, każde z własnym polem wyboru), zanim cokolwiek zrobi, nie wymaga praw administratora i rejestruje dezinstalator w Windows Settings → Apps. Odinstalowanie zachowuje nagrania, dane i ustawienia użytkownika.</p>
+<h2 id="reporting-a-problem">Zgłaszanie problemu</h2>
+<p>Jeśli uważasz, że plik podpisany dla tego projektu łamie zasady SignPath, napisz na support@signpath.io. W każdej innej sprawie <a href="https://github.com/tthostkit/tthostkit/issues">otwórz zgłoszenie</a>.</p></div></div></section><section class="final"><div class="box"><h2>Twój następny live, zapisany i zrozumiały.</h2><p class="lead">Nagrywa każdy publiczny live na TikToku bez logowania. Zainstaluj raz; resztę robi z zasobnika systemowego, a to, co zapisze, zostaje na Twoim komputerze.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Pobierz dla Windows</a><a class="btn ghost" href="download.html">Inne sposoby instalacji</a><a class="btn ghost" href="help.html">Jak zrobić…?</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Pobierz z Microsoft" width="161" height="44"></a></div><div class="small">Darmowa i open source.</div><div class="small dl-line">Pobrano <span class="dl-count">51</span> razy, wszystkie wersje razem (instalatory dla Windows i Mac, liczone przez GitHub; aktualizacje nie są liczone).</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>Zestaw narzędzi dla prowadzących live: nagrywaj, oglądaj i rośnij. Za darmo dla Windows 10 i 11.</div></div>
+<div><h4>Co robi</h4><a href="index.html#features">Funkcje</a></div>
+<div><h4>Zacznij</h4><a href="download.html">Pobierz</a><a href="guide.html">Podręcznik użytkownika</a><a href="help.html">Jak zrobić…?</a><a href="phone.html">Na telefonie</a><a href="troubleshooting.html">Rozwiązywanie problemów</a><a href="settings.html">Wszystkie ustawienia</a><a href="privacy.html">Prywatność</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/tthostkit/tthostkit">Kod źródłowy</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Najnowsza wersja</a><a href="https://github.com/tthostkit/tthostkit/issues">Zgłoś problem</a><a href="code-signing-policy.html">Zasady podpisywania kodu</a></div>
+</div>
+<div class="legal">TT HostKit jest darmowa i open source (MIT), stworzona przez KIT (@kit.surii). Nie jest powiązana, zatwierdzona ani sponsorowana przez TikTok. TikTok to znak towarowy jego właściciela.</div>
+</div></footer>
+</body>
+</html>

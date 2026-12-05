@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-Hant" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>程式碼簽署政策 | TT HostKit</title>
+<meta name="description" content="TT HostKit 版本如何建置和簽署、誰來核准，以及隱私權政策。">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/zh-hant/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="程式碼簽署政策 | TT HostKit">
+<meta property="og:description" content="TT HostKit 版本如何建置和簽署、誰來核准，以及隱私權政策。">
+<meta property="og:url" content="https://tthostkit.github.io/zh-hant/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">功能</a><a href="guide.html">指南</a><a href="help.html" class="keep">我該怎麼做…？</a><a href="privacy.html">隱私權</a><a href="download.html" class="dl">下載</a></nav><details class="lang"><summary aria-label="語言"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">繁體中文</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant" aria-current="true">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">可信度</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>狀態：Windows 尚未簽署安裝程式。</b> TT HostKit 正準備向 SignPath Foundation 申請開放原始碼專案的免費程式碼簽署。在申請通過之前， <code>TTHostKit-Setup.exe</code> 未簽署，Windows 會顯示「Windows protected your PC」警告， 每個版本都會發布 SHA-256 校驗碼，讓下載的檔案可以被檢查。</p>
+<p><b>Microsoft Store 版本已簽署。</b> 從 2.2.4 版起，每個版本也會從相同的原始碼建置一個 Microsoft Store 套件（MSIX）。Store 會簽署該套件，所以從 Store 安裝的版本開啟時不會出現警告。GitHub 上的安裝程式沒有改變，仍然未簽署。</p>
+<p>另外，從 2.2.0 版起，應用程式會檢查自己的更新：發行版本的校驗碼清單 以屬於本專案的金鑰簽署，應用程式會拒絕清單未以該金鑰簽署的更新。 這不是 Windows 程式碼簽署憑證，也不會移除警告。 請看 <a href="#the-projects-own-update-key">專案自己的更新金鑰</a>。</p>
+<p>專案通過後，各版本將附上這段聲明：</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>憑證屬於 SignPath Foundation，所以 Windows 會顯示 <b>SignPath Foundation</b> 為安裝程式的發行者。</p>
+<h2 id="what-gets-signed">簽署的內容</h2>
+<p>只有 <code>TTHostKit-Setup.exe</code>，也就是安裝程式，由 <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a> 中的原始碼建置而成。它包含本專案自己的 檔案，沒有任何其他人的東西；完整清單在 <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">第三方聲明</a>。</p>
+<h2 id="the-projects-own-update-key">專案自己的更新金鑰</h2>
+<p><code>SHA256SUMS.txt</code> 是一個版本中 Windows 檔案的校驗碼清單，在建置時 以 Ed25519 金鑰簽署。簽章與它一起發布，名為 <code>SHA256SUMS.txt.sig</code>。私鑰 是 GitHub 儲存庫的機密，只供建置使用；公鑰在應用程式中 （<code>tthostkit/update_key.py</code>）。安裝更新之前，應用程式會先檢查清單上的簽章， 再依清單檢查下載內容，兩者有任何一項失敗就不會安裝。</p>
+<p>從 2.2.0 版起，Mac 檔案的校驗碼清單（<code>SHA256SUMS-mac-*.txt</code>） 以同樣的方式簽署，簽章放在旁邊。沒有任何東西會替你檢查這個簽章：它是留給 想要手動檢查 Mac 下載內容的人。</p>
+<p>這不涵蓋的範圍：某人手動下載的安裝程式、Windows 和 Mac 的安裝 指令列（它們只檢查校驗碼），以及 git clone。它也無法防範已經 接管儲存庫本身的人。</p>
+<h2 id="how-a-release-is-built">版本是如何建置的</h2>
+<ol class="steps">
+<li>版本標籤（例如 <code>v2.0.4</code>）被推送到儲存庫。</li>
+<li>GitHub Actions 在 GitHub 代管的 Windows 執行器上執行 <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>不會在個人電腦上建置任何東西。</p>
+<ol class="steps">
+<li>建置會壓縮 git 追蹤的檔案並編譯安裝程式。然後把結果安裝</li>
+</ol>
+<p>到暫存資料夾，在那裡執行應用程式的測試，再把它解除安裝。</p>
+<ol class="steps">
+<li>通過後，同一次執行會把安裝程式送到 SignPath。每個版本的簽署請求</li>
+</ol>
+<p>都由人工核准，SignPath 會檢查該檔案確實來自本儲存庫的這次 建置。</p>
+<ol class="steps">
+<li>同一次執行會把安裝程式、zip、它們的 SHA-256 校驗碼、該清單的簽章</li>
+</ol>
+<p>和安裝指令碼，附加到該標籤的 GitHub 草稿發行版本。由人完成的唯一一步是閱讀該草稿並發布它； 不會有任何檔案被手動下載後再上傳。</p>
+<h2 id="team-roles">團隊角色</h2>
+<div class="tablewrap"><table><thead><tr><th>角色</th><th>人員</th></tr></thead><tbody><tr><td>提交者和審查者</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">TTHostKit 組織的擁有者</a></td></tr><tr><td>核准者</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">TTHostKit 組織的擁有者</a></td></tr></tbody></table></div>
+<p>本專案只有一位維護者，KIT（<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>），他撰寫 程式碼、在合併前審查其他人的每一項貢獻，並核准每一次 簽署請求。每位有權限的人在 GitHub 和 SignPath 上都使用多重要素登入。</p>
+<h2 id="privacy-policy">隱私權政策</h2>
+<p>TT HostKit 沒有帳號，也沒有自己的伺服器，不會向任何人傳送遙測、分析或當機 報告。它儲存的內容留在使用者的電腦上。</p>
+<p>為了完成工作，它會連接以下對象，除此之外沒有別的：</p>
+<ul class="plain">
+<li><b>TikTok</b>，用來檢查使用者新增的帳號、播放和錄製直播，以及讀取直播聊天。</li>
+<li><b>簽署服務（Euler Stream）</b>，由開放原始碼的 TikTokLive 程式庫使用，用來開啟</li>
+</ul>
+<p>直播聊天連線。它會收到所連線直播的使用者名稱。</p>
+<ul class="plain">
+<li><b>GitHub</b>，預設每天一次，用來查看是否有較新的版本；</li>
+</ul>
+<p>可以在 Settings → Updates 中關閉。還有 Python 套件索引（PyPI）：應用程式自行更新時，以及 預設每天一次用來讓下載工具保持最新，可以在同一處關閉。</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>，只有在使用者開啟手機通知時才會連接。預設是關閉的。</li>
+<li><b>Discord 或 Telegram</b>，只有在使用者用自己的 webhook 或</li>
+</ul>
+<p>機器人設定團隊提醒時才會連接。預設是關閉的，而且只會傳送所選提醒的文字。</p>
+<p>手機 App 同樣預設關閉，由使用者自己的電腦提供給使用者自己 網路上的裝置，不會向網際網路傳送任何東西。</p>
+<p>完整聲明在 <a href="https://tthostkit.github.io/privacy.html">隱私權頁面</a>，安裝程式 在安裝任何東西之前會連結到它。</p>
+<h2 id="installing-and-removing">安裝和移除</h2>
+<p>安裝程式會在做任何事之前說明它將新增什麼（捷徑，以及隨 Windows 啟動，各有自己的 勾選框），不需要系統管理員權限，並在 Windows Settings → Apps 下登錄解除安裝程式。 解除安裝會保留使用者的錄影、資料和設定。</p>
+<h2 id="reporting-a-problem">回報問題</h2>
+<p>如果你認為為本專案簽署的檔案違反 SignPath 的規則，請寫信到 support@signpath.io。其他任何事情，請 <a href="https://github.com/tthostkit/tthostkit/issues">開啟 issue</a>。</p></div></div></section><section class="final"><div class="box"><h2>下一場直播，保存好，也看得懂。</h2><p class="lead">無需登入即可錄製任何公開的 TikTok 直播。安裝一次即可：之後它在系統匣中自動運作，保存的內容都留在你的電腦上。</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>下載 Windows 版</a><a class="btn ghost" href="download.html">其他安裝方式</a><a class="btn ghost" href="help.html">我該怎麼做…？</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="從 Microsoft 取得" width="161" height="44"></a></div><div class="small">免費且開放原始碼。</div><div class="small dl-line">已下載 <span class="dl-count">51</span> 次，所有版本合計（依 GitHub 統計的 Windows 和 Mac 安裝檔計算，不含更新）。</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>直播主的工具箱：錄製、回看、成長。Windows 10 和 11 免費使用。</div></div>
+<div><h4>功能概覽</h4><a href="index.html#features">功能</a></div>
+<div><h4>開始使用</h4><a href="download.html">下載</a><a href="guide.html">使用者指南</a><a href="help.html">我該怎麼做…？</a><a href="phone.html">在手機上</a><a href="troubleshooting.html">疑難排解</a><a href="settings.html">全部設定</a><a href="privacy.html">隱私權</a></div>
+<div><h4>專案</h4><a href="https://github.com/tthostkit/tthostkit">原始碼</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">最新版本</a><a href="https://github.com/tthostkit/tthostkit/issues">回報問題</a><a href="code-signing-policy.html">程式碼簽署政策</a></div>
+</div>
+<div class="legal">TT HostKit 免費且開放原始碼（MIT），由 KIT（@kit.surii）開發。與 TikTok 無關，也未獲得 TikTok 的認可或贊助。TikTok 是其擁有者的商標。</div>
+</div></footer>
+</body>
+</html>

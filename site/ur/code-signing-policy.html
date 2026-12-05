@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>کوڈ سائننگ پالیسی | TT HostKit</title>
+<meta name="description" content="TT HostKit کی ریلیزز کیسے بنتی اور سائن ہوتی ہیں، کون انہیں منظور کرتا ہے، اور رازداری کی پالیسی۔">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/ur/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="کوڈ سائننگ پالیسی | TT HostKit">
+<meta property="og:description" content="TT HostKit کی ریلیزز کیسے بنتی اور سائن ہوتی ہیں، کون انہیں منظور کرتا ہے، اور رازداری کی پالیسی۔">
+<meta property="og:url" content="https://tthostkit.github.io/ur/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">خصوصیات</a><a href="guide.html">گائیڈ</a><a href="help.html" class="keep">کیسے کریں…؟</a><a href="privacy.html">رازداری</a><a href="download.html" class="dl">ڈاؤن لوڈ</a></nav><details class="lang"><summary aria-label="زبان"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">اردو</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="code-signing-policy.html" lang="ur" hreflang="ur" aria-current="true">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">اعتماد</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>صورتِ حال: انسٹالر ابھی Windows کے لیے سائن نہیں کیا گیا۔</b> TT HostKit اوپن سورس پروجیکٹس کے لیے مفت کوڈ سائننگ کی خاطر SignPath Foundation کو درخواست دینے کی تیاری کر رہا ہے۔ جب تک یہ قبول نہیں ہوتی، <code>TTHostKit-Setup.exe</code> غیر سائن شدہ ہے، Windows اپنی "Windows protected your PC" وارننگ دکھاتا ہے، اور ہر ریلیز SHA-256 چیکسم شائع کرتی ہے تاکہ ڈاؤن لوڈ کو جانچا جا سکے۔</p>
+<p><b>Microsoft Store والی کاپی سائن شدہ ہے۔</b> ورژن 2.2.4 سے ہر ریلیز اسی سورس سے Microsoft Store کا پیکیج (MSIX) بھی بناتی ہے۔ اس پیکیج پر Store دستخط کرتا ہے، اس لیے Store سے انسٹال کی گئی کاپی وارننگ کے بغیر کھلتی ہے۔ GitHub پر موجود انسٹالر میں کوئی تبدیلی نہیں ہوئی اور وہ اب بھی غیر سائن شدہ ہے۔</p>
+<p>اس کے علاوہ، ورژن 2.2.0 سے ایپ اپنی اپ ڈیٹس خود جانچتی ہے: ریلیز کی چیکسم فہرست پر اس پروجیکٹ کی اپنی کلید سے دستخط ہوتے ہیں، اور جس اپ ڈیٹ کی فہرست پر اس کلید سے دستخط نہ ہوں، ایپ اسے قبول نہیں کرتی۔ یہ Windows کا کوڈ سائننگ سرٹیفکیٹ نہیں ہے اور وارننگ کو ختم نہیں کرتا۔ دیکھیں <a href="#the-projects-own-update-key">پروجیکٹ کی اپنی اپ ڈیٹ کلید</a>۔</p>
+<p>پروجیکٹ کے قبول ہو جانے کے بعد ریلیزز پر یہ بیان ہوگا:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>سرٹیفکیٹ SignPath Foundation کا ہے، اس لیے Windows انسٹالر کے پبلشر کے طور پر <b>SignPath Foundation</b> دکھائے گا۔</p>
+<h2 id="what-gets-signed">کیا سائن ہوتا ہے</h2>
+<p>صرف <code>TTHostKit-Setup.exe</code>، یعنی انسٹالر، جو <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a> کے سورس سے بنتا ہے۔ اس میں اس پروجیکٹ کی اپنی فائلیں ہیں اور کسی اور کی کوئی چیز نہیں؛ پوری فہرست <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">تھرڈ پارٹی نوٹسز</a> میں ہے۔</p>
+<h2 id="the-projects-own-update-key">پروجیکٹ کی اپنی اپ ڈیٹ کلید</h2>
+<p><code>SHA256SUMS.txt</code>، جو ریلیز کی Windows فائلوں کے چیکسم کی فہرست ہے، بلڈ میں Ed25519 کلید سے سائن کی جاتی ہے۔ دستخط اس کے ساتھ <code>SHA256SUMS.txt.sig</code> کے نام سے شائع ہوتا ہے۔ نجی حصہ GitHub ریپوزٹری کا ایک راز ہے جسے صرف بلڈ استعمال کرتا ہے؛ عوامی حصہ ایپ میں ہے (<code>tthostkit/update_key.py</code>)۔ اپ ڈیٹ انسٹال کرنے سے پہلے ایپ فہرست کا دستخط جانچتی ہے، پھر ڈاؤن لوڈ کو فہرست سے ملاتی ہے، اور اگر ان میں سے کوئی بھی ناکام ہو تو کچھ انسٹال نہیں کرتی۔</p>
+<p>ورژن 2.2.0 سے Mac فائلوں کی چیکسم فہرست (<code>SHA256SUMS-mac-*.txt</code>) پر اسی طرح دستخط ہوتے ہیں، اور دستخط اس کے ساتھ ہوتا ہے۔ آپ کے لیے اس دستخط کو کوئی جانچتا نہیں: یہ ان کے لیے ہے جو Mac کا ڈاؤن لوڈ ہاتھ سے جانچنا چاہیں۔</p>
+<p>یہ جن چیزوں کا احاطہ نہیں کرتا: وہ انسٹالر جو کوئی ہاتھ سے ڈاؤن لوڈ کرتا ہے، Windows اور Mac کی انسٹال لائنیں (وہ صرف چیکسم جانچتی ہیں)، اور git کلون۔ یہ اس شخص سے بھی نہیں بچا سکتا جس نے خود ریپوزٹری پر قبضہ کر لیا ہو۔</p>
+<h2 id="how-a-release-is-built">ریلیز کیسے بنتی ہے</h2>
+<ol class="steps">
+<li>ریپوزٹری میں ایک ورژن ٹیگ (مثلاً <code>v2.0.4</code>) پش کیا جاتا ہے۔</li>
+<li>GitHub Actions، GitHub کے میزبان Windows رنر پر <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>چلاتا ہے۔ کچھ بھی کسی ذاتی کمپیوٹر پر نہیں بنتا۔</p>
+<ol class="steps">
+<li>بلڈ وہ فائلیں زپ کرتا ہے جنہیں git ٹریک کرتا ہے اور انسٹالر بناتا ہے۔ پھر نتیجے کو</li>
+</ol>
+<p>ایک عارضی فولڈر میں انسٹال کرتا ہے، وہاں ایپ کے ٹیسٹ چلاتا ہے اور اسے ان انسٹال کر دیتا ہے۔</p>
+<ol class="steps">
+<li>قبولیت کے بعد، یہی رن انسٹالر کو SignPath کو بھیجے گا۔ ہر ریلیز کے لیے سائننگ کی درخواست</li>
+</ol>
+<p>ہاتھ سے منظور کی جاتی ہے، اور SignPath جانچتا ہے کہ فائل اس ریپوزٹری کے اسی بلڈ سے آئی ہے۔</p>
+<ol class="steps">
+<li>یہی رن انسٹالر، زپ، ان کے SHA-256 چیکسم، اس فہرست کا دستخط اور انسٹال اسکرپٹس</li>
+</ol>
+<p>ٹیگ کی ایک ڈرافٹ GitHub ریلیز کے ساتھ لگا دیتا ہے۔ کسی شخص کا کرنے کا ایک ہی کام اس ڈرافٹ کو پڑھنا اور شائع کرنا ہے؛ کوئی فائل ہاتھ سے دوبارہ ڈاؤن لوڈ یا اپ لوڈ نہیں کی جاتی۔</p>
+<h2 id="team-roles">ٹیم کے کردار</h2>
+<div class="tablewrap"><table><thead><tr><th>کردار</th><th>کون</th></tr></thead><tbody><tr><td>کمیٹرز اور ریویوئرز</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">TTHostKit تنظیم کے مالکان</a></td></tr><tr><td>منظور کرنے والے</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">TTHostKit تنظیم کے مالکان</a></td></tr></tbody></table></div>
+<p>پروجیکٹ کا ایک ہی مینٹینر ہے، KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>)، جو کوڈ لکھتا ہے، کسی اور کی ہر شراکت کو ضم ہونے سے پہلے دیکھتا ہے، اور ہر سائننگ درخواست منظور کرتا ہے۔ رسائی رکھنے والا ہر شخص GitHub اور SignPath پر ملٹی فیکٹر سائن اِن استعمال کرتا ہے۔</p>
+<h2 id="privacy-policy">رازداری کی پالیسی</h2>
+<p>TT HostKit کا کوئی اکاؤنٹ نہیں اور اس کا اپنا کوئی سرور نہیں، اور یہ کسی کو ٹیلی میٹری، اینالیٹکس یا کریش رپورٹس نہیں بھیجتا۔ جو کچھ یہ محفوظ کرتا ہے وہ صارف کے PC پر رہتا ہے۔</p>
+<p>اپنا کام کرنے کے لیے یہ درج ذیل سے جڑتا ہے، اور کسی اور چیز سے نہیں:</p>
+<ul class="plain">
+<li><b>TikTok</b>، تاکہ صارف کے شامل کیے ہوئے اکاؤنٹس کو جانچے، لائیو چلائے اور ریکارڈ کرے، اور لائیو چیٹ پڑھے۔</li>
+<li><b>ایک سائننگ سروس (Euler Stream)</b> جسے اوپن سورس TikTokLive لائبریری لائیو</li>
+</ul>
+<p>چیٹ کنکشن کھولنے کے لیے استعمال کرتی ہے۔ اسے اس لائیو کا یوزرنیم ملتا ہے جس سے جڑا جا رہا ہو۔</p>
+<ul class="plain">
+<li><b>GitHub</b>، بطورِ طے شدہ دن میں ایک بار، یہ دیکھنے کے لیے کہ نیا ورژن ہے یا نہیں؛ اسے</li>
+</ul>
+<p>Settings → Updates میں بند کیا جا سکتا ہے۔ اس کے علاوہ Python پیکیج انڈیکس (PyPI): جب ایپ خود کو اپ ڈیٹ کرتی ہے، اور بطورِ طے شدہ دن میں ایک بار ڈاؤن لوڈ ٹولز کو تازہ رکھنے کے لیے، جسے اسی جگہ بند کیا جا سکتا ہے۔</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>، صرف اس صورت میں جب صارف فون نوٹیفکیشنز آن کرے۔ یہ بطورِ طے شدہ بند ہے۔</li>
+<li><b>Discord یا Telegram</b>، صرف اس صورت میں جب صارف اپنے ویب ہک یا بوٹ سے ٹیم کے لیے الرٹس ترتیب دے۔</li>
+</ul>
+<p>یہ بطورِ طے شدہ بند ہے، اور صرف منتخب الرٹس کا متن بھیجا جاتا ہے۔</p>
+<p>فون ایپ، جو بطورِ طے شدہ بند ہے، صارف کے اپنے PC سے صارف کے اپنے نیٹ ورک کے آلات کو فراہم کی جاتی ہے اور انٹرنیٹ پر کچھ نہیں بھیجتی۔</p>
+<p>مکمل بیان <a href="https://tthostkit.github.io/privacy.html">رازداری کے صفحے</a> پر ہے، اور انسٹالر کچھ بھی انسٹال ہونے سے پہلے اس کا لنک دیتا ہے۔</p>
+<h2 id="installing-and-removing">انسٹال کرنا اور ہٹانا</h2>
+<p>انسٹالر کچھ بھی کرنے سے پہلے بتاتا ہے کہ وہ کیا شامل کرے گا (شارٹ کٹس، اور Windows کے ساتھ شروع ہونا، ہر ایک کے اپنے ٹک باکس کے ساتھ)، اسے ایڈمنسٹریٹر رائٹس نہیں چاہییں، اور یہ Windows Settings → Apps کے تحت ان انسٹالر رجسٹر کرتا ہے۔ ان انسٹال کرنے سے صارف کی ریکارڈنگز، ڈیٹا اور ترتیبات برقرار رہتی ہیں۔</p>
+<h2 id="reporting-a-problem">مسئلے کی اطلاع دینا</h2>
+<p>اگر آپ سمجھتے ہیں کہ اس پروجیکٹ کے لیے سائن کی گئی کوئی فائل SignPath کے قواعد کی خلاف ورزی کرتی ہے، تو support@signpath.io کو لکھیں۔ باقی ہر چیز کے لیے <a href="https://github.com/tthostkit/tthostkit/issues">مسئلہ کھولیں</a>۔</p></div></div></section><section class="final"><div class="box"><h2>آپ کی اگلی لائیو، محفوظ اور سمجھ میں آنے والی۔</h2><p class="lead">لاگ اِن کے بغیر کوئی بھی عوامی TikTok لائیو ریکارڈ کرتی ہے۔ ایک بار انسٹال کریں؛ باقی کام یہ سسٹم ٹرے سے کرتی ہے، اور جو محفوظ ہوتا ہے وہ آپ کے PC پر رہتا ہے۔</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Windows کے لیے ڈاؤن لوڈ کریں</a><a class="btn ghost" href="download.html">انسٹال کرنے کے دوسرے طریقے</a><a class="btn ghost" href="help.html">کیسے کریں…؟</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Microsoft سے حاصل کریں" width="161" height="44"></a></div><div class="small">مفت اور اوپن سورس۔</div><div class="small dl-line"><span class="dl-count">51</span> بار ڈاؤن لوڈ ہوئی، تمام ورژنز ملا کر (Windows اور Mac انسٹالرز، جس طرح GitHub انہیں گِنتا ہے؛ اپ ڈیٹس شامل نہیں)۔</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>لائیو ہوسٹ کا ٹول کٹ: ریکارڈ کریں، دوبارہ دیکھیں اور بڑھیں۔ Windows 10 اور 11 کے لیے مفت۔</div></div>
+<div><h4>یہ کیا کرتی ہے</h4><a href="index.html#features">خصوصیات</a></div>
+<div><h4>شروع کریں</h4><a href="download.html">ڈاؤن لوڈ</a><a href="guide.html">صارف گائیڈ</a><a href="help.html">کیسے کریں…؟</a><a href="phone.html">آپ کے فون پر</a><a href="troubleshooting.html">مسئلہ حل کرنا</a><a href="settings.html">تمام ترتیبات</a><a href="privacy.html">رازداری</a></div>
+<div><h4>پروجیکٹ</h4><a href="https://github.com/tthostkit/tthostkit">سورس کوڈ</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">تازہ ترین ریلیز</a><a href="https://github.com/tthostkit/tthostkit/issues">مسئلے کی اطلاع دیں</a><a href="code-signing-policy.html">کوڈ سائننگ پالیسی</a></div>
+</div>
+<div class="legal">TT HostKit مفت اور اوپن سورس (MIT) ہے، جسے KIT (@kit.surii) نے بنایا۔ یہ TikTok سے منسلک نہیں اور TikTok کی منظوری یا سرپرستی حاصل نہیں۔ TikTok اس کے مالک کا ٹریڈ مارک ہے۔</div>
+</div></footer>
+</body>
+</html>

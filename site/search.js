@@ -83,6 +83,10 @@
   }
 
   var index = null, asked = false;
+  // the words the box shows, from its data attributes (the page is written in the reader's language); English if none
+  var box = document.querySelector(".docsearch"), D = (box && box.dataset) || {};
+  var S = { others: D.others || "On other help pages", one: D.one || "match on this page",
+            many: D.many || "matches on this page", none: D.none || "Nothing on this page for that. Try one plain word, such as record, phone or update." };
   function elsewhere(terms) {
     others.textContent = "";
     if (!terms.length || !index) return;
@@ -90,7 +94,7 @@
     if (!hits.length) return;
     var h = document.createElement("div");
     h.className = "oh";
-    h.textContent = "On other help pages";
+    h.textContent = S.others;
     others.appendChild(h);
     hits.forEach(function (e) {
       var a = document.createElement("a");
@@ -107,8 +111,8 @@
     var q = input.value.trim().toLowerCase();
     var terms = q ? q.split(/\s+/) : [];
     var n = filter(terms);
-    status.textContent = !terms.length ? "" : n ? n + (n === 1 ? " match on this page" : " matches on this page")
-      : "Nothing on this page for that. Try one plain word, such as record, phone or update.";
+    status.textContent = !terms.length ? "" : n ? n + " " + (n === 1 ? S.one : S.many)
+      : S.none;
     if (terms.length && !asked) {
       asked = true;
       fetch("search.json").then(function (r) { return r.json(); }).then(function (d) { index = d; run(); }).catch(function () {});

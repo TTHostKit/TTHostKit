@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ms" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dasar penandatanganan kod | TT HostKit</title>
+<meta name="description" content="Cara keluaran TT HostKit dibina dan ditandatangani, siapa yang meluluskannya, dan dasar privasi.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/ms/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="Dasar penandatanganan kod | TT HostKit">
+<meta property="og:description" content="Cara keluaran TT HostKit dibina dan ditandatangani, siapa yang meluluskannya, dan dasar privasi.">
+<meta property="og:url" content="https://tthostkit.github.io/ms/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">Ciri</a><a href="guide.html">Panduan</a><a href="help.html" class="keep">Bagaimana saya…?</a><a href="privacy.html">Privasi</a><a href="download.html" class="dl">Muat turun</a></nav><details class="lang"><summary aria-label="Bahasa"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">Bahasa Melayu</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="code-signing-policy.html" lang="ms" hreflang="ms" aria-current="true">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">Kepercayaan</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>Status: pemasang belum ditandatangani untuk Windows.</b> TT HostKit sedang bersiap untuk memohon kepada SignPath Foundation bagi penandatanganan kod percuma untuk projek sumber terbuka. Sehingga permohonan itu diterima, <code>TTHostKit-Setup.exe</code> tidak ditandatangani, Windows memaparkan amaran "Windows protected your PC", dan setiap keluaran menerbitkan checksum SHA-256 supaya muat turun boleh disemak.</p>
+<p><b>Salinan Microsoft Store ditandatangani.</b> Dari versi 2.2.4 setiap keluaran juga membina pakej Microsoft Store (MSIX) daripada sumber yang sama. Store menandatangani pakej itu, jadi salinan yang dipasang dari Store dibuka tanpa amaran. Pemasang di GitHub tidak berubah dan masih tidak ditandatangani.</p>
+<p>Secara berasingan, dari versi 2.2.0 aplikasi menyemak kemas kini sendiri: senarai checksum keluaran ditandatangani dengan kunci milik projek ini, dan aplikasi menolak kemas kini yang senarainya tidak ditandatangani dengan kunci itu. Itu bukan sijil penandatanganan kod Windows dan tidak menghapuskan amaran. Lihat <a href="#the-projects-own-update-key">Kunci kemas kini projek sendiri</a>.</p>
+<p>Setelah projek diterima, keluaran akan membawa kenyataan ini:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>Sijil itu milik SignPath Foundation, jadi Windows akan memaparkan <b>SignPath Foundation</b> sebagai penerbit pemasang.</p>
+<h2 id="what-gets-signed">Apa yang ditandatangani</h2>
+<p>Hanya <code>TTHostKit-Setup.exe</code>, iaitu pemasang, yang dibina daripada sumber di <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. Ia mengandungi fail projek ini sendiri dan tiada apa-apa daripada pihak lain; senarai penuh ada dalam <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">notis pihak ketiga</a>.</p>
+<h2 id="the-projects-own-update-key">Kunci kemas kini projek sendiri</h2>
+<p><code>SHA256SUMS.txt</code>, senarai checksum untuk fail Windows bagi sesuatu keluaran, ditandatangani semasa pembinaan dengan kunci Ed25519. Tandatangannya diterbitkan di sebelahnya sebagai <code>SHA256SUMS.txt.sig</code>. Separuh persendirian ialah rahsia repositori GitHub, hanya digunakan oleh pembinaan; separuh awam ada dalam aplikasi (<code>tthostkit/update_key.py</code>). Sebelum memasang kemas kini, aplikasi menyemak tandatangan pada senarai itu, kemudian muat turun terhadap senarai, dan tidak memasang apa-apa jika salah satu gagal.</p>
+<p>Dari versi 2.2.0 senarai checksum fail Mac (<code>SHA256SUMS-mac-*.txt</code>) ditandatangani dengan cara yang sama, dengan tandatangannya di sebelahnya. Tiada apa yang menyemak tandatangan itu untuk anda: ia ada untuk sesiapa yang mahu menyemak muat turun Mac dengan tangan.</p>
+<p>Apa yang tidak dilindungi: pemasang yang dimuat turun seseorang dengan tangan, baris pemasangan Windows dan Mac (ia hanya menyemak checksum), dan git clone. Ia juga tidak dapat melindungi daripada orang yang telah mengambil alih repositori itu sendiri.</p>
+<h2 id="how-a-release-is-built">Bagaimana keluaran dibina</h2>
+<ol class="steps">
+<li>Tag versi (contohnya <code>v2.0.4</code>) ditolak ke repositori.</li>
+<li>GitHub Actions menjalankan <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>pada runner Windows yang dihoskan GitHub. Tiada apa dibina pada komputer peribadi.</p>
+<ol class="steps">
+<li>Pembinaan memampatkan fail yang dijejak git dan menyusun pemasang. Kemudian ia memasang hasilnya</li>
+</ol>
+<p>ke dalam folder sementara, menjalankan ujian aplikasi di situ dan menyahpasangnya.</p>
+<ol class="steps">
+<li>Selepas penerimaan, larian yang sama akan menghantar pemasang kepada SignPath. Permintaan penandatanganan</li>
+</ol>
+<p>diluluskan dengan tangan untuk setiap keluaran, dan SignPath menyemak bahawa fail itu datang daripada pembinaan repositori ini.</p>
+<ol class="steps">
+<li>Larian yang sama melampirkan pemasang, zip, checksum SHA-256 mereka, tandatangan</li>
+</ol>
+<p>senarai itu dan skrip pemasangan pada keluaran GitHub draf untuk tag itu. Satu-satunya langkah yang dilakukan manusia ialah membaca draf itu dan menerbitkannya; tiada fail dimuat turun dan dimuat naik semula dengan tangan.</p>
+<h2 id="team-roles">Peranan pasukan</h2>
+<div class="tablewrap"><table><thead><tr><th>Peranan</th><th>Siapa</th></tr></thead><tbody><tr><td>Committer dan penyemak</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Pemilik organisasi TTHostKit</a></td></tr><tr><td>Pelulus</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Pemilik organisasi TTHostKit</a></td></tr></tbody></table></div>
+<p>Projek ini mempunyai seorang penyelenggara, KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>), yang menulis kod, menyemak setiap sumbangan daripada orang lain sebelum digabungkan, dan meluluskan setiap permintaan penandatanganan. Semua yang mempunyai akses menggunakan log masuk berbilang faktor di GitHub dan SignPath.</p>
+<h2 id="privacy-policy">Dasar privasi</h2>
+<p>TT HostKit tidak mempunyai akaun dan tiada pelayan sendiri, dan ia tidak menghantar telemetri, analitik atau laporan ranap kepada sesiapa. Apa yang disimpannya kekal di PC pengguna.</p>
+<p>Untuk melakukan tugasnya, ia menyambung ke perkara berikut, dan tiada yang lain:</p>
+<ul class="plain">
+<li><b>TikTok</b>, untuk menyemak akaun yang ditambah pengguna, memainkan dan merakam live, dan membaca sembang live.</li>
+<li><b>Perkhidmatan penandatanganan (Euler Stream)</b> yang digunakan oleh pustaka sumber terbuka TikTokLive untuk membuka</li>
+</ul>
+<p>sambungan sembang live. Ia menerima nama pengguna live yang disambungkan.</p>
+<ul class="plain">
+<li><b>GitHub</b>, sekali sehari secara lalai, untuk melihat sama ada versi lebih baharu wujud; ini boleh dimatikan</li>
+</ul>
+<p>dalam Settings → Updates. Juga indeks pakej Python (PyPI): apabila aplikasi mengemas kini dirinya, dan sekali sehari secara lalai untuk memastikan alat muat turun terkini, yang boleh dimatikan di tempat yang sama.</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>, hanya jika pengguna menghidupkan pemberitahuan telefon. Ia dimatikan secara lalai.</li>
+<li><b>Discord atau Telegram</b>, hanya jika pengguna menyediakan makluman untuk pasukan dengan webhook atau</li>
+</ul>
+<p>bot sendiri. Ia dimatikan secara lalai, dan hanya teks makluman yang dipilih dihantar.</p>
+<p>Aplikasi telefon, yang juga dimatikan secara lalai, disajikan oleh PC pengguna sendiri kepada peranti pada rangkaian pengguna sendiri dan tidak menghantar apa-apa ke internet.</p>
+<p>Kenyataan penuh ada di <a href="https://tthostkit.github.io/privacy.html">halaman privasi</a>, dan pemasang memautkannya sebelum apa-apa dipasang.</p>
+<h2 id="installing-and-removing">Memasang dan membuang</h2>
+<p>Pemasang memberitahu apa yang akan ditambahnya (pintasan, dan bermula bersama Windows, masing-masing dengan kotak tandanya sendiri) sebelum ia melakukan apa-apa, tidak memerlukan hak pentadbir, dan mendaftarkan penyahpasang di bawah Windows Settings → Apps. Menyahpasang mengekalkan rakaman, data dan tetapan pengguna.</p>
+<h2 id="reporting-a-problem">Melaporkan masalah</h2>
+<p>Jika anda percaya fail yang ditandatangani untuk projek ini melanggar peraturan SignPath, tulis kepada support@signpath.io. Untuk perkara lain, <a href="https://github.com/tthostkit/tthostkit/issues">buka isu</a>.</p></div></div></section><section class="final"><div class="box"><h2>Siaran seterusnya anda, disimpan dan difahami.</h2><p class="lead">Merakam mana-mana siaran langsung TikTok awam tanpa log masuk. Pasang sekali; selebihnya dilakukan dari dulang sistem, dan apa yang disimpan kekal di PC anda.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Muat turun untuk Windows</a><a class="btn ghost" href="download.html">Cara lain untuk pasang</a><a class="btn ghost" href="help.html">Bagaimana saya…?</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Dapatkan daripada Microsoft" width="161" height="44"></a></div><div class="small">Percuma dan sumber terbuka.</div><div class="small dl-line">Dimuat turun <span class="dl-count">51</span> kali, semua versi digabungkan (pemasang Windows dan Mac, seperti yang dikira GitHub; kemas kini tidak dikira).</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>Kit alat untuk hos siaran langsung: rakam, tonton semula dan berkembang. Percuma untuk Windows 10 dan 11.</div></div>
+<div><h4>Apa yang ia lakukan</h4><a href="index.html#features">Ciri</a></div>
+<div><h4>Mula</h4><a href="download.html">Muat turun</a><a href="guide.html">Panduan pengguna</a><a href="help.html">Bagaimana saya…?</a><a href="phone.html">Pada telefon anda</a><a href="troubleshooting.html">Penyelesaian masalah</a><a href="settings.html">Semua tetapan</a><a href="privacy.html">Privasi</a></div>
+<div><h4>Projek</h4><a href="https://github.com/tthostkit/tthostkit">Kod sumber</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Keluaran terkini</a><a href="https://github.com/tthostkit/tthostkit/issues">Laporkan masalah</a><a href="code-signing-policy.html">Dasar penandatanganan kod</a></div>
+</div>
+<div class="legal">TT HostKit adalah percuma dan sumber terbuka (MIT), dibuat oleh KIT (@kit.surii). Tidak bergabung, diluluskan atau ditaja oleh TikTok. TikTok ialah tanda dagang pemiliknya.</div>
+</div></footer>
+</body>
+</html>

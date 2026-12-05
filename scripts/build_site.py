@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import html
 import json
+import posixpath
 import re
 import shutil
 import time
@@ -32,9 +33,44 @@ NAME = "TT HostKit"
 # The Microsoft Store listing, and Microsoft's own "Get it from Microsoft" badge (assets/ms-store-badge.svg, the
 # unaltered file from get.microsoft.com, served from this site because the site loads no third-party files)
 STORE = "https://apps.microsoft.com/detail/9NXSNT6DMB8S"
-STORE_BADGE = (f'<a class="store-badge" href="{STORE}" rel="noopener">'
-               '<img src="img/ms-store-badge.svg" alt="Get it from Microsoft" width="161" height="44"></a>')
+def store_badge() -> str:   # the badge's picture is a file at the top of the site, so its path depends on the page
+    return (f'<a class="store-badge" href="{STORE}" rel="noopener">'
+            f'<img src="{from_here("img/ms-store-badge.svg")}" alt="Get it from Microsoft" width="161" height="44"></a>')
 NOT_AFFILIATED = "Not affiliated with, endorsed by or sponsored by TikTok."
+
+# The languages of the site. English is the source: a text a language lacks is shown in English. Each other
+# language has a folder (site/<code>/) holding only the pages translated so far (TRANSLATED below); every other
+# link in it goes to the English page. The texts are scripts/site_i18n/<code>.json, see docs/translating.md.
+LANGS = ["en", "ar", "bn", "de", "es", "fil", "fr", "gu", "hi", "id", "it", "ja", "ko", "ms", "ne", "nl", "pl", "pt",
+         "ru", "th", "tr", "uk", "ur", "vi", "zh-hans", "zh-hant"]
+RTL = {"ar", "ur"}                                    # written right to left
+HREF = {"zh-hans": "zh-Hans", "zh-hant": "zh-Hant"}   # the language tags search engines and screen readers expect
+I18N = ROOT / "scripts" / "site_i18n"
+STR = {c: json.loads((I18N / f"{c}.json").read_text(encoding="utf-8")) for c in LANGS}
+for c in LANGS:                                       # the front page texts: <code>.home.json (English: home-en.json)
+    part = I18N / ("home-en.json" if c == "en" else f"{c}.home.json")
+    if part.is_file():
+        STR[c].update(json.loads(part.read_text(encoding="utf-8")))
+KEY_ACCENT = ' style="color:#a35200"'                 # the accent of the recording section, darker on the cream
+TRANSLATED = {c: {"index.html"} for c in LANGS if c != "en"}   # the pages each language has so far: the front page
+HOME_PICS = ["dark_dashboard.png", "dark_live.png", "dark_replay.png", "dark_analytics_giving.png",
+             "dark_analytics_overview.png"]  # the app screenshots a language is given (scripts/make_screenshots_i18n.py); the share card stays English
+CUR = "en"                                            # the language of the page being built
+
+# -- translated pages: the texts of the feature, privacy and download pages are a dictionary, English text -> translation,
+# in scripts/site_i18n/pages/<code>.json (the English list is scripts/site_i18n/page-segments-en.json, written by every
+# build). The documents are translated as whole files, scripts/site_docs/<code>/<name>.md, line for line like the English.
+SEG: dict[str, dict[str, str]] = {}
+for _c in LANGS[1:]:
+    _p = I18N / "pages" / f"{_c}.json"
+    if _p.is_file():
+        SEG[_c] = json.loads(_p.read_text(encoding="utf-8"))
+DOCS_DIR = ROOT / "scripts" / "site_docs"
+DOC_OF = {"guide.html": "user-guide.md", "help.html": "faq.md", "phone.html": "phone.md", "troubleshooting.html": "troubleshooting.md",
+          "settings.html": "settings.md", "code-signing-policy.html": "code-signing-policy.md"}   # the page -> the document it shows
+SEG_FILE: dict[str, set[str]] = {}    # per page: the English texts it shows that a translation must supply (filled by main)
+DOC_MD: dict[str, str] = {}           # per document page: the English Markdown it is made from
+_DOC_OK: dict[tuple[str, str], bool] = {}
 
 CSS = """
 /* The look of leasha.co.uk: a dark indigo opening with an orange rule and accent line, then calm
@@ -43,11 +79,11 @@ CSS = """
 :root{--dark:#0c0429;--ink:#15084b;--blue:#0866bd;--bluefill:#0a79db;--bluelight:#3d93e6;--orange:#ff9933;--lime:#a1b002;
 --chrome:#cdcbd8;--grey:#6c6685;--cream:#f2f5f7;--line:#dcdbe6;--text:#333333;--r:8px}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
-body{margin:0;background:#fff;color:var(--text);font:17px/1.6 Aptos,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+body{margin:0;background:#fff;color:var(--text);font:17px/1.6 Aptos,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,"Nirmala UI","Leelawadee UI","Microsoft YaHei UI","Microsoft JhengHei UI","Yu Gothic UI","Malgun Gothic",sans-serif;
 -webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}img{max-width:100%;height:auto;display:block}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
-h1,h2,h3{font-family:"Aptos Display",Aptos,"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-weight:600;margin:0;color:var(--ink)}
+h1,h2,h3{font-family:"Aptos Display",Aptos,"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,"Nirmala UI","Leelawadee UI","Microsoft YaHei UI","Microsoft JhengHei UI","Yu Gothic UI","Malgun Gothic",sans-serif;font-weight:600;margin:0;color:var(--ink)}
 h1{font-size:clamp(36px,5vw,57.6px);line-height:1.15;letter-spacing:-.01em}
 h2{font-size:clamp(28px,3.4vw,40px);line-height:1.15}
 h3{font-size:20px;line-height:1.2}
@@ -73,6 +109,7 @@ header.top .wrap{display:flex;align-items:center;gap:18px;height:64px}
 nav{display:flex;gap:6px;margin-left:auto;align-items:center}
 nav a{color:var(--chrome);font-size:15.5px;padding:8px 10px;white-space:nowrap}nav a:hover{color:#fff;text-decoration:none}
 nav a.dl{color:#fff;background:var(--blue);font-weight:600;margin-left:10px;border-radius:100px;padding:8px 20px}nav a.dl:hover{background:#07589f}
+nav a[aria-current="page"]:not(.dl){color:#fff;box-shadow:inset 0 -2px 0 var(--bluelight)}
 
 .btn{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#fff;font-weight:600;padding:14px 26px;border-radius:6px;font-size:16px;
 border:1.6px solid transparent;transition:background .15s,border-color .15s,color .15s}
@@ -214,10 +251,43 @@ footer a{display:block;color:var(--bluelight);padding:4px 0}footer a.brand{displ
  .row,.row.flip{grid-template-columns:1fr}.row.flip .txt{order:0}.fcols{grid-template-columns:1fr 1fr}.doc h2#contents+ol.steps{columns:1}.doc .gallery{grid-template-columns:1fr}
 }
 @media (max-width:620px){
- header.top .wrap{height:58px;gap:6px}nav{gap:2px}nav a{display:none}nav a.dl,nav a.keep{display:inline-block}.brand{font-size:16px;gap:8px}.brand img{width:30px;height:30px}nav a.keep{padding:8px 6px;font-size:14.5px}nav a.dl{padding:7px 14px;margin-left:4px;font-size:14.5px}.wrap{padding:0 18px}.final .box{padding:0 18px}
+ header.top .wrap{height:auto;flex-wrap:wrap;gap:6px;padding-top:8px}
+ .brand{font-size:16px;gap:8px}.brand img{width:30px;height:30px}
+ .lang{margin-left:auto;margin-top:0;align-self:auto}
+ nav{order:3;width:100%;margin-left:0;gap:2px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+ nav::-webkit-scrollbar{display:none}
+ nav a{flex:none;font-size:14.5px;padding:9px 10px}
+ nav a.dl{padding:8px 14px;margin-left:6px;font-size:14.5px}
+ .wrap{padding:0 18px}.final .box{padding:0 18px}
  .bento,.grid3,.shield,.cols,.warn{grid-template-columns:1fr}.nums{grid-template-columns:1fr 1fr;gap:26px 14px}
  .btn{width:100%;justify-content:center}.tile,.card{padding:22px}.tile{padding-bottom:0}.final{padding:56px 0}
+ .fcols{grid-template-columns:1fr;gap:28px}footer{padding:44px 0 36px}footer a{padding:7px 0}.legal{margin-top:28px}
 }
+/* the language menu in the top bar: a native disclosure, so it works without a script */
+.lang{position:relative;margin-left:6px;align-self:center}
+.lang summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--chrome);font-size:14.5px;line-height:1;padding:9px 13px;border:1px solid rgba(255,255,255,.18);border-radius:100px;white-space:nowrap}
+.lang summary::-webkit-details-marker{display:none}
+.lang summary svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.lang summary:hover,.lang[open] summary{color:#fff;border-color:rgba(255,255,255,.45)}
+.lang summary:focus-visible{outline:3px solid var(--bluelight);outline-offset:2px}
+.lang .menu{position:absolute;inset-inline-end:0;top:calc(100% + 10px);width:min(460px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:10px;background:#15084b;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 24px 50px -20px rgba(0,0,0,.7);z-index:60}
+.lang .menu a{display:block;color:var(--chrome);font-size:15px;line-height:1.3;padding:9px 12px;border-radius:6px;text-decoration:none}
+.lang .menu a:hover{background:rgba(255,255,255,.08);color:#fff}
+.lang .menu a[aria-current="true"]{background:var(--blue);color:#fff;font-weight:600}
+.partial{background:var(--cream);border-bottom:1px solid var(--line);color:var(--grey);font-size:14.5px;padding:9px 0}
+.partial .wrap{display:flex;gap:10px;align-items:center}
+.partial .wrap::before{content:"";width:8px;height:8px;background:var(--orange);flex:none}
+/* right to left (Arabic, Urdu): the sides that are fixed in the rules above are turned round */
+html[dir=rtl] .row li{padding-left:0;padding-right:24px}
+html[dir=rtl] .row li::before{left:auto;right:0}
+html[dir=rtl] ul.plain,html[dir=rtl] ol.steps{padding-left:0;padding-right:22px}
+html[dir=rtl] .note{border-left:0;border-right:4px solid var(--orange);border-radius:6px 0 0 6px}
+html[dir=rtl] h1,html[dir=rtl] h2,html[dir=rtl] .eyebrow{letter-spacing:0;text-transform:none}
+/* scripts without Latin capitals: no capitals, no tracking, and Korean keeps its words whole */
+html:lang(ar) .eyebrow,html:lang(ur) .eyebrow,html:lang(ja) .eyebrow,html:lang(zh-hans) .eyebrow,html:lang(zh-hant) .eyebrow,
+html:lang(ko) .eyebrow,html:lang(th) .eyebrow,html:lang(bn) .eyebrow,html:lang(gu) .eyebrow,html:lang(hi) .eyebrow,html:lang(ne) .eyebrow{letter-spacing:0;text-transform:none}
+html:lang(ko) body{word-break:keep-all}
+@media (max-width:620px){.lang{margin-left:2px}.lang .lname{display:none}.lang .menu{width:calc(100vw - 24px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 """
 
@@ -235,7 +305,7 @@ ICONS = {  # simple line drawings, one per feature
 }
 DOWN = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>"
 
-NAV = [("index.html#features", "Features", ""), ("guide.html", "Guide", ""), ("help.html", "How do I…?", "keep"), ("privacy.html", "Privacy", ""), ("download.html", "Download", "dl")]
+NAV = [("index.html#features", "nav_features", ""), ("guide.html", "nav_guide", ""), ("help.html", "nav_help", "keep"), ("privacy.html", "nav_privacy", ""), ("download.html", "nav_download", "dl")]  # (page, key of its text, class)
 
 # One page per thing a host searches for:
 # (file, title, description, h1, lead, picture, alt, sections, icon, short name, one line for the front page)
@@ -343,13 +413,66 @@ def svg(name: str) -> str:
     return f"<span class='icon'><svg viewBox='0 0 24 24'>{ICONS[name]}</svg></span>"
 
 
+GLOBE = "<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg>"
+
+
+def T(key: str) -> str:
+    """The text of this key in the language of the page being built: English where that language lacks it."""
+    return (STR[CUR].get(key) or STR["en"][key]).replace("{name}", NAME)
+
+
+def Th(key: str, accent: str = "") -> str:
+    """T() as HTML: escaped, a line break for each newline, and [[words]] set in the accent colour (accent: extra attributes)."""
+    return re.sub(r"\[\[(.+?)\]\]", lambda m: f'<span class="grad"{accent}>{m.group(1)}</span>', html.escape(T(key))).replace("\n", "<br>")
+
+
+def base_dir(lang: str) -> str:
+    return "" if lang == "en" else lang
+
+
+def from_here(path: str) -> str:
+    """The path from the page being built to a file written from the top of the site (pictures, the style sheet)."""
+    return posixpath.relpath(path, base_dir(CUR) or ".")
+
+
+def page_href(target: str, lang: str | None = None) -> str:
+    """A link from the page being built to a page of the site, in `lang`; English where that language lacks the page."""
+    lang = lang or CUR
+    path, hash_, frag = target.partition("#")
+    if lang != "en" and path not in TRANSLATED[lang]:
+        lang = "en"
+    return from_here(posixpath.join(base_dir(lang), path)) + (hash_ + frag)
+
+
+def lang_menu(file: str) -> str:
+    """The language menu: each language opens this page in it, or that language's front page if it has no such page."""
+    e = html.escape
+    items = []
+    for c in LANGS:
+        target = file if (c == "en" or file in TRANSLATED[c]) else "index.html"
+        tag = HREF.get(c, c)
+        here = ' aria-current="true"' if c == CUR else ""
+        items.append(f'<a href="{e(page_href(target, c))}" lang="{tag}" hreflang="{tag}"{here}>{e(STR[c]["language_name"])}</a>')
+    return (f'<details class="lang"><summary aria-label="{e(T("language_label"))}">{GLOBE}'
+            f'<span class="lname">{e(STR[CUR]["language_name"])}</span></summary><div class="menu">{"".join(items)}</div></details>')
+
+
 def page(file: str, title: str, desc: str, body: str) -> str:
     e = html.escape
-    nav = "".join(f'<a href="{e(h)}"' + (f' class="{c}"' if c else "") + f">{e(t)}</a>" for h, t, c in NAV)
-    feat = "".join(f'<a href="{e(f[0])}">{e(f[9])}</a>' for f in FEATURES)
-    canon = BASE + ("" if file == "index.html" else file)
+    lang = CUR
+    nav = "".join(f'<a href="{e(page_href(h))}"' + (f' class="{c}"' if c else "")
+                  + (' aria-current="page"' if "#" not in h and h == file else "") + f">{e(T(k))}</a>" for h, k, c in NAV)
+    if lang == "en":
+        feat = "".join(f'<a href="{e(page_href(f[0]))}">{e(f[9])}</a>' for f in FEATURES)
+    else:
+        feat = f'<a href="{e(page_href("index.html#features"))}">{e(T("nav_features"))}</a>'
+    canon = BASE + (base_dir(lang) + "/" if lang != "en" else "") + ("" if file == "index.html" else file)
+    alts = ""
+    if file == "index.html":   # every language's front page, so a search engine shows the right one
+        alts = "".join(f'<link rel="alternate" hreflang="{HREF.get(c, c)}" href="{BASE + (c + "/" if c != "en" else "")}">' for c in LANGS)
+        alts += f'<link rel="alternate" hreflang="x-default" href="{BASE}">'
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{HREF.get(lang, lang)}" dir="{'rtl' if lang in RTL else 'ltr'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -357,6 +480,7 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <meta name="description" content="{e(desc)}">
 <meta name="theme-color" content="#0c0429">
 <link rel="canonical" href="{e(canon)}">
+{alts}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{NAME}">
 <meta property="og:title" content="{e(title)}">
@@ -364,26 +488,26 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 <meta property="og:url" content="{e(canon)}">
 <meta property="og:image" content="{BASE}img/preview.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="img/icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="{e(from_here('img/icon.png'))}">
+<link rel="stylesheet" href="{e(from_here('style.css'))}">
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="index.html"><img src="img/icon.png" alt="" width="34" height="34">{NAME}</a>
-<nav>{nav}</nav>
+<a class="brand" href="{e(page_href('index.html'))}"><img src="{e(from_here('img/icon.png'))}" alt="" width="34" height="34">{NAME}</a>
+<nav>{nav}</nav>{lang_menu(file)}
 </div></header>
 <main>
 {body}
 </main>
 <footer><div class="wrap">
 <div class="fcols">
-<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="img/icon.png" alt="" width="34" height="34">{NAME}</a>
-<div>The live host's toolkit: record, replay and grow. Free for Windows 10 and 11.</div></div>
-<div><h4>What it does</h4>{feat}</div>
-<div><h4>Get started</h4><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="help.html">How do I…?</a><a href="phone.html">On your phone</a><a href="troubleshooting.html">Troubleshooting</a><a href="settings.html">Every setting</a><a href="privacy.html">Privacy</a></div>
-<div><h4>Project</h4><a href="{REPO}">Source code</a><a href="{REPO}/releases/latest">Latest release</a><a href="{REPO}/issues">Report a problem</a><a href="code-signing-policy.html">Code signing policy</a></div>
+<div><a class="brand" href="{e(page_href('index.html'))}" style="margin-bottom:12px"><img src="{e(from_here('img/icon.png'))}" alt="" width="34" height="34">{NAME}</a>
+<div>{e(T("footer_tagline"))}</div></div>
+<div><h4>{e(T("footer_what"))}</h4>{feat}</div>
+<div><h4>{e(T("footer_start"))}</h4><a href="{e(page_href('download.html'))}">{e(T("nav_download"))}</a><a href="{e(page_href('guide.html'))}">{e(T("footer_guide"))}</a><a href="{e(page_href('help.html'))}">{e(T("nav_help"))}</a><a href="{e(page_href('phone.html'))}">{e(T("footer_phone"))}</a><a href="{e(page_href('troubleshooting.html'))}">{e(T("footer_trouble"))}</a><a href="{e(page_href('settings.html'))}">{e(T("footer_settings"))}</a><a href="{e(page_href('privacy.html'))}">{e(T("nav_privacy"))}</a></div>
+<div><h4>{e(T("footer_project"))}</h4><a href="{REPO}">{e(T("footer_source"))}</a><a href="{REPO}/releases/latest">{e(T("footer_release"))}</a><a href="{REPO}/issues">{e(T("footer_report"))}</a><a href="{e(page_href('code-signing-policy.html'))}">{e(T("footer_signing"))}</a></div>
 </div>
-<div class="legal">{NAME} is free and open source (MIT), made by KIT (@kit.surii). {NOT_AFFILIATED} TikTok is a trademark of its owner.</div>
+<div class="legal">{e(T("legal"))}</div>
 </div></footer>
 </body>
 </html>
@@ -391,9 +515,9 @@ def page(file: str, title: str, desc: str, body: str) -> str:
 
 
 def cta(ticks: bool = True) -> str:
-    t = ('<ul class="ticks"><li>Records any public live</li><li>No TikTok login</li><li>Free, Windows 10 and 11</li><li>Stays on your PC</li></ul>' if ticks else "")
-    return (f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
-            f'<a class="btn ghost" href="download.html">Other ways to install</a>{STORE_BADGE}</div>{t}')
+    t = ('<ul class="ticks">' + "".join(f"<li>{html.escape(T(f'tick_{i}'))}</li>" for i in range(1, 5)) + "</ul>") if ticks else ""
+    return (f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}{html.escape(T("cta_download"))}</a>'
+            f'<a class="btn ghost" href="{html.escape(page_href("download.html"))}">{html.escape(T("cta_other"))}</a>{store_badge()}</div>{t}')
 
 
 def have(name: str) -> bool:
@@ -403,8 +527,9 @@ def have(name: str) -> bool:
 
 def pic(name: str, alt: str, lazy: bool = True) -> str:
     out = name.replace(".png", ".webp")
-    w, h = SIZES[out]
-    return f'<img src="img/{out}" alt="{html.escape(alt)}" width="{w}" height="{h}"' + (' loading="lazy"' if lazy else "") + ">"
+    key = f"{CUR}/{out}" if f"{CUR}/{out}" in SIZES else out   # the app's own screenshot in this language, if one was taken
+    w, h = SIZES[key]
+    return f'<img src="{html.escape(from_here("img/" + key))}" alt="{html.escape(alt)}" width="{w}" height="{h}"' + (' loading="lazy"' if lazy else "") + ">"
 
 
 def ul(items: list[str], cls: str = "plain", tag: str = "ul") -> str:
@@ -420,144 +545,127 @@ def dl_line() -> str:
     if DL is None:
         return ""
     from download_count import shown
-    return ('<div class="small dl-line">Downloaded <span class="dl-count">' + shown(DL) + '</span> times, every version together '
-            '(the Windows and Mac installers, as GitHub counts them; updates are not counted).</div>')
+    return ('<div class="small dl-line">' + T("dl_line").replace("{n}", '<span class="dl-count">' + shown(DL) + '</span>') + '</div>')
 
 
 def final() -> str:
-    return ('<section class="final"><div class="box"><h2>Your next live, saved and understood.</h2>'
-            '<p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p>'
-            f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
-            '<a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a>' + STORE_BADGE + '</div>'
-            '<div class="small">Free and open source.</div>' + dl_line() + '</div></section>')
+    return (f'<section class="final"><div class="box"><h2>{html.escape(T("final_h2"))}</h2>'
+            f'<p class="lead">{html.escape(T("final_lead"))}</p>'
+            f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}{html.escape(T("cta_download"))}</a>'
+            f'<a class="btn ghost" href="{html.escape(page_href("download.html"))}">{html.escape(T("cta_other"))}</a>'
+            f'<a class="btn ghost" href="{html.escape(page_href("help.html"))}">{html.escape(T("nav_help"))}</a>' + store_badge() + '</div>'
+            f'<div class="small">{html.escape(T("final_small"))}</div>' + dl_line() + '</div></section>')
 
 
 def home() -> str:
+    """The front page. Every text is a key (T / Th), so a language's file sets all of it."""
     f = {x[8]: x for x in FEATURES}
+    e = html.escape
 
-    def tile(key: str, cls: str, image: str, alt: str, portrait: bool = False) -> str:
-        x = f[key]
-        return (f'<a class="tile {cls} reveal" href="{x[0]}"><div>{svg(key)}<h3>{html.escape(x[9])}</h3><p>{html.escape(x[10])}</p>'
-                f'<div class="go">See how →</div></div><div class="pic{" portrait" if portrait else ""}" style="margin-top:22px">{pic(image, alt)}</div></a>')
+    def tile(key: str, cls: str, image: str, portrait: bool = False) -> str:
+        return (f'<a class="tile {cls} reveal" href="{page_href(f[key][0])}"><div>{svg(key)}<h3>{e(T("h_tile_" + key + "_t"))}</h3>'
+                f'<p>{e(T("h_tile_" + key + "_d"))}</p><div class="go">{e(T("h_see_how"))}</div></div>'
+                f'<div class="pic{" portrait" if portrait else ""}" style="margin-top:22px">{pic(image, T("h_alt_" + key))}</div></a>')
 
-    def row(key: str, image: str, alt: str, points: list[str], flip: bool, glow: str, narrow: bool = False) -> str:
-        x = f[key]
-        return (f'<div class="row{" flip" if flip else ""} reveal"><div class="txt"><span class="eyebrow">{html.escape(x[9])}</span>'
-                f'<h2 style="margin-top:14px">{html.escape(x[3])}</h2><p>{html.escape(x[4])}</p>' + "<ul>" + "".join(f"<li>{html.escape(p)}</li>" for p in points) + "</ul>"
-                f'<p><a href="{x[0]}" style="font-weight:650">More about this →</a></p></div>'
-                f'<div class="frame {glow}{" narrow" if narrow else ""}">{pic(image, alt)}</div></div>')
+    def row(key: str, image: str, flip: bool, glow: str, narrow: bool = False) -> str:
+        points = "".join(f"<li>{e(T(f'h_row_{key}_{i}'))}</li>" for i in (1, 2, 3))
+        return (f'<div class="row{" flip" if flip else ""} reveal"><div class="txt"><span class="eyebrow">{e(T("h_tile_" + key + "_t"))}</span>'
+                f'<h2 style="margin-top:14px">{e(T("h_row_" + key + "_h2"))}</h2><p>{e(T("h_row_" + key + "_p"))}</p>'
+                f'<ul>{points}</ul>'
+                f'<p><a href="{page_href(f[key][0])}" style="font-weight:650">{e(T("h_more"))}</a></p></div>'
+                f'<div class="frame {glow}{" narrow" if narrow else ""}">{pic(image, T("h_alt_row_" + key))}</div></div>')
+
+    def card(icon: str, n: int, items: int) -> str:
+        return (f'<div class="card reveal">{svg(icon)}<h3>{e(T(f"h_who_{n}_h3"))}</h3><p>{e(T(f"h_who_{n}_p"))}</p>'
+                + ul([T(f"h_who_{n}_{i}") for i in range(1, items + 1)]) + '</div>')
+
+    def shield(icon: str, n: int) -> str:
+        return f'<div class="card reveal">{svg(icon)}<h3>{e(T(f"{n}_h3"))}</h3><p>{e(T(f"{n}_p"))}</p></div>'
 
     hero = ('<section class="hero"><div class="wrap"><div class="grid"><div>'
-            '<span class="eyebrow">Free Windows app · records any public TikTok live · no login</span>'
-            '<h1>The live host&#39;s toolkit.<br><span class="grad">Record, replay and grow.</span></h1>'
-            f'<p class="lead"><b style="font-weight:600;color:#fff">Records any public TikTok live, yours or anyone else&#39;s, without logging in.</b> '
-            f'{NAME} saves it with its chat, gifts and battle scores, plays it back, and shows who gives, when to go live and what to repeat.</p>'
+            f'<span class="eyebrow">{e(T("hero_eyebrow"))}</span>'
+            f'<h1>{Th("hero_h1")}</h1>'
+            f'<p class="lead"><b style="font-weight:600;color:#fff">{e(T("hero_lead_b"))}</b> {e(T("hero_lead"))}</p>'
             + cta()
             + '</div><div class="window"><div class="bar"><i></i><i></i><i></i><span>TT HostKit</span></div>'
-            + pic("dark_dashboard.png", f"The {NAME} home screen: who is live, what was recorded and recent activity", lazy=False)
+            + pic("dark_dashboard.png", T("h_alt_hero"), lazy=False)
             + '</div></div></div></section>')
-    strip = ('<div class="strip"><div class="wrap nums"><div><b>Any public live</b><span>recorded by itself, yours or anyone&#39;s</span></div><div><b>Every gift</b><span>counted and credited</span></div>'
-             '<div><b>No login</b><span>no TikTok sign-in, no account</span></div><div><b>All yours</b><span>saved on your own PC</span></div></div></div>')
-    bento = ('<section id="features"><div class="wrap"><div class="center reveal"><span class="eyebrow">Everything in one app</span>'
-             '<h2 style="margin-top:14px">Built for the way hosts <span class="grad">actually work</span></h2>'
-             '<p class="lead">From the moment you go live to the clip you post the next morning.</p></div><div class="bento">'
-             + tile("record", "w4 tall", "dark_live.png", "A live playing with its chat beside it")
-             + tile("share", "", "card_gifters.png", "A top gifters card", portrait=True)
-             + tile("replay", "w3", "dark_replay.png", "Replay with chat")
-             + tile("gift", "w3", "dark_analytics_giving.png", "Gifting over time")
-             + tile("chart", "w3", "dark_analytics_overview.png", "Analytics overview")
-             + tile("layers", "w3", "overlays.png", "OBS overlays")
+    strip = ('<div class="strip"><div class="wrap nums">'
+             + "".join(f'<div><b>{e(T(f"strip_{i}"))}</b><span>{e(T(f"strip_{i}s"))}</span></div>' for i in range(1, 5))
+             + '</div></div>')
+    bento = ('<section id="features"><div class="wrap"><div class="center reveal">'
+             f'<span class="eyebrow">{e(T("feat_eyebrow"))}</span>'
+             f'<h2 style="margin-top:14px">{Th("feat_h2")}</h2>'
+             f'<p class="lead">{e(T("feat_lead"))}</p></div><div class="bento">'
+             + tile("record", "w4 tall", "dark_live.png")
+             + tile("share", "", "card_gifters.png", portrait=True)
+             + tile("replay", "w3", "dark_replay.png")
+             + tile("gift", "w3", "dark_analytics_giving.png")
+             + tile("chart", "w3", "dark_analytics_overview.png")
+             + tile("layers", "w3", "overlays.png")
              + "</div></div></section>")
     rows = ('<section class="cream"><div class="wrap">'
-            + row("replay", "dark_replay_whole.png", "The whole-live summary in Replay", ["Click a comment, a gift or a peak to jump there.",
-                                                                                         "Who gave most across the whole live.", "Search every saved chat for a name or a word."], False, "")
-            + row("gift", "dark_gifter_profile.png", "A gifter's profile", ["A profile for every gifter, with their usual hours.",
-                                                                           "A win-back list of regulars gone quiet.", "Diamonds as money, at your own rate."], True, "glow2")
-            + row("chart", "dark_scorecard.png", "The host scorecard", ["One sentence first, numbers behind it.", "Compare any period with the one before.",
-                                                                       "Monthly diamond and follower goals with your pace."], False, "glow3")
-            + row("share", "card_recap_square.png", "A live recap card", ["9:16, square or wide, clear of TikTok's buttons.", "Your colours, your name, a drafted caption.",
-                                                                         "Highlights cut into clips or one reel."], True, "", narrow=True)
+            + row("replay", "dark_replay_whole.png", False, "")
+            + row("gift", "dark_gifter_profile.png", True, "glow2")
+            + row("chart", "dark_scorecard.png", False, "glow3")
+            + row("share", "card_recap_square.png", True, "", narrow=True)
             + "</div></section>")
-    how = ('<section><div class="wrap"><div class="center reveal"><span class="eyebrow">Three steps</span><h2 style="margin-top:14px">Set it up once</h2></div>'
-           '<div class="grid3">'
-           '<div class="card step reveal"><b>1</b><h3>Install</h3><p>Download the installer and press Install. No administrator rights, no account. '
-           'The app is in 26 languages; this website is in English.</p></div>'
-           '<div class="card step reveal"><b>2</b><h3>Add any @username</h3><p>No TikTok login is needed. Add your own account or anyone whose lives are public.</p></div>'
-           '<div class="card step reveal"><b>3</b><h3>They go live, it records</h3><p>It tells you, records, and saves the chat, gifts and battles. Open it afterwards to see it all.</p></div>'
-           '</div></div></section>')
-    who = ('<section id="who"><div class="wrap"><div class="center reveal"><span class="eyebrow">Who it is for</span><h2 style="margin-top:14px">For the people behind a live, and the people who love them</h2></div><div class="grid3">'
-           f'<div class="card reveal">{svg("user")}<h3>If you go live yourself</h3><p>Never lose a live. Know your top gifters, your best times, how each post did and whether you are on pace for the month.</p>'
-           + ul(["A checklist and a weekly plan before you go live.", "Gifts read out loud, a giveaway picker and chat polls while you are on.",
-                 "A thank-you list and share cards when you are done."]) + '</div>'
-           f'<div class="card reveal">{svg("share")}<h3>If you help someone who goes live</h3><p>Editors, moderators and managers get what they need without sitting at the host&#39;s PC or asking for anything.</p>'
-           + ul(["The phone app with a link for each helper: full access, or look only.", "Handover notes for whoever is on next.",
-                 "Alerts in the team's own Discord or Telegram.", "A report of each live to send, and the moments worth clipping."]) + '</div>'
-           f'<div class="card reveal">{svg("lock")}<h3>If you record friends and family</h3><p>Never miss a live from someone you care about. If you were at work or asleep when they went live, it is saved for you to watch later.</p>'
-           + ul(["Add their username; no TikTok login.", "One page with every recording, and a list of any live that was missed.",
-                 "Hide the pages you never use, and mark the recordings you love Keep for ever."]) + '</div>'
-           '</div></div></section>')
-    tools = ('<section class="dark" id="tools"><div class="wrap"><div class="center reveal"><span class="eyebrow">Around the live</span>'
-             '<h2 style="margin-top:14px">Before, during and after</h2>'
-             '<p class="lead">The app only reads a live. It cannot post in the chat, so you say the results; it does the counting.</p></div><div class="shield">'
-             f'<div class="card reveal">{svg("record")}<h3>Recordings you can trust</h3><p>Every recording in one list. A plain answer to “is recording working?”, and every live that was not recorded, with the reason.</p></div>'
-             f'<div class="card reveal">{svg("eye")}<h3>Tools while you are live</h3><p>A go-live checklist and weekly plan, spoken alerts for gifts, a giveaway picker with a draw log, and polls counted from the chat.</p></div>'
-             f'<div class="card reveal">{svg("chart")}<h3>Posts, not only lives</h3><p>Each post against your usual after 1 hour, 24 hours and 7 days, the best time to post, and one alert when a post takes off.</p></div>'
-             f'<div class="card reveal">{svg("user")}<h3>For a team</h3><p>A phone app link for each helper, shared handover notes, alerts to your own Discord or Telegram, and a report of each live.</p></div>'
-             '</div><p class="center" style="margin-top:26px"><a href="guide.html" style="font-weight:650">Every page of the app, explained →</a></p></div></section>')
-    priv = ('<section class="cream"><div class="wrap"><div class="center reveal"><span class="eyebrow">Yours, on your PC</span>'
-            '<h2 style="margin-top:14px">Private by design</h2><p class="lead">There is no TT HostKit account and no server of ours. What the app saves stays with you.</p></div>'
-            '<div class="shield">'
-            f'<div class="card reveal">{svg("lock")}<h3>Stays on your PC</h3><p>Recordings, chats and numbers are not uploaded anywhere by the app. Sharing with a team is off until you switch it on, and a viewer&#39;s data can be erased when they ask.</p></div>'
-            f'<div class="card reveal">{svg("user")}<h3>No account</h3><p>Nothing to sign up for, and no TikTok login needed.</p></div>'
-            f'<div class="card reveal">{svg("eye")}<h3>No tracking</h3><p>No adverts, no telemetry, no crash reports sent to anyone.</p></div>'
-            f'<div class="card reveal">{svg("code")}<h3>Open source</h3><p>Free under the MIT licence, with the code open for anyone to read.</p></div>'
-            '</div><p class="center" style="margin-top:26px"><a href="privacy.html" style="font-weight:650">Read exactly what the app connects to →</a></p></div></section>')
-    key = ('<section class="cream" id="record"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
-           '<span class="eyebrow">The feature people ask for first</span>'
-           '<h2 style="margin-top:14px">Record any TikTok live. <span class="grad" style="color:#a35200">No login.</span></h2>'
-           '<p>Type in a username and that is it. The app watches the account from your tray and records every public live it does, '
-           'whether it is your own account, a host you manage or someone you follow.</p>'
-           '<ul><li>No TikTok login, no password, no account to create.</li>'
-           '<li>Starts and stops by itself, for as many accounts as you add.</li>'
-           '<li>Saves the chat, gifts, guests and battle scores with the video.</li>'
-           '<li>The file is an ordinary MP4 on your own PC.</li></ul>'
-           '<p><a href="record-tiktok-live-on-pc.html">How recording works →</a></p></div>'
-           '<figure class="frame">' + pic("dark_live.png", "A live being watched and recorded, with its chat beside it") + '</figure></div></div></section>')
     rows = rows.replace('<section class="cream">', '<section>', 1)
-
-    v = "video/tthostkit_promo_"
-    watch = ('<section class="dark" id="video"><div class="wrap"><span class="eyebrow">See it in 30 seconds</span>'
-             f'<h2 style="margin-top:14px">What {NAME} does, with the sound on</h2>'
+    key = ('<section class="cream" id="record"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
+           f'<span class="eyebrow">{e(T("h_key_eyebrow"))}</span>'
+           f'<h2 style="margin-top:14px">{Th("h_key_h2", KEY_ACCENT)}</h2>'
+           f'<p>{e(T("h_key_p"))}</p>'
+           '<ul>' + "".join(f"<li>{e(T(f'h_key_li{i}'))}</li>" for i in range(1, 5)) + '</ul>'
+           f'<p><a href="{page_href("record-tiktok-live-on-pc.html")}">{e(T("h_key_link"))}</a></p></div>'
+           '<figure class="frame">' + pic("dark_live.png", T("h_alt_key")) + '</figure></div></div></section>')
+    v = from_here("video/tthostkit_promo_")
+    watch = ('<section class="dark" id="video"><div class="wrap">'
+             f'<span class="eyebrow">{e(T("h_watch_eyebrow"))}</span>'
+             f'<h2 style="margin-top:14px">{e(T("h_watch_h2"))}</h2>'
              '<div class="vids">'
              f'<figure><video controls playsinline preload="none" width="1920" height="1080" poster="{v}wide.jpg"><source src="{v}wide.mp4" type="video/mp4"></video></figure>'
-             f'<div class="get"><a href="{v}tiktok.mp4" download style="margin:0"><img src="{v}tiktok.jpg" width="1080" height="1920" loading="lazy" alt="The tall version of the film, for TikTok"></a>'
-             '<div><h3>Free to post</h3><p>Take the tall one for TikTok, Reels and Shorts.</p>'
-             f'<a href="{v}tiktok.mp4" download>↓ TikTok version (tall)</a><a href="{v}wide.mp4" download>↓ Wide version</a></div></div>'
+             f'<div class="get"><a href="{v}tiktok.mp4" download style="margin:0"><img src="{v}tiktok.jpg" width="1080" height="1920" loading="lazy" alt="{e(T("h_watch_alt"))}"></a>'
+             f'<div><h3>{e(T("h_watch_h3"))}</h3><p>{e(T("h_watch_p"))}</p>'
+             f'<a href="{v}tiktok.mp4" download>{e(T("h_watch_dl_tall"))}</a><a href="{v}wide.mp4" download>{e(T("h_watch_dl_wide"))}</a></div></div>'
              '</div></div></section>')
+    who = ('<section id="who"><div class="wrap"><div class="center reveal">'
+           f'<span class="eyebrow">{e(T("h_who_eyebrow"))}</span><h2 style="margin-top:14px">{e(T("h_who_h2"))}</h2></div><div class="grid3">'
+           + card("user", 1, 3) + card("share", 2, 4) + card("lock", 3, 3) + '</div></div></section>')
+    tools = ('<section class="dark" id="tools"><div class="wrap"><div class="center reveal">'
+             f'<span class="eyebrow">{e(T("h_tools_eyebrow"))}</span><h2 style="margin-top:14px">{e(T("h_tools_h2"))}</h2>'
+             f'<p class="lead">{e(T("h_tools_lead"))}</p></div><div class="shield">'
+             + shield("record", "h_tools_1") + shield("eye", "h_tools_2") + shield("chart", "h_tools_3") + shield("user", "h_tools_4")
+             + '</div></div></section>')
+    langs = ('<section id="languages"><div class="wrap"><div class="center reveal">'
+             f'<span class="eyebrow">{e(T("h_langs_eyebrow"))}</span>'
+             f'<h2 style="margin-top:14px">{Th("h_langs_h2")}</h2>'
+             f'<p class="lead">{e(T("h_langs_lead").replace("{list}", ", ".join(STR[c]["language_name"] for c in LANGS)))}</p></div>'
+             '<div class="cols" style="margin-top:28px">'
+             f'<div class="frame reveal">{pic("dark_dashboard_gujarati.png", T("h_alt_gu"))}</div>'
+             f'<div class="frame glow2 reveal">{pic("dark_dashboard_arabic.png", T("h_alt_ar"))}</div></div>'
+             '<p class="center" style="margin-top:22px">'
+             + (e(T("h_langs_machine")) + " " if CUR != "en" else "")
+             + ("This website and the help pages are in English. " if CUR == "en" else "")
+             + f'<a href="{page_href("guide.html#language")}">{e(T("h_langs_more"))}</a></p></div></section>')
+    how = ('<section><div class="wrap"><div class="center reveal">'
+           f'<span class="eyebrow">{e(T("h_how_eyebrow"))}</span><h2 style="margin-top:14px">{e(T("h_how_h2"))}</h2></div>'
+           '<div class="grid3">'
+           + "".join(f'<div class="card step reveal"><b>{i}</b><h3>{e(T(f"h_how_{i}_h3"))}</h3><p>{e(T(f"h_how_{i}_p"))}</p></div>' for i in (1, 2, 3))
+           + '</div></div></section>')
     phone = ('<section id="phone"><div class="wrap"><div class="row" style="margin-top:0"><div class="txt">'
-             '<span class="eyebrow">On your phone</span>'
-             '<h2 style="margin-top:14px">Your lives in your pocket, at home</h2>'
-             f'<p>Switch on the phone app and scan a code. Your phone’s browser then shows {NAME} itself, served by your own PC: '
-             'nothing to install, and nothing sent to the internet.</p>'
-             '<ul><li>See who is live, with viewers, gifts and chat as they happen.</li>'
-             '<li>Replay any saved live with its chat and gifts in step with the video.</li>'
-             '<li>Top gifters and the full analytics, for any period.</li>'
-             '<li>Start a recording, mark a moment, or add an account from the sofa.</li>'
-             '<li>A companion to the PC app that any browser on your network can open: a tablet or another computer too.</li>'
-             '<li>People who help you get a link of their own, to look and control or to look only.</li>'
-             '<li>Away from home, alerts still reach your phone.</li></ul>'
-             '<p><a href="phone.html">Pairing, step by step, and fixes →</a> · <a href="phone.html#part-3-privacy-when-a-team-uses-it">Who can see what →</a></p></div>'
-             '<div class="phones"><figure class="frame">' + pic("phone_home.png", "The phone app: who is live now, quick buttons and recent activity")
-             + '</figure><figure class="frame">' + pic("phone_replay.png", "A saved live on the phone, with its chat in step with the video") + '</figure></div></div></div></section>')
-    langs = ('<section id="languages"><div class="wrap"><div class="center reveal"><span class="eyebrow">In your language</span>'
-             '<h2 style="margin-top:14px">The whole app in <span class="grad">26 languages</span></h2>'
-             '<p class="lead">English, Gujarati, Nepali, Arabic, Bengali, Chinese, Dutch, Filipino, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Malay, '
-             'Polish, Portuguese, Russian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese. Change it at any time, without a restart; '
-             'Arabic and Urdu are laid out from right to left.</p></div><div class="cols" style="margin-top:28px">'
-             f'<div class="frame reveal">{pic("dark_dashboard_gujarati.png", "The home screen in Gujarati")}</div>'
-             f'<div class="frame glow2 reveal">{pic("dark_dashboard_arabic.png", "The home screen in Arabic, laid out from right to left")}</div></div>'
-             '<p class="center" style="margin-top:22px">The translations were made by machine and have not yet been read by native speakers. '
-             'This website and the help pages are in English. <a href="guide.html#language">More about languages →</a></p></div></section>')
+             f'<span class="eyebrow">{e(T("h_phone_eyebrow"))}</span>'
+             f'<h2 style="margin-top:14px">{e(T("h_phone_h2"))}</h2>'
+             f'<p>{e(T("h_phone_p"))}</p>'
+             '<ul>' + "".join(f"<li>{e(T(f'h_phone_{i}'))}</li>" for i in range(1, 8)) + '</ul>'
+             f'<p><a href="{page_href("phone.html")}">{e(T("h_phone_link1"))}</a> · '
+             f'<a href="{page_href("phone.html#part-3-privacy-when-a-team-uses-it")}">{e(T("h_phone_link2"))}</a></p></div>'
+             '<div class="phones"><figure class="frame">' + pic("phone_home.png", T("h_phone_alt1"))
+             + '</figure><figure class="frame">' + pic("phone_replay.png", T("h_phone_alt2")) + '</figure></div></div></div></section>')
+    priv = ('<section class="cream"><div class="wrap"><div class="center reveal">'
+            f'<span class="eyebrow">{e(T("h_priv_eyebrow"))}</span><h2 style="margin-top:14px">{e(T("h_priv_h2"))}</h2>'
+            f'<p class="lead">{e(T("h_priv_lead"))}</p></div><div class="shield">'
+            + shield("lock", "h_priv_1") + shield("user", "h_priv_2") + shield("eye", "h_priv_3") + shield("code", "h_priv_4")
+            + f'</div><p class="center" style="margin-top:26px"><a href="{page_href("privacy.html")}" style="font-weight:650">{e(T("h_priv_link"))}</a></p></div></section>')
     return hero + strip + key + watch + bento + rows + who + tools + langs + how + phone + priv + final()
 
 
@@ -634,7 +742,7 @@ def download() -> str:
             + ul(["Windows 10 or 11.", "An internet connection that can reach TikTok.", "About 1.5 GB of disk space for the app, plus room for your recordings."])
             + "</div></div>"
             '<div class="card" id="store" style="margin-top:22px">' + svg("lock") + '<h3>Or get it from the Microsoft Store</h3>'
-            f'<div class="cta" style="margin:18px 0 12px">{STORE_BADGE}</div>'
+            f'<div class="cta" style="margin:18px 0 12px">{store_badge()}</div>'
             + ul(["The Store copy is signed by Microsoft, so Windows shows no warning when you install it.",
                   "It is the same app, and it shares your settings, recordings and statistics with a copy installed from this page.",
                   "Removing the Store copy keeps your settings, recordings and statistics. Start with Windows works in it too.",
@@ -737,13 +845,18 @@ def inline(text: str) -> str:
         href = m.group(2)
         base, _, frag = href.partition("#")
         if base in DOC_LINKS:
-            href = DOC_LINKS[base] if not frag or "#" in DOC_LINKS[base] else DOC_LINKS[base] + "#" + frag
+            target = DOC_LINKS[base]
+            if frag and "#" not in target:
+                target += "#" + frag
+            href = target if target.startswith("http") else page_href(target)
         return f'<a href="{html.escape(href)}">{m.group(1)}</a>'
     return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, t)
 
 
-def markdown(text: str) -> str:
-    """The small part of Markdown the help uses: headings, paragraphs, lists, quotes, code blocks, bold, code and links."""
+def markdown(text: str, ref: str = "") -> str:
+    """The small part of Markdown the help uses: headings, paragraphs, lists, quotes, code blocks, bold, code and links.
+    ref: the English text of a translated document, line for line; its headings give the anchors, so links to them still work."""
+    ref_lines = ref.splitlines()
     out: list[str] = []
     para: list[str] = []
     kind = ""                                        # the list being written: "ol", "ul" or ""
@@ -773,7 +886,8 @@ def markdown(text: str) -> str:
         if m:
             flush()
             n, head = len(m.group(1)), m.group(2).strip()
-            out.append(f"<h{n}>{inline(head)}</h{n}>" if n == 1 else f'<h{n} id="{slug(head)}">{inline(head)}</h{n}>')
+            anchor = slug(re.sub(r"^#{1,3} ", "", ref_lines[i]).strip()) if i < len(ref_lines) and re.match(r"#{1,3} ", ref_lines[i]) else slug(head)
+            out.append(f"<h{n}>{inline(head)}</h{n}>" if n == 1 else f'<h{n} id="{anchor}">{inline(head)}</h{n}>')
         elif item:
             want = "ul" if item.group(1) == "-" else "ol"
             if para or kind != want:
@@ -823,7 +937,7 @@ def markdown(text: str) -> str:
     return chr(10).join(out)
 
 
-INDEX: list[dict] = []                            # what the search box can find on the other help pages
+INDEX: dict[str, list[dict]] = {}                # per language: what the search box can find on the other help pages
 SEARCHED = {"faq.md", "user-guide.md", "settings.md", "phone.md", "troubleshooting.md"}
 
 
@@ -874,12 +988,17 @@ def index_page(file: str, label: str, body: str) -> None:
             sec = title
             if not text:
                 continue
-        INDEX.append({"p": file, "a": m.group(2), "t": title, "s": label, "x": f"{sec} {title} {text}".lower()})
+        INDEX.setdefault(CUR, []).append({"p": file, "a": m.group(2), "t": title, "s": label, "x": f"{sec} {title} {text}".lower()})
 
 
 def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False, file: str = "") -> str:
     """One of the documents in docs/, as a page of the site."""
-    body = markdown((ROOT / "docs" / name).read_text(encoding="utf-8"))
+    en_md = (ROOT / "docs" / name).read_text(encoding="utf-8")
+    DOC_MD[file] = en_md
+    if CUR == "en":
+        body = markdown(en_md)
+    else:                                             # the translation, with the English headings' anchors
+        body = markdown(doc_text(CUR, name), en_md)
     body = re.sub(r"<h1>.*?</h1>", "", body, count=1)
     body = body.replace("This page is generated from <code>tthostkit/settings_schema.py</code>.", "")
     search = ""
@@ -887,7 +1006,9 @@ def doc_page(name: str, eyebrow: str, heading: str, wide: bool = False, file: st
         toc, body = contents(body)
         index_page(file, heading, body)
         # hidden until the script shows it, so a browser without scripts sees no box that does nothing
-        search = (f'<div class="docsearch" data-page="{html.escape(file)}" hidden><label for="q">Search the help</label>'
+        search = (f'<div class="docsearch" data-page="{html.escape(file)}" data-others="On other help pages" data-one="match on this page" '
+                  'data-many="matches on this page" data-none="Nothing on this page for that. Try one plain word, such as record, phone or update." hidden>'
+                  '<label for="q">Search the help</label>'
                   '<input id="q" type="search" placeholder="Type a word, such as record, phone or update" autocomplete="off" spellcheck="false">'
                   '<div class="status" aria-live="polite"></div><div class="others"></div></div>')
         up = '<p class="up"><a href="#top">↑ Back to the contents</a></p>' if toc else ""    # only where there is a list to go back to
@@ -923,6 +1044,18 @@ def images() -> None:
         out = n.replace(".png", ".webp")
         im.save(OUT / "img" / out, "WEBP", quality=84, method=6)
         SIZES[out] = im.size
+    for code in LANGS[1:]:                            # the app's screenshots in each language, where scripts/make_screenshots_i18n.py took them
+        for n in HOME_PICS:
+            src = IMG / code / n
+            if not src.is_file():
+                continue
+            (OUT / "img" / code).mkdir(parents=True, exist_ok=True)
+            im = Image.open(src).convert("RGB")
+            if im.width > 1500:
+                im = im.resize((1500, round(im.height * 1500 / im.width)), Image.LANCZOS)
+            out = n.replace(".png", ".webp")
+            im.save(OUT / "img" / code / out, "WEBP", quality=84, method=6)
+            SIZES[f"{code}/{out}"] = im.size
     icon = Image.open(ROOT / "assets" / "app_512.png").convert("RGBA").resize((128, 128), Image.LANCZOS)
     icon.save(OUT / "img" / "icon.png", optimize=True)
     ban = Image.open(ROOT / "docs" / "promo" / "tthostkit_banner.png").convert("RGB")   # 1600x640 -> the 1200x630 link-preview shape
@@ -935,8 +1068,154 @@ def images() -> None:
             shutil.copy2(f, OUT / "video" / f.name)
 
 
+# -- translations: the texts of a page, and the documents -------------------------------------------------------
+
+_TEXT = re.compile(r">([^<>]+)<")                                                    # a text node
+_ATTR = re.compile(r'( (?:alt|placeholder|data-others|data-one|data-many|data-none)=")([^"]*)(")')
+_META = re.compile(r'(<meta (?:name|property)="(?:description|og:title|og:description)" content=")([^"]*)(")')
+
+
+def _parts(markup: str) -> list[str]:
+    """The markup in pieces: the code blocks (<pre>) are kept as they are, never translated; the rest is even-numbered."""
+    return re.split(r"(<pre>.*?</pre>)", markup, flags=re.S)
+
+
+def segments_of(markup: str) -> set[str]:
+    """The English texts of a page that a translation has to supply: text nodes and the attributes a reader sees."""
+    out: set[str] = set()
+    for i, piece in enumerate(_parts(markup)):
+        if i % 2:
+            continue
+        for m in _TEXT.finditer(piece):
+            out.add(html.unescape(m.group(1)).strip())
+        for m in list(_ATTR.finditer(piece)) + list(_META.finditer(piece)):
+            out.add(html.unescape(m.group(2)).strip())
+    return {t for t in out if re.search(r"[^\W\d_]", t)}
+
+
+def translate_markup(markup: str) -> str:
+    """The page with each English text replaced by the current language's translation, where it has one."""
+    D = SEG.get(CUR)
+    if not D:
+        return markup
+
+    def text(m: re.Match) -> str:
+        raw = m.group(1)
+        key = html.unescape(raw).strip()
+        if key not in D:
+            return m.group(0)
+        lead, _, trail = re.match(r"(\s*)(.*?)(\s*)$", raw, re.S).groups()
+        return ">" + lead + html.escape(D[key], quote=False) + trail + "<"
+
+    def attr(m: re.Match) -> str:
+        key = html.unescape(m.group(2)).strip()
+        return m.group(1) + html.escape(D[key]) + m.group(3) if key in D else m.group(0)
+    out = []
+    for i, piece in enumerate(_parts(markup)):
+        if i % 2:
+            out.append(piece)
+            continue
+        piece = _TEXT.sub(text, piece)
+        piece = _ATTR.sub(attr, piece)
+        out.append(_META.sub(attr, piece))
+    return "".join(out)
+
+
+def page_segments(file: str, title: str, desc: str, html_text: str, md: str = "") -> set[str]:
+    """The texts of one page that come from the page's own code, not from the shared chrome (menus, footer: STR) or
+    from its Markdown (translated as a whole document)."""
+    # the download-count sentence is built per language (dl_line), so its pieces are not the page's own text
+    chrome = segments_of(page(file, "", "", "")) | segments_of(dl_line())
+    from_md = segments_of(markdown(md)) if md else set()
+    return segments_of(html_text) - chrome - from_md
+
+
+def line_kind(ln: str) -> str:
+    if not ln.strip():
+        return "blank"
+    if ln.startswith("```"):
+        return "fence"
+    m = re.match(r"(#{1,3}) ", ln)
+    if m:
+        return "h" + str(len(m.group(1)))
+    if ln.startswith("- "):
+        return "ul"
+    if re.match(r"\d+\. ", ln):
+        return "ol"
+    if ln.startswith("> "):
+        return "quote"
+    if ln.startswith("|"):
+        return "table"
+    if ln.startswith("!["):
+        return "img"
+    if ln.startswith("<"):
+        return "html"
+    if ln.strip() == "---":
+        return "rule"
+    return "p"
+
+
+_DOC_CHECKED: set[tuple[str, str]] = set()
+
+
+def doc_ok(lang: str, name: str) -> bool:
+    """True when the language's translation of a document exists and has the English one's structure, line for line
+    (the same headings, lists, tables, pictures and code blocks in the same places), so its anchors can be taken from it."""
+    path = DOCS_DIR / lang / name
+    if not path.is_file():
+        return False
+    en_lines = (ROOT / "docs" / name).read_text(encoding="utf-8").splitlines()
+    tr_lines = path.read_text(encoding="utf-8").splitlines()
+    ok = len(en_lines) == len(tr_lines)
+    in_code = False
+    for a, b in zip(en_lines if ok else [], tr_lines):
+        ka = "fence" if a.startswith("```") else ("code" if in_code else line_kind(a))
+        kb = "fence" if b.startswith("```") else ("code" if in_code else line_kind(b))
+        if ka != kb:
+            ok = False
+            break
+        if a.startswith("```"):
+            in_code = not in_code
+    if not ok and (lang, name) not in _DOC_CHECKED:
+        print(f"WARNING: {lang}/{name} does not match the English line for line; not used")
+    _DOC_CHECKED.add((lang, name))
+    return ok
+
+
+def doc_text(lang: str, name: str) -> str:
+    return (DOCS_DIR / lang / name).read_text(encoding="utf-8")
+
+
+def page_specs() -> list[tuple[str, str, str, object]]:
+    """The pages of the language being built (CUR): file, title, description and a function that makes the body."""
+    if CUR == "en":
+        idx_t = f"{NAME}: record any TikTok live without logging in, replay and analyse it (free, Windows)"
+        idx_d = (f"{NAME} is a free Windows app that records any public TikTok live without logging in, replays it with chat and gifts, and gives hosts "
+                 "top gifters, analytics, share cards and OBS overlays.")
+    else:
+        idx_t, idx_d = STR[CUR]["meta_title"], STR[CUR]["meta_desc"]
+    specs = [("index.html", idx_t, idx_d, home),
+             ("download.html", f"Download {NAME} for Windows", f"Download {NAME} free for Windows 10 and 11: a double-click installer or one line in PowerShell, with checksums.", download),
+             ("help.html", f"How do I…? Every {NAME} task, answered", f"Short answers for {NAME}: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.", help_page),
+             ("guide.html", f"{NAME} user guide: every page of the app", f"A tour of {NAME}: dashboard, live viewer, replay, accounts, analytics, search, capture and share, settings and clean-up.",
+              lambda: doc_page("user-guide.md", "User guide", "Every page of the app", wide=True, file="guide.html")),
+             ("phone.html", f"{NAME} on your phone: alerts and the phone app, with pairing and fixes",
+              f"Get {NAME} alerts on your phone and open the app in your phone's browser: pairing step by step, what each can do, and what to do when it does not work.",
+              lambda: doc_page("phone.md", "On your phone", "Phone alerts and the phone app", wide=True, file="phone.html")),
+             ("troubleshooting.html", f"{NAME} troubleshooting: what you see, why, and what to do",
+              f"Fixes for {NAME}, grouped by where the problem is: installing, TikTok, alerts, phone, recording, replay, storage, updating and Mac.",
+              lambda: doc_page("troubleshooting.md", "Help", "Troubleshooting", wide=True, file="troubleshooting.html")),
+             ("settings.html", f"Every {NAME} setting, explained", f"The full list of {NAME} settings with their defaults and what each one does.",
+              lambda: doc_page("settings.md", "Reference", "Every setting, explained", wide=True, file="settings.html")),
+             ("code-signing-policy.html", f"Code signing policy | {NAME}", f"How {NAME} releases are built and signed, who approves them, and the privacy policy.",
+              lambda: doc_page("code-signing-policy.md", "Trust", "Code signing policy", file="code-signing-policy.html")),
+             ("privacy.html", f"Privacy: what {NAME} keeps and what it connects to", f"{NAME} keeps your recordings and data on your own PC. No account, no telemetry. Exactly what it connects to.", privacy)]
+    specs += [(f[0], f"{f[1]} | {NAME}", f[2], (lambda f=f: feature(f))) for f in FEATURES]
+    return specs
+
+
 def main() -> None:
-    global DL
+    global DL, CUR
     import sys
     sys.path.insert(0, str(ROOT / "scripts"))
     from download_count import downloads
@@ -945,41 +1224,57 @@ def main() -> None:
         shutil.rmtree(OUT, ignore_errors=True)  # a synced folder can hold on to an emptied directory for a moment
     images()
     (OUT / "style.css").write_text(CSS.strip() + "\n", encoding="utf-8")
-    pages = [("index.html", f"{NAME}: record any TikTok live without logging in, replay and analyse it (free, Windows)",
-              f"{NAME} is a free Windows app that records any public TikTok live without logging in, replays it with chat and gifts, and gives hosts "
-              "top gifters, analytics, share cards and OBS overlays.", home()),
-             ("download.html", f"Download {NAME} for Windows", f"Download {NAME} free for Windows 10 and 11: a double-click installer or one line in PowerShell, with checksums.", download()),
-             ("help.html", f"How do I…? Every {NAME} task, answered", f"Short answers for {NAME}: setting up, alerts, recording, replay, gifters, analytics, clips, storage and fixing problems.", help_page()),
-             ("guide.html", f"{NAME} user guide: every page of the app", f"A tour of {NAME}: dashboard, live viewer, replay, accounts, analytics, search, capture and share, settings and clean-up.",
-              doc_page("user-guide.md", "User guide", "Every page of the app", wide=True, file="guide.html")),
-             ("phone.html", f"{NAME} on your phone: alerts and the phone app, with pairing and fixes",
-              f"Get {NAME} alerts on your phone and open the app in your phone's browser: pairing step by step, what each can do, and what to do when it does not work.",
-              doc_page("phone.md", "On your phone", "Phone alerts and the phone app", wide=True, file="phone.html")),
-             ("troubleshooting.html", f"{NAME} troubleshooting: what you see, why, and what to do",
-              f"Fixes for {NAME}, grouped by where the problem is: installing, TikTok, alerts, phone, recording, replay, storage, updating and Mac.",
-              doc_page("troubleshooting.md", "Help", "Troubleshooting", wide=True, file="troubleshooting.html")),
-             ("settings.html", f"Every {NAME} setting, explained", f"The full list of {NAME} settings with their defaults and what each one does.",
-              doc_page("settings.md", "Reference", "Every setting, explained", wide=True, file="settings.html")),
-             ("code-signing-policy.html", f"Code signing policy | {NAME}", f"How {NAME} releases are built and signed, who approves them, and the privacy policy.",
-              doc_page("code-signing-policy.md", "Trust", "Code signing policy")),
-             ("privacy.html", f"Privacy: what {NAME} keeps and what it connects to", f"{NAME} keeps your recordings and data on your own PC. No account, no telemetry. Exactly what it connects to.", privacy())]
-    pages += [(f[0], f"{f[1]} | {NAME}", f[2], feature(f)) for f in FEATURES]
-    for file, title, desc, body in pages:
-        (OUT / file).write_text(page(file, title, desc, body), encoding="utf-8")
+    # 1. English: every page, and the texts the other languages have to translate
+    CUR = "en"
+    en_pages: list[tuple[str, str, str]] = []
+    for file, title, desc, body in page_specs():
+        html_en = page(file, title, desc, body())
+        (OUT / file).write_text(html_en, encoding="utf-8")
+        en_pages.append((file, title, desc))
+        if file != "index.html":
+            SEG_FILE[file] = page_segments(file, title, desc, html_en, DOC_MD.get(file, ""))
+    texts = sorted(set().union(*SEG_FILE.values()))
+    (I18N / "page-segments-en.json").write_text(json.dumps(texts, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    # 2. the pages each language has: the front page always; the others once every text on them is translated
+    for lang in LANGS[1:]:
+        TRANSLATED[lang] = {"index.html"} | {f for f, segs in SEG_FILE.items()
+                                            if lang in SEG and segs <= set(SEG[lang]) and (f not in DOC_OF or doc_ok(lang, DOC_OF[f]))}
+    # 3. the other languages
+    written = len(en_pages)
+    for lang in LANGS[1:]:
+        CUR = lang
+        (OUT / lang).mkdir(exist_ok=True)
+        for file, title, desc, body in page_specs():
+            if file not in TRANSLATED[lang]:
+                continue
+            (OUT / lang / file).write_text(translate_markup(page(file, title, desc, body())), encoding="utf-8")
+            written += 1
+    CUR = "en"
     day = time.strftime("%Y-%m-%d")
-    urls = "".join(f"<url><loc>{BASE}{'' if f == 'index.html' else f}</loc><lastmod>{day}</lastmod></url>\n" for f, *_ in pages)
+    alts = "".join(f'<xhtml:link rel="alternate" hreflang="{HREF.get(c, c)}" href="{BASE + (c + "/" if c != "en" else "")}"/>' for c in LANGS)
+    alts += f'<xhtml:link rel="alternate" hreflang="x-default" href="{BASE}"/>'
+    urls = "".join(f"<url><loc>{BASE}{'' if f == 'index.html' else f}</loc><lastmod>{day}</lastmod>{alts if f == 'index.html' else ''}</url>\n"
+                   for f, *_ in en_pages)
+    urls += "".join(f"<url><loc>{BASE}{c}/</loc><lastmod>{day}</lastmod>{alts}</url>\n" for c in LANGS[1:])
+    urls += "".join(f"<url><loc>{BASE}{c}/{f}</loc><lastmod>{day}</lastmod></url>\n"
+                    for c in LANGS[1:] for f in sorted(TRANSLATED[c]) if f != "index.html")
     if MISSING:
         print(f"WARNING: {len(MISSING)} picture(s) named in the documents are missing: " + ", ".join(MISSING))
-    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n", encoding="utf-8")
+    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + urls + "</urlset>\n", encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    # the search box of the help pages: one script of our own and the list of answers it looks through
+    # the search box of the help pages: one script of our own, and the list of answers it looks through, per language
     shutil.copy2(ROOT / "scripts" / "site_search.js", OUT / "search.js")
-    (OUT / "search.json").write_text(json.dumps(INDEX, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for lang in LANGS:
+        if INDEX.get(lang):
+            folder = OUT / ("" if lang == "en" else lang)
+            (folder / "search.json").write_text(json.dumps(INDEX[lang], ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            if folder != OUT:   # the language's pages load search.js from their own folder
+                shutil.copy2(ROOT / "scripts" / "site_search.js", folder / "search.js")
     # Google Search Console checks this file to confirm who owns the site; it must stay at the top level
     (OUT / GOOGLE_VERIFY).write_text(f"google-site-verification: {GOOGLE_VERIFY}", encoding="utf-8")
-    total =sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
-    print(f"site/: {len(pages)} pages, {total / 1024:,.0f} KB in all")
+    total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
+    print(f"site/: {written} pages in {len(LANGS)} languages, {total / 1024:,.0f} KB in all")
 
 
 if __name__ == "__main__":

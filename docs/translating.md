@@ -252,3 +252,28 @@ Things a translator should know:
 - Alerts, the giveaway log and a plan's checklist are stored in the language they were made in.
 - `tests/test_i18n_app.py` fails when `en.json` is stale, when a language file lacks a key, and when a page still
   shows plain English in the testing language.
+
+## 9. The website
+
+The website (`site/`, built by `scripts/build_site.py`) has its own texts in `scripts/site_i18n/<code>.json`, one
+file per language with the same keys as `en.json` there. A key a language lacks is shown in English.
+
+- **The top bar and footer, and the front page's opening, feature headings and closing block** come from those
+  files. A word wrapped in `[[` and `]]` is set in the accent colour; `\n` is a line break; `{name}` is the app's name.
+- **Every other page** (guide, help, settings, privacy, the features pages, phone, troubleshooting, code signing)
+  has its page text in `scripts/site_i18n/pages/<code>.json`: one entry per English text of the page, found by the
+  build (`scripts/site_i18n/page-segments-en.json`, rewritten on every build). Its documents are in
+  `scripts/site_docs/<code>/<name>.md`, one per English file in `docs/`, with the same number of lines and the
+  same headings, lists, tables and code blocks in the same places, so the English anchors still work.
+  A language gets its own copy of a page only when every one of its texts and its document are there; otherwise the
+  language menu sends the reader to that language's front page.
+- **Checking a language**: `python scripts/check_site_translations.py <code>` (the code only, no dot). It reports
+  missing or extra page texts, and any document whose line structure differs from the English. Run it before a build.
+- **The download-count sentence** (`dl_line`) is built per language, with the number in its own span, so its pieces
+  are not page text and need no entry in `pages/`.
+- **The app's pictures on the front page** are taken in each language with
+  `scripts/make_screenshots_i18n.py <demo_dir> [code ...]` (run `scripts/demo_seed.py` once first). The pictures
+  are kept in `docs/images/<code>/`; without them the English picture is shown. The share-card picture is English
+  in every language: nothing in the repository makes it.
+- To see a language's website: `python scripts/build_site.py`, then open `site/<code>/index.html`.
+- Right-to-left languages (Arabic, Urdu) are set in `RTL` in the build script; the layout rules are in its CSS.

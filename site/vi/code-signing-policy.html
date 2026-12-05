@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chính sách ký mã | TT HostKit</title>
+<meta name="description" content="Cách các bản phát hành TT HostKit được xây dựng và ký, ai phê duyệt, và chính sách quyền riêng tư.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/vi/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="Chính sách ký mã | TT HostKit">
+<meta property="og:description" content="Cách các bản phát hành TT HostKit được xây dựng và ký, ai phê duyệt, và chính sách quyền riêng tư.">
+<meta property="og:url" content="https://tthostkit.github.io/vi/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">Tính năng</a><a href="guide.html">Hướng dẫn</a><a href="help.html" class="keep">Làm thế nào để…?</a><a href="privacy.html">Quyền riêng tư</a><a href="download.html" class="dl">Tải xuống</a></nav><details class="lang"><summary aria-label="Ngôn ngữ"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">Tiếng Việt</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="code-signing-policy.html" lang="vi" hreflang="vi" aria-current="true">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">Độ tin cậy</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>Trạng thái: trình cài đặt chưa được ký cho Windows.</b> TT HostKit đang chuẩn bị đăng ký với SignPath Foundation để được ký mã miễn phí cho các dự án mã nguồn mở. Cho đến khi được chấp nhận, <code>TTHostKit-Setup.exe</code> chưa được ký, Windows hiện cảnh báo "Windows protected your PC", và mỗi bản phát hành đều công bố checksum SHA-256 để có thể kiểm tra bản tải xuống.</p>
+<p><b>Bản trên Microsoft Store đã được ký.</b> Từ phiên bản 2.2.4, mỗi bản phát hành còn tạo thêm một gói Microsoft Store (MSIX) từ cùng mã nguồn. Store ký gói đó, nên bản cài từ Store mở ra mà không có cảnh báo. Trình cài đặt trên GitHub không thay đổi và vẫn chưa được ký.</p>
+<p>Ngoài ra, từ phiên bản 2.2.0 ứng dụng tự kiểm tra các bản cập nhật của mình: danh sách checksum của bản phát hành được ký bằng một khóa thuộc về dự án này, và ứng dụng từ chối bản cập nhật có danh sách không được ký bằng khóa đó. Đó không phải là chứng chỉ ký mã của Windows và không làm mất cảnh báo. Xem <a href="#the-projects-own-update-key">Khóa cập nhật riêng của dự án</a>.</p>
+<p>Khi dự án được chấp nhận, các bản phát hành sẽ mang câu sau:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>Chứng chỉ thuộc về SignPath Foundation, nên Windows sẽ hiện <b>SignPath Foundation</b> là nhà phát hành của trình cài đặt.</p>
+<h2 id="what-gets-signed">Những gì được ký</h2>
+<p>Chỉ <code>TTHostKit-Setup.exe</code>, tức trình cài đặt, được dựng từ mã nguồn tại <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. Nó chứa các tệp của chính dự án này và không có gì của người khác; danh sách đầy đủ nằm trong <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">thông báo về thành phần bên thứ ba</a>.</p>
+<h2 id="the-projects-own-update-key">Khóa cập nhật riêng của dự án</h2>
+<p><code>SHA256SUMS.txt</code>, danh sách checksum của các tệp Windows trong một bản phát hành, được ký trong quá trình dựng bằng khóa Ed25519. Chữ ký được công bố cạnh nó dưới tên <code>SHA256SUMS.txt.sig</code>. Nửa riêng tư là một bí mật của kho GitHub, chỉ quá trình dựng dùng; nửa công khai nằm trong ứng dụng (<code>tthostkit/update_key.py</code>). Trước khi cài một bản cập nhật, ứng dụng kiểm tra chữ ký trên danh sách, rồi kiểm tra bản tải xuống so với danh sách, và không cài gì nếu một trong hai bước thất bại.</p>
+<p>Từ phiên bản 2.2.0, danh sách checksum của các tệp Mac (<code>SHA256SUMS-mac-*.txt</code>) được ký theo cách tương tự, với chữ ký nằm cạnh nó. Không có gì kiểm tra chữ ký đó giúp bạn: nó có ở đó cho ai muốn tự kiểm tra một bản tải xuống cho Mac.</p>
+<p>Những gì việc này không bao gồm: trình cài đặt mà một người tự tải xuống, các dòng cài đặt cho Windows và Mac (chúng chỉ kiểm tra checksum), và một bản git clone. Nó cũng không thể bảo vệ trước người đã chiếm quyền kiểm soát chính kho mã nguồn.</p>
+<h2 id="how-a-release-is-built">Cách một bản phát hành được dựng</h2>
+<ol class="steps">
+<li>Một thẻ phiên bản (ví dụ <code>v2.0.4</code>) được đẩy lên kho mã nguồn.</li>
+<li>GitHub Actions chạy <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>trên một máy chạy Windows do GitHub cung cấp. Không có gì được dựng trên máy tính cá nhân.</p>
+<ol class="steps">
+<li>Quá trình dựng nén các tệp mà git theo dõi và biên dịch trình cài đặt. Sau đó nó cài kết quả</li>
+</ol>
+<p>vào một thư mục tạm, chạy các bài kiểm tra của ứng dụng ở đó và gỡ cài đặt.</p>
+<ol class="steps">
+<li>Sau khi được chấp nhận, cũng lần chạy đó sẽ gửi trình cài đặt tới SignPath. Mỗi yêu cầu ký được</li>
+</ol>
+<p>duyệt thủ công cho từng bản phát hành, và SignPath kiểm tra rằng tệp đến từ bản dựng này của kho mã nguồn này.</p>
+<ol class="steps">
+<li>Cũng lần chạy đó đính kèm trình cài đặt, tệp zip, checksum SHA-256 của chúng, chữ ký của</li>
+</ol>
+<p>danh sách đó và các tập lệnh cài đặt vào một bản phát hành GitHub nháp cho thẻ. Bước duy nhất do một người làm là đọc bản nháp đó và công bố nó; không có tệp nào được tải xuống rồi tải lên lại bằng tay.</p>
+<h2 id="team-roles">Vai trò trong nhóm</h2>
+<div class="tablewrap"><table><thead><tr><th>Vai trò</th><th>Ai</th></tr></thead><tbody><tr><td>Người commit và người xem xét</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Chủ sở hữu của tổ chức TTHostKit</a></td></tr><tr><td>Người phê duyệt</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">Chủ sở hữu của tổ chức TTHostKit</a></td></tr></tbody></table></div>
+<p>Dự án có một người bảo trì, KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>), người viết mã, xem xét mọi đóng góp từ người khác trước khi được gộp, và phê duyệt từng yêu cầu ký. Mọi người có quyền truy cập đều dùng đăng nhập nhiều lớp trên GitHub và SignPath.</p>
+<h2 id="privacy-policy">Chính sách quyền riêng tư</h2>
+<p>TT HostKit không có tài khoản và không có máy chủ riêng, và không gửi dữ liệu đo từ xa, phân tích hay báo cáo lỗi cho ai. Những gì nó lưu đều ở lại trên PC của người dùng.</p>
+<p>Để làm việc, nó kết nối tới những nơi sau, và không nơi nào khác:</p>
+<ul class="plain">
+<li><b>TikTok</b>, để kiểm tra các tài khoản người dùng đã thêm, phát và ghi các buổi live, và đọc chat live.</li>
+<li><b>Một dịch vụ ký (Euler Stream)</b> do thư viện mã nguồn mở TikTokLive dùng để mở</li>
+</ul>
+<p>kết nối chat live. Nó nhận tên người dùng của buổi live đang được kết nối.</p>
+<ul class="plain">
+<li><b>GitHub</b>, mặc định mỗi ngày một lần, để xem có phiên bản mới hơn không; có thể tắt</li>
+</ul>
+<p>tại Settings → Updates. Ngoài ra còn có kho gói Python (PyPI): khi ứng dụng tự cập nhật, và mặc định mỗi ngày một lần để giữ các công cụ tải xuống luôn mới, có thể tắt tại cùng chỗ đó.</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>, chỉ khi người dùng bật thông báo trên điện thoại. Mặc định tắt.</li>
+<li><b>Discord hoặc Telegram</b>, chỉ khi người dùng thiết lập cảnh báo cho một nhóm bằng webhook hoặc</li>
+</ul>
+<p>bot của riêng mình. Mặc định tắt, và chỉ phần văn bản của các cảnh báo được chọn mới được gửi.</p>
+<p>Ứng dụng điện thoại, cũng tắt theo mặc định, do chính PC của người dùng phục vụ cho các thiết bị trong mạng của người dùng và không gửi gì lên internet.</p>
+<p>Bản tuyên bố đầy đủ nằm ở <a href="https://tthostkit.github.io/privacy.html">trang quyền riêng tư</a>, và trình cài đặt có liên kết tới đó trước khi cài bất cứ thứ gì.</p>
+<h2 id="installing-and-removing">Cài đặt và gỡ bỏ</h2>
+<p>Trình cài đặt cho biết nó sẽ thêm gì (lối tắt, và khởi động cùng Windows, mỗi mục có ô đánh dấu riêng) trước khi làm gì, không cần quyền quản trị, và đăng ký một trình gỡ cài đặt trong Windows Settings → Apps. Gỡ cài đặt vẫn giữ lại các bản ghi, dữ liệu và cài đặt của người dùng.</p>
+<h2 id="reporting-a-problem">Báo cáo sự cố</h2>
+<p>Nếu bạn cho rằng một tệp được ký cho dự án này vi phạm quy tắc của SignPath, hãy viết thư tới support@signpath.io. Với mọi việc khác, <a href="https://github.com/tthostkit/tthostkit/issues">hãy mở một issue</a>.</p></div></div></section><section class="final"><div class="box"><h2>Buổi live tiếp theo của bạn, được lưu giữ và hiểu rõ.</h2><p class="lead">Ghi lại mọi buổi live TikTok công khai mà không cần đăng nhập. Cài đặt một lần; phần còn lại do ứng dụng làm từ khay hệ thống, và những gì được lưu vẫn ở trên máy tính của bạn.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Tải xuống cho Windows</a><a class="btn ghost" href="download.html">Các cách cài đặt khác</a><a class="btn ghost" href="help.html">Làm thế nào để…?</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Tải từ Microsoft" width="161" height="44"></a></div><div class="small">Miễn phí và mã nguồn mở.</div><div class="small dl-line">Đã tải xuống <span class="dl-count">51</span> lần, tất cả phiên bản cộng lại (trình cài đặt Windows và Mac, theo cách GitHub đếm; bản cập nhật không được tính).</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>Bộ công cụ cho người dẫn live: ghi lại, xem lại và phát triển. Miễn phí cho Windows 10 và 11.</div></div>
+<div><h4>Ứng dụng làm gì</h4><a href="index.html#features">Tính năng</a></div>
+<div><h4>Bắt đầu</h4><a href="download.html">Tải xuống</a><a href="guide.html">Hướng dẫn sử dụng</a><a href="help.html">Làm thế nào để…?</a><a href="phone.html">Trên điện thoại</a><a href="troubleshooting.html">Khắc phục sự cố</a><a href="settings.html">Tất cả cài đặt</a><a href="privacy.html">Quyền riêng tư</a></div>
+<div><h4>Dự án</h4><a href="https://github.com/tthostkit/tthostkit">Mã nguồn</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Phiên bản mới nhất</a><a href="https://github.com/tthostkit/tthostkit/issues">Báo cáo sự cố</a><a href="code-signing-policy.html">Chính sách ký mã</a></div>
+</div>
+<div class="legal">TT HostKit miễn phí và mã nguồn mở (MIT), do KIT (@kit.surii) tạo ra. Không liên kết với, không được TikTok chứng thực hay tài trợ. TikTok là nhãn hiệu của chủ sở hữu.</div>
+</div></footer>
+</body>
+</html>

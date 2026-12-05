@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سياسة توقيع الشيفرة | TT HostKit</title>
+<meta name="description" content="كيف تُبنى إصدارات TT HostKit وتُوقَّع، ومن يعتمدها، وسياسة الخصوصية.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/ar/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="سياسة توقيع الشيفرة | TT HostKit">
+<meta property="og:description" content="كيف تُبنى إصدارات TT HostKit وتُوقَّع، ومن يعتمدها، وسياسة الخصوصية.">
+<meta property="og:url" content="https://tthostkit.github.io/ar/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">الميزات</a><a href="guide.html">الدليل</a><a href="help.html" class="keep">كيف أفعل…؟</a><a href="privacy.html">الخصوصية</a><a href="download.html" class="dl">تنزيل</a></nav><details class="lang"><summary aria-label="اللغة"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">العربية</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="code-signing-policy.html" lang="ar" hreflang="ar" aria-current="true">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="../tr/code-signing-policy.html" lang="tr" hreflang="tr">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">الثقة</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>الحالة: المثبّت غير موقّع لنظام Windows بعد.</b> يستعد TT HostKit للتقدم بطلب إلى SignPath Foundation للحصول على توقيع شفرة مجاني للمشاريع مفتوحة المصدر. وإلى أن يُقبل الطلب، يكون <code>TTHostKit-Setup.exe</code> غير موقّع، وتعرض Windows تحذيرها "Windows protected your PC"، وينشر كل إصدار مجاميع SHA-256 الاختبارية ليُتحقق من أي تنزيل.</p>
+<p><b>نسخة Microsoft Store موقّعة.</b> ابتداءً من الإصدار 2.2.4 يبني كل إصدار أيضًا حزمة Microsoft Store (MSIX) من المصدر نفسه. يوقّع المتجر تلك الحزمة، فتُفتح النسخة المثبّتة من المتجر دون التحذير. أما المثبّت على GitHub فلم يتغير وما زال غير موقّع.</p>
+<p>وبمعزل عن ذلك، ابتداءً من الإصدار 2.2.0 يتحقق التطبيق من تحديثاته بنفسه: قائمة المجاميع الاختبارية للإصدار موقّعة بمفتاح يعود إلى هذا المشروع، ويرفض التطبيق تحديثًا لم تُوقَّع قائمته به. وهذا ليس شهادة توقيع شفرة لنظام Windows ولا يزيل التحذير. راجع <a href="#the-projects-own-update-key">مفتاح التحديث الخاص بالمشروع</a>.</p>
+<p>وبعد قبول المشروع، ستحمل الإصدارات هذا البيان:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>الشهادة تعود إلى SignPath Foundation، لذا ستعرض Windows <b>SignPath Foundation</b> ناشرًا للمثبّت.</p>
+<h2 id="what-gets-signed">ما الذي يُوقَّع</h2>
+<p><code>TTHostKit-Setup.exe</code> فقط، وهو المثبّت، المبني من المصدر في <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. وهو يحوي ملفات هذا المشروع وحدها ولا شيء من غيره؛ والقائمة الكاملة في <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">إشعارات الأطراف الثالثة</a>.</p>
+<h2 id="the-projects-own-update-key">مفتاح التحديث الخاص بالمشروع</h2>
+<p><code>SHA256SUMS.txt</code>، وهو قائمة المجاميع الاختبارية لملفات Windows في الإصدار، يُوقَّع أثناء البناء بمفتاح Ed25519. ويُنشر التوقيع بجانبه باسم <code>SHA256SUMS.txt.sig</code>. النصف الخاص سرّ في مستودع GitHub، لا يستعمله إلا البناء؛ والنصف العام داخل التطبيق (<code>tthostkit/update_key.py</code>). وقبل تثبيت تحديث يتحقق التطبيق من التوقيع على القائمة، ثم من التنزيل مقابل القائمة، ولا يثبّت شيئًا إن فشل أي منهما.</p>
+<p>ابتداءً من الإصدار 2.2.0 توقَّع قائمة المجاميع الاختبارية لملفات Mac (<code>SHA256SUMS-mac-*.txt</code>) بالطريقة نفسها، ويكون توقيعها بجانبها. لا شيء يتحقق من ذلك التوقيع نيابةً عنك: هو موجود لمن يريد التحقق من تنزيل Mac يدويًا.</p>
+<p>ما لا يغطيه هذا: المثبّت الذي ينزّله شخص يدويًا، وأسطر تثبيت Windows وMac (تتحقق من المجموع الاختباري فقط)، ونسخة git clone. ولا يحمي أيضًا ممن استولى على المستودع نفسه.</p>
+<h2 id="how-a-release-is-built">كيف يُبنى الإصدار</h2>
+<ol class="steps">
+<li>يُدفع وسم إصدار (مثل <code>v2.0.4</code>) إلى المستودع.</li>
+<li>يشغّل GitHub Actions الملف <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>على مشغّل Windows تستضيفه GitHub. ولا يُبنى شيء على حاسوب شخصي.</p>
+<ol class="steps">
+<li>يضغط البناء الملفات التي يتتبعها git ويصيغ المثبّت. ثم يثبّت الناتج</li>
+</ol>
+<p>في مجلد مؤقت، ويشغّل اختبارات التطبيق هناك، ويزيل تثبيته.</p>
+<ol class="steps">
+<li>بعد القبول، سيرسل التشغيل نفسه المثبّت إلى SignPath. ويُوافَق على كل طلب توقيع</li>
+</ol>
+<p>يدويًا لكل إصدار، وتتحقق SignPath من أن الملف جاء من هذا البناء لهذا المستودع.</p>
+<ol class="steps">
+<li>يرفق التشغيل نفسه المثبّت وملف zip ومجاميعهما الاختبارية SHA-256 وتوقيع</li>
+</ol>
+<p>تلك القائمة وسكربتات التثبيت بإصدار GitHub مسوّدة للوسم. والخطوة الوحيدة التي يقوم بها شخص هي قراءة تلك المسوّدة ونشرها؛ ولا يُنزَّل ملف ثم يُرفع من جديد يدويًا.</p>
+<h2 id="team-roles">أدوار الفريق</h2>
+<div class="tablewrap"><table><thead><tr><th>الدور</th><th>من</th></tr></thead><tbody><tr><td>المساهمون في الشفرة والمراجعون</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">مالكو منظمة TTHostKit</a></td></tr><tr><td>المعتمِدون</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">مالكو منظمة TTHostKit</a></td></tr></tbody></table></div>
+<p>للمشروع مشرف واحد، KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>)، يكتب الشفرة، ويراجع كل مساهمة من أي شخص آخر قبل دمجها، ويوافق على كل طلب توقيع. ويستخدم كل من له وصول تسجيل دخول متعدد العوامل في GitHub وSignPath.</p>
+<h2 id="privacy-policy">سياسة الخصوصية</h2>
+<p>ليس لـ TT HostKit حساب ولا خادم خاص به، ولا يرسل أي قياس عن بُعد أو تحليلات أو تقارير أعطال إلى أحد. وما يحفظه يبقى على كمبيوتر المستخدم.</p>
+<p>ولأداء عمله يتصل بما يلي، ولا شيء غيره:</p>
+<ul class="plain">
+<li><b>TikTok</b>، لفحص الحسابات التي أضافها المستخدم وتشغيل البثوث وتسجيلها وقراءة دردشة البث.</li>
+<li><b>خدمة توقيع (Euler Stream)</b> تستعملها مكتبة TikTokLive مفتوحة المصدر لفتح</li>
+</ul>
+<p>اتصال دردشة البث. وهي تتلقى اسم مستخدم البث الذي يُتصل به.</p>
+<ul class="plain">
+<li><b>GitHub</b>، مرة في اليوم افتراضيًا، لمعرفة هل يوجد إصدار أحدث؛ ويمكن إيقاف ذلك</li>
+</ul>
+<p>في Settings → Updates. وكذلك فهرس حزم Python (PyPI): حين يحدّث التطبيق نفسه، وفي كل يوم مرة افتراضيًا لإبقاء أدوات التنزيل محدّثة، ويمكن إيقاف ذلك في المكان نفسه.</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>، فقط إن فعّل المستخدم إشعارات الهاتف. وهي متوقفة افتراضيًا.</li>
+<li><b>Discord أو Telegram</b>، فقط إن أعدّ المستخدم تنبيهات لفريق بـ webhook أو</li>
+</ul>
+<p>بوت خاص به. وهي متوقفة افتراضيًا، ولا يُرسل إلا نص التنبيهات المختارة.</p>
+<p>تطبيق الهاتف، وهو متوقف افتراضيًا أيضًا، يقدّمه كمبيوتر المستخدم نفسه إلى أجهزة على شبكة المستخدم نفسه ولا يرسل شيئًا إلى الإنترنت.</p>
+<p>البيان الكامل في <a href="https://tthostkit.github.io/privacy.html">صفحة الخصوصية</a>، ويربط المثبّت بها قبل تثبيت أي شيء.</p>
+<h2 id="installing-and-removing">التثبيت والإزالة</h2>
+<p>يقول المثبّت ما سيضيفه (اختصارات، والبدء مع Windows، ولكل منها خانة اختيار) قبل أن يفعل أي شيء، ولا يحتاج إلى صلاحيات مسؤول، ويسجّل برنامج إزالة تحت Windows Settings → Apps. وإزالة التثبيت تُبقي تسجيلات المستخدم وبياناته وإعداداته.</p>
+<h2 id="reporting-a-problem">الإبلاغ عن مشكلة</h2>
+<p>إن كنت تعتقد أن ملفًا موقّعًا لهذا المشروع يخالف قواعد SignPath، فاكتب إلى support@signpath.io. ولأي أمر آخر، <a href="https://github.com/tthostkit/tthostkit/issues">افتح بلاغًا</a>.</p></div></div></section><section class="final"><div class="box"><h2>بثك القادم، محفوظًا ومفهومًا.</h2><p class="lead">يسجّل أي بث مباشر عام على TikTok دون تسجيل دخول. ثبّته مرة واحدة؛ وسيتولى الباقي من منطقة الإشعارات، وما يحفظه يبقى على جهازك.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>تنزيل لنظام Windows</a><a class="btn ghost" href="download.html">طرق أخرى للتثبيت</a><a class="btn ghost" href="help.html">كيف أفعل…؟</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="احصل عليه من Microsoft" width="161" height="44"></a></div><div class="small">مجاني ومفتوح المصدر.</div><div class="small dl-line">تم التنزيل <span class="dl-count">51</span> مرة، لجميع الإصدارات مجتمعةً (مُثبّتات Windows وMac كما تحسبها GitHub؛ التحديثات غير محتسبة).</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>مجموعة أدوات مضيف البث المباشر: سجّل، وشاهد من جديد، وانمُ. مجاني لنظامي Windows 10 و11.</div></div>
+<div><h4>ما الذي يفعله</h4><a href="index.html#features">الميزات</a></div>
+<div><h4>ابدأ</h4><a href="download.html">تنزيل</a><a href="guide.html">دليل المستخدم</a><a href="help.html">كيف أفعل…؟</a><a href="phone.html">على هاتفك</a><a href="troubleshooting.html">استكشاف الأخطاء وإصلاحها</a><a href="settings.html">كل الإعدادات</a><a href="privacy.html">الخصوصية</a></div>
+<div><h4>المشروع</h4><a href="https://github.com/tthostkit/tthostkit">الشفرة المصدرية</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">أحدث إصدار</a><a href="https://github.com/tthostkit/tthostkit/issues">الإبلاغ عن مشكلة</a><a href="code-signing-policy.html">سياسة توقيع الشفرة</a></div>
+</div>
+<div class="legal">TT HostKit مجاني ومفتوح المصدر (MIT)، من تطوير KIT (@kit.surii). غير تابع لـ TikTok ولا يحظى بتأييدها أو رعايتها. TikTok علامة تجارية تعود لمالكها.</div>
+</div></footer>
+</body>
+</html>

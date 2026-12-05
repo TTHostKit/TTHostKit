@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kod imzalama politikası | TT HostKit</title>
+<meta name="description" content="TT HostKit sürümlerinin nasıl oluşturulup imzalandığı, onları kimin onayladığı ve gizlilik politikası.">
+<meta name="theme-color" content="#0c0429">
+<link rel="canonical" href="https://tthostkit.github.io/tr/code-signing-policy.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TT HostKit">
+<meta property="og:title" content="Kod imzalama politikası | TT HostKit">
+<meta property="og:description" content="TT HostKit sürümlerinin nasıl oluşturulup imzalandığı, onları kimin onayladığı ve gizlilik politikası.">
+<meta property="og:url" content="https://tthostkit.github.io/tr/code-signing-policy.html">
+<meta property="og:image" content="https://tthostkit.github.io/img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<nav><a href="index.html#features">Özellikler</a><a href="guide.html">Rehber</a><a href="help.html" class="keep">Nasıl yapılır…?</a><a href="privacy.html">Gizlilik</a><a href="download.html" class="dl">İndir</a></nav><details class="lang"><summary aria-label="Dil"><svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z'/></svg><span class="lname">Türkçe</span></summary><div class="menu"><a href="../code-signing-policy.html" lang="en" hreflang="en">English</a><a href="../ar/code-signing-policy.html" lang="ar" hreflang="ar">العربية</a><a href="../bn/code-signing-policy.html" lang="bn" hreflang="bn">বাংলা</a><a href="../de/code-signing-policy.html" lang="de" hreflang="de">Deutsch</a><a href="../es/code-signing-policy.html" lang="es" hreflang="es">Español</a><a href="../fil/code-signing-policy.html" lang="fil" hreflang="fil">Filipino</a><a href="../fr/code-signing-policy.html" lang="fr" hreflang="fr">Français</a><a href="../gu/code-signing-policy.html" lang="gu" hreflang="gu">ગુજરાતી</a><a href="../hi/code-signing-policy.html" lang="hi" hreflang="hi">हिन्दी</a><a href="../id/code-signing-policy.html" lang="id" hreflang="id">Bahasa Indonesia</a><a href="../it/code-signing-policy.html" lang="it" hreflang="it">Italiano</a><a href="../ja/code-signing-policy.html" lang="ja" hreflang="ja">日本語</a><a href="../ko/code-signing-policy.html" lang="ko" hreflang="ko">한국어</a><a href="../ms/code-signing-policy.html" lang="ms" hreflang="ms">Bahasa Melayu</a><a href="../ne/code-signing-policy.html" lang="ne" hreflang="ne">नेपाली</a><a href="../nl/code-signing-policy.html" lang="nl" hreflang="nl">Nederlands</a><a href="../pl/code-signing-policy.html" lang="pl" hreflang="pl">Polski</a><a href="../pt/code-signing-policy.html" lang="pt" hreflang="pt">Português</a><a href="../ru/code-signing-policy.html" lang="ru" hreflang="ru">Русский</a><a href="../th/code-signing-policy.html" lang="th" hreflang="th">ไทย</a><a href="code-signing-policy.html" lang="tr" hreflang="tr" aria-current="true">Türkçe</a><a href="../uk/code-signing-policy.html" lang="uk" hreflang="uk">Українська</a><a href="../ur/code-signing-policy.html" lang="ur" hreflang="ur">اردو</a><a href="../vi/code-signing-policy.html" lang="vi" hreflang="vi">Tiếng Việt</a><a href="../zh-hans/code-signing-policy.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="../zh-hant/code-signing-policy.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div></details>
+</div></header>
+<main>
+<section class="page"><div class="wrap"><span class="eyebrow">Güven</span><h1>Code signing policy</h1></div></section><section><div class="wrap"><div class="doc">
+<p><b>Durum: kurulum dosyası Windows için henüz imzalanmadı.</b> TT HostKit, açık kaynaklı projeler için ücretsiz kod imzalama amacıyla SignPath Foundation'a başvurmaya hazırlanıyor. Bu kabul edilene kadar <code>TTHostKit-Setup.exe</code> imzasızdır, Windows "Windows protected your PC" uyarısını gösterir ve her sürüm, bir indirmenin doğrulanabilmesi için SHA-256 sağlama toplamlarını yayımlar.</p>
+<p><b>Microsoft Store kopyası imzalıdır.</b> 2.2.4 sürümünden itibaren her sürüm aynı kaynaktan bir Microsoft Store paketi (MSIX) de derler. Store bu paketi imzalar; bu yüzden Store'dan kurulan kopya uyarı olmadan açılır. GitHub'daki kurulum dosyası değişmedi ve hâlâ imzasızdır.</p>
+<p>Ayrıca, 2.2.0 sürümünden itibaren uygulama kendi güncellemelerini denetler: sürümün sağlama toplamları listesi bu projeye ait bir anahtarla imzalanır ve uygulama, listesi bununla imzalanmamış bir güncellemeyi reddeder. Bu bir Windows kod imzalama sertifikası değildir ve uyarıyı kaldırmaz. Bkz. <a href="#the-projects-own-update-key">Projenin kendi güncelleme anahtarı</a>.</p>
+<p>Proje kabul edildiğinde sürümler şu ifadeyi taşıyacak:</p>
+<div class="note">Free code signing provided by SignPath.io, certificate by SignPath Foundation</div>
+<p>Sertifika SignPath Foundation'a aittir; bu yüzden Windows, kurulum dosyasının yayımcısı olarak <b>SignPath Foundation</b> adını gösterecektir.</p>
+<h2 id="what-gets-signed">Neler imzalanır</h2>
+<p>Yalnızca <code>TTHostKit-Setup.exe</code>, yani kurulum dosyası, şu kaynaktan derlenmiş: <a href="https://github.com/tthostkit/tthostkit">tthostkit/tthostkit</a>. Yalnızca bu projenin kendi dosyalarını içerir, başkasına ait hiçbir şey içermez; tam liste <a href="https://github.com/tthostkit/tthostkit/blob/main/THIRD-PARTY-NOTICES.md">üçüncü taraf bildirimlerinde</a>.</p>
+<h2 id="the-projects-own-update-key">Projenin kendi güncelleme anahtarı</h2>
+<p>Bir sürümün Windows dosyalarının sağlama toplamları listesi olan <code>SHA256SUMS.txt</code>, derleme sırasında bir Ed25519 anahtarıyla imzalanır. İmza, yanında <code>SHA256SUMS.txt.sig</code> olarak yayımlanır. Özel yarısı GitHub deposunun bir sırrıdır ve yalnızca derleme tarafından kullanılır; açık yarısı uygulamanın içindedir (<code>tthostkit/update_key.py</code>). Bir güncellemeyi yüklemeden önce uygulama listenin imzasını, sonra indirmeyi listeye karşı denetler ve biri başarısız olursa hiçbir şey yüklemez.</p>
+<p>2.2.0 sürümünden itibaren Mac dosyalarının sağlama toplamları listesi (<code>SHA256SUMS-mac-*.txt</code>) da aynı şekilde imzalanır ve imzası yanındadır. Bu imzayı sizin için hiçbir şey denetlemez: bir Mac indirmesini elle denetlemek isteyen herkes için oradadır.</p>
+<p>Bunun kapsamadıkları: bir kişinin elle indirdiği kurulum dosyası, Windows ve Mac kurulum satırları (yalnızca sağlama toplamını denetlerler) ve bir git klonu. Deponun kendisini ele geçirmiş birine karşı da koruyamaz.</p>
+<h2 id="how-a-release-is-built">Bir sürüm nasıl derlenir</h2>
+<ol class="steps">
+<li>Depoya bir sürüm etiketi (örneğin <code>v2.0.4</code>) gönderilir.</li>
+<li>GitHub Actions, GitHub'ın barındırdığı bir Windows çalıştırıcısında <a href="https://github.com/tthostkit/tthostkit/blob/main/.github/workflows/build-installer.yml"><code>build-installer.yml</code></a></li>
+</ol>
+<p>dosyasını çalıştırır. Hiçbir şey kişisel bir bilgisayarda derlenmez.</p>
+<ol class="steps">
+<li>Derleme, git'in izlediği dosyaları zip'ler ve kurulum dosyasını derler. Sonra sonucu</li>
+</ol>
+<p>bir geçici klasöre kurar, uygulamanın testlerini orada çalıştırır ve kaldırır.</p>
+<ol class="steps">
+<li>Kabulden sonra aynı çalıştırma kurulum dosyasını SignPath'e gönderecek. Her sürüm için bir imzalama isteği</li>
+</ol>
+<p>elle onaylanır ve SignPath dosyanın bu deponun bu derlemesinden geldiğini denetler.</p>
+<ol class="steps">
+<li>Aynı çalıştırma kurulum dosyasını, zip'i, SHA-256 sağlama toplamlarını, o listenin imzasını</li>
+</ol>
+<p>ve kurulum betiklerini etiket için bir taslak GitHub sürümüne ekler. Bir kişinin yaptığı tek adım o taslağı okuyup yayımlamaktır; hiçbir dosya elle yeniden indirilip yüklenmez.</p>
+<h2 id="team-roles">Ekip rolleri</h2>
+<div class="tablewrap"><table><thead><tr><th>Rol</th><th>Kim</th></tr></thead><tbody><tr><td>Katkıda bulunanlar ve gözden geçirenler</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">TTHostKit kuruluşunun sahipleri</a></td></tr><tr><td>Onaylayanlar</td><td><a href="https://github.com/orgs/TTHostKit/people?query=role%3Aowner">TTHostKit kuruluşunun sahipleri</a></td></tr></tbody></table></div>
+<p>Projenin tek bir bakımcısı vardır: KIT (<a href="https://www.tiktok.com/@kit.surii">@kit.surii</a>); kodu yazar, başkalarından gelen her katkıyı birleştirilmeden önce gözden geçirir ve her imzalama isteğini onaylar. Erişimi olan herkes GitHub'da ve SignPath'te çok adımlı oturum açma kullanır.</p>
+<h2 id="privacy-policy">Gizlilik ilkesi</h2>
+<p>TT HostKit'in hesabı ve kendi sunucusu yoktur ve kimseye telemetri, analiz ya da çökme raporu göndermez. Kaydettiği şey kullanıcının bilgisayarında kalır.</p>
+<p>İşini yapmak için şunlara ve başka hiçbir şeye bağlanır:</p>
+<ul class="plain">
+<li><b>TikTok</b>: kullanıcının eklediği hesapları denetlemek, canlı yayınları oynatmak ve kaydetmek ve canlı sohbeti okumak için.</li>
+<li><b>Bir imzalama hizmeti (Euler Stream)</b>, açık kaynaklı TikTokLive kütüphanesi tarafından</li>
+</ul>
+<p>canlı sohbet bağlantısını açmak için kullanılır. Bağlanılan canlı yayının kullanıcı adını alır.</p>
+<ul class="plain">
+<li><b>GitHub</b>, daha yeni bir sürüm olup olmadığını görmek için varsayılan olarak günde bir kez; bu,</li>
+</ul>
+<p>Settings → Updates içinde kapatılabilir. Ayrıca Python paket dizini (PyPI): uygulama kendini güncellediğinde ve indirme araçlarını güncel tutmak için varsayılan olarak günde bir kez; bu da aynı yerde kapatılabilir.</p>
+<ul class="plain">
+<li><b>ntfy.sh</b>, yalnızca kullanıcı telefon bildirimlerini açarsa. Varsayılan olarak kapalıdır.</li>
+<li><b>Discord ya da Telegram</b>, yalnızca kullanıcı bir ekip için uyarıları kendi webhook'u ya da</li>
+</ul>
+<p>botuyla kurarsa. Varsayılan olarak kapalıdır ve yalnızca seçilen uyarıların metni gönderilir.</p>
+<p>Yine varsayılan olarak kapalı olan telefon uygulaması, kullanıcının kendi bilgisayarı tarafından kullanıcının kendi ağındaki cihazlara sunulur ve internete hiçbir şey göndermez.</p>
+<p>Tam bildirim <a href="https://tthostkit.github.io/privacy.html">gizlilik sayfasında</a> yer alır ve kurulum dosyası, herhangi bir şey kurulmadan önce buna bağlantı verir.</p>
+<h2 id="installing-and-removing">Kurma ve kaldırma</h2>
+<p>Kurulum dosyası, herhangi bir şey yapmadan önce neyi ekleyeceğini (kısayollar ve Windows ile birlikte başlama; her birinin kendi onay kutusu var) söyler, yönetici hakları gerektirmez ve Windows Settings → Apps altına bir kaldırıcı kaydeder. Kaldırma, kullanıcının kayıtlarını, verilerini ve ayarlarını korur.</p>
+<h2 id="reporting-a-problem">Sorun bildirme</h2>
+<p>Bu proje için imzalanmış bir dosyanın SignPath'in kurallarını çiğnediğine inanıyorsanız support@signpath.io adresine yazın. Başka her şey için <a href="https://github.com/tthostkit/tthostkit/issues">bir issue açın</a>.</p></div></div></section><section class="final"><div class="box"><h2>Bir sonraki yayınınız, kaydedilmiş ve anlaşılır.</h2><p class="lead">Herkese açık her TikTok canlı yayınını giriş yapmadan kaydeder. Bir kez kurun; geri kalanını sistem tepsisinden yapar ve kaydettikleri bilgisayarınızda kalır.</p><div class="cta"><a class="btn" href="https://github.com/tthostkit/tthostkit/releases/latest/download/TTHostKit-Setup.exe"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 11l5 5 5-5M5 20h14'/></svg>Windows için indir</a><a class="btn ghost" href="download.html">Kurmanın diğer yolları</a><a class="btn ghost" href="help.html">Nasıl yapılır…?</a><a class="store-badge" href="https://apps.microsoft.com/detail/9NXSNT6DMB8S" rel="noopener"><img src="../img/ms-store-badge.svg" alt="Microsoft&#x27;tan edinin" width="161" height="44"></a></div><div class="small">Ücretsiz ve açık kaynak.</div><div class="small dl-line"><span class="dl-count">51</span> kez indirildi, tüm sürümler birlikte (GitHub'ın saydığı Windows ve Mac kurulum dosyaları; güncellemeler sayılmaz).</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="fcols">
+<div><a class="brand" href="index.html" style="margin-bottom:12px"><img src="../img/icon.png" alt="" width="34" height="34">TT HostKit</a>
+<div>Canlı yayıncının araç kutusu: kaydedin, yeniden izleyin ve büyüyün. Windows 10 ve 11 için ücretsiz.</div></div>
+<div><h4>Neler yapar</h4><a href="index.html#features">Özellikler</a></div>
+<div><h4>Başlayın</h4><a href="download.html">İndir</a><a href="guide.html">Kullanım kılavuzu</a><a href="help.html">Nasıl yapılır…?</a><a href="phone.html">Telefonunuzda</a><a href="troubleshooting.html">Sorun giderme</a><a href="settings.html">Tüm ayarlar</a><a href="privacy.html">Gizlilik</a></div>
+<div><h4>Proje</h4><a href="https://github.com/tthostkit/tthostkit">Kaynak kodu</a><a href="https://github.com/tthostkit/tthostkit/releases/latest">Son sürüm</a><a href="https://github.com/tthostkit/tthostkit/issues">Sorun bildirin</a><a href="code-signing-policy.html">Kod imzalama ilkesi</a></div>
+</div>
+<div class="legal">TT HostKit ücretsiz ve açık kaynaklıdır (MIT), KIT (@kit.surii) tarafından yapılmıştır. TikTok ile bağlantılı değildir, TikTok tarafından onaylanmamış ya da desteklenmemiştir. TikTok, sahibinin ticari markasıdır.</div>
+</div></footer>
+</body>
+</html>
