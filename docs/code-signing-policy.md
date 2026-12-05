@@ -5,6 +5,8 @@ SignPath Foundation for free code signing for open-source projects. Until that i
 `TTHostKit-Setup.exe` is unsigned, Windows shows its "Windows protected your PC" warning, and
 every release publishes SHA-256 checksums so a download can be checked.
 
+**The Microsoft Store copy is signed.** From version 2.2.4 each release also builds a Microsoft Store package (MSIX) from the same source. The Store signs that package, so a copy installed from the Store opens without the warning. The installer on GitHub is unchanged and still unsigned.
+
 Separately, from version 2.2.0 the app checks its own updates: the release's list of checksums is
 signed with a key that belongs to this project, and the app refuses an update whose list is not
 signed with it. That is not a Windows code-signing certificate and does not remove the warning.

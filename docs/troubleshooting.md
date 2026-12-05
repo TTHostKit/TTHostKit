@@ -106,6 +106,7 @@ The full guide, with pairing, is [TT HostKit on your phone](phone.md#part-2-the-
 | What you see | Why | What to do |
 |---|---|---|
 | Recording does not start | ffmpeg is missing | Run `winget install Gyan.FFmpeg` in PowerShell, or set its path in Settings → Live. On a Mac: `brew install ffmpeg`. |
+| Recording does not start in the Microsoft Store copy | The Store copy never installs ffmpeg itself | Run `winget install Gyan.FFmpeg` once in PowerShell, then start the app again. |
 | Lives are not recorded by themselves | Auto-record is off | Settings → Live → **Auto-record lives**, or switch it on for one account in that account's settings. Recordings → **Status and missed lives** says which accounts are recorded and why the others are not. |
 | I do not know whether a live was recorded | The app keeps a list | Recordings → **Status and missed lives** lists every live that was not recorded or only in part, with the reason, and the times the app could not look. |
 | "May have been missed" is listed, but nobody was live | The app only knows it could not look for twenty minutes or more | Nothing to do. It tells you when the app was not watching, not that a live happened. |
@@ -146,6 +147,8 @@ The full guide, with pairing, is [TT HostKit on your phone](phone.md#part-2-the-
 | I removed an account but its files remain | The box **Also remove its library** was left unticked when it was removed | The files are in the data folder under Recordings, Downloads and ChatLogs, in a folder with the account's name. Delete those folders, or add the account again and remove it with the box ticked. |
 | A message says the **database was restored from a backup** | The file that holds the lists (accounts, lives, activity) was damaged, for example by a power cut or a full disk | Nothing to do. The newest daily copy was put in its place and the damaged file was kept beside it. Recordings and chat files are separate and are not affected; anything listed after that day's copy is missing from the lists. |
 | I want an older copy of the database | The app keeps one a day for a week | Close the app. In the data folder, `Backups` holds one file for each day, with the date in its name (`tthostkit-<date>.sqlite3`; a copy made before version 2.2 starts with an older name and works the same). Copy the one you want over `tthostkit.sqlite3` in the data folder, then start the app. |
+| `Backups` holds a pair of files ending `-wal` and `-shm` that I did not make | Another copy of the app, started while it saw an empty data folder, left its side files beside your database | Nothing to do. From version 2.2.1 the app moves such side files into `Backups` and opens your database without them, because opening the two together could empty it. Nothing is deleted, and your database's own side files are left alone. |
+| The database is called `tthostkit.sqlite3` and the log `tthostkit.log`, not the older names | Version 2.2 renamed them | The app renames the old files at its first start after the update. If a file is in use then, it tries again at the next start; nothing is lost in the meantime. |
 | I want everything on another drive | The data folder can be moved | Close the app, move the folder, then set Settings → Storage → **Data folder** to its new place. |
 | I want everything on another PC | There is a tool for it | Settings → Storage → **Move to another PC**. It copies once and replaces the lists on the other PC; it does not merge. |
 | After importing a file from another PC the old lists are gone | Importing replaces accounts, lives, posts, activity and people | The database from before is in the data folder's `Backups`, with "replaced" in its name. Close the app and copy it over `tthostkit.sqlite3` to go back. Recordings and chat files were not touched. |
@@ -170,6 +173,7 @@ The Mac version is a beta that has not been tried on a real Mac yet. See [Can I 
 | Recording does not start | ffmpeg is not installed | In Terminal: `brew install ffmpeg` (Homebrew is at brew.sh). |
 | Recording the app fails, or the picture is black | The Mac has not been allowed to record the screen | System Settings → Privacy & Security → Screen Recording → allow TT HostKit, then start again. |
 | A downloaded .dmg is blocked | It is not signed | Install with the Terminal line instead. |
+| The app closed by itself when leaving presentation mode | Fixed in 2.2.3 | Update to the newest version. This was seen only in automated Mac checks. |
 
 ## Reset the settings
 

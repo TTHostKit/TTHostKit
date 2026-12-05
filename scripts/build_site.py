@@ -154,6 +154,7 @@ section.dark .card p{color:var(--chrome)}section.dark .step b{background:var(--b
 .final{background:var(--ink);padding:80px 0}.final .box{max-width:1200px;margin:0 auto;padding:0 24px}
 .final .btn{background:#fff;color:var(--ink)}.final .btn:hover{background:var(--cream);color:var(--ink)}
 .final .small{color:var(--chrome)}
+.dl-line{margin-top:6px}
 .final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.75)}.final .btn.ghost:hover{background:rgba(255,255,255,.1);color:#fff}
 .note{background:var(--cream);border-left:4px solid var(--orange);border-radius:0 6px 6px 0;padding:16px 20px;margin:24px 0;color:var(--text)}
 
@@ -406,12 +407,25 @@ def ul(items: list[str], cls: str = "plain", tag: str = "ul") -> str:
     return f'<{tag} class="{cls}">' + "".join(f"<li>{html.escape(i)}</li>" for i in items) + f"</{tag}>"
 
 
+DL: int | None = None   # installer downloads over every release (scripts/download_count.py); None: GitHub was not reached
+
+
+def dl_line() -> str:
+    """The public download count. The daily publish writes the newest number into the span; without a number
+    at build time the line is left out rather than showing a wrong one."""
+    if DL is None:
+        return ""
+    from download_count import shown
+    return ('<div class="small dl-line">Downloaded <span class="dl-count">' + shown(DL) + '</span> times, every version together '
+            '(the Windows and Mac installers, as GitHub counts them; updates are not counted).</div>')
+
+
 def final() -> str:
     return ('<section class="final"><div class="box"><h2>Your next live, saved and understood.</h2>'
             '<p class="lead">Records any public TikTok live without logging in. Install it once; it does the rest from the tray, and what it saves stays on your PC.</p>'
             f'<div class="cta"><a class="btn" href="{SETUP}">{DOWN}Download for Windows</a>'
             '<a class="btn ghost" href="download.html">Other ways to install</a><a class="btn ghost" href="help.html">How do I…?</a>' + STORE_BADGE + '</div>'
-            '<div class="small">Free and open source.</div></div></section>')
+            '<div class="small">Free and open source.</div>' + dl_line() + '</div></section>')
 
 
 def home() -> str:
@@ -602,7 +616,7 @@ def mac_section() -> str:
 
 def download() -> str:
     body = ('<div class="cols"><div class="card">' + svg("record") + '<h3>1. The installer (easiest)</h3>'
-            f'<div class="cta" style="margin:18px 0 12px"><a class="btn" href="{SETUP}">{DOWN}Download TTHostKit-Setup.exe</a></div>'
+            f'<div class="cta" style="margin:18px 0 12px"><a class="btn" href="{SETUP}">{DOWN}Download TTHostKit-Setup.exe</a></div>' + dl_line()
             + ul(["Open the file you downloaded and press Install.",
                   "It installs for you only, with no administrator rights, and adds Start menu and Desktop shortcuts.",
                   "The first install needs the internet and a few minutes: it fetches the parts the app runs on (Python packages, plus Python and ffmpeg if your PC has none).",
@@ -619,6 +633,7 @@ def download() -> str:
             f'<div class="cta" style="margin:18px 0 12px">{STORE_BADGE}</div>'
             + ul(["The Store copy is signed by Microsoft, so Windows shows no warning when you install it.",
                   "It is the same app, and it shares your settings, recordings and statistics with a copy installed from this page.",
+                  "Removing the Store copy keeps your settings, recordings and statistics. Start with Windows works in it too.",
                   "Updates come from the Store, not from the app's own update button.",
                   "Recording needs ffmpeg, a free program that is not part of the app. Install it once with: winget install Gyan.FFmpeg"])
             + "</div>"
@@ -655,7 +670,7 @@ def privacy() -> str:
             '<div class="card" style="margin-top:16px">' + svg("layers") + "<h3>What the app connects to</h3>"
             + ul(["TikTok, to check the accounts you added, play and record lives, and read live chat. This is the same public information a viewer sees.",
                   "A signing service (Euler Stream) used by the open-source TikTokLive library to open the live chat connection. It receives the username of the live being connected to.",
-                  "GitHub, to see whether a newer version exists and to download it. The Python package index (PyPI), when the app updates itself and once a day by default to keep the download tools current; both can be switched off in Settings.",
+                  "GitHub, to see whether a newer version exists and to download it. The Python package index (PyPI), when the app updates itself and once a day by default to keep the download tools current; both can be switched off in Settings. The Microsoft Store copy does neither: the Store updates it and its download tools.",
                   "ntfy.sh, only if you switch on phone notifications. Alerts then pass through that free service to your phone. It is off unless you turn it on.",
                   "Discord or Telegram, only if you set up alerts for a team with your own Discord webhook or Telegram bot. The text of each alert you ticked is sent "
                   "(the account, what happened and, for some alerts, a viewer's name or words from chat), with a link if the alert has one. No pictures and no files. "
@@ -917,6 +932,11 @@ def images() -> None:
 
 
 def main() -> None:
+    global DL
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from download_count import downloads
+    DL = downloads()
     if OUT.exists():
         shutil.rmtree(OUT, ignore_errors=True)  # a synced folder can hold on to an emptied directory for a moment
     images()

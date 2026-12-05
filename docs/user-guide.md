@@ -62,6 +62,8 @@ Long lists show 100 rows at a time with **Show more** underneath. Pages reflow t
 
 **Export any list.** Right-click any list or table and choose **Export this list (CSV)** or **Copy this list**. The whole list is saved, not only the rows on show, into the `Exports` folder. Many lists also have an **Export** button.
 
+**Whole rows only.** A row that does not fit whole at the top or bottom edge of a table or list is not drawn until it fits, and the mouse wheel stops on the edge of a row. A table wider than its panel scrolls sideways, and pointing at a cell whose text is cut shows the whole text.
+
 **Sort and size.** Click a column heading to sort the whole list (again to reverse, a third time to undo). Drag a heading's edge to size a column, and the gap between two panels to resize them. The app remembers where you left a divider.
 
 **Details.** Right-click a row → **Details** for what is behind its numbers: a person's gifts and comments, who sent a gift, what happened in a highlight, how a battle went.
@@ -105,7 +107,7 @@ Two jobs on one page: watch who is on now, and replay past lives.
 Every account you watch. **Live now** comes first, with how long they have been on, how many are watching, and a REC mark while recording. **Offline** follows, with when each was last live and how many of their lives are saved. Pinned accounts lead each group. Search at the top right; right-click an account for its menu.
 
 ### Watching a live
-Pick a live account. The video plays on the left and the tabs sit on the right. In a narrow window the tabs move under the video.
+Pick a live account. The video plays on the left and the tabs sit on the right. In a narrow window the tabs move under the video. When the tabs have little room their names shorten, and then only their symbols show; point at a symbol for its name.
 
 | Tab | What it shows |
 |---|---|
@@ -589,6 +591,8 @@ The webhook link and the bot token work like passwords. They are kept in the set
 **Logs** is reached from About: **Open logs** shows what the app is doing, with a level filter, and **Open log folder** opens the files. **Ctrl+Shift+G** opens Logs from anywhere.
 
 Updates are checked before they are installed: the release's list of checksums must be signed with the project's key, and the download must match the list. See [Updating](updating.md).
+
+In the Microsoft Store copy, About says **Updates come from the Microsoft Store** in place of the update buttons: the Store updates the app and the download tools. See [the FAQ](faq.md#i-installed-it-from-the-microsoft-store-how-is-it-updated).
 
 ## Data management
 ![Manage data](images/dark_manage_data.png)

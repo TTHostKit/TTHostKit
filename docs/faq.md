@@ -73,7 +73,7 @@ Your Desktop is shared between your PCs by OneDrive. An icon made on one PC poin
 No. Everything works on public pages without logging in. Signing in is optional; see [How do I sign in to TikTok?](#how-do-i-sign-in-to-tiktok)
 
 ### How do I make it start with Windows?
-Settings → General → **Start with Windows**. **Start minimised to tray** decides whether the window opens or it starts quietly in the tray.
+Settings → General → **Start with Windows**. **Start minimised to tray** decides whether the window opens or it starts quietly in the tray. This works in the Microsoft Store copy too.
 
 ### How do I keep it running when I close the window?
 Settings → General → **Close button hides to tray**. With this off, closing the window quits the app. To quit from the tray, right-click the tray icon and choose **Quit**.
@@ -220,7 +220,13 @@ Settings → **Guests & audience** → **Extra people to spot**. Enter their @us
 Guests of watched hosts are detected automatically. To be told about every guest, switch on Settings → Guests & audience → **Alert on every guest**.
 
 ### How do I change how fast it notices things?
+*Corrected 5 December 2026: since version 2.2.1 lives are checked every minute by default, not every 2 minutes as the next line says.*
+
 Settings → **Monitoring**. By default lives are checked every 2 minutes, profiles every 15, posts every 20 and stories every 30. Shorter times across many accounts risk TikTok limiting you.
+
+Around the time of day an account usually goes live (from half an hour before to an hour after, going by its lives of the last four weeks) its live checks run twice as often, never more often than every 30 seconds. Switch this off with Settings → Monitoring → **Check more often near usual live times**. A single failed look for a live is tried again after 15 seconds; after repeated failures the longest wait is 10 minutes. While TikTok cannot be reached at all, the app tests the connection every 20 seconds.
+
+**After updating to 2.2.1 my intervals changed.** Where your settings still had the old defaults (120 seconds for lives, 3600 seconds for the longest wait, 60 seconds for the connection test), they moved to the new ones once. A value you had chosen yourself was left alone, and you can set the old values back in Settings → Monitoring.
 
 ### I get no pop-ups on Windows. Why?
 Check Windows Settings → System → Notifications → TT HostKit, and turn off Do Not Disturb or Focus. Then press **Test Windows toast** in Settings → Notifications.
@@ -288,6 +294,8 @@ Settings → Live → **Auto-record lives**. To record only some accounts, leave
 
 ### What do I need for recording?
 ffmpeg. If recording does not start, run `winget install Gyan.FFmpeg`, or set the path in Settings → Live → **ffmpeg**.
+
+The Microsoft Store copy never installs ffmpeg itself (Store apps may not download programs), so on that copy install it once with the line above.
 
 ### How do I stop recordings filling my disk?
 1. Settings → Live → **Maximum recording length** and **Stop recording below free space**.
@@ -645,6 +653,12 @@ The app checks it for you. Each release's list of checksums is signed with the p
 
 ### How do I update the download tools?
 About → **Update download tools**. This fixes most problems that appear after TikTok changes its site.
+
+### I installed it from the Microsoft Store. How is it updated?
+By the Store, like any Store app. In the Store copy the app's own update check and its updates of the download tools (yt-dlp, gallery-dl) are switched off, and About says **Updates come from the Microsoft Store**: Store rules do not let an app download new code, and a Store app's files cannot be changed. New download tools arrive with each Store update.
+
+### Can I switch between the Store copy and the copy from this website?
+Yes. Both keep settings, recordings and statistics in the same folders, so either one finds what the other saved. Removing the Store copy does not delete them. The Store copy is signed by Microsoft, so Windows shows no blue warning when you install it.
 
 ### How do I see what changed?
 Read the [changelog](../CHANGELOG.md) or the [releases page](https://github.com/tthostkit/tthostkit/releases).

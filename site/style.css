@@ -115,6 +115,7 @@ section.dark .card p{color:var(--chrome)}section.dark .step b{background:var(--b
 .final{background:var(--ink);padding:80px 0}.final .box{max-width:1200px;margin:0 auto;padding:0 24px}
 .final .btn{background:#fff;color:var(--ink)}.final .btn:hover{background:var(--cream);color:var(--ink)}
 .final .small{color:var(--chrome)}
+.dl-line{margin-top:6px}
 .final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.75)}.final .btn.ghost:hover{background:rgba(255,255,255,.1);color:#fff}
 .note{background:var(--cream);border-left:4px solid var(--orange);border-radius:0 6px 6px 0;padding:16px 20px;margin:24px 0;color:var(--text)}
 
