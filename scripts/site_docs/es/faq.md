@@ -154,12 +154,16 @@ Haz clic derecho en esa persona donde sea (un regalador, un seguidor, un invitad
 
 ### ¿Cómo dejo de vigilar una cuenta?
 1. Para pausarla, abre la cuenta y desactiva **Monitoring**, o haz clic derecho en ella y elige **Pause monitoring**.
+*Cambiado en la 2.3.1 (5 de diciembre de 2026): la papelera ahora está en **More** → **Stop watching and remove…** de la cuenta.*
+
 2. Para quitarla, abre la cuenta y pulsa el icono de papelera. El cuadro cuenta sus archivos guardados; marca **Also remove its library** y van a la Papelera de reciclaje. Una carpeta con grabaciones marcadas Keep for ever se queda donde está.
 
 ### ¿Cómo compruebo una cuenta ahora mismo?
 Ábrela y pulsa **Check now**, o haz clic derecho en ella y elige **Check now**. **F5** comprueba todas las cuentas.
 
 ### ¿Cómo doy a una cuenta sus propios ajustes?
+*Cambiado en la 2.3.1 (5 de diciembre de 2026): **Overrides** ahora está en **More** de la cuenta, aquí y en las respuestas de abajo.*
+
 Abre la cuenta y pulsa **Overrides**. Puedes fijar sus propias horas de comprobación, grabación, descargas y alertas. Los ajustes marcados **per account** en la página Settings son los que puedes sobrescribir.
 
 ### ¿Cómo veo el historial de seguidores de una cuenta?

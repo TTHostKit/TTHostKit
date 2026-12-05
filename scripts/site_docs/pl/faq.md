@@ -154,12 +154,16 @@ Kliknij go prawym przyciskiem w dowolnym miejscu (darczyńca, obserwujący, goś
 
 ### Jak przestać obserwować konto?
 1. Aby je wstrzymać, otwórz konto i wyłącz **Monitoring** albo kliknij je prawym przyciskiem i wybierz **Pause monitoring**.
+*Zmiana w 2.3.1 (5 grudnia 2026): kosz jest teraz pod **More** → **Stop watching and remove…** przy koncie.*
+
 2. Aby je usunąć, otwórz konto i naciśnij ikonę kosza. Okno liczy jego zapisane pliki; zaznacz **Also remove its library**, a trafią do Kosza. Folder z nagraniami oznaczonymi Keep for ever zostaje na miejscu.
 
 ### Jak sprawdzić konto od razu?
 Otwórz je i naciśnij **Check now** albo kliknij je prawym przyciskiem i wybierz **Check now**. **F5** sprawdza każde konto.
 
 ### Jak dać jednemu kontu własne ustawienia?
+*Zmiana w 2.3.1 (5 grudnia 2026): **Overrides** jest teraz pod **More** przy koncie, tutaj i w odpowiedziach poniżej.*
+
 Otwórz konto i naciśnij **Overrides**. Możesz ustawić jego własne godziny sprawdzeń, nagrywanie, pobieranie i alerty. Ustawienia oznaczone **per account** na stronie Settings to te, które możesz nadpisać.
 
 ### Jak zobaczyć historię obserwujących konta?

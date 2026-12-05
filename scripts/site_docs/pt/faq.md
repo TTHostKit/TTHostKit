@@ -154,12 +154,16 @@ Clique com o botão direito em qualquer lugar (um presenteador, um seguidor, um 
 
 ### Como paro de acompanhar uma conta?
 1. Para pausar, abra a conta e desligue **Monitoring**, ou clique com o botão direito e escolha **Pause monitoring**.
+*Alterado na 2.3.1 (5 de dezembro de 2026): a lixeira agora fica em **More** → **Stop watching and remove…** na conta.*
+
 2. Para remover, abra a conta e pressione o ícone da lixeira. A caixa conta os arquivos salvos; marque **Also remove its library** e eles vão para a Lixeira. Uma pasta com gravações marcadas como Keep for ever fica onde está.
 
 ### Como verifico uma conta agora?
 Abra-a e pressione **Check now**, ou clique com o botão direito e escolha **Check now**. **F5** verifica todas as contas.
 
 ### Como dou a uma conta suas próprias configurações?
+*Alterado na 2.3.1 (5 de dezembro de 2026): **Overrides** agora fica em **More** na conta, aqui e nas respostas abaixo.*
+
 Abra a conta e pressione **Overrides**. Você pode definir seus próprios horários de verificação, gravação, downloads e alertas. As configurações marcadas como **per account** na página Settings são as que você pode substituir.
 
 ### Como vejo o histórico de seguidores de uma conta?

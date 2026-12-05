@@ -154,12 +154,16 @@ Faites un clic droit sur la personne n'importe où (un donateur, un abonné, un 
 
 ### Comment arrêter de surveiller un compte ?
 1. Pour le mettre en pause, ouvrez le compte et désactivez **Monitoring**, ou faites un clic droit dessus et choisissez **Pause monitoring**.
+*Modifié dans la 2.3.1 (5 décembre 2026) : la corbeille se trouve désormais sous **More** → **Stop watching and remove…** sur le compte.*
+
 2. Pour le supprimer, ouvrez le compte et appuyez sur l'icône de corbeille. La boîte compte ses fichiers sauvegardés ; cochez **Also remove its library** et ils vont dans la Corbeille. Un dossier contenant des enregistrements marqués Keep for ever reste où il est.
 
 ### Comment vérifier un compte tout de suite ?
 Ouvrez-le et appuyez sur **Check now**, ou faites un clic droit dessus et choisissez **Check now**. **F5** vérifie tous les comptes.
 
 ### Comment donner à un compte ses propres réglages ?
+*Modifié dans la 2.3.1 (5 décembre 2026) : **Overrides** se trouve désormais sous **More** sur le compte, ici et dans les réponses ci-dessous.*
+
 Ouvrez le compte et appuyez sur **Overrides**. Vous pouvez définir ses propres horaires de vérification, son enregistrement, ses téléchargements et ses alertes. Les réglages marqués **per account** sur la page Settings sont ceux que vous pouvez remplacer.
 
 ### Comment voir l'historique des abonnés d'un compte ?

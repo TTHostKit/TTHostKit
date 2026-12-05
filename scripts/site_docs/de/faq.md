@@ -154,12 +154,16 @@ Klicke irgendwo mit rechts auf die Person (einen Gifter, einen Follower, einen G
 
 ### Wie höre ich auf, einen Account zu beobachten?
 1. Zum Pausieren öffnest du den Account und schaltest **Monitoring** aus, oder du klickst mit rechts darauf und wählst **Pause monitoring**.
+*Geändert in 2.3.1 (5. Dezember 2026): Der Papierkorb liegt jetzt beim Account unter **More** → **Stop watching and remove…**.*
+
 2. Zum Entfernen öffnest du den Account und drückst das Papierkorb-Symbol. Das Feld zählt seine gespeicherten Dateien; hake **Also remove its library** an, dann kommen sie in den Papierkorb. Ein Ordner mit Aufnahmen, die als Keep for ever markiert sind, bleibt, wo er ist.
 
 ### Wie prüfe ich einen Account sofort?
 Öffne ihn und drücke **Check now**, oder klicke mit rechts darauf und wähle **Check now**. **F5** prüft jeden Account.
 
 ### Wie gebe ich einem Account eigene Einstellungen?
+*Geändert in 2.3.1 (5. Dezember 2026): **Overrides** liegt jetzt beim Account unter **More**, hier und in den Antworten unten.*
+
 Öffne den Account und drücke **Overrides**. Du kannst seine eigenen Prüfzeiten, Aufnahme, Downloads und Benachrichtigungen festlegen. Einstellungen, die auf der Seite Settings mit **per account** markiert sind, kannst du überschreiben.
 
 ### Wie sehe ich den Follower-Verlauf eines Accounts?

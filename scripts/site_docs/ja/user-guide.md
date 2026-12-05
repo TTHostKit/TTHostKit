@@ -49,9 +49,13 @@ TT HostKit のすべてのページを、メニューの上から順に説明し
 
 ### Back and Forward
 
+*2.3.1 で変更（2026年12月5日）：以前のページの列はなくなりました。最近のページは **Back** を右クリックしてください。1 つのアカウントを選んでいる間は、バーの先頭にそのこと（"Showing @… only"）と **Show all accounts** が表示されます。Back と Forward のバーの設定は、Back と Forward だけを隠すようになりました。account switch は常に残ります。*
+
 すべてのページの上部のバーに、どこから来たかが表示されます。直前の数ページと、表示中のページが太字で出ます。以前のページをクリックすると、そこへ直接戻ります。**Back** と進む矢印は右上にあります。各ページは離れたときのまま戻ります。同じアカウント、同じタブ、ページ内の同じ位置です。**Alt+Left** と **Alt+Right**、およびマウスの戻る・進むのサイドボタンも同じ動作をします（Browse では、これらのボタンは Web ページの戻る・進むになります）。Settings → General → **Back and Forward bar** でバーを非表示にできます。キーとマウスボタンは引き続き使えます。
 
 ### 1 つのアカウントか、すべてか
+
+*2026年12月5日に変更（2.3.0 の後）：Activity、Recordings、Search、Analytics には独自のアカウント欄がなくなり、上部の account switch だけになりました。それが All accounts の間、Analytics はタイトルの横に表示中のアカウント名を示します。*
 
 すべてのページの上部、Back の隣にある **account switch** は、アプリがどのアカウントの数字を表示するかを決めます。**All accounts** か、1 つのアカウントです。1 つ選ぶと、すべてのページがそれに従います：Dashboard のカードとカウンター、Activity、Recordings、Search、Live ページの一覧、Analytics。1 つのアカウントを選んでいる間はスイッチが強調表示され、その隣の **✕** ですべてのアカウントに戻ります。Activity、Recordings、Search、Analytics のアカウント欄でアカウントを選ぶと、スイッチも設定されます。Accounts ページは一覧全体を保ち、選択中のアカウントを表示します。通知は引き続きすべてのアカウントについて届きます。選択はアプリを閉じても記憶されます。
 
@@ -90,6 +94,8 @@ TT HostKit のすべてのページを、メニューの上から順に説明し
 ![Dashboard](images/dark_dashboard.png)
 
 ホーム画面です。あいさつが表示され、右上に **Customise**、**Add account**、**Check all** があります。
+
+*2.3.1 で変更（2026年12月5日）：**Needs attention** は、注意が必要なものがないとき **All good** と表示します。**Live right now**、**Recorded**、**New posts** をクリックすると、Live、Recordings、Activity が開きます。**Check all** は普通のボタンになりました。*
 
 最初に **4 つのカウンター**があります：今ライブ中の数、7 日間の録画数、7 日間の新しい投稿数、注意が必要なものの数。**Needs attention** にポインターを合わせると、その内容が読めます。
 
@@ -217,6 +223,8 @@ Replay は、とても忙しいライブでも軽快です。保存された場�
 選択したアカウントについて：
 
 1. **Header：**名前、@ユーザー名、プロフィール文、フォロワー、フォロー中、いいね、投稿数、そして **Pin**。
+*2.3.1 で変更（2026年12月5日）：ボタンは **Watch live**（ライブ中）、**Check now**、**More**、**Monitoring** スイッチです。**More** には **Browse their TikTok**、**Overrides…**、**Stop watching and remove…** があります。スイッチの横のごみ箱はなくなりました。*
+
 2. **Buttons：**ライブ中は **Check now**、**Watch live**、**Browse**、**Overrides**、**Monitoring** スイッチ、ごみ箱。
 3. **Overview：**引き継ぎメモ、フォロワーの履歴、最新の投稿。
 4. **Posts & stories：**保存されたすべて。右クリックで Open、Save a copy、Show in folder、Download now、Download all not yet saved、Open in browser tab、Copy link。
@@ -227,6 +235,8 @@ Replay は、とても忙しいライブでも軽快です。保存された場�
 **Overrides** は、1 つのアカウントに独自の確認時刻、録画、ダウンロード、通知を設定します。
 
 **引き継ぎメモ**は、「次の担当者へ」の短いメモです：何を予定しているか、何に注意するか。スマートフォンアプリとペアリングしているすべての人が読めます。[チームで使う](#working-with-a-team)を参照してください。
+
+*2.3.1 で変更（2026年12月5日）：アカウントの削除は **More** → **Stop watching and remove…** で行います。それ以外は以下のとおりです。*
 
 **アカウントの削除**（ごみ箱）は、先に確認します。ボックスはすぐに開き、バックグラウンドでアカウントのファイルを数えます。続いて、ファイル数とサイズ付きで **Also remove its library** を表示します。チェックすると、投稿、ストーリー、録画、チャットログ、クリップ、書き出しがごみ箱に入ります。Keep for ever に設定された録画を含むフォルダーはそのまま残り、別のアカウントと共有しているフォルダーも残ります。
 

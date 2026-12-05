@@ -49,9 +49,13 @@ Anda boleh mengeluarkan bahagian yang tidak pernah anda guna daripada menu: liha
 
 ### Back dan Forward
 
+*Diubah dalam 2.3.1 (5 Disember 2026): baris halaman terdahulu sudah tiada; klik kanan **Back** untuk halaman terkini. Semasa satu akaun dipilih, permulaan bar menyatakannya ("Showing @… only") dengan **Show all accounts**. Tetapan bar Back dan Forward kini hanya menyembunyikan Back dan Forward: suis akaun sentiasa kekal.*
+
 Bar merentasi bahagian atas setiap halaman menunjukkan dari mana anda datang: beberapa halaman terakhir, kemudian halaman yang sedang dipaparkan dalam huruf tebal. Klik halaman terdahulu untuk terus kembali ke situ. **Back** dan anak panah ke hadapan berada di kanan atas. Setiap halaman kembali seperti yang anda tinggalkan: akaun yang sama, tab yang sama dan tempat yang sama di sepanjang halaman. **Alt+Left** dan **Alt+Right**, serta butang sisi undur dan maju pada tetikus, melakukan perkara yang sama (dalam Browse butang itu undur dan maju dalam halaman web). Settings → General → **Back and Forward bar** menyembunyikan bar; kekunci dan butang tetikus masih berfungsi.
 
 ### Satu akaun, atau semuanya
+
+*Diubah 5 Disember 2026, selepas 2.3.0: Activity, Recordings, Search dan Analytics tidak lagi mempunyai kotak akaun sendiri; suis di bahagian atas ialah satu-satunya. Selagi suis itu menunjukkan All accounts, Analytics menamakan akaun yang dipaparkannya di sebelah tajuknya.*
 
 **Account switch** di bahagian atas setiap halaman, di sebelah Back, menyatakan angka siapa yang dipaparkan aplikasi: **All accounts**, atau satu akaun. Pilih satu dan setiap halaman mengikutinya: kad dan pembilang Dashboard, Activity, Recordings, Search, senarai pada halaman Live dan Analytics. Suis itu diserlahkan semasa satu akaun dipilih, dan **✕** di sebelahnya kembali kepada semua akaun. Memilih akaun dalam kotak akaun Activity, Recordings, Search atau Analytics turut menetapkan suis itu. Halaman Accounts mengekalkan senarai penuhnya dan menunjukkan akaun yang dipilih. Makluman masih datang untuk setiap akaun. Pilihan itu diingati apabila aplikasi ditutup.
 
@@ -90,6 +94,8 @@ Buka akaun dan tekan **Pin**, atau klik kanan di mana-mana → **Pin to the top 
 ![Dashboard](images/dark_dashboard.png)
 
 Skrin utama anda. Ia menyambut anda, dan di kanan atas ada **Customise**, **Add account** dan **Check all**.
+
+*Diubah dalam 2.3.1 (5 Disember 2026): **Needs attention** menunjukkan **All good** apabila tiada apa yang perlu diberi perhatian, dan klik pada **Live right now**, **Recorded** atau **New posts** membuka Live, Recordings atau Activity. **Check all** kini butang biasa.*
 
 **Empat pembilang** datang dahulu: live sekarang, dirakam dalam 7 hari, siaran baharu dalam 7 hari, dan berapa perkara memerlukan perhatian anda. Tuding pada **Needs attention** untuk membaca apakah ia.
 
@@ -217,6 +223,8 @@ Senarai di sebelah kiri menunjukkan setiap akaun dengan trend pengikutnya dan pi
 Untuk akaun yang dipilih:
 
 1. **Pengepala:** nama, @username, bio, pengikut, mengikuti, like dan siaran, serta **Pin**.
+*Diubah dalam 2.3.1 (5 Disember 2026): butangnya ialah **Watch live** (semasa live), **Check now**, **More** dan suis **Monitoring**. **More** mengandungi **Browse their TikTok**, **Overrides…** dan **Stop watching and remove…**; tong sampah di sebelah suis sudah tiada.*
+
 2. **Butang:** **Check now**, **Watch live** (semasa live), **Browse**, **Overrides**, suis **Monitoring** dan tong sampah.
 3. **Overview:** nota serah tugas, sejarah pengikut dan siaran terkini.
 4. **Posts & stories:** semua yang disimpan. Klik kanan untuk Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab dan Copy link.
@@ -227,6 +235,8 @@ Untuk akaun yang dipilih:
 **Overrides** memberi satu akaun masa semakan, rakaman, muat turun dan makluman tersendiri.
 
 **Nota serah tugas** ialah nota pendek "untuk sesiapa yang bertugas seterusnya": apa yang dirancang, apa yang perlu diperhatikan. Semua yang dipasangkan dengan aplikasi telefon boleh membacanya. Lihat [Working with a team](#working-with-a-team).
+
+*Diubah dalam 2.3.1 (5 Disember 2026): buang akaun dengan **More** → **Stop watching and remove…**; selebihnya seperti di bawah.*
 
 **Membuang akaun** (tong sampah) bertanya dahulu. Kotak dibuka serta-merta dan mengira fail akaun itu di latar belakang; kemudian ia menawarkan **Also remove its library** dengan bilangan fail dan saiznya. Tandakannya dan siaran, cerita, rakaman, log sembang, klip dan eksportnya masuk ke Recycle Bin. Folder yang menyimpan rakaman yang ditandakan Keep for ever kekal di tempatnya, begitu juga folder yang dikongsi akaun lain.
 

@@ -49,9 +49,13 @@ Puedes quitar del menú las partes que nunca usas: consulta [Show these areas](#
 
 ### Back and Forward
 
+*Cambiado en la 2.3.1 (5 de diciembre de 2026): la fila de páginas anteriores ya no está; haz clic derecho en **Back** para ver las páginas recientes. Mientras hay una cuenta elegida, el inicio de la barra lo indica ("Showing @… only") con **Show all accounts**. El ajuste de la barra Back y Forward ahora solo oculta Back y Forward: el interruptor de cuenta siempre se queda.*
+
 Una barra en la parte superior de cada página muestra de dónde vienes: las últimas páginas y, en negrita, la página que estás viendo. Haz clic en una página anterior para volver directamente a ella. **Back** y la flecha de avance están arriba a la derecha. Cada página vuelve como la dejaste: la misma cuenta, la misma pestaña y el mismo punto de la página. **Alt+Left** y **Alt+Right**, y los botones laterales de atrás y adelante de un ratón, hacen lo mismo (en Browse esos botones van atrás y adelante en la página web). Settings → General → **Back and Forward bar** oculta la barra; las teclas y los botones del ratón siguen funcionando.
 
 ### One account, or all of them
+
+*Cambiado el 5 de diciembre de 2026, después de la 2.3.0: Activity, Recordings, Search y Analytics ya no tienen su propio cuadro de cuenta; el interruptor de arriba es el único. Mientras indique All accounts, Analytics nombra junto a su título la cuenta que muestra.*
 
 El **account switch** de la parte superior de cada página, junto a Back, indica de quién muestra las cifras la app: **All accounts** o una sola cuenta. Elige una y todas las páginas la siguen: las tarjetas y los contadores del Dashboard, Activity, Recordings, Search, la lista de la página Live y Analytics. El interruptor aparece resaltado mientras hay una cuenta elegida, y la **✕** que tiene al lado vuelve a todas las cuentas. Elegir una cuenta en el cuadro de cuenta de Activity, Recordings, Search o Analytics también cambia el interruptor. La página Accounts conserva su lista completa y muestra la cuenta elegida. Las alertas siguen llegando de todas las cuentas. La elección se recuerda al cerrar la app.
 
@@ -90,6 +94,8 @@ Abre una cuenta y pulsa **Pin**, o haz clic derecho en ella en cualquier sitio �
 ![Dashboard](images/dark_dashboard.png)
 
 Tu pantalla de inicio. Te saluda y arriba a la derecha tiene **Customise**, **Add account** y **Check all**.
+
+*Cambiado en la 2.3.1 (5 de diciembre de 2026): **Needs attention** indica **All good** cuando nada requiere atención, y un clic en **Live right now**, **Recorded** o **New posts** abre Live, Recordings o Activity. **Check all** ahora es un botón normal.*
 
 **Cuatro contadores** van primero: en directo ahora, grabados en 7 días, publicaciones nuevas en 7 días y cuántas cosas necesitan tu atención. Apunta a **Needs attention** para leer cuáles son.
 
@@ -217,6 +223,8 @@ La lista de la izquierda muestra cada cuenta con su tendencia de seguidores y un
 Para la cuenta seleccionada:
 
 1. **Header:** nombre, @username, bio, seguidores, siguiendo, likes y publicaciones, y **Pin**.
+*Cambiado en la 2.3.1 (5 de diciembre de 2026): los botones son **Watch live** (durante un live), **Check now**, **More** y el interruptor **Monitoring**. **More** contiene **Browse their TikTok**, **Overrides…** y **Stop watching and remove…**; la papelera junto al interruptor ya no está.*
+
 2. **Buttons:** **Check now**, **Watch live** (mientras está en directo), **Browse**, **Overrides**, el interruptor **Monitoring** y la papelera.
 3. **Overview:** la nota de traspaso, el historial de seguidores y las últimas publicaciones.
 4. **Posts & stories:** todo lo guardado. Clic derecho para Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab y Copy link.
@@ -227,6 +235,8 @@ Para la cuenta seleccionada:
 **Overrides** da a una cuenta sus propias horas de comprobación, grabación, descargas y alertas.
 
 **La nota de traspaso** es una nota breve "para quien entre después": qué está previsto y a qué estar atento. Todos los emparejados con la app del teléfono pueden leerla. Consulta [Working with a team](#working-with-a-team).
+
+*Cambiado en la 2.3.1 (5 de diciembre de 2026): quita una cuenta con **More** → **Stop watching and remove…**; el resto es como se indica abajo.*
 
 **Quitar una cuenta** (la papelera) pregunta antes. El cuadro se abre al instante y cuenta los archivos de la cuenta en segundo plano; luego ofrece **Also remove its library** con el número de archivos y su tamaño. Márcalo y sus publicaciones, historias, grabaciones, registros de chat, clips y exportaciones van a la Papelera de reciclaje. Una carpeta que contiene grabaciones marcadas como Keep for ever se queda donde está, y también las carpetas que comparte otra cuenta.
 

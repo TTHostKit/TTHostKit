@@ -154,12 +154,16 @@ Rechtsklik overal op die persoon (een gifter, een volger, een gast, een naam in 
 
 ### Hoe stop ik met het volgen van een account?
 1. Om het te pauzeren open je het account en zet je **Monitoring** uit, of rechtsklik je erop en kies je **Pause monitoring**.
+*Gewijzigd in 2.3.1 (5 december 2026): de prullenbak staat nu onder **More** → **Stop watching and remove…** bij het account.*
+
 2. Om het te verwijderen open je het account en druk je op het prullenbakpictogram. Het vak telt de bewaarde bestanden; vink **Also remove its library** aan en ze gaan naar de Prullenbak. Een map met opnames die op Keep for ever staan, blijft waar hij is.
 
 ### Hoe controleer ik nu meteen een account?
 Open het en druk op **Check now**, of rechtsklik erop en kies **Check now**. **F5** controleert elk account.
 
 ### Hoe geef ik één account eigen instellingen?
+*Gewijzigd in 2.3.1 (5 december 2026): **Overrides** staat nu onder **More** bij het account, hier en in de antwoorden hieronder.*
+
 Open het account en druk op **Overrides**. Je kunt eigen controletijden, opnemen, downloads en meldingen instellen. Instellingen die op de pagina Settings zijn gemarkeerd met **per account**, kun je overschrijven.
 
 ### Hoe zie ik de volgersgeschiedenis van een account?

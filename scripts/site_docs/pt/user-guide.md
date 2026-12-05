@@ -49,9 +49,13 @@ Você pode tirar do menu as partes que nunca usa: veja [Show these areas](#show-
 
 ### Back and Forward
 
+*Alterado na 2.3.1 (5 de dezembro de 2026): a fileira de páginas anteriores saiu; clique com o botão direito em **Back** para ver as páginas recentes. Enquanto uma conta está escolhida, o início da barra diz isso ("Showing @… only") com **Show all accounts**. A configuração da barra Back e Forward agora oculta só Back e Forward: o seletor de conta sempre fica.*
+
 Uma barra no topo de cada página mostra de onde você veio: as últimas páginas e, depois, a página atual em negrito. Clique em uma página anterior para voltar direto a ela. **Back** e a seta para a frente ficam no canto superior direito. Cada página volta como você a deixou: a mesma conta, a mesma aba e o mesmo ponto da página. **Alt+Left** e **Alt+Right**, e os botões laterais de voltar e avançar do mouse, fazem o mesmo (no Browse, esses botões voltam e avançam na página da web). Settings → General → **Back and Forward bar** oculta a barra; as teclas e os botões do mouse continuam funcionando.
 
 ### Uma conta ou todas
+
+*Alterado em 5 de dezembro de 2026, após a 2.3.0: Activity, Recordings, Search e Analytics não têm mais uma caixa de conta própria; o seletor no topo é o único. Enquanto ele mostra All accounts, Analytics indica ao lado do título a conta que está mostrando.*
 
 O **account switch** no topo de cada página, ao lado de Back, diz de quem são os números que o app mostra: **All accounts** ou uma conta. Escolha uma e todas as páginas a seguem: os cartões e contadores do Dashboard, Activity, Recordings, Search, a lista da página Live e Analytics. O seletor fica destacado enquanto uma conta está escolhida, e o **✕** ao lado dele volta para todas as contas. Escolher uma conta na caixa de conta de Activity, Recordings, Search ou Analytics também ajusta o seletor. A página Accounts mantém a lista inteira e mostra a conta escolhida. Os alertas continuam chegando para todas as contas. A escolha é lembrada quando o app fecha.
 
@@ -90,6 +94,8 @@ Abra uma conta e pressione **Pin**, ou clique nela com o botão direito em qualq
 ![Dashboard](images/dark_dashboard.png)
 
 Sua tela inicial. Ela cumprimenta você e, no canto superior direito, tem **Customise**, **Add account** e **Check all**.
+
+*Alterado na 2.3.1 (5 de dezembro de 2026): **Needs attention** mostra **All good** quando nada precisa de atenção, e um clique em **Live right now**, **Recorded** ou **New posts** abre Live, Recordings ou Activity. **Check all** agora é um botão comum.*
 
 **Quatro contadores** vêm primeiro: ao vivo agora, gravadas em 7 dias, posts novos em 7 dias e quantas coisas precisam da sua atenção. Aponte para **Needs attention** para ler quais são.
 
@@ -217,6 +223,8 @@ A lista à esquerda mostra cada conta com a tendência de seguidores e uma etiqu
 Para a conta selecionada:
 
 1. **Cabeçalho:** nome, @username, bio, seguidores, seguindo, curtidas e posts, e **Pin**.
+*Alterado na 2.3.1 (5 de dezembro de 2026): os botões são **Watch live** (durante a live), **Check now**, **More** e o interruptor **Monitoring**. **More** reúne **Browse their TikTok**, **Overrides…** e **Stop watching and remove…**; a lixeira ao lado do interruptor saiu.*
+
 2. **Botões:** **Check now**, **Watch live** (enquanto ao vivo), **Browse**, **Overrides**, o seletor **Monitoring** e a lixeira.
 3. **Overview:** a nota de passagem de turno, o histórico de seguidores e os posts mais recentes.
 4. **Posts & stories:** tudo o que foi salvo. Clique com o botão direito para Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab e Copy link.
@@ -227,6 +235,8 @@ Para a conta selecionada:
 **Overrides** dá a uma conta os próprios horários de verificação, gravação, downloads e alertas.
 
 **A nota de passagem de turno** é uma nota curta "para quem assume em seguida": o que está planejado, o que observar. Todos os pareados com o app do celular podem lê-la. Veja [Trabalhar em equipe](#working-with-a-team).
+
+*Alterado na 2.3.1 (5 de dezembro de 2026): remova uma conta com **More** → **Stop watching and remove…**; o resto é como abaixo.*
 
 **Remover uma conta** (a lixeira) pergunta antes. A caixa abre na hora e conta os arquivos da conta em segundo plano; depois oferece **Also remove its library** com o número de arquivos e o tamanho deles. Marque e os posts, stories, gravações, logs de chat, clipes e exportações dela vão para a Lixeira. Uma pasta que guarda gravações marcadas como Keep for ever fica onde está, e o mesmo vale para pastas compartilhadas com outra conta.
 

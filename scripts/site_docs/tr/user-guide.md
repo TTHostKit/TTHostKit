@@ -49,9 +49,13 @@ Hiç kullanmadığınız bölümleri menüden çıkarabilirsiniz: bkz. [Show the
 
 ### Back and Forward
 
+*2.3.1'de değişti (5 Aralık 2026): önceki sayfaların satırı kaldırıldı; son sayfalar için **Back**'e sağ tıklayın. Bir hesap seçiliyken çubuğun başı bunu belirtir ("Showing @… only") ve **Show all accounts** sunar. Back ve Forward çubuğu ayarı artık yalnızca Back ve Forward'ı gizler: hesap anahtarı her zaman kalır.*
+
 Her sayfanın üstündeki bir çubuk nereden geldiğinizi gösterir: son birkaç sayfa, ardından açık olan sayfa kalın yazıyla. Önceki bir sayfaya tıklayarak doğrudan oraya dönersiniz. **Back** ve ileri oku sağ üsttedir. Her sayfa bıraktığınız gibi geri gelir: aynı hesap, aynı sekme ve sayfada aynı yer. **Alt+Left** ve **Alt+Right** ile farenin geri ve ileri yan düğmeleri aynı işi yapar (Browse içinde bu düğmeler web sayfasında geri ve ileri gider). Settings → General → **Back and Forward bar** çubuğu gizler; tuşlar ve fare düğmeleri yine çalışır.
 
 ### Tek hesap ya da hepsi
+
+*5 Aralık 2026'da, 2.3.0'dan sonra değişti: Activity, Recordings, Search ve Analytics'in artık kendi hesap kutusu yok; tek seçim üstteki anahtardır. Anahtar All accounts dediği sürece Analytics, gösterdiği hesabın adını başlığının yanında verir.*
 
 Her sayfanın üstünde, Back'in yanındaki **account switch**, uygulamanın kimin sayılarını gösterdiğini belirler: **All accounts** ya da tek bir hesap. Birini seçin, her sayfa onu izler: Dashboard'un kartları ve sayaçları, Activity, Recordings, Search, Live sayfasındaki liste ve Analytics. Bir hesap seçiliyken anahtar vurgulanır ve yanındaki **✕** tüm hesaplara döner. Activity, Recordings, Search ya da Analytics'teki hesap kutusundan bir hesap seçmek de anahtarı ayarlar. Accounts sayfası tüm listesini korur ve seçili hesabı gösterir. Uyarılar yine her hesap için gelir. Seçim, uygulama kapanırken hatırlanır.
 
@@ -90,6 +94,8 @@ Bir hesabı açıp **Pin** düğmesine basın ya da onu herhangi bir yerde sağ 
 ![Dashboard](images/dark_dashboard.png)
 
 Ana ekranınız. Sizi karşılar ve sağ üstte **Customise**, **Add account** ve **Check all** bulunur.
+
+*2.3.1'de değişti (5 Aralık 2026): **Needs attention**, ilgi gerektiren bir şey yokken **All good** der; **Live right now**, **Recorded** veya **New posts** öğesine tıklamak Live, Recordings veya Activity'yi açar. **Check all** artık sıradan bir düğmedir.*
 
 **Dört sayaç** başta gelir: şu anda canlı olanlar, 7 günde kaydedilenler, 7 günde yeni gönderiler ve dikkatinizi gerektiren şeylerin sayısı. Bunların ne olduğunu okumak için **Needs attention** üzerine gelin.
 
@@ -217,6 +223,8 @@ Soldaki liste her hesabı takipçi eğilimi ve Live, Issue, Pending ya da Disabl
 Seçili hesap için:
 
 1. **Header:** ad, @kullanıcı adı, biyografi, takipçiler, takip edilenler, beğeniler ve gönderiler ve **Pin**.
+*2.3.1'de değişti (5 Aralık 2026): düğmeler **Watch live** (yayın sürerken), **Check now**, **More** ve **Monitoring** anahtarıdır. **More**, **Browse their TikTok**, **Overrides…** ve **Stop watching and remove…** öğelerini içerir; anahtarın yanındaki çöp kutusu kaldırıldı.*
+
 2. **Buttons:** **Check now**, **Watch live** (canlıyken), **Browse**, **Overrides**, **Monitoring** anahtarı ve çöp kutusu.
 3. **Overview:** devir notu, takipçi geçmişi ve son gönderiler.
 4. **Posts & stories:** kaydedilen her şey. Sağ tıklayınca Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab ve Copy link.
@@ -227,6 +235,8 @@ Seçili hesap için:
 **Overrides**, bir hesaba kendi kontrol saatlerini, kaydını, indirmelerini ve uyarılarını verir.
 
 **Devir notu**, "sırada kim varsa onun için" kısa bir nottur: ne planlandığı, nelere dikkat edileceği. Telefon uygulamasıyla eşleşmiş herkes okuyabilir. Bkz. [Working with a team](#working-with-a-team).
+
+*2.3.1'de değişti (5 Aralık 2026): bir hesabı **More** → **Stop watching and remove…** ile kaldırın; gerisi aşağıdaki gibidir.*
 
 **Bir hesabı kaldırmak** (çöp kutusu) önce sorar. Kutu hemen açılır ve hesabın dosyalarını arka planda sayar; sonra dosya sayısı ve boyutuyla **Also remove its library** seçeneğini sunar. İşaretlerseniz gönderileri, hikâyeleri, kayıtları, sohbet kayıtları, klipleri ve dışa aktarımları Geri Dönüşüm Kutusu'na gider. Keep for ever olarak işaretlenmiş kayıtları tutan bir klasör ve başka bir hesabın paylaştığı klasörler olduğu yerde kalır.
 

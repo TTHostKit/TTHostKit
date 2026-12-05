@@ -49,9 +49,13 @@ Bạn có thể bỏ khỏi menu những phần không bao giờ dùng: xem [Sho
 
 ### Back và Forward
 
+*Thay đổi trong 2.3.1 (ngày 5 tháng 12 năm 2026): hàng các trang trước đã bị bỏ; nhấp chuột phải vào **Back** để xem các trang gần đây. Khi đang chọn một tài khoản, đầu thanh sẽ ghi rõ ("Showing @… only") cùng **Show all accounts**. Cài đặt thanh Back và Forward giờ chỉ ẩn Back và Forward: công tắc tài khoản luôn được giữ lại.*
+
 Một thanh ở đầu mỗi trang cho biết bạn đã đi từ đâu: vài trang gần nhất, rồi trang đang hiển thị in đậm. Bấm vào một trang trước đó để quay thẳng về trang đó. **Back** và mũi tên tiến nằm ở góc trên bên phải. Mỗi trang trở lại đúng như lúc bạn rời đi: cùng tài khoản, cùng tab và cùng vị trí trên trang. **Alt+Left** và **Alt+Right**, cùng các nút bên lùi và tiến của chuột, cũng làm như vậy (trong Browse, các nút đó lùi và tiến trong trang web). Settings → General → **Back and Forward bar** ẩn thanh này; các phím và nút chuột vẫn hoạt động.
 
 ### Một tài khoản, hoặc tất cả
+
+*Thay đổi ngày 5 tháng 12 năm 2026, sau 2.3.0: Activity, Recordings, Search và Analytics không còn ô tài khoản riêng; công tắc ở trên cùng là công tắc duy nhất. Khi công tắc ghi All accounts, Analytics ghi tên tài khoản đang hiện bên cạnh tiêu đề của nó.*
 
 **Công tắc tài khoản** ở đầu mỗi trang, cạnh Back, cho biết ứng dụng hiện số liệu của ai: **All accounts**, hoặc một tài khoản. Chọn một tài khoản và mọi trang đều theo nó: các thẻ và bộ đếm của Dashboard, Activity, Recordings, Search, danh sách ở trang Live và Analytics. Công tắc được tô sáng khi một tài khoản đang được chọn, và dấu **✕** cạnh nó quay lại tất cả tài khoản. Chọn một tài khoản trong ô tài khoản của Activity, Recordings, Search hoặc Analytics cũng đặt công tắc. Trang Accounts giữ nguyên toàn bộ danh sách và hiển thị tài khoản đã chọn. Cảnh báo vẫn đến cho mọi tài khoản. Lựa chọn được nhớ khi đóng ứng dụng.
 
@@ -90,6 +94,8 @@ Mở một tài khoản và bấm **Pin**, hoặc bấm chuột phải vào nó 
 ![Dashboard](images/dark_dashboard.png)
 
 Màn hình chính của bạn. Nó chào bạn, và ở góc trên bên phải có **Customise**, **Add account** và **Check all**.
+
+*Thay đổi trong 2.3.1 (ngày 5 tháng 12 năm 2026): **Needs attention** hiện **All good** khi không có gì cần chú ý, và nhấp vào **Live right now**, **Recorded** hoặc **New posts** sẽ mở Live, Recordings hoặc Activity. **Check all** giờ là một nút bình thường.*
 
 **Bốn bộ đếm** đứng đầu: đang live ngay lúc này, đã ghi trong 7 ngày, bài đăng mới trong 7 ngày, và có bao nhiêu việc cần bạn chú ý. Trỏ vào **Needs attention** để đọc đó là những việc gì.
 
@@ -217,6 +223,8 @@ Danh sách bên trái hiện mỗi tài khoản cùng xu hướng người theo 
 Với tài khoản đang chọn:
 
 1. **Header:** tên, @username, tiểu sử, người theo dõi, đang theo dõi, lượt thích và bài đăng, và **Pin**.
+*Thay đổi trong 2.3.1 (ngày 5 tháng 12 năm 2026): các nút là **Watch live** (khi đang live), **Check now**, **More** và công tắc **Monitoring**. **More** chứa **Browse their TikTok**, **Overrides…** và **Stop watching and remove…**; thùng rác cạnh công tắc đã bị bỏ.*
+
 2. **Các nút:** **Check now**, **Watch live** (khi đang live), **Browse**, **Overrides**, công tắc **Monitoring** và thùng rác.
 3. **Overview:** ghi chú bàn giao, lịch sử người theo dõi và các bài đăng mới nhất.
 4. **Posts & stories:** mọi thứ đã lưu. Bấm chuột phải để chọn Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab và Copy link.
@@ -227,6 +235,8 @@ Với tài khoản đang chọn:
 **Overrides** cho một tài khoản giờ kiểm tra, việc ghi, việc tải xuống và cảnh báo riêng của nó.
 
 **Ghi chú bàn giao** là một ghi chú ngắn "cho người trực tiếp theo": điều gì đã lên kế hoạch, cần để ý gì. Mọi người đã ghép nối với ứng dụng điện thoại đều đọc được. Xem [Làm việc với một nhóm](#working-with-a-team).
+
+*Thay đổi trong 2.3.1 (ngày 5 tháng 12 năm 2026): xóa một tài khoản bằng **More** → **Stop watching and remove…**; phần còn lại như bên dưới.*
 
 **Xóa một tài khoản** (thùng rác) sẽ hỏi trước. Hộp mở ngay và đếm các tệp của tài khoản ở chế độ nền; sau đó nó đưa ra **Also remove its library** kèm số tệp và dung lượng của chúng. Đánh dấu nó và các bài đăng, story, bản ghi, chat log, clip và tệp xuất của tài khoản sẽ vào Thùng rác. Thư mục chứa các bản ghi được đánh dấu Keep for ever vẫn ở nguyên chỗ, và các thư mục mà tài khoản khác dùng chung cũng vậy.
 

@@ -154,12 +154,16 @@ Klik kanan mereka di mana-mana (pemberi hadiah, pengikut, tetamu, nama dalam sem
 
 ### Bagaimana saya berhenti memantau akaun?
 1. Untuk menjedanya, buka akaun itu dan matikan **Monitoring**, atau klik kanan dan pilih **Pause monitoring**.
+*Diubah dalam 2.3.1 (5 Disember 2026): tong sampah kini di bawah **More** → **Stop watching and remove…** pada akaun.*
+
 2. Untuk membuangnya, buka akaun itu dan tekan ikon tong sampah. Kotak itu mengira fail yang disimpannya; tandakan **Also remove its library** dan ia dihantar ke Recycle Bin. Folder dengan rakaman yang ditandakan Keep for ever kekal di tempatnya.
 
 ### Bagaimana saya menyemak akaun sekarang juga?
 Buka akaun itu dan tekan **Check now**, atau klik kanan dan pilih **Check now**. **F5** menyemak setiap akaun.
 
 ### Bagaimana saya memberi satu akaun tetapannya sendiri?
+*Diubah dalam 2.3.1 (5 Disember 2026): **Overrides** kini di bawah **More** pada akaun, di sini dan dalam jawapan di bawah.*
+
 Buka akaun itu dan tekan **Overrides**. Anda boleh menetapkan waktu semakan, rakaman, muat turun dan makluman sendiri. Tetapan yang ditandakan **per account** pada halaman Settings ialah yang boleh anda ganti.
 
 ### Bagaimana saya melihat sejarah pengikut sesebuah akaun?

@@ -49,9 +49,13 @@ TT HostKit 的每一個頁面，依選單由上到下說明。若要查「我該
 
 ### Back and Forward
 
+*2.3.1 版變更（2026 年 12 月 5 日）：先前頁面的那一列已移除；在 **Back** 上按右鍵可看到最近的頁面。選了單一帳號時，列的開頭會註明（"Showing @… only"），並附有 **Show all accounts**。Back 和 Forward 列的設定現在只隱藏 Back 和 Forward：帳號切換開關一律保留。*
+
 每個頁面頂端都有一條列，顯示你是從哪裡過來的：最近幾個頁面，然後是目前所在的頁面（粗體）。點選較早的頁面可直接回到那裡。**Back** 和向前箭頭在右上角。每個頁面都會回到你離開時的樣子：同一個帳號、同一個分頁、頁面上同一個位置。**Alt+Left** 和 **Alt+Right**，以及滑鼠的上一頁和下一頁側鍵，作用相同（在 Browse 中，這些按鈕會在網頁中後退和前進）。Settings → General → **Back and Forward bar** 可以隱藏這條列；快速鍵和滑鼠按鈕仍然有效。
 
 ### 單一帳號，或全部帳號
+
+*2026 年 12 月 5 日變更，2.3.0 之後：Activity、Recordings、Search 和 Analytics 不再有自己的帳號方塊；頂端的切換開關是唯一的一個。開關顯示 All accounts 時，Analytics 會在標題旁寫出它所顯示的帳號。*
 
 每個頁面頂端、Back 旁邊的 **account switch** 決定應用程式顯示誰的數字：**All accounts**，或單一帳號。選一個帳號後，每個頁面都會跟著它：Dashboard 的卡片和計數器、Activity、Recordings、Search、Live 頁面的清單，以及 Analytics。選了單一帳號時，切換開關會反白，旁邊的 **✕** 可回到全部帳號。在 Activity、Recordings、Search 或 Analytics 的帳號方塊中選帳號，也會設定這個切換開關。Accounts 頁面保留完整清單，並顯示所選的帳號。所有帳號的提醒仍然會送來。這個選擇會在應用程式關閉時記住。
 
@@ -90,6 +94,8 @@ TT HostKit 的每一個頁面，依選單由上到下說明。若要查「我該
 ![Dashboard](images/dark_dashboard.png)
 
 你的首頁。它會向你問候，右上角有 **Customise**、**Add account** 和 **Check all**。
+
+*2.3.1 版變更（2026 年 12 月 5 日）：沒有需要處理的事時，**Needs attention** 會顯示 **All good**；點按 **Live right now**、**Recorded** 或 **New posts** 會開啟 Live、Recordings 或 Activity。**Check all** 現在是一般按鈕。*
 
 **四個計數器**排在最前面：目前正在直播的、7 天內錄下的、7 天內的新貼文，以及有多少事需要你注意。把滑鼠移到 **Needs attention** 上可以看到是哪些事。
 
@@ -217,6 +223,8 @@ Replay 的版面與直播檢視器相同，有相同的七個分頁，順序也�
 對於所選的帳號：
 
 1. **標頭：** 名稱、@username、簡介、追蹤者、追蹤中、按讚和貼文，以及 **Pin**。
+*2.3.1 版變更（2026 年 12 月 5 日）：按鈕為 **Watch live**（直播時）、**Check now**、**More** 和 **Monitoring** 切換開關。**More** 裡有 **Browse their TikTok**、**Overrides…** 和 **Stop watching and remove…**；開關旁的垃圾桶已移除。*
+
 2. **按鈕：** **Check now**、**Watch live**（直播中時）、**Browse**、**Overrides**、**Monitoring** 開關和垃圾桶。
 3. **Overview：** 交接備註、追蹤者歷史和最新貼文。
 4. **Posts & stories：** 所有已儲存的內容。按右鍵可選 Open、Save a copy、Show in folder、Download now、Download all not yet saved、Open in browser tab 和 Copy link。
@@ -227,6 +235,8 @@ Replay 的版面與直播檢視器相同，有相同的七個分頁，順序也�
 **Overrides** 讓單一帳號擁有自己的檢查時間、錄影、下載和提醒。
 
 **交接備註**是一則給「下一位接班的人」的簡短備註：計畫了什麼、要注意什麼。所有與手機 App 配對的人都能讀到。請看 [與團隊協作](#working-with-a-team)。
+
+*2.3.1 版變更（2026 年 12 月 5 日）：透過 **More** → **Stop watching and remove…** 移除帳號；其餘如下所述。*
 
 **移除帳號**（垃圾桶）會先詢問。方框會立即開啟，並在背景計算該帳號的檔案數；然後提供 **Also remove its library**，附檔案數量和大小。勾選後，它的貼文、限時動態、錄影、聊天記錄、剪輯和匯出檔會進入資源回收筒。存放標記為 Keep for ever 的錄影的資料夾會留在原處，其他帳號共用的資料夾也一樣。
 

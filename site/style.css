@@ -178,9 +178,9 @@ footer a{display:block;color:var(--bluelight);padding:4px 0}footer a.brand{displ
 @media (max-width:620px){
  header.top .wrap{height:auto;flex-wrap:wrap;gap:6px;padding-top:8px}
  .brand{font-size:16px;gap:8px}.brand img{width:30px;height:30px}
- .lang{margin-left:auto;margin-top:0;align-self:auto}
- nav{order:3;width:100%;margin-left:0;gap:2px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:8px;-webkit-overflow-scrolling:touch}
- nav::-webkit-scrollbar{display:none}
+ .lang{margin-left:0;margin-inline-start:auto;margin-top:0;align-self:auto}
+ /* the links wrap onto a second line instead of scrolling sideways out of sight (Download was cut off at 375 px) */
+ nav{order:3;width:100%;margin-left:0;gap:2px 2px;flex-wrap:wrap;padding-bottom:8px}
  nav a{flex:none;font-size:14.5px;padding:9px 10px}
  nav a.dl{padding:8px 14px;margin-left:6px;font-size:14.5px}
  .wrap{padding:0 18px}.final .box{padding:0 18px}
@@ -212,5 +212,8 @@ html[dir=rtl] h1,html[dir=rtl] h2,html[dir=rtl] .eyebrow{letter-spacing:0;text-t
 html:lang(ar) .eyebrow,html:lang(ur) .eyebrow,html:lang(ja) .eyebrow,html:lang(zh-hans) .eyebrow,html:lang(zh-hant) .eyebrow,
 html:lang(ko) .eyebrow,html:lang(th) .eyebrow,html:lang(bn) .eyebrow,html:lang(gu) .eyebrow,html:lang(hi) .eyebrow,html:lang(ne) .eyebrow{letter-spacing:0;text-transform:none}
 html:lang(ko) body{word-break:keep-all}
-@media (max-width:620px){.lang{margin-left:2px}.lang .lname{display:none}.lang .menu{width:calc(100vw - 24px)}}
+/* on a phone the globe sits at the right of the top bar and the menu opens as a panel across the screen under it:
+   anchored to the button, it opened leftwards past the edge and hid half the languages (5 Dec 2026) */
+@media (max-width:620px){.lang{margin-left:0;margin-inline-start:auto;position:static}.lang .lname{display:none}
+ .lang .menu{position:fixed;left:12px;right:12px;top:62px;width:auto;max-height:calc(100vh - 78px);max-height:calc(100dvh - 78px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}

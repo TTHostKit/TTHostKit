@@ -49,9 +49,13 @@ TT HostKit의 모든 페이지를 메뉴 위에서 아래 순서로 설명합니
 
 ### Back and Forward
 
+*2.3.1에서 변경(2026년 12월 5일): 이전 페이지 줄은 없어졌습니다. 최근 페이지는 **Back**을 마우스 오른쪽 버튼으로 클릭하세요. 계정 하나를 고른 동안에는 막대 앞부분에 그렇게 표시되고("Showing @… only") **Show all accounts**가 함께 나옵니다. Back과 Forward 막대 설정은 이제 Back과 Forward만 숨기며, 계정 스위치는 항상 남아 있습니다.*
+
 모든 페이지 위쪽의 막대는 어디서 왔는지 보여 줍니다. 최근 몇 개의 페이지가 나오고, 지금 보고 있는 페이지는 굵게 표시됩니다. 이전 페이지를 클릭하면 바로 그곳으로 돌아갑니다. **Back**과 앞으로 가기 화살표는 오른쪽 위에 있습니다. 각 페이지는 떠났을 때 그대로 돌아옵니다. 같은 계정, 같은 탭, 페이지의 같은 위치입니다. **Alt+Left**와 **Alt+Right**, 그리고 마우스의 뒤로·앞으로 사이드 버튼도 같은 일을 합니다(Browse에서는 그 버튼이 웹 페이지의 뒤로·앞으로입니다). Settings → General → **Back and Forward bar**를 끄면 막대가 숨겨지지만, 키와 마우스 버튼은 계속 작동합니다.
 
 ### 계정 하나, 또는 전체
+
+*2026년 12월 5일 변경, 2.3.0 이후: Activity, Recordings, Search, Analytics에는 더 이상 자체 계정 상자가 없으며, 위쪽의 스위치가 유일합니다. 스위치가 All accounts인 동안 Analytics는 제목 옆에 보여 주는 계정을 표시합니다.*
 
 모든 페이지 위쪽의 Back 옆에 있는 **계정 스위치**는 앱이 누구의 숫자를 보여 줄지 정합니다. **All accounts** 또는 계정 하나입니다. 하나를 고르면 모든 페이지가 따라갑니다. Dashboard의 카드와 카운터, Activity, Recordings, Search, Live 페이지의 목록, Analytics입니다. 계정 하나를 고르면 스위치가 강조 표시되고, 그 옆의 **✕**를 누르면 전체 계정으로 돌아갑니다. Activity, Recordings, Search, Analytics의 계정 상자에서 계정을 골라도 스위치가 설정됩니다. Accounts 페이지는 전체 목록을 그대로 두고 선택한 계정을 보여 줍니다. 알림은 계속 모든 계정에 대해 옵니다. 선택은 앱을 닫아도 기억됩니다.
 
@@ -90,6 +94,8 @@ TT HostKit의 모든 페이지를 메뉴 위에서 아래 순서로 설명합니
 ![Dashboard](images/dark_dashboard.png)
 
 홈 화면입니다. 인사말이 나오고 오른쪽 위에 **Customise**, **Add account**, **Check all**이 있습니다.
+
+*2.3.1에서 변경(2026년 12월 5일): **Needs attention**은 주의할 것이 없으면 **All good**을 표시하고, **Live right now**, **Recorded**, **New posts**를 클릭하면 Live, Recordings, Activity가 열립니다. **Check all**은 이제 일반 버튼입니다.*
 
 **카운터 네 개**가 먼저 나옵니다. 지금 라이브 중인 수, 7일간 녹화된 수, 7일간 새 게시물 수, 주의가 필요한 항목 수입니다. **Needs attention**에 마우스를 올리면 그 내용을 볼 수 있습니다.
 
@@ -217,6 +223,8 @@ Chromium 기반의 완전한 TikTok 브라우저가 앱 안에 있습니다. 지
 선택한 계정에는 다음이 있습니다.
 
 1. **Header:** 이름, @username, 소개, 팔로워, 팔로잉, 좋아요, 게시물, 그리고 **Pin**.
+*2.3.1에서 변경(2026년 12월 5일): 버튼은 **Watch live**(라이브 중), **Check now**, **More**, **Monitoring** 스위치입니다. **More**에는 **Browse their TikTok**, **Overrides…**, **Stop watching and remove…**가 있고, 스위치 옆의 휴지통은 없어졌습니다.*
+
 2. **Buttons:** **Check now**, **Watch live**(라이브 중일 때), **Browse**, **Overrides**, **Monitoring** 스위치, 휴지통.
 3. **Overview:** 인수인계 메모, 팔로워 기록, 최신 게시물.
 4. **Posts & stories:** 저장된 모든 것. 오른쪽 클릭하면 Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab, Copy link가 나옵니다.
@@ -227,6 +235,8 @@ Chromium 기반의 완전한 TikTok 브라우저가 앱 안에 있습니다. 지
 **Overrides**는 한 계정에 고유한 확인 시간, 녹화, 다운로드, 알림을 줍니다.
 
 **인수인계 메모**는 "다음에 담당하는 사람에게" 남기는 짧은 메모입니다. 무엇이 계획되어 있는지, 무엇을 살펴야 하는지를 적습니다. 휴대폰 앱과 연결된 모든 사람이 읽을 수 있습니다. [팀과 함께 쓰기](#working-with-a-team)를 참고하세요.
+
+*2.3.1에서 변경(2026년 12월 5일): 계정은 **More** → **Stop watching and remove…**로 제거합니다. 나머지는 아래와 같습니다.*
 
 **계정 삭제**(휴지통)는 먼저 확인을 묻습니다. 상자가 바로 열리고 백그라운드에서 그 계정의 파일 수를 세며, 이어서 파일 수와 크기가 적힌 **Also remove its library**를 제안합니다. 체크하면 게시물, 스토리, 녹화, 채팅 로그, 클립, 내보낸 파일이 휴지통으로 갑니다. Keep for ever로 표시된 녹화가 들어 있는 폴더와 다른 계정이 함께 쓰는 폴더는 그대로 남습니다.
 

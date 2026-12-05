@@ -49,9 +49,13 @@ Puoi togliere dal menu le parti che non usi mai: vedi [Show these areas](#show-t
 
 ### Back e Forward
 
+*Modificato nella 2.3.1 (5 dicembre 2026): la fila delle pagine precedenti non c'è più; un clic destro su **Back** mostra le pagine recenti. Quando è scelto un solo account, l'inizio della barra lo dice ("Showing @… only") con **Show all accounts**. L'impostazione della barra Back e Forward ora nasconde solo Back e Forward: l'interruttore dell'account resta sempre.*
+
 Una barra in cima a ogni pagina mostra da dove vieni: le ultime pagine, poi la pagina attuale in grassetto. Clicca una pagina precedente per tornarci subito. **Back** e la freccia avanti sono in alto a destra. Ogni pagina torna come l'avevi lasciata: lo stesso account, la stessa scheda e lo stesso punto della pagina. **Alt+Left** e **Alt+Right**, e i pulsanti laterali indietro e avanti del mouse, fanno lo stesso (in Browse quei pulsanti vanno indietro e avanti nella pagina web). Settings → General → **Back and Forward bar** nasconde la barra; i tasti e i pulsanti del mouse funzionano comunque.
 
 ### Un account, o tutti
+
+*Modificato il 5 dicembre 2026, dopo la 2.3.0: Activity, Recordings, Search e Analytics non hanno più una propria casella dell'account; l'interruttore in alto è l'unico. Finché indica All accounts, Analytics mostra accanto al titolo il nome dell'account che sta mostrando.*
 
 L'**interruttore dell'account** in cima a ogni pagina, accanto a Back, dice di chi mostra i numeri l'app: **All accounts**, oppure un solo account. Sceglierne uno fa sì che ogni pagina lo segua: le schede e i contatori della Dashboard, Activity, Recordings, Search, l'elenco della pagina Live e Analytics. L'interruttore è evidenziato mentre è scelto un account, e la **✕** accanto torna a tutti gli account. Scegliere un account nella casella account di Activity, Recordings, Search o Analytics imposta anche l'interruttore. La pagina Accounts mantiene l'elenco completo e mostra l'account scelto. Gli avvisi arrivano comunque per ogni account. La scelta viene ricordata alla chiusura dell'app.
 
@@ -90,6 +94,8 @@ Apri un account e premi **Pin**, oppure fai clic destro su di esso ovunque → *
 ![Dashboard](images/dark_dashboard.png)
 
 La tua schermata iniziale. Ti saluta e in alto a destra ha **Customise**, **Add account** e **Check all**.
+
+*Modificato nella 2.3.1 (5 dicembre 2026): **Needs attention** indica **All good** quando nulla richiede attenzione, e un clic su **Live right now**, **Recorded** o **New posts** apre Live, Recordings o Activity. **Check all** ora è un pulsante normale.*
 
 **Quattro contatori** vengono per primi: in diretta adesso, registrate in 7 giorni, nuovi post in 7 giorni e quante cose richiedono la tua attenzione. Punta **Needs attention** per leggere quali sono.
 
@@ -217,6 +223,8 @@ L'elenco a sinistra mostra ogni account con il suo andamento dei follower e una 
 Per l'account selezionato:
 
 1. **Intestazione:** nome, @username, bio, follower, seguiti, like e post, e **Pin**.
+*Modificato nella 2.3.1 (5 dicembre 2026): i pulsanti sono **Watch live** (durante la diretta), **Check now**, **More** e l'interruttore **Monitoring**. **More** contiene **Browse their TikTok**, **Overrides…** e **Stop watching and remove…**; il cestino accanto all'interruttore non c'è più.*
+
 2. **Pulsanti:** **Check now**, **Watch live** (mentre è in diretta), **Browse**, **Overrides**, l'interruttore **Monitoring** e il cestino.
 3. **Overview:** la nota di passaggio, la cronologia dei follower e gli ultimi post.
 4. **Posts & stories:** tutto ciò che è salvato. Clic destro per Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab e Copy link.
@@ -227,6 +235,8 @@ Per l'account selezionato:
 **Overrides** dà a un account i suoi orari di controllo, la registrazione, i download e gli avvisi.
 
 **La nota di passaggio** è una breve nota "per chi subentra": cosa è previsto, a cosa fare attenzione. Possono leggerla tutti quelli abbinati all'app per il telefono. Vedi [Lavorare in team](#working-with-a-team).
+
+*Modificato nella 2.3.1 (5 dicembre 2026): un account si rimuove con **More** → **Stop watching and remove…**; il resto è come sotto.*
 
 **Rimuovere un account** (il cestino) chiede prima conferma. La finestra si apre subito e conta i file dell'account in background; poi offre **Also remove its library** con il numero di file e la loro dimensione. Spuntala e i suoi post, storie, registrazioni, chat, clip ed esportazioni vanno nel Cestino. Una cartella che contiene registrazioni segnate Keep for ever resta dov'è, e così le cartelle condivise con un altro account.
 

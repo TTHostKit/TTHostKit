@@ -49,9 +49,13 @@ Teile, die Sie nie benutzen, können Sie aus dem Menü nehmen: siehe [Show these
 
 ### Back and Forward
 
+*Geändert in 2.3.1 (5. Dezember 2026): Die Reihe früherer Seiten ist weg; klicken Sie mit der rechten Maustaste auf **Back**, um die letzten Seiten zu sehen. Solange ein Account gewählt ist, sagt das der Anfang der Leiste ("Showing @… only"), mit **Show all accounts**. Die Einstellung für die Back- und Forward-Leiste blendet jetzt nur Back und Forward aus: Der Account-Schalter bleibt immer.*
+
 Eine Leiste am oberen Rand jeder Seite zeigt, woher Sie gekommen sind: die letzten Seiten, dann die aktuelle Seite in Fettschrift. Klicken Sie auf eine frühere Seite, um direkt dorthin zurückzugehen. **Back** und der Vorwärtspfeil sind oben rechts. Jede Seite kommt so zurück, wie Sie sie verlassen haben: derselbe Account, derselbe Tab und dieselbe Stelle auf der Seite. **Alt+Left** und **Alt+Right** sowie die Zurück- und Vorwärts-Seitentasten einer Maus tun dasselbe (in Browse gehen diese Tasten in der Webseite zurück und vor). Settings → General → **Back and Forward bar** blendet die Leiste aus; die Tasten und Maustasten funktionieren weiterhin.
 
 ### Ein Account oder alle
+
+*Geändert am 5. Dezember 2026, nach 2.3.0: Activity, Recordings, Search und Analytics haben kein eigenes Account-Feld mehr; der Schalter oben ist der einzige. Solange er All accounts zeigt, nennt Analytics neben seinem Titel den Account, den es zeigt.*
 
 Der **Account-Schalter** oben auf jeder Seite, neben Back, sagt, wessen Zahlen die App zeigt: **All accounts** oder ein Account. Wählen Sie einen, und jede Seite folgt ihm: die Karten und Zähler des Dashboards, Activity, Recordings, Search, die Liste auf der Live-Seite und Analytics. Der Schalter ist hervorgehoben, solange ein Account gewählt ist, und das **✕** daneben geht zurück zu allen Accounts. Wenn Sie im Account-Feld von Activity, Recordings, Search oder Analytics einen Account wählen, stellt das auch den Schalter ein. Die Accounts-Seite behält ihre ganze Liste und zeigt den gewählten Account. Alerts kommen weiterhin für jeden Account. Die Wahl wird beim Schließen der App gemerkt.
 
@@ -90,6 +94,8 @@ Lange Listen zeigen 100 Zeilen auf einmal, mit **Show more** darunter. Seiten pa
 ![Dashboard](images/dark_dashboard.png)
 
 Ihr Startbildschirm. Er begrüßt Sie und hat oben rechts **Customise**, **Add account** und **Check all**.
+
+*Geändert in 2.3.1 (5. Dezember 2026): **Needs attention** zeigt **All good**, wenn nichts Aufmerksamkeit braucht, und ein Klick auf **Live right now**, **Recorded** oder **New posts** öffnet Live, Recordings oder Activity. **Check all** ist jetzt eine gewöhnliche Schaltfläche.*
 
 **Vier Zähler** stehen zuerst: gerade live, aufgezeichnet in 7 Tagen, neue Beiträge in 7 Tagen und wie viele Dinge Ihre Aufmerksamkeit brauchen. Zeigen Sie auf **Needs attention**, um zu lesen, was das ist.
 
@@ -217,6 +223,8 @@ Die Liste links zeigt jeden Account mit seinem Follower-Trend und einem Etikett 
 Für den gewählten Account:
 
 1. **Header:** Name, @Benutzername, Bio, Follower, Following, Likes und Beiträge, und **Pin**.
+*Geändert in 2.3.1 (5. Dezember 2026): Die Schaltflächen sind **Watch live** (während eines Lives), **Check now**, **More** und der Schalter **Monitoring**. **More** enthält **Browse their TikTok**, **Overrides…** und **Stop watching and remove…**; der Papierkorb neben dem Schalter ist weg.*
+
 2. **Buttons:** **Check now**, **Watch live** (solange live), **Browse**, **Overrides**, der **Monitoring**-Schalter und der Papierkorb.
 3. **Overview:** die Übergabenotiz, der Follower-Verlauf und die neuesten Beiträge.
 4. **Posts & stories:** alles Gespeicherte. Rechtsklick für Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab und Copy link.
@@ -227,6 +235,8 @@ Für den gewählten Account:
 **Overrides** gibt einem Account eigene Prüfzeiten, Aufnahme, Downloads und Alerts.
 
 **Die Übergabenotiz** ist eine kurze Notiz „für den, der als Nächstes dran ist“: was geplant ist, worauf zu achten ist. Alle, die mit der Handy-App gekoppelt sind, können sie lesen. Siehe [Im Team arbeiten](#working-with-a-team).
+
+*Geändert in 2.3.1 (5. Dezember 2026): Einen Account entfernen Sie mit **More** → **Stop watching and remove…**; der Rest ist wie unten beschrieben.*
 
 **Einen Account entfernen** (der Papierkorb) fragt zuerst. Das Fenster öffnet sich sofort und zählt die Dateien des Accounts im Hintergrund; dann bietet es **Also remove its library** mit der Zahl der Dateien und ihrer Größe an. Setzen Sie das Häkchen, und seine Beiträge, Stories, Aufnahmen, Chat-Protokolle, Clips und Exporte gehen in den Papierkorb. Ein Ordner mit Aufnahmen, die mit Keep for ever markiert sind, bleibt, wo er ist, ebenso Ordner, die ein anderer Account mitbenutzt.
 

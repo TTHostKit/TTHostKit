@@ -49,9 +49,13 @@ TT HostKit 的每个页面，按菜单从上到下。按任务查找答案（“
 
 ### Back and Forward
 
+*2.3.1 版更改（2026 年 12 月 5 日）：之前页面的那一行已去掉；右键点击 **Back** 可看到最近的页面。选中某一个账号时，栏的开头会注明（"Showing @… only"），并带有 **Show all accounts**。Back 和 Forward 栏的设置现在只隐藏 Back 和 Forward：账号开关始终保留。*
+
 每个页面顶部有一条栏，显示你从哪里来：最近几个页面，然后是当前页面（加粗）。点击更早的页面，可直接回到那里。**Back** 和前进箭头在右上角。每个页面都会按你离开时的样子回来：同一个账号、同一个标签页、同一个滚动位置。**Alt+Left** 和 **Alt+Right**，以及鼠标的后退和前进侧键，作用相同（在 Browse 中，这些按键是在网页里后退和前进）。Settings → General → **Back and Forward bar** 可隐藏这条栏；按键和鼠标按钮仍然有效。
 
 ### 一个账号，或全部账号
+
+*2026 年 12 月 5 日更改，2.3.0 之后：Activity、Recordings、Search 和 Analytics 不再有自己的账号框；顶部的开关是唯一的一个。开关显示 All accounts 时，Analytics 会在标题旁写出它所显示的账号。*
 
 每个页面顶部、Back 旁边的 **account switch** 决定应用显示谁的数字：**All accounts**，或某一个账号。选一个，每个页面都会跟随：Dashboard 的卡片和计数、Activity、Recordings、Search、Live 页面的列表和 Analytics。选中某个账号时，开关会高亮，旁边的 **✕** 可回到所有账号。在 Activity、Recordings、Search 或 Analytics 的账号框中选账号，也会设置该开关。Accounts 页面保留完整列表，并显示所选的账号。提醒仍然会为每个账号发出。这个选择在应用关闭时会被记住。
 
@@ -90,6 +94,8 @@ TT HostKit 的每个页面，按菜单从上到下。按任务查找答案（“
 ![Dashboard](images/dark_dashboard.png)
 
 你的主屏幕。它向你问候，右上角有 **Customise**、**Add account** 和 **Check all**。
+
+*2.3.1 版更改（2026 年 12 月 5 日）：没有需要处理的事时，**Needs attention** 显示 **All good**；点击 **Live right now**、**Recorded** 或 **New posts** 会打开 Live、Recordings 或 Activity。**Check all** 现在是普通按钮。*
 
 **四个计数**排在最前：此刻正在直播的、7 天内录制的、7 天内的新作品，以及有多少事情需要你关注。指向 **Needs attention** 可以看到它们是什么。
 
@@ -217,6 +223,8 @@ Replay 的布局与直播观看窗口相同，七个标签页，顺序也一样�
 对选中的账号：
 
 1. **标题：** 名字、@username、简介、粉丝、关注、获赞和作品，以及 **Pin**。
+*2.3.1 版更改（2026 年 12 月 5 日）：按钮为 **Watch live**（直播时）、**Check now**、**More** 和 **Monitoring** 开关。**More** 里有 **Browse their TikTok**、**Overrides…** 和 **Stop watching and remove…**；开关旁的垃圾桶已去掉。*
+
 2. **按钮：** **Check now**、**Watch live**（直播时）、**Browse**、**Overrides**、**Monitoring** 开关和垃圾桶。
 3. **Overview：** 交接备注、粉丝历史和最新作品。
 4. **Posts & stories：** 保存的所有内容。右键单击可使用 Open、Save a copy、Show in folder、Download now、Download all not yet saved、Open in browser tab 和 Copy link。
@@ -227,6 +235,8 @@ Replay 的布局与直播观看窗口相同，七个标签页，顺序也一样�
 **Overrides** 让一个账号拥有自己的检查时间、录制、下载和提醒。
 
 **交接备注**是一条给“下一位接班的人”的简短备注：计划了什么、要留意什么。所有与手机端配对的人都能读到。见 [Working with a team](#working-with-a-team)。
+
+*2.3.1 版更改（2026 年 12 月 5 日）：通过 **More** → **Stop watching and remove…** 移除账号；其余如下所述。*
 
 **移除账号**（垃圾桶）会先询问。对话框立即打开，并在后台统计该账号的文件；然后提供 **Also remove its library**，附文件数量和大小。勾选后，它的作品、动态、录制、聊天记录、剪辑和导出文件都会进入回收站。存有标为 Keep for ever 的录制的文件夹会保持原样，其他账号共用的文件夹也一样。
 

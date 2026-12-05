@@ -154,12 +154,16 @@ Clic destro su di lui ovunque (un gifter, un follower, un ospite, un nome in cha
 
 ### Come smetto di seguire un account?
 1. Per metterlo in pausa, apri l'account e disattiva **Monitoring**, oppure clic destro e scegli **Pause monitoring**.
+*Modificato nella 2.3.1 (5 dicembre 2026): il cestino ora si trova sotto **More** → **Stop watching and remove…** nell'account.*
+
 2. Per rimuoverlo, apri l'account e premi l'icona del cestino. La finestra conta i suoi file salvati; spunta **Also remove its library** e vanno nel Cestino. Una cartella con registrazioni segnate Keep for ever resta dov'è.
 
 ### Come controllo un account subito?
 Aprilo e premi **Check now**, oppure clic destro e scegli **Check now**. **F5** controlla ogni account.
 
 ### Come do a un account impostazioni tutte sue?
+*Modificato nella 2.3.1 (5 dicembre 2026): **Overrides** ora si trova sotto **More** nell'account, qui e nelle risposte qui sotto.*
+
 Apri l'account e premi **Overrides**. Puoi impostare orari di controllo, registrazione, download e avvisi propri. Le impostazioni segnate **per account** nella pagina Settings sono quelle che puoi sovrascrivere.
 
 ### Come vedo lo storico dei follower di un account?

@@ -49,9 +49,13 @@ Je kunt onderdelen die je nooit gebruikt uit het menu halen: zie [Show these are
 
 ### Back en Forward
 
+*Gewijzigd in 2.3.1 (5 december 2026): de rij eerdere pagina's is weg; klik met de rechtermuisknop op **Back** voor de recente pagina's. Zolang één account is gekozen, zegt het begin van de balk dat ("Showing @… only"), met **Show all accounts**. De instelling voor de Back- en Forward-balk verbergt nu alleen Back en Forward: de accountschakelaar blijft altijd staan.*
+
 Een balk boven aan elke pagina toont waar je vandaan komt: de laatste paar pagina's, daarna de pagina die nu zichtbaar is in vet. Klik op een eerdere pagina om er meteen naar terug te gaan. **Back** en de pijl vooruit staan rechtsboven. Elke pagina komt terug zoals je hem verliet: hetzelfde account, hetzelfde tabblad en dezelfde plek op de pagina. **Alt+Left** en **Alt+Right**, en de zijknoppen vooruit en terug van een muis, doen hetzelfde (in Browse gaan die knoppen vooruit en terug in de webpagina). Settings → General → **Back and Forward bar** verbergt de balk; de toetsen en muisknoppen blijven werken.
 
 ### Eén account of allemaal
+
+*Gewijzigd op 5 december 2026, na 2.3.0: Activity, Recordings, Search en Analytics hebben geen eigen accountvak meer; de schakelaar bovenaan is de enige. Zolang die All accounts zegt, noemt Analytics naast de titel het account dat het toont.*
 
 De **accountschakelaar** boven aan elke pagina, naast Back, bepaalt van wie de app de cijfers toont: **All accounts** of één account. Kies er één en elke pagina volgt: de kaarten en tellers van het Dashboard, Activity, Recordings, Search, de lijst op de pagina Live en Analytics. De schakelaar is gemarkeerd zolang één account is gekozen, en de **✕** ernaast gaat terug naar alle accounts. Een account kiezen in het accountvak van Activity, Recordings, Search of Analytics zet ook de schakelaar. De pagina Accounts houdt zijn hele lijst en toont het account dat is gekozen. Meldingen komen nog steeds voor elk account. De keuze wordt onthouden als de app sluit.
 
@@ -90,6 +94,8 @@ Open een account en druk op **Pin**, of klik er ergens met rechts op → **Pin t
 ![Dashboard](images/dark_dashboard.png)
 
 Je startscherm. Het begroet je en heeft rechtsboven **Customise**, **Add account** en **Check all**.
+
+*Gewijzigd in 2.3.1 (5 december 2026): **Needs attention** zegt **All good** als niets aandacht nodig heeft, en een klik op **Live right now**, **Recorded** of **New posts** opent Live, Recordings of Activity. **Check all** is nu een gewone knop.*
 
 **Vier tellers** komen eerst: nu live, opgenomen in 7 dagen, nieuwe posts in 7 dagen, en hoeveel dingen je aandacht nodig hebben. Wijs **Needs attention** aan om te lezen wat het zijn.
 
@@ -217,6 +223,8 @@ De lijst links toont elk account met zijn volgerstrend en een label voor Live, I
 Voor het geselecteerde account:
 
 1. **Kop:** naam, @gebruikersnaam, bio, volgers, volgend, likes en posts, en **Pin**.
+*Gewijzigd in 2.3.1 (5 december 2026): de knoppen zijn **Watch live** (tijdens een live), **Check now**, **More** en de schakelaar **Monitoring**. **More** bevat **Browse their TikTok**, **Overrides…** en **Stop watching and remove…**; de prullenbak naast de schakelaar is weg.*
+
 2. **Knoppen:** **Check now**, **Watch live** (tijdens een live), **Browse**, **Overrides**, de schakelaar **Monitoring** en de prullenbak.
 3. **Overview:** de overdrachtsnotitie, de volgersgeschiedenis en de laatste posts.
 4. **Posts & stories:** alles wat is bewaard. Klik met rechts voor Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab en Copy link.
@@ -227,6 +235,8 @@ Voor het geselecteerde account:
 **Overrides** geeft één account zijn eigen controletijden, opnames, downloads en meldingen.
 
 **De overdrachtsnotitie** is een korte notitie "voor wie er na jou aan de beurt is": wat er gepland staat, waar op te letten. Iedereen die met de telefoon-app is gekoppeld kan hem lezen. Zie [Samenwerken met een team](#working-with-a-team).
+
+*Gewijzigd in 2.3.1 (5 december 2026): verwijder een account met **More** → **Stop watching and remove…**; de rest is zoals hieronder.*
 
 **Een account verwijderen** (de prullenbak) vraagt eerst om bevestiging. Het vak opent meteen en telt de bestanden van het account op de achtergrond; daarna biedt het **Also remove its library** aan met het aantal bestanden en hun grootte. Vink het aan en de posts, stories, opnames, chatlogs, clips en exports gaan naar de Prullenbak. Een map met opnames die zijn gemarkeerd als Keep for ever blijft waar hij is, en mappen die een ander account deelt ook.
 

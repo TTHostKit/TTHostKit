@@ -154,12 +154,16 @@ Bấm chuột phải vào họ ở bất kỳ đâu (người tặng quà, ngư�
 
 ### Làm sao để ngừng theo dõi một tài khoản?
 1. Để tạm dừng, mở tài khoản và tắt **Monitoring**, hoặc bấm chuột phải vào nó và chọn **Pause monitoring**.
+*Thay đổi trong 2.3.1 (ngày 5 tháng 12 năm 2026): thùng rác giờ nằm trong **More** → **Stop watching and remove…** của tài khoản.*
+
 2. Để xóa, mở tài khoản và bấm biểu tượng thùng rác. Hộp thoại đếm các tệp đã lưu của nó; đánh dấu **Also remove its library** và chúng sẽ vào Thùng rác. Thư mục có bản ghi được đánh dấu Keep for ever vẫn ở nguyên chỗ cũ.
 
 ### Làm sao để kiểm tra một tài khoản ngay bây giờ?
 Mở nó và bấm **Check now**, hoặc bấm chuột phải vào nó và chọn **Check now**. **F5** kiểm tra mọi tài khoản.
 
 ### Làm sao để cho một tài khoản cài đặt riêng?
+*Thay đổi trong 2.3.1 (ngày 5 tháng 12 năm 2026): **Overrides** giờ nằm trong **More** của tài khoản, ở đây và trong các câu trả lời bên dưới.*
+
 Mở tài khoản và bấm **Overrides**. Bạn có thể đặt giờ kiểm tra, ghi hình, tải xuống và cảnh báo riêng cho nó. Những cài đặt được đánh dấu **per account** trên trang Settings là những cài đặt bạn có thể ghi đè.
 
 ### Làm sao để xem lịch sử người theo dõi của một tài khoản?

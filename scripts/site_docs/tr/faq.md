@@ -154,12 +154,16 @@ Onu herhangi bir yerde (hediye gönderen, takipçi, konuk, sohbet adı) sağ tı
 
 ### Bir hesabı izlemeyi nasıl bırakırım?
 1. Duraklatmak için hesabı açın ve **Monitoring** düğmesini kapatın ya da sağ tıklayıp **Pause monitoring** seçin.
+*2.3.1'de değişti (5 Aralık 2026): çöp kutusu artık hesabın **More** → **Stop watching and remove…** öğesinin altında.*
+
 2. Kaldırmak için hesabı açın ve çöp kutusu simgesine basın. Kutu kayıtlı dosyalarını sayar; **Also remove its library** kutusunu işaretlerseniz Geri Dönüşüm Kutusu'na gider. Keep for ever işaretli kayıtlar içeren bir klasör olduğu yerde kalır.
 
 ### Bir hesabı hemen nasıl kontrol ederim?
 Hesabı açın ve **Check now** düğmesine basın ya da sağ tıklayıp **Check now** seçin. **F5** her hesabı kontrol eder.
 
 ### Bir hesaba kendi ayarlarını nasıl veririm?
+*2.3.1'de değişti (5 Aralık 2026): **Overrides** artık hesabın **More** menüsünde; burada ve aşağıdaki yanıtlarda da.*
+
 Hesabı açın ve **Overrides** düğmesine basın. Kendi kontrol zamanlarını, kaydını, indirmelerini ve uyarılarını ayarlayabilirsiniz. Settings sayfasında **per account** olarak işaretli ayarlar, geçersiz kılabileceklerinizdir.
 
 ### Bir hesabın takipçi geçmişini nasıl görürüm?

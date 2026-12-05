@@ -49,9 +49,13 @@ Części, których nigdy nie używasz, możesz usunąć z menu: zobacz [Show the
 
 ### Back and Forward
 
+*Zmiana w 2.3.1 (5 grudnia 2026): rzędu wcześniejszych stron już nie ma; kliknij prawym przyciskiem **Back**, aby zobaczyć ostatnie strony. Gdy wybrane jest jedno konto, początek paska to mówi ("Showing @… only") z **Show all accounts**. Ustawienie paska Back i Forward ukrywa teraz tylko Back i Forward: przełącznik konta zawsze zostaje.*
+
 Pasek na górze każdej strony pokazuje, skąd przyszedłeś: kilka ostatnich stron, a potem pogrubioną stronę, którą widzisz. Kliknij wcześniejszą stronę, by wrócić prosto do niej. **Back** i strzałka do przodu są w prawym górnym rogu. Każda strona wraca taka, jak ją zostawiłeś: to samo konto, ta sama karta i to samo miejsce na stronie. **Alt+Left** i **Alt+Right** oraz boczne przyciski wstecz i dalej myszy robią to samo (w Browse te przyciski cofają i przesuwają do przodu stronę internetową). Settings → General → **Back and Forward bar** ukrywa pasek; klawisze i przyciski myszy nadal działają.
 
 ### Jedno konto czy wszystkie
+
+*Zmiana z 5 grudnia 2026, po 2.3.0: Activity, Recordings, Search i Analytics nie mają już własnego pola konta; przełącznik na górze jest jedyny. Gdy pokazuje All accounts, Analytics podaje obok tytułu, które konto pokazuje.*
 
 **Przełącznik konta** na górze każdej strony, obok Back, mówi, czyje liczby pokazuje aplikacja: **All accounts** albo jedno konto. Wybierz jedno, a każda strona za nim pójdzie: karty i liczniki Dashboard, Activity, Recordings, Search, lista na stronie Live i Analytics. Przełącznik jest podświetlony, gdy wybrane jest jedno konto, a **✕** obok niego wraca do wszystkich kont. Wybranie konta w polu konta w Activity, Recordings, Search lub Analytics ustawia też przełącznik. Strona Accounts zachowuje całą swoją listę i pokazuje wybrane konto. Alerty nadal przychodzą dla każdego konta. Wybór jest zapamiętywany po zamknięciu aplikacji.
 
@@ -90,6 +94,8 @@ Otwórz konto i naciśnij **Pin** albo kliknij je prawym przyciskiem gdziekolwie
 ![Dashboard](images/dark_dashboard.png)
 
 Twój ekran główny. Wita Cię, a w prawym górnym rogu ma **Customise**, **Add account** i **Check all**.
+
+*Zmiana w 2.3.1 (5 grudnia 2026): **Needs attention** pokazuje **All good**, gdy nic nie wymaga uwagi, a kliknięcie **Live right now**, **Recorded** lub **New posts** otwiera Live, Recordings lub Activity. **Check all** jest teraz zwykłym przyciskiem.*
 
 **Cztery liczniki** są pierwsze: na żywo teraz, nagrane w 7 dni, nowe posty w 7 dni i ile rzeczy wymaga Twojej uwagi. Wskaż **Needs attention**, by przeczytać, co to jest.
 
@@ -217,6 +223,8 @@ Lista po lewej pokazuje każde konto z trendem obserwujących i etykietą Live, 
 Dla wybranego konta:
 
 1. **Header:** nazwa, @nazwa użytkownika, bio, obserwujący, obserwowani, polubienia i posty oraz **Pin**.
+*Zmiana w 2.3.1 (5 grudnia 2026): przyciski to **Watch live** (podczas live’a), **Check now**, **More** i przełącznik **Monitoring**. **More** zawiera **Browse their TikTok**, **Overrides…** i **Stop watching and remove…**; kosza obok przełącznika już nie ma.*
+
 2. **Buttons:** **Check now**, **Watch live** (gdy jest na żywo), **Browse**, **Overrides**, przełącznik **Monitoring** i kosz.
 3. **Overview:** notatka przekazania, historia obserwujących i najnowsze posty.
 4. **Posts & stories:** wszystko, co zapisano. Kliknij prawym przyciskiem: Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab i Copy link.
@@ -227,6 +235,8 @@ Dla wybranego konta:
 **Overrides** daje jednemu kontu własne godziny sprawdzania, nagrywanie, pobieranie i alerty.
 
 **Notatka przekazania** to krótka notatka „dla tego, kto jest następny”: co jest zaplanowane, na co uważać. Mogą ją czytać wszyscy sparowani z aplikacją na telefon. Zobacz [Praca z zespołem](#working-with-a-team).
+
+*Zmiana w 2.3.1 (5 grudnia 2026): konto usuwa się przez **More** → **Stop watching and remove…**; reszta jak poniżej.*
 
 **Usunięcie konta** (kosz) najpierw pyta. Okno otwiera się od razu i liczy pliki konta w tle; potem oferuje **Also remove its library** z liczbą plików i ich rozmiarem. Zaznacz to, a jego posty, relacje, nagrania, logi czatu, klipy i eksporty trafią do Kosza. Folder z nagraniami oznaczonymi Keep for ever zostaje tam, gdzie jest, tak samo foldery współdzielone z innym kontem.
 

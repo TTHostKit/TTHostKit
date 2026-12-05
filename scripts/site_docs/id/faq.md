@@ -154,12 +154,16 @@ Klik kanan orangnya di mana saja (pengirim hadiah, pengikut, tamu, nama di chat)
 
 ### Bagaimana cara berhenti memantau sebuah akun?
 1. Untuk menjedanya, buka akunnya lalu matikan **Monitoring**, atau klik kanan lalu pilih **Pause monitoring**.
+*Diubah di 2.3.1 (5 Desember 2026): tempat sampah kini ada di bawah **More** → **Stop watching and remove…** pada akun.*
+
 2. Untuk menghapusnya, buka akunnya lalu tekan ikon tempat sampah. Kotak menghitung file tersimpannya; centang **Also remove its library** dan file-file itu masuk ke Recycle Bin. Folder berisi rekaman yang ditandai Keep for ever tetap di tempatnya.
 
 ### Bagaimana cara memeriksa sebuah akun sekarang juga?
 Buka akunnya lalu tekan **Check now**, atau klik kanan lalu pilih **Check now**. **F5** memeriksa setiap akun.
 
 ### Bagaimana cara memberi satu akun pengaturannya sendiri?
+*Diubah di 2.3.1 (5 Desember 2026): **Overrides** kini ada di bawah **More** pada akun, di sini dan di jawaban di bawah.*
+
 Buka akunnya lalu tekan **Overrides**. Anda bisa mengatur waktu pemeriksaan, perekaman, unduhan, dan peringatan khusus akun itu. Pengaturan bertanda **per account** di halaman Settings adalah yang bisa Anda timpa.
 
 ### Bagaimana cara melihat riwayat pengikut sebuah akun?

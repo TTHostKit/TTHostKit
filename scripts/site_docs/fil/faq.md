@@ -154,12 +154,16 @@ I-right-click sila kahit saan (isang gifter, follower, guest, pangalan sa chat) 
 
 ### Paano ko ititigil ang pagbabantay sa isang account?
 1. Para i-pause ito, buksan ang account at i-off ang **Monitoring**, o i-right-click ito at piliin ang **Pause monitoring**.
+*Binago sa 2.3.1 (5 Disyembre 2026): nasa ilalim na ngayon ng **More** → **Stop watching and remove…** sa account ang basurahan.*
+
 2. Para alisin ito, buksan ang account at pindutin ang bin icon. Binibilang ng kahon ang mga naka-save nitong file; lagyan ng tsek ang **Also remove its library** at mapupunta sila sa Recycle Bin. Ang folder na may mga recording na minarkahang Keep for ever ay nananatili kung nasaan ito.
 
 ### Paano ko susuriin ang isang account ngayon din?
 Buksan ito at pindutin ang **Check now**, o i-right-click ito at piliin ang **Check now**. Sinusuri ng **F5** ang bawat account.
 
 ### Paano ko bibigyan ang isang account ng sarili nitong mga setting?
+*Binago sa 2.3.1 (5 Disyembre 2026): nasa ilalim na ngayon ng **More** sa account ang **Overrides**, dito at sa mga sagot sa ibaba.*
+
 Buksan ang account at pindutin ang **Overrides**. Maaari mong itakda ang sarili nitong oras ng check, recording, download at alerto. Ang mga setting na may markang **per account** sa Settings page ang maaari mong i-override.
 
 ### Paano ko makikita ang kasaysayan ng follower ng isang account?

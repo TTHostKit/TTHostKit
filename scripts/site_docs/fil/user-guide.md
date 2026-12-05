@@ -49,9 +49,13 @@ Puwede mong alisin sa menu ang mga bahaging hindi mo ginagamit: tingnan ang [Sho
 
 ### Back at Forward
 
+*Binago sa 2.3.1 (5 Disyembre 2026): wala na ang hanay ng mga naunang page; i-right-click ang **Back** para sa mga kamakailang page. Habang may napiling isang account, sinasabi ito ng simula ng bar ("Showing @… only") kasama ang **Show all accounts**. Ang setting ng Back and Forward bar ay nagtatago na lang ngayon ng Back at Forward: laging nananatili ang account switch.*
+
 Ang bar sa itaas ng bawat page ay nagpapakita kung saan ka nanggaling: ang huling ilang page, tapos ang page na bukas ngayon ay nakadiin (bold). I-click ang naunang page para diretsong bumalik doon. Ang **Back** at ang forward na arrow ay nasa kanang itaas. Bumabalik ang bawat page kung paano mo ito iniwan: parehong account, parehong tab at parehong lugar sa page. Ganoon din ang ginagawa ng **Alt+Left** at **Alt+Right**, at ng back at forward na side button ng mouse (sa Browse, ang mga button na iyon ay bumabalik at sumusulong sa web page). Itinatago ng Settings → General → **Back and Forward bar** ang bar; gumagana pa rin ang mga key at mouse button.
 
 ### Isang account, o lahat
+
+*Binago noong 5 Disyembre 2026, pagkatapos ng 2.3.0: wala nang sariling account box ang Activity, Recordings, Search at Analytics; ang switch sa itaas na lang ang mayroon. Habang All accounts ang nakasaad dito, binabanggit ng Analytics sa tabi ng pamagat nito ang account na ipinapakita nito.*
 
 Ang **account switch** sa itaas ng bawat page, sa tabi ng Back, ay nagsasabi kung kaninong mga numero ang ipinapakita ng app: **All accounts**, o isang account. Pumili ng isa at susunod ang bawat page: ang mga card at counter ng Dashboard, Activity, Recordings, Search, ang listahan sa Live page at Analytics. Naka-highlight ang switch habang may napiling isang account, at ang **✕** sa tabi nito ay nagbabalik sa lahat ng account. Ang pagpili ng account sa account box ng Activity, Recordings, Search o Analytics ay nagtatakda rin ng switch. Pinananatili ng Accounts page ang buong listahan nito at ipinapakita ang napiling account. Dumarating pa rin ang mga alerto para sa bawat account. Natatandaan ang pinili kapag isinara ang app.
 
@@ -90,6 +94,8 @@ Buksan ang isang account at pindutin ang **Pin**, o i-right-click ito kahit saan
 ![Dashboard](images/dark_dashboard.png)
 
 Ang home screen mo. Binabati ka nito, at sa kanang itaas ay may **Customise**, **Add account** at **Check all**.
+
+*Binago sa 2.3.1 (5 Disyembre 2026): **All good** ang sinasabi ng **Needs attention** kapag walang nangangailangan ng pansin, at ang pag-click sa **Live right now**, **Recorded** o **New posts** ay nagbubukas ng Live, Recordings o Activity. Karaniwang button na ngayon ang **Check all**.*
 
 **Apat na counter** ang una: live ngayon, na-record sa loob ng 7 araw, mga bagong post sa loob ng 7 araw, at kung ilang bagay ang nangangailangan ng pansin mo. Ituro ang **Needs attention** para mabasa kung ano ang mga iyon.
 
@@ -217,6 +223,8 @@ Tumatanggap ang **Add account** ng mga @username at TikTok profile link, isa o m
 Para sa napiling account:
 
 1. **Header:** pangalan, @username, bio, followers, following, likes at posts, at **Pin**.
+*Binago sa 2.3.1 (5 Disyembre 2026): ang mga button ay **Watch live** (habang live), **Check now**, **More** at ang **Monitoring** switch. Nasa **More** ang **Browse their TikTok**, **Overrides…** at **Stop watching and remove…**; wala na ang basurahan sa tabi ng switch.*
+
 2. **Mga button:** **Check now**, **Watch live** (habang live), **Browse**, **Overrides**, ang **Monitoring** switch at ang basurahan.
 3. **Overview:** ang handover note, kasaysayan ng follower at ang mga pinakabagong post.
 4. **Posts & stories:** lahat ng naka-save. I-right-click para sa Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab at Copy link.
@@ -227,6 +235,8 @@ Para sa napiling account:
 Binibigyan ng **Overrides** ang isang account ng sarili nitong oras ng check, recording, download at alerto.
 
 **Ang handover note** ay maikling tala "para sa susunod na hahalili": ano ang plano, ano ang dapat bantayan. Mababasa ito ng lahat ng naka-pair sa phone app. Tingnan ang [Working with a team](#working-with-a-team).
+
+*Binago sa 2.3.1 (5 Disyembre 2026): mag-alis ng account gamit ang **More** → **Stop watching and remove…**; ang iba ay gaya ng nasa ibaba.*
 
 **Ang pag-alis ng account** (ang basurahan) ay nagtatanong muna. Agad bumubukas ang kahon at binibilang sa background ang mga file ng account; pagkatapos ay iniaalok nito ang **Also remove its library** kasama ang bilang ng mga file at laki nila. Lagyan ng tsek at mapupunta sa Recycle Bin ang mga post, story, recording, chat log, clip at export nito. Ang folder na may hawak ng mga recording na may markang Keep for ever ay nananatili kung nasaan ito, gayundin ang mga folder na ibinabahagi ng ibang account.
 

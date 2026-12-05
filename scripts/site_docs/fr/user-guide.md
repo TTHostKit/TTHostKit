@@ -49,9 +49,13 @@ Vous pouvez retirer du menu les parties que vous n'utilisez jamais : voir [Show 
 
 ### Back and Forward
 
+*Modifié dans la 2.3.1 (5 décembre 2026) : la rangée des pages précédentes a disparu ; faites un clic droit sur **Back** pour les pages récentes. Quand un seul compte est choisi, le début de la barre l'indique ("Showing @… only") avec **Show all accounts**. Le réglage de la barre Back et Forward ne masque plus que Back et Forward : le sélecteur de compte reste toujours.*
+
 Une barre en haut de chaque page montre d'où vous venez : les dernières pages, puis la page affichée en gras. Cliquez sur une page précédente pour y retourner directement. **Back** et la flèche vers l'avant sont en haut à droite. Chaque page revient comme vous l'avez laissée : le même compte, le même onglet et le même endroit dans la page. **Alt+Left** et **Alt+Right**, ainsi que les boutons latéraux précédent et suivant d'une souris, font de même (dans Browse, ces boutons reculent et avancent dans la page web). Settings → General → **Back and Forward bar** masque la barre ; les touches et les boutons de la souris fonctionnent toujours.
 
 ### Un compte, ou tous
+
+*Modifié le 5 décembre 2026, après la 2.3.0 : Activity, Recordings, Search et Analytics n'ont plus leur propre case de compte ; le sélecteur en haut est le seul. Tant qu'il indique All accounts, Analytics nomme à côté de son titre le compte affiché.*
 
 Le **sélecteur de compte** en haut de chaque page, à côté de Back, indique de qui l'application montre les chiffres : **All accounts**, ou un seul compte. Choisissez-en un et chaque page le suit : les cartes et compteurs du Dashboard, Activity, Recordings, Search, la liste de la page Live et Analytics. Le sélecteur est en surbrillance tant qu'un compte est choisi, et le **✕** à côté revient à tous les comptes. Choisir un compte dans la zone de compte de Activity, Recordings, Search ou Analytics règle aussi le sélecteur. La page Accounts garde toute sa liste et montre le compte choisi. Les alertes arrivent toujours pour tous les comptes. Le choix est retenu à la fermeture de l'application.
 
@@ -90,6 +94,8 @@ Ouvrez un compte et appuyez sur **Pin**, ou faites un clic droit dessus n'import
 ![Dashboard](images/dark_dashboard.png)
 
 Votre écran d'accueil. Il vous salue et a en haut à droite **Customise**, **Add account** et **Check all**.
+
+*Modifié dans la 2.3.1 (5 décembre 2026) : **Needs attention** indique **All good** quand rien ne demande d'attention, et un clic sur **Live right now**, **Recorded** ou **New posts** ouvre Live, Recordings ou Activity. **Check all** est désormais un bouton ordinaire.*
 
 **Quatre compteurs** viennent d'abord : en live en ce moment, enregistrés en 7 jours, nouvelles publications en 7 jours, et le nombre de choses qui demandent votre attention. Pointez **Needs attention** pour lire de quoi il s'agit.
 
@@ -217,6 +223,8 @@ La liste à gauche montre chaque compte avec l'évolution de ses abonnés et une
 Pour le compte sélectionné :
 
 1. **En-tête :** nom, @username, bio, abonnés, abonnements, likes et publications, et **Pin**.
+*Modifié dans la 2.3.1 (5 décembre 2026) : les boutons sont **Watch live** (pendant un live), **Check now**, **More** et l'interrupteur **Monitoring**. **More** contient **Browse their TikTok**, **Overrides…** et **Stop watching and remove…** ; la corbeille à côté de l'interrupteur a disparu.*
+
 2. **Boutons :** **Check now**, **Watch live** (pendant un live), **Browse**, **Overrides**, l'interrupteur **Monitoring** et la corbeille.
 3. **Overview :** la note de passation, l'historique des abonnés et les dernières publications.
 4. **Posts & stories :** tout ce qui est sauvegardé. Clic droit pour Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab et Copy link.
@@ -227,6 +235,8 @@ Pour le compte sélectionné :
 **Overrides** donne à un compte ses propres horaires de vérification, enregistrement, téléchargements et alertes.
 
 **La note de passation** est une courte note « pour la personne qui prend le relais » : ce qui est prévu, ce qu'il faut surveiller. Toute personne jumelée avec l'application mobile peut la lire. Voir [Working with a team](#working-with-a-team).
+
+*Modifié dans la 2.3.1 (5 décembre 2026) : retirez un compte avec **More** → **Stop watching and remove…** ; le reste est comme ci-dessous.*
 
 **Supprimer un compte** (la corbeille) demande d'abord confirmation. La boîte s'ouvre aussitôt et compte en arrière-plan les fichiers du compte ; elle propose ensuite **Also remove its library** avec le nombre de fichiers et leur taille. Cochez-la et ses publications, stories, enregistrements, journaux de chat, clips et exports vont dans la Corbeille. Un dossier qui contient des enregistrements marqués Keep for ever reste là où il est, tout comme les dossiers partagés avec un autre compte.
 

@@ -49,9 +49,13 @@ Anda bisa mengeluarkan bagian yang tidak pernah dipakai dari menu: lihat [Show t
 
 ### Back and Forward
 
+*Diubah di 2.3.1 (5 Desember 2026): deretan halaman sebelumnya sudah hilang; klik kanan **Back** untuk halaman terbaru. Selama satu akun dipilih, awal bilah menyatakannya ("Showing @… only") dengan **Show all accounts**. Pengaturan bilah Back dan Forward kini hanya menyembunyikan Back dan Forward: account switch selalu tetap ada.*
+
 Sebuah bilah di bagian atas setiap halaman menunjukkan dari mana Anda datang: beberapa halaman terakhir, lalu halaman yang sedang tampil dengan huruf tebal. Klik halaman sebelumnya untuk langsung kembali ke sana. **Back** dan panah maju ada di kanan atas. Setiap halaman kembali seperti saat Anda tinggalkan: akun yang sama, tab yang sama, dan posisi yang sama di halaman. **Alt+Left** dan **Alt+Right**, serta tombol samping mundur dan maju pada mouse, melakukan hal yang sama (di Browse, tombol itu mundur dan maju di halaman web). Settings → General → **Back and Forward bar** menyembunyikan bilah itu; tombol keyboard dan mouse tetap berfungsi.
 
 ### Satu akun, atau semuanya
+
+*Diubah 5 Desember 2026, setelah 2.3.0: Activity, Recordings, Search, dan Analytics tidak lagi punya kotak akun sendiri; switch di atas adalah satu-satunya. Selama switch itu menunjukkan All accounts, Analytics menyebut akun yang ditampilkannya di samping judulnya.*
 
 **Account switch** di bagian atas setiap halaman, di samping Back, menentukan angka siapa yang ditampilkan aplikasi: **All accounts**, atau satu akun. Pilih satu dan setiap halaman mengikutinya: kartu dan penghitung Dashboard, Activity, Recordings, Search, daftar di halaman Live, dan Analytics. Tombol itu disorot selama satu akun dipilih, dan **✕** di sampingnya kembali ke semua akun. Memilih akun di kotak akun pada Activity, Recordings, Search atau Analytics juga mengatur tombol itu. Halaman Accounts tetap menampilkan seluruh daftarnya dan menyorot akun yang dipilih. Peringatan tetap datang untuk setiap akun. Pilihan ini diingat saat aplikasi ditutup.
 
@@ -90,6 +94,8 @@ Buka sebuah akun dan tekan **Pin**, atau klik kanan di mana saja → **Pin to th
 ![Dashboard](images/dark_dashboard.png)
 
 Layar utama Anda. Layar ini menyapa Anda, dan di kanan atas ada **Customise**, **Add account** dan **Check all**.
+
+*Diubah di 2.3.1 (5 Desember 2026): **Needs attention** menampilkan **All good** jika tidak ada yang perlu diperhatikan, dan klik pada **Live right now**, **Recorded**, atau **New posts** membuka Live, Recordings, atau Activity. **Check all** kini tombol biasa.*
 
 **Empat penghitung** muncul lebih dulu: live saat ini, terekam dalam 7 hari, postingan baru dalam 7 hari, dan berapa hal yang butuh perhatian Anda. Arahkan kursor ke **Needs attention** untuk membaca apa saja itu.
 
@@ -217,6 +223,8 @@ Daftar di kiri menampilkan setiap akun dengan tren pengikutnya dan label Live, I
 Untuk akun yang dipilih:
 
 1. **Header:** nama, @username, bio, pengikut, mengikuti, like, dan postingan, serta **Pin**.
+*Diubah di 2.3.1 (5 Desember 2026): tombolnya adalah **Watch live** (saat live), **Check now**, **More**, dan switch **Monitoring**. **More** berisi **Browse their TikTok**, **Overrides…**, dan **Stop watching and remove…**; tempat sampah di samping switch sudah hilang.*
+
 2. **Tombol:** **Check now**, **Watch live** (saat live), **Browse**, **Overrides**, sakelar **Monitoring**, dan tong sampah.
 3. **Overview:** catatan serah terima, riwayat pengikut, dan postingan terbaru.
 4. **Posts & stories:** semua yang tersimpan. Klik kanan untuk Open, Save a copy, Show in folder, Download now, Download all not yet saved, Open in browser tab dan Copy link.
@@ -227,6 +235,8 @@ Untuk akun yang dipilih:
 **Overrides** memberi satu akun waktu pemeriksaan, perekaman, unduhan, dan peringatan sendiri.
 
 **Catatan serah terima** adalah catatan singkat "untuk siapa pun yang bertugas berikutnya": apa yang direncanakan, apa yang perlu diwaspadai. Semua orang yang dipasangkan dengan aplikasi HP bisa membacanya. Lihat [Working with a team](#working-with-a-team).
+
+*Diubah di 2.3.1 (5 Desember 2026): hapus akun lewat **More** → **Stop watching and remove…**; selebihnya seperti di bawah.*
 
 **Menghapus akun** (tong sampah) bertanya dulu. Kotaknya terbuka seketika dan menghitung file akun itu di latar belakang; kemudian menawarkan **Also remove its library** dengan jumlah file dan ukurannya. Centang, dan postingan, cerita, rekaman, chat log, klip, dan ekspornya masuk ke Recycle Bin. Folder yang berisi rekaman bertanda Keep for ever tetap di tempatnya, begitu juga folder yang dipakai bersama akun lain.
 
