@@ -419,3 +419,62 @@ def test_the_switch_at_the_top_is_the_only_account_picker(win, app):
     page.refresh(force=True)
     assert page.acc_note.isHidden()                                # one account at the top: nothing more to say
     win.set_focus(None)
+
+
+# -- a background refresh leaves what is on screen alone: no blink, no lost place -----------------------------
+def _rows(lst):
+    return [lst.itemWidget(lst.item(i)) for i in range(lst.count())]
+
+
+def test_a_refresh_keeps_the_account_you_are_looking_at_and_its_rows(win, app):
+    accs = {a["handle"]: a["id"] for a in win.db.accounts()}
+    for focus in (None, accs["nova.demo"]):
+        win.set_focus(focus)
+        win.go("accounts")
+        page = win.page("accounts")
+        page.select(accs["kiran.demo"])                            # reading another account than the one in focus
+        before = _rows(page.list)
+        page._data_sig = None                                      # what the clock does every 30 seconds
+        win._refresh_current()
+        assert page.selected == accs["kiran.demo"], focus          # the focus no longer pulls the page back
+        assert page.list.currentItem().data(0x0100) == accs["kiran.demo"]
+        assert _rows(page.list) == before                          # the same row widgets: nothing was built again
+    win.set_focus(accs["kiran.demo"])                              # but changing the focus does pick the account
+    win.go("accounts")
+    assert win.page("accounts").selected == accs["kiran.demo"]
+    win.set_focus(None)
+
+
+def test_a_refresh_rebuilds_only_the_rows_that_changed(win, app):
+    accs = {a["handle"]: a["id"] for a in win.db.accounts()}
+    win.set_focus(None)
+    for key in ("accounts", "live"):
+        win.go(key)
+        page = win.page(key)
+        lst = page.list if key == "accounts" else page.people
+        before = {lst.item(i).data(0x0100): lst.itemWidget(lst.item(i)) for i in range(lst.count())}
+        win.db.update_account(accs["kiran.demo"], nickname="Kiran Renamed")
+        page._data_sig = None
+        win._refresh_current()
+        after = {lst.item(i).data(0x0100): lst.itemWidget(lst.item(i)) for i in range(lst.count())}
+        assert after[accs["kiran.demo"]] is not before[accs["kiran.demo"]], key    # the changed row is new
+        same = [k for k in before if k != accs["kiran.demo"] and before[k] is not None]
+        assert same and all(after[k] is before[k] for k in same), key              # every other row is untouched
+        win.db.update_account(accs["kiran.demo"], nickname="Kiran")
+
+
+def test_a_refresh_does_not_reload_the_open_section_of_an_account(win, app, monkeypatch):
+    accs = {a["handle"]: a["id"] for a in win.db.accounts()}
+    win.set_focus(None)
+    win.go("accounts")
+    page = win.page("accounts")
+    page.select(accs["nova.demo"])
+    page.section.buttons["followers"].click()
+    loads = []
+    monkeypatch.setattr(page.relations, "show_section", lambda *a: loads.append(a))
+    page._data_sig = None
+    win._refresh_current()
+    assert loads == []                                             # same account, same section: no reload, no scroll
+    page.section.buttons["following"].click()
+    assert loads and loads[-1][0] == "following"                   # a section picked by the person still loads
+    page.section.buttons["overview"].click()

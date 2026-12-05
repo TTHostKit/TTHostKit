@@ -12,7 +12,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QLinearGr
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QAbstractSlider, QAbstractSpinBox, QApplication,
                                QBoxLayout, QComboBox, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QLayout, QLineEdit, QListWidget, QProgressBar, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QButtonGroup)
+                               QLayout, QLineEdit, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QButtonGroup)
 
 from . import icons, rtl, theme
 from ..logic import human_count
@@ -653,6 +653,56 @@ class AutoList(QListWidget):
 
     def minimumSizeHint(self) -> QSize:
         return QSize(0, min(self.content_height(), 120))
+
+
+ROW_SIG = Qt.UserRole + 77   # what a list row shows, as sync_rows last drew it
+
+
+def sync_rows(lst, rows: list) -> bool:
+    """Bring a list of row widgets up to date without throwing it away. `rows` is what the list should hold,
+    in order: (user_role, sig, make, setup) each, where user_role is what the row is (an account id, or a
+    heading's key), sig everything the row shows (so equal sigs look the same), make() builds the row's
+    widget (None for a plain text item) and setup(item) sets the item up (text, flags, size).
+
+    Same rows in the same order: only the rows whose sig changed get a new widget, so a follower count that
+    moved redraws one row, and a list where nothing changed is not touched at all. A row added, gone or moved:
+    the list is built again, keeping where it was scrolled. Either way the selection is the caller's to set.
+    True when the list was built again. (A list rebuilt on every background refresh blinked, and the person
+    looking at it lost their place: seen on Accounts and Live, 5 December 2026.)"""
+    have = [lst.item(i).data(Qt.UserRole) for i in range(lst.count())]
+    want = [r[0] for r in rows]
+    if have == want:
+        for i, (_k, sig, make, setup) in enumerate(rows):
+            it = lst.item(i)
+            if it.data(ROW_SIG) == sig:
+                continue
+            it.setData(ROW_SIG, sig)
+            if setup is not None:
+                setup(it)
+            if make is not None:
+                old = lst.itemWidget(it)
+                w = make()
+                lst.setItemWidget(it, w)
+                it.setSizeHint(QSize(100, w.sizeHint().height()))
+                if old is not None:
+                    old.hide()
+                    old.deleteLater()
+        return False
+    bar = lst.verticalScrollBar().value()
+    lst.clear()
+    for key, sig, make, setup in rows:
+        it = QListWidgetItem()
+        it.setData(Qt.UserRole, key)
+        it.setData(ROW_SIG, sig)
+        if setup is not None:
+            setup(it)
+        lst.addItem(it)
+        if make is not None:
+            w = make()
+            it.setSizeHint(QSize(100, w.sizeHint().height()))
+            lst.setItemWidget(it, w)
+    lst.verticalScrollBar().setValue(bar)
+    return True
 
 
 class SortItem(QTableWidgetItem):

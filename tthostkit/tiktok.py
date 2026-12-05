@@ -280,6 +280,11 @@ class TikTokClient:
         args = [*plat.tool("gallery-dl"), "-j", "--no-download", f"https://www.tiktok.com/@{handle}/stories"]
         args[plat.TOOL_ARGS_AT:plat.TOOL_ARGS_AT] = self._tool_args()
         code, out, err = await run_proc(args, timeout=self.timeout * 4)
+        # A lookup that failed or ran out of time leaves nothing on the output. Read as "[]" that looked exactly
+        # like "no stories", and stories were missed with nothing said (5 Dec 2026: TikTok answered with a
+        # JavaScript challenge gallery-dl could not solve). Nothing found and a failed run is an error now.
+        if code != 0 and not out.strip():
+            raise TikTokError(f"story list failed: {last_line(err) if err.strip() else f'gallery-dl stopped with code {code}'}")
         try:
             data = json.loads(out or "[]")
         except ValueError:

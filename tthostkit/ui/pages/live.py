@@ -19,7 +19,7 @@ from .. import icons, theme
 from ..livetools import checklist_button
 from ..viewer import LiveViewer
 from ..widgets import (Split, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented,
-                       button, flatten, label)
+                       button, flatten, label, sync_rows)
 from .base import Page
 from .insights import fill, make_table
 from .pastlive import BroadcastView, scrolling
@@ -478,6 +478,12 @@ class LivePage(Page):
 
     def _header(self, text: str) -> None:
         it = QListWidgetItem(text)
+        self._header_look(it, text)
+        self.people.addItem(it)
+
+    def _header_look(self, it: QListWidgetItem, text: str) -> None:
+        """A group heading of the list (LIVE NOW · 2): bold, small, not selectable."""
+        it.setText(text)
         it.setData(HEADER, True)
         it.setFlags(Qt.NoItemFlags)
         f = QFont()
@@ -486,7 +492,6 @@ class LivePage(Page):
         it.setFont(f)
         it.setForeground(QColor(theme.current().muted))
         it.setSizeHint(QSize(100, max(22, QFontMetrics(f).height() + 4)))   # taller for a script that stands taller than Latin
-        self.people.addItem(it)
 
     def refresh(self, force: bool = False) -> None:
         sig = (self.selected, self.search.text(),
@@ -513,27 +518,32 @@ class LivePage(Page):
                      key=lambda a: (pins.get(a["id"], len(pins)), -(info.get(a["id"], {}).get("last") or 0)))
         self._filling = True
         try:
-            bar = self.people.verticalScrollBar().value()
-            self.people.clear()
+            # rows brought up to date in place (sync_rows): a refresh no longer throws the list away and builds it
+            # again, which blinked every 30 seconds
+            rows = []
             for title, group in ((tr("LIVE NOW · {count}", count=len(live)), live), (tr("OFFLINE · {count}", count=len(off)), off)):
                 if not group:
                     continue
-                self._header(title)
+                # a heading carries no account id (None), as before: everything that reads a row's id skips it
+                rows.append((None, title, None, lambda it, t=title: self._header_look(it, t)))
                 for a in group:
-                    it = QListWidgetItem()
-                    it.setData(Qt.UserRole, a["id"])
                     if a["is_live"]:
                         s = self.engine.sessions.get(a["handle"])
-                        w = LiveRow(a, bool(s and s.connected), a["handle"] in self.engine.recorders,
-                                    s.stats.viewers if s and s.connected else None, a["id"] in pins)
+                        conn, rec = bool(s and s.connected), a["handle"] in self.engine.recorders
+                        viewers = s.stats.viewers if s and s.connected else None
+                        sig = ("live", a.get("nickname"), a["handle"], a.get("avatar_path"), conn, rec, viewers, a["id"] in pins)
+                        make = (lambda a=dict(a), c=conn, r=rec, v=viewers, p=a["id"] in pins: LiveRow(a, c, r, v, p))
                     else:
-                        w = OfflineRow(a, info.get(a["id"]), a["id"] in pins)
-                    it.setSizeHint(QSize(100, w.sizeHint().height()))
-                    self.people.addItem(it)
-                    self.people.setItemWidget(it, w)
-                    if a["id"] == self.selected:
-                        self.people.setCurrentItem(it)
-            self.people.verticalScrollBar().setValue(bar)
+                        d = info.get(a["id"])
+                        # the row says "3 h ago": its words are part of what it shows
+                        ago = human_ago(time.time() - d["last"]) if d else ""
+                        sig = ("off", a.get("nickname"), a["handle"], a.get("avatar_path"), ago, d and d["count"], a["id"] in pins)
+                        make = (lambda a=dict(a), d=d, p=a["id"] in pins: OfflineRow(a, d, p))
+                    rows.append((a["id"], sig + (i18n.language(),), make, None))
+            sync_rows(self.people, rows)
+            want = next((i for i in range(self.people.count()) if self.people.item(i).data(Qt.UserRole) == self.selected), None)
+            if want is not None and self.people.currentRow() != want:
+                self.people.setCurrentRow(want)
         finally:
             self._filling = False
         self.none.setVisible(not accs)

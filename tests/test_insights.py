@@ -210,3 +210,27 @@ def test_relations_cache_tracks_who_joined_and_left(tmp_path):
     assert db.relation_counts(aid, "following")["total"] == 0  # lists are kept apart
     db.remove_account(aid)
     assert db.relation_counts(aid, "followers")["total"] == 0
+
+
+def test_a_story_lookup_that_fails_is_an_error_not_no_stories(monkeypatch):
+    """5 Dec 2026: TikTok answered with a JavaScript challenge, gallery-dl gave up (or ran out of time) with
+    nothing on its output, and that was read as an empty list: two stories were missed and nothing said why."""
+    import asyncio
+    import pytest
+    from tthostkit import tiktok
+
+    def run(code, out, err):
+        async def fake(*_a, **_k):
+            return code, out, err
+        monkeypatch.setattr(tiktok, "run_proc", fake)
+        return asyncio.run(tiktok.TikTokClient().list_stories("bunusari"))
+
+    challenge = "[tiktok][warning] @bunusari: Failed to retrieve rehydration data (4/4)"
+    for code, err in ((-1, "timed out after 120s"), (4, challenge), (1, "")):
+        with pytest.raises(tiktok.TikTokError, match="story list failed"):
+            run(code, "", err)
+    assert run(0, "[]", "") == []                                  # a lookup that worked and found none: no stories
+    assert run(0, "", "") == []
+    one = '[[2, {"id": "7700000000000000001", "createTime": 1795000000, "stats": {"playCount": 3}}]]'
+    assert [s["id"] for s in run(0, one, "")] == ["7700000000000000001"]
+    assert [s["id"] for s in run(4, one, challenge)] == ["7700000000000000001"]   # what it did find is kept

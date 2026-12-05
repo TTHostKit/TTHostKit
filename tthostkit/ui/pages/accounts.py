@@ -13,7 +13,7 @@ from ...settings_schema import FIELDS, PER_ACCOUNT_KEYS
 from ..rows import AccountRow
 from .. import theme
 from ..widgets import (Doing, Split, AutoList, AreaChart, Avatar, Card, CardHeader, ElideLabel, EmptyState, FlowLayout, Pill, SearchBox, Segmented, Toggle, button,
-                       flatten, hsep, label)
+                       flatten, hsep, label, sync_rows)
 from ... import paths
 from .base import Page
 from .library import LibraryPanel, fmt_size
@@ -640,16 +640,30 @@ class AccountsPage(Page):
         self.section.set(key)
         self._show_section()
 
-    def _show_section(self):
+    def _show_section(self, refreshing: bool = False):
+        """Show the section picked. refreshing: a background refresh of the same account and section: the
+        section brings its own list up to date and nothing moves (no reload from the start, no scroll back to
+        the tabs, which pulled a person reading down a follower list back up at every refresh)."""
         key = self.section.value()
         has = self._acc() is not None
-        self.chart_card.setVisible(has and key == "overview")
-        self.posts_card.setVisible(has and key == "overview")
-        if self.handover is not None:
-            self.handover.setVisible(has and key == "overview")
+
+        def vis(w, on: bool) -> None:
+            if w is not None and w.isHidden() == on:   # only a real change: setting it again could repaint
+                w.setVisible(on)
+        vis(self.chart_card, has and key == "overview")
+        vis(self.posts_card, has and key == "overview")
+        vis(self.handover, has and key == "overview")
         rel = key in ("followers", "following")
-        self.library.setVisible(has and key in ("posts", "recordings", "chat"))
-        self.relations.setVisible(has and rel)
+        vis(self.library, has and key in ("posts", "recordings", "chat"))
+        vis(self.relations, has and rel)
+        same = refreshing and getattr(self, "_shown_section", None) == (key, self.selected)
+        self._shown_section = (key, self.selected) if has else None
+        if same:
+            if has and rel:
+                self.relations.refresh()            # its own check: unchanged lists stay as they are
+            elif has and key != "overview":
+                self.library.refresh()
+            return
         if has and rel:
             self.relations.show_section(key, self.selected)
         elif has and key != "overview":
@@ -846,9 +860,13 @@ class AccountsPage(Page):
             self._fill_detail()  # the page was filled while hidden: make sure the chosen account is on show
 
     def refresh(self):
+        # The account focus picks the account shown, but only when the focus CHANGES: applied at every refresh,
+        # it pulled the page back to that account while someone was reading another one (5 December 2026).
         fid = getattr(self.win, "focus_id", None)
-        if fid is not None and fid != self.selected and self.db.account(fid):
-            self.selected = fid   # the account focus picks the account shown; the list keeps every account
+        if fid != getattr(self, "_focus_seen", None):
+            self._focus_seen = fid
+            if fid is not None and fid != self.selected and self.db.account(fid):
+                self.selected = fid
         if self.unchanged((self.search.text(), self.selected)):
             if self.selected and self.isVisible() and (self.detail_empty.isVisible() or not self.d_name.isVisible()):
                 self._fill_detail()  # nothing changed, but the right side is empty: fill it
@@ -859,40 +877,46 @@ class AccountsPage(Page):
         self.list_empty.setVisible(not accs)
         self.list.setVisible(bool(accs))
         self.list.blockSignals(True)
-        self.list.clear()
-        sel_row = None
+        rows = []
         for a in accs:
             if q and q not in a["handle"] and q not in (a.get("nickname") or "").lower():
                 continue
             hist = [r["followers"] for r in self.db.history(a["id"], time.time() - 7 * 86400)]
-            it = QListWidgetItem()
-            it.setData(Qt.UserRole, a["id"])
-            w = AccountRow(a, hist)
-            if a["id"] in pins:
-                from .live import pin_mark
-                w.layout().insertWidget(2, pin_mark())  # after the picture and the name
-            it.setSizeHint(QSize(100, w.sizeHint().height()))
-            self.list.addItem(it)
-            self.list.setItemWidget(it, w)
-            if a["id"] == self.selected:
-                sel_row = self.list.count() - 1
+
+            def make(a=dict(a), hist=hist, pinned=a["id"] in pins):
+                w = AccountRow(a, hist)
+                if pinned:
+                    from .live import pin_mark
+                    w.layout().insertWidget(2, pin_mark())  # after the picture and the name
+                return w
+            # everything the row shows: an equal one is left as it is on screen (no blink, no lost place)
+            sig = (a.get("nickname"), a["handle"], a.get("avatar_path"), bool(a["is_live"]), a.get("followers"), bool(a["enabled"]),
+                   a.get("last_error"), bool(a.get("user_id")), a["id"] in pins, tuple(hist), i18n.language())
+            rows.append((a["id"], sig, make, None))
+        sync_rows(self.list, rows)
+        ids = [r[0] for r in rows]
+        sel_row = ids.index(self.selected) if self.selected in ids else None
         if sel_row is None and self.list.count():
             sel_row = 0
             self.selected = self.list.item(0).data(Qt.UserRole)
-        if sel_row is not None:
+        if sel_row is not None and self.list.currentRow() != sel_row:
             self.list.setCurrentRow(sel_row)
         self.list.blockSignals(False)
-        self._fill_detail()
+        self._fill_detail(refreshing=True)
 
-    def _fill_detail(self):
+    def _fill_detail(self, refreshing: bool = False):
         a = self._acc()
         has = a is not None
-        self.detail_empty.setVisible(not has)
+        if self.detail_empty.isHidden() != has:     # hidden exactly when an account is shown
+            self.detail_empty.setVisible(not has)
+        # the cards of the sections (shown one at a time by _show_section) are left to it: showing them all here
+        # and hiding all but one there put every section on screen for a moment at each refresh (a blink)
+        sections = {self.chart_card, self.posts_card, self.handover, self.library, self.relations}
         for i in range(1, self.dv.count()):
             w = self.dv.itemAt(i).widget()
-            if w:
+            if w and w not in sections and w.isHidden() == has:
                 w.setVisible(has)
-        self._show_section()
+        self._show_section(refreshing=refreshing)
         if not has:
             return
         self.d_avatar.set(a.get("avatar_path"), a["handle"], bool(a["is_live"]), a.get("nickname") or a["handle"])

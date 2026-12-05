@@ -85,7 +85,7 @@ def test_help_pages_have_a_search_box_and_a_contents_list_and_others_do_not(site
     all_pages = pages(site)
     for name in ("help.html", "guide.html", "phone.html", "troubleshooting.html", "settings.html"):
         html = all_pages[name]
-        assert 'class="docsearch"' in html and " hidden>" in html.split('class="docsearch"')[1][:120], name   # hidden until the script runs
+        assert 'class="docsearch"' in html and html.split('class="docsearch"')[1].split(">")[0].endswith(" hidden"), name   # hidden until the script runs (the whole tag: its translated words made it longer than a fixed look-ahead)
         assert 'class="toc" id="top"' in html and 'href="#top"' in html, name
     for name in ("index.html", "download.html", "privacy.html"):
         assert "docsearch" not in all_pages[name] and "<script" not in all_pages[name], name
