@@ -44,6 +44,38 @@ class Page(QWidget):
     def refresh(self) -> None:  # pragma: no cover - overridden
         pass
 
+    # -- the account focus (MainWindow.set_focus): one account on every page, or all of them ----------------
+    def follow_focus(self, combo) -> bool:
+        """Show the account in focus in this page's own account drop-down (items keyed by account id, None for
+        all). True when that changed what the drop-down shows. Quietly: no change signal goes out."""
+        fid = getattr(self.win, "focus_id", None)
+        i = combo.findData(fid)
+        if i < 0 or i == combo.currentIndex():
+            return False
+        combo.blockSignals(True)
+        combo.setCurrentIndex(i)
+        combo.blockSignals(False)
+        return True
+
+    def pick_sets_focus(self, combo) -> None:
+        """An account picked in this page's drop-down becomes the focus of every page."""
+        combo.activated.connect(lambda i: self.win.set_focus(combo.itemData(i)))
+
+    # -- Back and Forward (see ui/navbar.py): what this page needs to come back as it was left ----------
+    def nav_state(self) -> dict:
+        """What Back needs to show this page again as it is now. Every page keeps how far down it was
+        scrolled; a page with its own choices (an account, a tab) adds them."""
+        sa = getattr(self, "scroll_area", None)
+        return {"scroll": sa.verticalScrollBar().value() if sa is not None else 0}
+
+    def restore_nav(self, state: dict) -> None:
+        """Show this page as nav_state() described it. The scroll waits for the page to be laid out."""
+        sa = getattr(self, "scroll_area", None)
+        y = int((state or {}).get("scroll") or 0)
+        if sa is not None and y:
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, lambda: sa.verticalScrollBar().setValue(y))
+
     def data_signature(self, extra=()) -> tuple:
         """Cheap fingerprint of what pages show; refresh() skips the rebuild when it has not changed."""
         import time
@@ -53,7 +85,8 @@ class Page(QWidget):
         last_ev = self.db.one("SELECT COALESCE(MAX(id),0) m FROM events")["m"]
         posts = self.db.one("SELECT COUNT(*) n, COALESCE(SUM(downloaded),0) d FROM posts")
         return (accs, last_ev, posts["n"], posts["d"], tuple(sorted(self.engine.recorders)),
-                self.engine.paused, self.engine.offline, int(time.time() // 30), i18n.language(), tuple(extra))   # (what a page shows is in one language)
+                self.engine.paused, self.engine.offline, int(time.time() // 30), i18n.language(),
+                getattr(self.win, "focus_id", None), tuple(extra))   # the account focus: a page shows only that account   # (what a page shows is in one language)
 
     def unchanged(self, extra=()) -> bool:
         sig = self.data_signature(extra)

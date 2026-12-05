@@ -4,7 +4,7 @@
   "name": "English",
   "english": "English",
   "about": "The list of every text in the app. Written by scripts/i18n_extract.py: do not edit by hand.",
-  "count": 4832
+  "count": 4917
  },
  "strings": {
   "  Jump to…   Ctrl+K": {
@@ -635,6 +635,11 @@
     "tthostkit/transfer.py"
    ]
   },
+  "A bar over every page with where you came from, Back and Forward.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "A battle": {
    "files": [
     "tthostkit/views.py"
@@ -1050,6 +1055,7 @@
   "Account": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/explore.py",
     "tthostkit/income.py",
     "tthostkit/ui/liveslist.py",
     "tthostkit/ui/livetools.py",
@@ -1065,6 +1071,11 @@
   "Account details": {
    "files": [
     "tthostkit/ui/dive.py"
+   ]
+  },
+  "Account focus": {
+   "files": [
+    "tthostkit/ui/navbar.py"
    ]
   },
   "Account for the follower trend": {
@@ -1584,6 +1595,7 @@
   "All": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/accounts.py",
     "tthostkit/ui/pages/dashboard.py",
     "tthostkit/ui/pages/logs.py",
@@ -2098,6 +2110,8 @@
    "files": [
     "tthostkit/companion_web/app.js",
     "tthostkit/ui/firstrun.py",
+    "tthostkit/ui/main_window.py",
+    "tthostkit/ui/navbar.py",
     "tthostkit/ui/pages/browse.py"
    ]
   },
@@ -2122,6 +2136,11 @@
     "tthostkit/ui/pages/dashboard.py"
    ]
   },
+  "Back and Forward bar": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Back the next week": {
    "files": [
     "tthostkit/views.py"
@@ -2137,10 +2156,21 @@
     "tthostkit/ui/pages/logs.py"
    ]
   },
+  "Back to all accounts": {
+   "files": [
+    "tthostkit/ui/navbar.py"
+   ]
+  },
   "Back to the list of this account's past lives": {
    "files": [
     "tthostkit/ui/pages/pastlive.py"
    ]
+  },
+  "Back to {page} (Alt+Left)": {
+   "files": [
+    "tthostkit/ui/navbar.py"
+   ],
+   "note": "{page} is the name of a page: Dashboard, Analytics..."
   },
   "Back week +{i}": {
    "files": [
@@ -2185,6 +2215,7 @@
   "Battle": {
    "files": [
     "tthostkit/cards.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/views.py"
    ]
   },
@@ -2329,6 +2360,11 @@
   "Behind by {gap}": {
    "files": [
     "tthostkit/hostintel.py"
+   ]
+  },
+  "Behind the numbers": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Behind the scenes of tonight's live": {
@@ -2842,6 +2878,7 @@
   },
   "Change": {
    "files": [
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/scorecards.py"
    ]
@@ -2942,6 +2979,11 @@
   "Chat as subtitles (.srt)": {
    "files": [
     "tthostkit/ui/pages/insights.py"
+   ]
+  },
+  "Chat by time of day": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Chat is saved while connected to a live room.": {
@@ -3421,6 +3463,11 @@
     "tthostkit/ui/livetools.py"
    ]
   },
+  "Clear filters": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Clear the filters": {
    "files": [
     "tthostkit/ui/liveslist.py"
@@ -3456,6 +3503,11 @@
     "tthostkit/companion_web/app.js"
    ]
   },
+  "Click a cell, a row or a column above to list what is behind it": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Click a heading to sort by it": {
    "files": [
     "tthostkit/ui/pages/recordings.py"
@@ -3468,7 +3520,8 @@
   },
   "Click a heading to sort. Drag the edge of a heading to size the column.": {
    "files": [
-    "tthostkit/ui/livetabs.py"
+    "tthostkit/ui/livetabs.py",
+    "tthostkit/ui/pages/library.py"
    ]
   },
   "Click a heading to sort. Drag the edge of a heading to size the column; double-click it to fit.": {
@@ -3672,6 +3725,11 @@
     "tthostkit/ui/pages/settings_page.py"
    ]
   },
+  "Colour key": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Column": {
    "files": [
     "tthostkit/ui/studio.py"
@@ -3680,6 +3738,11 @@
   "Column {n}": {
    "files": [
     "tthostkit/studio.py"
+   ]
+  },
+  "Columns": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Columns in the file": {
@@ -3713,9 +3776,11 @@
     "tthostkit/cards.py",
     "tthostkit/companion_web/app.js",
     "tthostkit/drill.py",
+    "tthostkit/explore.py",
     "tthostkit/hostintel.py",
     "tthostkit/hostkit.py",
     "tthostkit/insights.py",
+    "tthostkit/postintel.py",
     "tthostkit/report.py",
     "tthostkit/studio.py",
     "tthostkit/ui/gifter.py",
@@ -3740,6 +3805,11 @@
    "files": [
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/insights.py"
+   ]
+  },
+  "Comments and shares are noted with the views from this version on; a post read only before that shows – for them. Engagement is likes, comments and shares added together, divided by views.": {
+   "files": [
+    "tthostkit/postintel.py"
    ]
   },
   "Comments containing each word": {
@@ -4062,8 +4132,10 @@
   },
   "Count": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/hostkit.py",
-    "tthostkit/insights.py"
+    "tthostkit/insights.py",
+    "tthostkit/ui/explore.py"
    ]
   },
   "Count votes typed in the chat": {
@@ -4280,6 +4352,7 @@
   },
   "Day": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/postintel.py",
     "tthostkit/settings_schema.py",
     "tthostkit/studio.py",
@@ -4399,6 +4472,11 @@
     "tthostkit/ui/pages/library.py"
    ]
   },
+  "Delete this view": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Delete what is listed above for good": {
    "files": [
     "tthostkit/ui/erase.py"
@@ -4486,6 +4564,7 @@
     "tthostkit/cards.py",
     "tthostkit/companion_web/app.js",
     "tthostkit/drill.py",
+    "tthostkit/explore.py",
     "tthostkit/home.py",
     "tthostkit/hostintel.py",
     "tthostkit/hostkit.py",
@@ -4496,6 +4575,7 @@
     "tthostkit/search.py",
     "tthostkit/settings_schema.py",
     "tthostkit/thanks.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/gifter.py",
     "tthostkit/ui/liveslist.py",
     "tthostkit/ui/livetabs.py",
@@ -5005,6 +5085,11 @@
     "tthostkit/ui/gifter.py"
    ]
   },
+  "During a battle": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
   "During battles": {
    "files": [
     "tthostkit/views.py"
@@ -5209,6 +5294,11 @@
   "Engaged audience": {
    "files": [
     "tthostkit/studio.py"
+   ]
+  },
+  "Engagement": {
+   "files": [
+    "tthostkit/postintel.py"
    ]
   },
   "Enough to go on?": {
@@ -5628,8 +5718,15 @@
     "tthostkit/engine_posts.py"
    ]
   },
+  "Explore": {
+   "files": [
+    "tthostkit/ui/pages/insights.py"
+   ],
+   "note": "the lens where you slice the lives any way you like (pick what to count, rows and columns)"
+  },
   "Export": {
    "files": [
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/export.py",
     "tthostkit/ui/pages/insights.py"
    ]
@@ -5984,6 +6081,11 @@
     "tthostkit/insights.py"
    ]
   },
+  "Follow the language": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Follow the video": {
    "files": [
     "tthostkit/companion_web/app.js",
@@ -6154,6 +6256,7 @@
   "Follows": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/explore.py",
     "tthostkit/search.py",
     "tthostkit/ui/pages/search.py"
    ]
@@ -6263,12 +6366,18 @@
   },
   "Forward": {
    "files": [
+    "tthostkit/ui/navbar.py",
     "tthostkit/ui/pages/browse.py"
    ]
   },
   "Forward 10 seconds (Right arrow)": {
    "files": [
     "tthostkit/ui/replay.py"
+   ]
+  },
+  "Forward to {page} (Alt+Right)": {
+   "files": [
+    "tthostkit/ui/navbar.py"
    ]
   },
   "Four short steps: add an account, what to record, alerts, and the phone app. It changes the same settings as this page.": {
@@ -6454,10 +6563,12 @@
    "files": [
     "tthostkit/companion.py",
     "tthostkit/drill.py",
+    "tthostkit/explore.py",
     "tthostkit/hostkit.py",
     "tthostkit/insights.py",
     "tthostkit/overlay.py",
     "tthostkit/replay.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/gifter.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/pastlive.py",
@@ -6489,6 +6600,11 @@
     "tthostkit/ui/pages/scorecards.py"
    ]
   },
+  "Gift size": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
   "Gift size (diamonds)": {
    "files": [
     "tthostkit/ui/wholelive.py"
@@ -6512,9 +6628,24 @@
     "tthostkit/ui/wholelive.py"
    ]
   },
+  "Gift types by month": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
+  "Gift ≥ ": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Gift-tier triggers": {
    "files": [
     "tthostkit/settings_schema.py"
+   ]
+  },
+  "Gift: any": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Gifted": {
@@ -6551,6 +6682,11 @@
   "Gifter profile · {name} - {app_name}": {
    "files": [
     "tthostkit/ui/gifter.py"
+   ]
+  },
+  "Gifter segment": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Gifter segments": {
@@ -6641,6 +6777,7 @@
     "tthostkit/cards.py",
     "tthostkit/companion_web/app.js",
     "tthostkit/drill.py",
+    "tthostkit/explore.py",
     "tthostkit/hostkit.py",
     "tthostkit/insights.py",
     "tthostkit/search.py",
@@ -6720,6 +6857,11 @@
    "files": [
     "tthostkit/ui/livetabs.py",
     "tthostkit/ui/replay.py"
+   ]
+  },
+  "Gifts through a live": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Gifts up to the moment being played, newest first": {
@@ -6824,6 +6966,11 @@
   "Go back one step. Nothing is undone": {
    "files": [
     "tthostkit/ui/firstrun.py"
+   ]
+  },
+  "Go back to {page}": {
+   "files": [
+    "tthostkit/ui/navbar.py"
    ]
   },
   "Go live at the same day and time next week so regulars know when to find you.": {
@@ -6965,6 +7112,7 @@
     "tthostkit/companion.py",
     "tthostkit/insights.py",
     "tthostkit/ui/drill.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/pastlive.py",
     "tthostkit/ui/viewer.py",
@@ -7004,6 +7152,11 @@
   "Guest joined a watched host": {
    "files": [
     "tthostkit/settings_schema.py"
+   ]
+  },
+  "Guest on screen": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Guest {id}": {
@@ -7263,6 +7416,7 @@
   },
   "Hour": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/postintel.py"
    ]
   },
@@ -7278,6 +7432,7 @@
   },
   "Hours live": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/hostintel.py",
     "tthostkit/hostkit.py",
     "tthostkit/income.py",
@@ -7617,9 +7772,19 @@
     "tthostkit/ui/livetools.py"
    ]
   },
+  "How to add it up": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "How to read this: the follower list is re-read every {every}, so a change is known only to within that time, and it is credited to the last live or post in the {window} before it.": {
    "files": [
     "tthostkit/ui/pages/hosttools.py"
+   ]
+  },
+  "How to show the result": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Ideal length: lives needed": {
@@ -8099,6 +8264,11 @@
     "tthostkit/ui/pages/hosttools.py"
    ]
   },
+  "Keep this slice as a view of your own, one click away": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Keeping a copy of follower and following lists.": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -8488,6 +8658,11 @@
     "tthostkit/ui/erase.py"
    ]
   },
+  "Left": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Left alone: marked Keep for ever": {
    "files": [
     "tthostkit/ui/pages/recordings.py"
@@ -8671,7 +8846,9 @@
   "Live": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/explore.py",
     "tthostkit/settings_schema.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/gifter.py",
     "tthostkit/ui/main_window.py",
     "tthostkit/ui/pages/hosttools.py",
@@ -8799,6 +8976,7 @@
   "Lives": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/explore.py",
     "tthostkit/hostintel.py",
     "tthostkit/hostkit.py",
     "tthostkit/income.py",
@@ -8937,6 +9115,7 @@
   "Logs": {
    "files": [
     "tthostkit/ui/dive.py",
+    "tthostkit/ui/main_window.py",
     "tthostkit/ui/pages/about.py",
     "tthostkit/ui/pages/logs.py"
    ]
@@ -9333,7 +9512,8 @@
   "Measure": {
    "files": [
     "tthostkit/hostintel.py",
-    "tthostkit/report.py"
+    "tthostkit/report.py",
+    "tthostkit/ui/explore.py"
    ]
   },
   "Measured over": {
@@ -9396,6 +9576,11 @@
     "tthostkit/ui/pages/insights.py",
     "tthostkit/ui/pages/pastlive.py",
     "tthostkit/ui/wholelive.py"
+   ]
+  },
+  "Minute into the live": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Minutes in": {
@@ -9496,6 +9681,7 @@
   },
   "Month": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/income.py",
     "tthostkit/views.py"
    ]
@@ -9685,6 +9871,21 @@
     "tthostkit/ui/pages/dashboard.py"
    ]
   },
+  "Move the menu to the left": {
+   "files": [
+    "tthostkit/ui/main_window.py"
+   ]
+  },
+  "Move the menu to the other side": {
+   "files": [
+    "tthostkit/ui/main_window.py"
+   ]
+  },
+  "Move the menu to the right": {
+   "files": [
+    "tthostkit/ui/main_window.py"
+   ]
+  },
   "Move the selected recordings to the Recycle Bin (Del). You are asked first.": {
    "files": [
     "tthostkit/ui/pages/recordings.py"
@@ -9866,6 +10067,11 @@
     "tthostkit/ui/team.py"
    ]
   },
+  "Name of this view:": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Name, for example Maya": {
    "files": [
     "tthostkit/ui/team.py"
@@ -10035,6 +10241,11 @@
   "New link for {name}": {
    "files": [
     "tthostkit/ui/team.py"
+   ]
+  },
+  "New name:": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "New ntfy topic - rescan the QR code on your phone": {
@@ -10992,6 +11203,11 @@
    ],
    "note": "what happens when an alert arrives: nothing is said and no sound is played"
   },
+  "Nothing ahead": {
+   "files": [
+    "tthostkit/ui/navbar.py"
+   ]
+  },
   "Nothing cached yet": {
    "files": [
     "tthostkit/ui/pages/relations.py"
@@ -11053,6 +11269,11 @@
     "tthostkit/ui/pages/recordings.py"
    ]
   },
+  "Nothing matches in this period. Clear the filters, or pick a longer period on the bar above.": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Nothing matches this filter.": {
    "files": [
     "tthostkit/ui/replay.py"
@@ -11104,6 +11325,12 @@
    "files": [
     "tthostkit/ui/copilot.py"
    ]
+  },
+  "Nothing to go back to yet": {
+   "files": [
+    "tthostkit/ui/navbar.py"
+   ],
+   "note": "{page} is the name of a page: Dashboard, Analytics..."
   },
   "Nothing to remove with these rules": {
    "files": [
@@ -11551,6 +11778,11 @@
     "tthostkit/ui/pages/insights.py"
    ]
   },
+  "Only gifts of at least this many diamonds (0: every gift)": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Only gifts worth at least": {
    "files": [
     "tthostkit/settings_schema.py",
@@ -11560,6 +11792,11 @@
   "Only gifts worth at least this many diamonds (hides chat and follows when set)": {
    "files": [
     "tthostkit/ui/pages/search.py"
+   ]
+  },
+  "Only gifts, comments or follows during a battle, or outside one": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Only hosts this app watches can be compared, and only over lives it saved for both.": {
@@ -11580,6 +11817,11 @@
   "Only needed if you run your own password-protected ntfy server.": {
    "files": [
     "tthostkit/settings_schema.py"
+   ]
+  },
+  "Only one kind of gift": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Only partly seen": {
@@ -11635,6 +11877,11 @@
   "Only watched": {
    "files": [
     "tthostkit/ui/pages/scorecards.py"
+   ]
+  },
+  "Only what happened with a guest on screen, or with none": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Only what the numbers support": {
@@ -12086,6 +12333,11 @@
     "tthostkit/ui/pages/browse.py"
    ]
   },
+  "Other": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
   "Other @usernames to look out for in lives, separated by commas. You don't need to watch them.": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -12417,6 +12669,7 @@
   "People": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/explore.py",
     "tthostkit/ui/livetabs.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/pastlive.py",
@@ -12555,6 +12808,7 @@
   },
   "Per live": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/ui/pages/scorecards.py"
    ]
   },
@@ -12577,13 +12831,25 @@
     "tthostkit/ui/pages/search.py"
    ]
   },
+  "Period before": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Person": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/report.py",
     "tthostkit/thanks.py",
     "tthostkit/ui/drill.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/scorecards.py",
     "tthostkit/ui/pages/search.py"
+   ]
+  },
+  "Person: name or @username": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Phone": {
@@ -13252,6 +13518,11 @@
    ]
   },
   "Puts names to guests by matching them with people seen in chat or in earlier lives.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
+  "Puts the menu on the left or right. 'Follow the language' puts it on the right for Arabic and Urdu, on the left otherwise.": {
    "files": [
     "tthostkit/settings_schema.py"
    ]
@@ -14143,6 +14414,16 @@
     "tthostkit/cleanup.py"
    ]
   },
+  "Rename view": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
+  "Rename…": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Repeated at least": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -14166,6 +14447,11 @@
   "Replace this PC's lists?": {
    "files": [
     "tthostkit/ui/transfer.py"
+   ]
+  },
+  "Replace with the slice on show": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Replace your checklist with the standard lines": {
@@ -14371,6 +14657,11 @@
     "tthostkit/companion.py"
    ]
   },
+  "Right": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Right-click an account for every way in": {
    "files": [
     "tthostkit/ui/pages/live.py"
@@ -14436,6 +14727,11 @@
   "Roughly what one gift diamond earns, used for the earnings estimate. Real payouts vary.": {
    "files": [
     "tthostkit/settings_schema.py"
+   ]
+  },
+  "Rows": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Rule: {rule}": {
@@ -14691,6 +14987,11 @@
     "tthostkit/ui/pages/accounts.py"
    ]
   },
+  "Save this slice as a spreadsheet file (CSV)": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Save this table for a spreadsheet": {
    "files": [
     "tthostkit/ui/pages/insights.py"
@@ -14704,6 +15005,11 @@
   "Save to your Library": {
    "files": [
     "tthostkit/ui/pages/browse.py"
+   ]
+  },
+  "Save view": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Save your note in place of theirs": {
@@ -15166,6 +15472,11 @@
     "tthostkit/ui/pages/scorecards.py"
    ]
   },
+  "Segments and guests": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
   "Segments from Analytics → Gifters: Whale, Regular, New, Lapsed, One-time, Occasional.": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -15402,6 +15713,17 @@
     "tthostkit/ui/gifter.py"
    ]
   },
+  "Share of total": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
+  "Share of {what}": {
+   "files": [
+    "tthostkit/explore.py"
+   ],
+   "note": "{what} is \"diamonds\" or \"comments\": \"Share of diamonds\""
+  },
   "Share who gift": {
    "files": [
     "tthostkit/ui/pages/scorecards.py"
@@ -15436,6 +15758,8 @@
   },
   "Shares": {
    "files": [
+    "tthostkit/explore.py",
+    "tthostkit/postintel.py",
     "tthostkit/studio.py"
    ]
   },
@@ -15498,6 +15822,11 @@
     "tthostkit/ui/pages/insights.py"
    ]
   },
+  "Show as": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Show each number's change against the period just before, of the same length": {
    "files": [
     "tthostkit/ui/pages/insights.py"
@@ -15521,6 +15850,11 @@
   "Show everything": {
    "files": [
     "tthostkit/ui/pages/recordings.py"
+   ]
+  },
+  "Show everything again": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Show folder": {
@@ -15572,6 +15906,11 @@
   "Show on overlay": {
    "files": [
     "tthostkit/ui/livetools.py"
+   ]
+  },
+  "Show one account on every page, or all of them": {
+   "files": [
+    "tthostkit/ui/navbar.py"
    ]
   },
   "Show only this person": {
@@ -15768,6 +16107,11 @@
     "tthostkit/ui/share.py"
    ]
   },
+  "Shows where you came from, with Back and Forward at the top right. Alt+Left, Alt+Right and mouse side buttons work too.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Shows who joins the host on screen in multi-guest lives.": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -15785,6 +16129,11 @@
    ]
   },
   "Sidebar": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
+  "Sidebar side": {
    "files": [
     "tthostkit/settings_schema.py"
    ]
@@ -15926,6 +16275,7 @@
   },
   "Smallest gift": {
    "files": [
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/search.py"
    ]
   },
@@ -16089,6 +16439,11 @@
     "tthostkit/settings_schema.py"
    ]
   },
+  "Stands out: {where}, {times} times the middle cell.": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Start": {
    "files": [
     "tthostkit/insights.py"
@@ -16196,6 +16551,16 @@
   "Started in your most recent lives": {
    "files": [
     "tthostkit/ui/pages/scorecards.py"
+   ]
+  },
+  "Starter: {name}": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
+  "Starters, and the slices you saved. Right-click one of yours to rename or delete it.": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Starting to record": {
@@ -19041,6 +19406,7 @@
   },
   "Time of day": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/views.py"
    ],
    "note": "Day, Time of day, Length, Battle, Guest: what a kind of live is sorted by, in the column \"What\""
@@ -19272,6 +19638,11 @@
   "Topic of this slot": {
    "files": [
     "tthostkit/ui/livetools.py"
+   ]
+  },
+  "Total": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "Total viewers": {
@@ -19732,6 +20103,11 @@
     "tthostkit/gifters.py"
    ]
   },
+  "Value": {
+   "files": [
+    "tthostkit/explore.py"
+   ]
+  },
   "Value of a diamond": {
    "files": [
     "tthostkit/ui/pages/insights.py"
@@ -19940,6 +20316,7 @@
   "Views": {
    "files": [
     "tthostkit/postintel.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/library.py"
    ]
@@ -20312,6 +20689,7 @@
   },
   "Week": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/views.py"
    ]
   },
@@ -20322,7 +20700,13 @@
   },
   "Week of {date}": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/views.py"
+   ]
+  },
+  "Weekday": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Weekly digest": {
@@ -20394,6 +20778,7 @@
    "files": [
     "tthostkit/drill.py",
     "tthostkit/search.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/activity.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/search.py",
@@ -20452,6 +20837,16 @@
   "What do the numbers I imported from TikTok show?": {
    "files": [
     "tthostkit/studio.py"
+   ]
+  },
+  "What each column is, or none for one column": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
+  "What each row is": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "What goes in the file": {
@@ -20587,6 +20982,11 @@
     "tthostkit/ui/pages/scorecards.py"
    ]
   },
+  "What to count": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "What to record": {
    "files": [
     "tthostkit/ui/firstrun.py"
@@ -20644,6 +21044,7 @@
    "files": [
     "tthostkit/drill.py",
     "tthostkit/search.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/hosttools.py",
     "tthostkit/ui/pages/live.py",
     "tthostkit/ui/pages/search.py",
@@ -20663,6 +21064,11 @@
   "When an account you watch goes live, the app keeps its chat, gifts and battles, and the video if recording is on.": {
    "files": [
     "tthostkit/companion_web/app.js"
+   ]
+  },
+  "When do diamonds come in": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "When do my posts do best?": {
@@ -20830,6 +21236,11 @@
     "tthostkit/settings_schema.py"
    ]
   },
+  "Which edge of the window the menu is on.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Which gifts were sent, how often, by whom and what they were worth.": {
    "files": [
     "tthostkit/ui/lenssummary.py"
@@ -20879,6 +21290,7 @@
    "files": [
     "tthostkit/drill.py",
     "tthostkit/ui/drill.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/search.py"
    ]
   },
@@ -20905,6 +21317,11 @@
   "Who gave, {whose}": {
    "files": [
     "tthostkit/views.py"
+   ]
+  },
+  "Who gives in battles": {
+   "files": [
+    "tthostkit/explore.py"
    ]
   },
   "Who has given most, up to this moment or in the whole live.": {
@@ -21449,6 +21866,11 @@
     "tthostkit/hostintel.py"
    ]
   },
+  "Your view: {name}": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "Your weekly summary has been made.": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -21773,6 +22195,7 @@
     "tthostkit/cards.py",
     "tthostkit/companion_web/app.js",
     "tthostkit/hostintel.py",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/share.py",
     "tthostkit/views.py"
    ],
@@ -22153,6 +22576,11 @@
     "tthostkit/ui/viewer.py"
    ]
   },
+  "likes, comments and shares per view, middle": {
+   "files": [
+    "tthostkit/postintel.py"
+   ]
+  },
   "live checked {ago}": {
    "files": [
     "tthostkit/ui/pages/accounts.py"
@@ -22281,6 +22709,7 @@
   },
   "new": {
    "files": [
+    "tthostkit/ui/explore.py",
     "tthostkit/views.py"
    ],
    "note": "in place of a percentage, when the period before had nothing"
@@ -22303,6 +22732,7 @@
   },
   "no": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/ui/pages/library.py"
    ]
   },
@@ -22444,6 +22874,11 @@
   "not live": {
    "files": [
     "tthostkit/selftest.py"
+   ]
+  },
+  "not noted yet": {
+   "files": [
+    "tthostkit/postintel.py"
    ]
   },
   "not recorded": {
@@ -22604,6 +23039,11 @@
    "files": [
     "tthostkit/drill.py",
     "tthostkit/live.py"
+   ]
+  },
+  "on {count} posts": {
+   "files": [
+    "tthostkit/postintel.py"
    ]
   },
   "on {day}, from TikTok": {
@@ -23056,6 +23496,11 @@
     "tthostkit/ui/share.py"
    ]
   },
+  "total {total}": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "tray": {
    "files": [
     "tthostkit/plat.py"
@@ -23197,6 +23642,7 @@
   },
   "yes": {
    "files": [
+    "tthostkit/explore.py",
     "tthostkit/hostintel.py",
     "tthostkit/insights.py",
     "tthostkit/postintel.py",
@@ -23303,6 +23749,12 @@
     "tthostkit/home.py"
    ],
    "note": "{change} is how many followers were gained or lost, with its sign: +120"
+  },
+  "{change} on the period before": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ],
+   "note": "{change} is \"+12%\", \"new\" or \"no change\""
   },
   "{change} recent against earlier": {
    "files": [
@@ -23738,6 +24190,11 @@
     "tthostkit/ui/pages/accounts.py"
    ]
   },
+  "{h} hours live": {
+   "files": [
+    "tthostkit/ui/explore.py"
+   ]
+  },
   "{h}h {m}m": {
    "files": [
     "tthostkit/cards.py",
@@ -23848,6 +24305,18 @@
    "files": [
     "tthostkit/team.py"
    ]
+  },
+  "{measure} by {rows}": {
+   "files": [
+    "tthostkit/explore.py"
+   ],
+   "note": "{measure} is \"Diamonds\", {rows} and {cols} are dimensions: \"weekday\", \"time of day\""
+  },
+  "{measure} by {rows} and {cols}": {
+   "files": [
+    "tthostkit/explore.py"
+   ],
+   "note": "{measure} is \"Diamonds\", {rows} and {cols} are dimensions: \"weekday\", \"time of day\""
   },
   "{median} days first to last": {
    "files": [
@@ -24807,6 +25276,7 @@
   "{n} live": {
    "files": [
     "tthostkit/companion_web/app.js",
+    "tthostkit/ui/explore.py",
     "tthostkit/ui/pages/search.py",
     "tthostkit/views.py"
    ],
@@ -25706,6 +26176,12 @@
    ],
    "note": "a planned live: \"Friday 19:00 for 1 h 30 min\""
   },
+  "{what} per live": {
+   "files": [
+    "tthostkit/explore.py"
+   ],
+   "note": "{what} is \"Diamonds\" or \"Comments\": \"Diamonds per live\""
+  },
   "{when}  · on now": {
    "files": [
     "tthostkit/ui/pages/live.py"
@@ -25721,6 +26197,11 @@
   "{when} · {dur} long · {sub_tail}": {
    "files": [
     "tthostkit/ui/replay.py"
+   ]
+  },
+  "{where}: {n} · double-click a row to play that moment": {
+   "files": [
+    "tthostkit/ui/explore.py"
    ]
   },
   "{who}  ·  {diamonds} 💎 in {n} earlier live": {

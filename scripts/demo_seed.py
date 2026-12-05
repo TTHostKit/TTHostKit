@@ -144,10 +144,11 @@ def seed_followers_and_samples(db: Database, accs: dict, now: float) -> None:
 
 
 def seed_post_samples(db: Database, accs: dict, now: float) -> None:
-    """View and like readings about every hour for a post's first 14 days, as the posts check notes them.
+    """View, like, comment and share readings about every hour for a post's first 14 days, as the posts check notes them.
     Nova has enough posts for a usual: one taking off, one slow burner still growing, one flop, two that were
     first read days late (so their early numbers are unknown) and the rest finished. Kiran has too few to judge."""
     rnd = random.Random(11)
+    talk = random.Random(12)   # comments and shares: their own draws, so the views and likes stay as they were
     c = db.conn()
     rows = []
     for h in ("nova.demo", "kiran.demo"):
@@ -166,12 +167,13 @@ def seed_post_samples(db: Database, accs: dict, now: float) -> None:
                     final *= 0.35         # a flop
                 elif n in (9, 13):
                     first = 2.5 * 86400   # the app was closed when these were posted
+            com, share = talk.uniform(0.004, 0.012), talk.uniform(0.002, 0.009)
             t, stop = created + first, min(now, created + 14 * 86400)
             while t < stop:
                 views = int(final * (1 - math.exp(-(t - created) / 3600 / tau)))
-                rows.append((aid, p["id"], t, views, int(views * like)))
+                rows.append((aid, p["id"], t, views, int(views * like), int(views * com), int(views * share)))
                 t += 3600 + rnd.randint(0, 1200)
-    c.executemany("INSERT INTO post_samples(account_id, post_id, ts, views, likes) VALUES(?,?,?,?,?)", rows)
+    c.executemany("INSERT INTO post_samples(account_id, post_id, ts, views, likes, comments, shares) VALUES(?,?,?,?,?,?,?)", rows)
     c.commit()
 
 

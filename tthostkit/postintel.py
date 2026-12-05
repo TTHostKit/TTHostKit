@@ -78,7 +78,7 @@ def curves(posts: list, samples: list) -> list[dict]:
         p = dict(p)
         if p.get("kind") == "story" or not p.get("created_ts"):
             continue
-        by[str(p["id"])] = {"id": str(p["id"]), "post": p, "created": float(p["created_ts"]), "ages": [], "views": [], "likes": [], "_sorted": True}
+        by[str(p["id"])] = {"id": str(p["id"]), "post": p, "created": float(p["created_ts"]), "ages": [], "views": [], "likes": [], "comments": [], "shares": [], "_sorted": True}
     for s in samples:
         c = by.get(str(s["post_id"]))
         if c is None or s["views"] is None or s["ts"] is None:
@@ -91,11 +91,14 @@ def curves(posts: list, samples: list) -> list[dict]:
         c["ages"].append(age)
         c["views"].append(int(s["views"]))
         c["likes"].append(None if s["likes"] is None else int(s["likes"]))
+        for k in ("comments", "shares"):    # noted since database version 4; older readings have none
+            x = s.get(k) if hasattr(s, "get") else (s[k] if k in s.keys() else None)
+            c[k].append(None if x is None else int(x))
     out = sorted(by.values(), key=lambda c: -c["created"])
     for c in out:
         if not c.pop("_sorted"):
             order = sorted(range(len(c["ages"])), key=c["ages"].__getitem__)
-            for k in ("ages", "views", "likes"):
+            for k in ("ages", "views", "likes", "comments", "shares"):
                 c[k] = [c[k][i] for i in order]
     return out
 
@@ -210,8 +213,13 @@ def analyse(posts: list, samples: list, min_usual: int = 5) -> list[dict]:
         p = c["post"]
         c["now_views"] = c["views"][-1] if c["views"] else p.get("views")
         c["now_likes"] = next((x for x in reversed(c["likes"]) if x is not None), None) if c["views"] else p.get("likes")
+        for k in ("comments", "shares"):
+            c["now_" + k] = next((x for x in reversed(c[k]) if x is not None), p.get(k)) if c["views"] else p.get(k)
         v, k = c["now_views"], c["now_likes"]
         c["like_rate"] = (k / v) if (v is not None and k is not None and v >= LIKE_FLOOR) else None
+        # engagement: likes, comments and shares together, per view; needs all three
+        parts = (k, c["now_comments"], c["now_shares"])
+        c["engagement"] = (sum(parts) / v) if (v is not None and v >= LIKE_FLOOR and None not in parts) else None
         c.update(growth_state(c))
     return cs
 
@@ -274,11 +282,16 @@ def scoreboard(posts: list, samples: list, now: float, start: float = 0.0, end: 
     if not rows:
         v.answer = [tr("No posts are saved for this account yet.") if not every else tr("No post was published in this period.")]
         return v
-    t = Section(tr("Every post"), [tr("Posted"), tr("Post"), tr("Views"), tr("Likes"), tr("Like rate"), tr("After 1 hour"), tr("After 24 hours"), tr("After 7 days"), tr("State")])
+    # comments, shares and engagement come last, so every earlier column (and an exported list) keeps its place
+    t = Section(tr("Every post"), [tr("Posted"), tr("Post"), tr("Views"), tr("Likes"), tr("Like rate"), tr("After 1 hour"), tr("After 24 hours"),
+                                   tr("After 7 days"), tr("State"), tr("Comments"), tr("Shares"), tr("Engagement")])
     for c in rows:
         t.rows.append([_when(c["created"]), _title(c["post"]), _n(c["now_views"]), _n(c["now_likes"]),
                        "–" if c["like_rate"] is None else f"{c['like_rate'] * 100:.1f}%",
-                       _cell(c, HOUR), _cell(c, DAY), _cell(c, 7 * DAY), tr(c["state"])])
+                       _cell(c, HOUR), _cell(c, DAY), _cell(c, 7 * DAY), tr(c["state"]),
+                       _n(c["now_comments"]), _n(c["now_shares"]),
+                       "–" if c["engagement"] is None else f"{c['engagement'] * 100:.1f}%"])
+
     u = Section(tr("Your usual"), [tr("Age of the post"), tr("Usual views"), tr("From posts"), tr("Enough to go on?")])
     for a, _name in AGES:
         med, n = account_usual(every, a)
@@ -291,11 +304,17 @@ def scoreboard(posts: list, samples: list, now: float, start: float = 0.0, end: 
     above = [c for c in judged if c["mark"][DAY] == "above"]
     below = [c for c in judged if c["mark"][DAY] == "below"]
     rates = [c["like_rate"] for c in rows if c["like_rate"] is not None]
+    coms = [c["now_comments"] for c in rows if c["now_comments"] is not None]
+    shares = [c["now_shares"] for c in rows if c["now_shares"] is not None]
+    engs = [c["engagement"] for c in rows if c["engagement"] is not None]
     known24 = [c for c in rows if c["at"][DAY] is not None]
     v.tiles = [Tile(tr("Posts"), i18n.fmt_int(len(rows)), tr("{count} with a reading at 24 hours", count=i18n.fmt_int(len(known24))), "film", "info"),
                Tile(tr("Usual at 24 hours"), _n(med24), tr("middle of {n24} posts", n24=n24) if n24 else tr("no readings yet"), "eye", "accent"),
                Tile(tr("Above usual"), i18n.fmt_int(len(above)) if judged else "–", tr("of {count} judged at 24 hours", count=len(judged)) if judged else tr("not enough posts yet"), "trending-up", "success"),
-               Tile(tr("Like rate"), f"{statistics.median(rates) * 100:.1f}%" if rates else "–", tr("middle of these posts") if rates else tr("needs {like_floor} views", like_floor=LIKE_FLOOR), "heart", "live")]
+               Tile(tr("Like rate"), f"{statistics.median(rates) * 100:.1f}%" if rates else "–", tr("middle of these posts") if rates else tr("needs {like_floor} views", like_floor=LIKE_FLOOR), "heart", "live"),
+               Tile(tr("Comments"), _n(sum(coms)) if coms else "–", tr("on {count} posts", count=len(coms)) if coms else tr("not noted yet"), "message", "info"),
+               Tile(tr("Shares"), _n(sum(shares)) if shares else "–", tr("on {count} posts", count=len(shares)) if shares else tr("not noted yet"), "send", "accent"),
+               Tile(tr("Engagement"), f"{statistics.median(engs) * 100:.1f}%" if engs else "–", tr("likes, comments and shares per view, middle") if engs else tr("needs {like_floor} views", like_floor=LIKE_FLOOR), "activity", "success")]
     v.answer = [ntr("{n} post in this period; {known} have a reading near enough to 24 hours after posting.",
                     "{n} posts in this period; {known} have a reading near enough to 24 hours after posting.", len(rows), known=len(known24))]
     if judged:
@@ -306,6 +325,7 @@ def scoreboard(posts: list, samples: list, now: float, start: float = 0.0, end: 
     else:
         v.answer.append(tr("Not enough posts yet to call anything above or below your usual: a post is compared with at least {min_usual} others that have a reading at the same age.", min_usual=min_usual))
     v.answer.append(_numbers(sample_s, sample_days))
+    v.answer.append(tr("Comments and shares are noted with the views from this version on; a post read only before that shows – for them. Engagement is likes, comments and shares added together, divided by views."))
     bars = [(i18n.strftime("%d %b", c["created"]), c["at"][DAY]) for c in reversed(known24[:14])]
     if len(bars) > 1:
         v.chart = Chart("bars", bars, tr("Views 24 hours after posting, post by post"))

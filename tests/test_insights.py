@@ -159,7 +159,7 @@ def test_stories_are_parsed_like_posts():
     st = parse_stories(data, "host")
     assert [s["id"] for s in st] == ["7700000000000000001", "7700000000000000002"]
     assert st[0] == {"id": "7700000000000000001", "kind": "story", "media": "video", "created_ts": 1795000000.0,
-                     "title": "Story", "duration": 10, "views": 14, "likes": 2, "thumb_url": "c.jpg",
+                     "title": "Story", "duration": 10, "views": 14, "likes": 2, "comments": None, "shares": None, "thumb_url": "c.jpg",
                      "url": "https://www.tiktok.com/@host/video/7700000000000000001"}
     assert st[1]["media"] == "photo" and st[1]["title"] == "hi" and "/photo/" in st[1]["url"]
     assert parse_stories([], "host") == []

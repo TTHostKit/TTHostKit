@@ -11,6 +11,8 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 | Language | auto | The language of the app. The English button beside it always switches back to English. |
 | Theme | Dark | Dark or light colours. 'Follow Windows' matches your Windows setting. |
 | Sidebar | Pinned open | Pinned keeps the menu open. Auto-hide shrinks it to icons and opens it when you point at it. |
+| Sidebar side | Follow the language | Puts the menu on the left or right. 'Follow the language' puts it on the right for Arabic and Urdu, on the left otherwise. |
+| Back and Forward bar | On | Shows where you came from, with Back and Forward at the top right. Alt+Left, Alt+Right and mouse side buttons work too. |
 | Start with Windows | On | Opens TT HostKit automatically when you sign in to Windows, so you never miss a live. |
 | Start minimised to tray | On | When it starts with Windows, it waits quietly in the tray instead of opening a window. |
 | Close button hides to tray | Off | On: X hides the window to the tray icon and keeps watching. Off: X closes the app completely. |

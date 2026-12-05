@@ -395,7 +395,7 @@ class LivePage(Page):
         try:
             if self.selected is not None or self.search.text().strip():
                 return
-            live = [a for a in self.db.accounts() if a["is_live"] and a["enabled"]]
+            live = [a for a in self.win.focus_accounts(self.db.accounts()) if a["is_live"] and a["enabled"]]
             if live:
                 self.select(live[0]["id"], mode="watch")
         except RuntimeError:
@@ -494,11 +494,14 @@ class LivePage(Page):
         if self.unchanged(sig) and not force:
             return
         q = self.search.text().strip().lower().lstrip("@")
-        accs = [a for a in self.db.accounts()
-                if not q or q in a["handle"].lower() or q in (a.get("nickname") or "").lower()]
+        fid = getattr(self.win, "focus_id", None)
+        if fid is not None and self.selected is not None and self.selected != fid:
+            self.selected = None   # the account focus moved on: this page shows the account in focus
+        shown = self.win.focus_accounts(self.db.accounts())   # the account focus: only that account, or all of them
+        accs = [a for a in shown if not q or q in a["handle"].lower() or q in (a.get("nickname") or "").lower()]
         info: dict[int, dict] = {}
         live_now = {a["id"]: a.get("room_id") or "" for a in accs if a["is_live"]}   # only these can have a live in progress
-        every = self.db.accounts() if q else accs
+        every = shown if q else accs
         blist = ins.group_broadcasts(self.db.sessions(3000), live=live_now)
         for b in blist:
             d = info.setdefault(b["account_id"], {"count": 0, "last": 0.0})

@@ -477,6 +477,8 @@ class Presentation:
             win.showNormal()
         win.side.hide()
         win.side_spacer.setFixedWidth(0)
+        if getattr(win, "navbar", None) is not None:
+            win.navbar.hide()        # a presentation shows the page alone
         self._restyle(int(win.settings.get("capture.present_scale")) / 100.0)
         avail = (win.screen() or QGuiApplication.primaryScreen()).availableGeometry()
         h = min(avail.height() - 60, 1040)
@@ -504,6 +506,8 @@ class Presentation:
         self._restyle(1.0)
         win.setMinimumSize(self._before["min"])
         win.side.show()
+        if getattr(win, "navbar", None) is not None:
+            win.navbar.setVisible(bool(win.settings.get("general.nav_bar")))
         win._apply_sidebar_mode(animate=False)
         win.setGeometry(self._before["geometry"])
         if self._before.get("maximized"):

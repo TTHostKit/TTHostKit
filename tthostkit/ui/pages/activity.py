@@ -52,6 +52,7 @@ class ActivityPage(Page):
         self.acc.setToolTip(tr("Whose activity to show"))
         self.acc.setAccessibleName(tr("Account"))
         self.acc.currentIndexChanged.connect(lambda _i: self.refresh(reset=True))
+        self.pick_sets_focus(self.acc)
         bar.addWidget(self.acc)
         self.days = QComboBox()
         for d, t in ((1, tr("Last 24 hours")), (7, tr("Last 7 days")), (30, tr("Last 30 days")), (0, tr("All time"))):
@@ -197,6 +198,8 @@ class ActivityPage(Page):
             if cur in ids:
                 self.acc.setCurrentIndex(ids.index(cur))
             self.acc.blockSignals(False)
+        if self.follow_focus(self.acc):
+            self.limit = self.PAGE
         d = self.days.currentData() or 0
         since = time.time() - d * 86400 if d else 0
         # this runs on the window's thread as the box is typed into: with no days picked, the text is looked for in

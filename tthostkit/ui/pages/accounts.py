@@ -801,6 +801,18 @@ class AccountsPage(Page):
             from ..dive import account_menu
             account_menu(self.win, self.list, self.db.account(it.data(Qt.UserRole)), self.list.viewport().mapToGlobal(pos))
 
+    def nav_state(self) -> dict:
+        it = self.list.currentItem()
+        return dict(super().nav_state(), account=it.data(Qt.UserRole) if it is not None else None, section=self.section.value())
+
+    def restore_nav(self, state: dict) -> None:
+        if state.get("account") is not None:
+            self.select(state["account"])
+        sec = state.get("section")
+        if sec and sec in self.section.buttons and sec != self.section.value():
+            self.section.buttons[sec].click()
+        super().restore_nav(state)
+
     def select(self, account_id: int) -> None:
         """Show this account (used by 'open in Accounts' from other pages)."""
         if self.search.text():
@@ -834,6 +846,9 @@ class AccountsPage(Page):
             self._fill_detail()  # the page was filled while hidden: make sure the chosen account is on show
 
     def refresh(self):
+        fid = getattr(self.win, "focus_id", None)
+        if fid is not None and fid != self.selected and self.db.account(fid):
+            self.selected = fid   # the account focus picks the account shown; the list keeps every account
         if self.unchanged((self.search.text(), self.selected)):
             if self.selected and self.isVisible() and (self.detail_empty.isVisible() or not self.d_name.isVisible()):
                 self._fill_detail()  # nothing changed, but the right side is empty: fill it

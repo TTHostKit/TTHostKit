@@ -316,7 +316,8 @@ class LivesList(Card):
         hh.setSectionsClickable(True)
         hh.setToolTip(tr("Click a heading to sort; click again to reverse"))
         for i, k in enumerate(KEYS):
-            hh.setSectionResizeMode(i, QHeaderView.Stretch if k == "when" else QHeaderView.Fixed)
+            # the date takes the room that is left; every other column can be dragged wider or narrower
+            hh.setSectionResizeMode(i, QHeaderView.Stretch if k == "when" else QHeaderView.Interactive)
             if k != "when":
                 self.table.setColumnWidth(i, self._col_width(k))
         self.table.setSortingEnabled(True)

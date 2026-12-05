@@ -31,6 +31,9 @@ class Tile:
     note: str = ""
     icon: str = "chart"
     tone: str = "accent"
+    # how the number stands: "success" (good), "warning", "danger" (bad), "info", "live" or "" (no judgement). The
+    # card shows it as a coloured edge and number. Left empty, a note like "+12% on the period before" decides it.
+    status: str = ""
 
 
 @dataclass
@@ -203,7 +206,7 @@ def _memo(b: dict, name: str, make):
     return v
 
 
-KEPT = {"topics": "topics", "funnel": "people", "cohorts": "people", "followers_back": "people"}  # view -> what it keeps per live
+KEPT = {"topics": "topics", "funnel": "people", "cohorts": "people", "followers_back": "people", "explore": "explore_facts"}  # view -> what it keeps per live
 
 
 def prepare(b: dict, tab: str) -> None:
@@ -211,6 +214,9 @@ def prepare(b: dict, tab: str) -> None:
     counting the words of every comment of a long live takes a moment, and that moment is the window's otherwise."""
     if tab == "topics":
         _memo(b, "topics", lambda: _live_topics(b))
+    elif tab == "explore":
+        from . import explore
+        explore.facts_of(b)
     elif tab in KEPT:
         _people(b)
         if tab == "followers_back":

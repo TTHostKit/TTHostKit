@@ -51,6 +51,7 @@ class SearchPage(Page):
         self.acc.setMaximumWidth(230)
         self.acc.setToolTip(tr("Whose lives to search"))
         self.acc.currentIndexChanged.connect(lambda _i: self._soon(0))
+        self.pick_sets_focus(self.acc)
         bar.addWidget(self.acc)
         self.period = QComboBox()
         for text, days in PERIODS:
@@ -156,6 +157,8 @@ class SearchPage(Page):
             i = self.acc.findData(cur)
             self.acc.setCurrentIndex(max(0, i))
             self.acc.blockSignals(False)
+        if self.follow_focus(self.acc):
+            self._soon(0)
         if not self.rows and self._req == 0:
             self._soon(0)
 

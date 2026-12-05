@@ -45,6 +45,16 @@ The pin at the top of the sidebar keeps it open or lets it shrink to icons; shru
 
 You can take parts you never use out of the menu: see [Show these areas](#show-these-areas).
 
+**Menu on the left or the right.** The button beside the pin at the top of the menu moves it to the other side. The same choice is Settings → General → **Sidebar side**: Left, Right, or Follow the language (the right for Arabic and Urdu, the left for every other language). It moves at once, with no restart.
+
+### Back and Forward
+
+A bar across the top of every page shows where you came from: the last few pages, then the page on show in bold. Click an earlier page to go straight back to it. **Back** and the forward arrow are at the top right. Each page comes back as you left it: the same account, the same tab and the same place down the page. **Alt+Left** and **Alt+Right**, and the back and forward side buttons of a mouse, do the same (in Browse those buttons go back and forward in the web page). Settings → General → **Back and Forward bar** hides the bar; the keys and mouse buttons still work.
+
+### One account, or all of them
+
+The **account switch** at the top of every page, beside Back, says whose numbers the app shows: **All accounts**, or one account. Pick one and every page follows it: the Dashboard's cards and counters, Activity, Recordings, Search, the list on the Live page and Analytics. The switch is highlighted while one account is chosen, and the **✕** beside it goes back to all accounts. Picking an account in the account box of Activity, Recordings, Search or Analytics sets the switch too. The Accounts page keeps its whole list and shows the account that is chosen. Alerts still come for every account. The choice is remembered when the app closes.
+
 ### Four habits that work everywhere
 
 1. **The arrow and the three dots.** In a table, each row has an arrow at its end that opens it and three dots that open its menu. Double-click and Enter open it too. One click only selects the row.
@@ -61,6 +71,8 @@ Long lists show 100 rows at a time with **Show more** underneath. Pages reflow t
 **People have their picture** beside their name in every table, or their initial when no picture has been saved. Words that sort a row into a kind, such as "regular", "rising", "finished" or "above", are drawn as small coloured labels. A dash (–) means the app has no number, not zero.
 
 **Export any list.** Right-click any list or table and choose **Export this list (CSV)** or **Copy this list**. The whole list is saved, not only the rows on show, into the `Exports` folder. Many lists also have an **Export** button.
+
+**Colour says how a number stands.** A figure that carries a verdict is drawn in its colour, and the word always stays beside it: green for above your usual, a rise ("+12%") or a post taking off, red for below your usual or a fall ("−8%"). The number cards on the Dashboard and in Analytics have a coloured edge and number too: on the Dashboard, red when an account is live or an account cannot be checked, amber when something else needs your attention, green when all is well and recordings were made; in Analytics, green or red from the change against the period before.
 
 **Whole rows only.** A row that does not fit whole at the top or bottom edge of a table or list is not drawn until it fits, and the mouse wheel stops on the edge of a row. A table wider than its panel scrolls sideways, and pointing at a cell whose text is cut shows the whole text.
 
@@ -272,6 +284,7 @@ The page has one bar that every view obeys: the **period**, whether to **compare
 | **Gifters** | Over time, Gifters, Gifts, Gift timing, Lifecycle, Win back, Supporters, Thank-you list |
 | **Audience** | Funnel, Loyalty, Followers, New followers, Guests, Shared audience, From TikTok Studio |
 | **Reports** | Reports (one-page report, PDF, year in review), Hosts side by side, Rival, Income by month |
+| **Explore** | Slice the saved lives any way you like (see [Explore](#explore-slice-and-dice)) |
 
 Every view answers one question and has the same shape: the answer in a sentence or two, the headline numbers, one chart, then the tables. Tables sort, export and open Details like any other.
 
@@ -330,6 +343,8 @@ The **Posts** lens is made from what the posts check already saves: each recent 
 | **Growth** | Whether each post is **still growing** or **finished**, when a finished post flattened, how a recent post is doing against your usual right now, and a curve of views since posting for the newest posts. |
 | **Best time to post** | Day of the week and hour of posting against views at 24 hours. |
 
+**Comments, shares and engagement.** The same readings now also note each post's comments and shares, from the listing the posts check already fetches. The Scoreboard shows them in three columns at the end of the table, **Comments**, **Shares** and **Engagement** (likes, comments and shares added together, divided by views, from 100 views), with a card for each above it. A post read only before this version shows – for them, never 0.
+
 ![Posts scoreboard: each post against the account's usual](images/dark_analytics_scoreboard.png)
 
 How to read them:
@@ -345,6 +360,27 @@ The three numbers (5 posts for a usual, 3 posts for a day or hour, and the multi
 **A post is taking off.** When a post between 1 hour and 3 days old has at least 100 views and at least 3 times the views your posts usually have at the same age, the app tells you once for that post, on the PC and on your phone, and adds it to Activity. The pop-up and phone switches are under Settings → Notifications → **A post is taking off**. The multiple can be set per account. The alert needs a fresh reading, so it comes only while the app is running.
 
 The same three views are on the phone app under **Insights**: Posts, Post growth and Best time to post.
+
+### Explore: slice and dice
+
+![Explore: diamonds by weekday and time of day, as a heat map](images/dark_insights_explore.png)
+
+**Explore** answers questions no fixed view asks. Pick what to count (gifts, comments, follows, shares or lives), how to add it up (count, diamonds, value, different people, per live, or share of the total), what each row is and, if you like, what each column is. The account and the period are the ones on the bar, like every other view.
+
+| Rows and columns can be | |
+|---|---|
+| Time | Weekday, time of day (four-hour bands), hour, day, week, month, the live, minutes into the live (steps of ten) |
+| People and gifts | Person, gifter segment (whale, regular, new…), gift, gift size |
+| What was going on | During a battle (yes or no), guest on screen (yes or no) |
+
+1. **Two dimensions show as a heat map**: the darker the cell, the bigger the number, with totals at the end of each row and column. One dimension shows as bars. **Show as** switches to the plain table at any time.
+2. **Click a cell, a bar, a row or a column** and **Behind the numbers** lists the gifts, comments or follows that make it up. Double-click one to play that moment in Replay; right-click a person for their menu.
+3. **Filters**: during battles or outside them, with a guest or without, gifts of at least so many diamonds, one person, one gift. **Clear filters** shows everything again.
+4. **Compared with the period before**: when the bar compares, the summary says how the total changed, and a slice by one dimension that is not a date gets **Period before** and **Change** columns.
+5. **Views**: six starters (when diamonds come in, gifts through a live, who gives in battles, gift types by month, chat by time of day, segments and guests) and the views you save with **Save view**. Right-click one of yours to rename, replace or delete it. The slice on show is remembered when the app closes.
+6. **Export** saves the table of the slice as a CSV file.
+
+"Stands out" names the biggest cell when it is at least one and a half times the middle cell; it says where to look, not why. A fact with nothing for a dimension (a comment has no gift) is listed under –. Only saved lives are counted.
 
 ### Thank-you list
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.0 - 2026-12-05
+
+Explore, account focus, post comments and shares, Back and Forward, and colour that says how a number stands.
+
+- **One account, or all of them, everywhere.** An account switch at the top of every page, beside Back: pick one account and the Dashboard, Activity, Recordings, Search, the Live list and Analytics show only it, until the ✕ beside the switch takes you back to all accounts. Picking an account in a page's own account box sets the switch too. The Accounts page keeps its whole list and shows the account chosen. Alerts still come for every account. The choice is remembered.
+- **Every table sorts and every column can be sized.** Accounts → Recordings now sorts (size by bytes, date by time), and the lives list, Followers and Following and the TikTok Studio import preview let you drag every column with a heading. The import preview keeps the order of your file.
+
+- **Comments and shares of each post.** The posts check now notes each post's comments and shares with its views and likes, from the same listing, so it costs no extra requests. Analytics → Posts → Scoreboard adds Comments, Shares and Engagement (likes, comments and shares per view) at the end of the table, with a card for each. Posts read before this version show – for them.
+- **Colour says how a number stands.** Figures with a verdict are drawn in its colour, the word kept beside it: above or below your usual, taking off, a rise or a fall against the period before. Number cards on the Dashboard and in Analytics have a coloured edge and number.
+- **Back and Forward.** A bar over every page shows where you came from, with Back and Forward at the top right; each page comes back with the same account, tab and scroll. Alt+Left, Alt+Right and the mouse's side buttons work too. Settings → General → Back and Forward bar hides the bar.
+- **Menu on either side.** Settings → General → Sidebar side: left, right, or following the language. The button beside the pin at the top of the menu moves it to the other side.
+- **Explore: slice and dice the saved lives.** A new lens in Analytics. Count gifts, comments, follows, shares or lives; add them up as a count, diamonds, value, different people, per live or share of the total; and lay them out by any two of weekday, time of day, hour, day, week, month, live, minutes into the live, person, gifter segment, gift, gift size, during a battle and guest on screen. Two dimensions show as a heat map, one as bars, or as a table. A click on a cell lists what is behind it, with a double-click to play that moment. Filters for battles, guests, gift size, a person and a gift; the change against the period before; six starter views and views of your own; CSV export.
+- **Explore's heat map has a colour scale** from deep indigo to amber, brighter for more, with a colour key under it; in the light theme the same colours run the other way. Explore has a symbol on its tab like every lens.
+- **A demo copy runs beside the app.** A copy started on demo data (TTHOSTKIT_DEMO) has a single-copy name of its own, so it no longer just brings the running app to the front.
+- **Database version 4.** Two columns are added to the posts tables. A copy of the database is kept beside it before the upgrade, and an older version of the app still opens the upgraded file.
+
 ## 2.2.4 - 2026-12-03
 
 - **Ready for the Microsoft Store.** Each release now also builds a Microsoft Store package (MSIX) from the same source, for the Store listing that is being prepared. The Store signs that package, so a copy installed from the Store opens without Windows' blue warning. The installer on GitHub is unchanged and still unsigned.

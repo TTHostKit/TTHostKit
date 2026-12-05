@@ -38,6 +38,8 @@ NEVER_MIRRORED = {"play", "pause", "stop", "record", "video", "film", "clock", "
 PAINTED: dict[str, tuple[str, str]] = {
     "widgets.Pill": ("mirror", "the dot sits before the text: at the right in Arabic"),
     "widgets.Avatar": ("none", "a round picture"),
+    "explore.HeatGrid": ("ltr", "a grid of figures read like a table from the left, as the heat map of hours is"),
+    "widgets.StatCard": ("mirror", "the status bar runs along the card's starting edge: at the right in Arabic"),
     "widgets.Toggle": ("mirror", "the knob of a switch that is on sits at the end: at the left in Arabic"),
     "widgets.SearchBox": ("mirror", "the magnifier sits at the start of the box, and the text margin with it"),
     "widgets.AreaChart": ("ltr", "a chart over time: time runs left to right in every language"),

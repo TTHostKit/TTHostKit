@@ -917,10 +917,13 @@ class DashboardPage(Page):
         card = self.cards.get("trend")
         aid, days = card.selection() if card is not None else (None, 7)
         db, dp, settings, engine = self.db, self.engine.dp, self.settings, self.engine
+        focus = getattr(self.win, "focus_id", None)   # the account focus: every card shows only that account
+        if focus is not None:
+            aid = focus
 
         def work() -> None:
             try:
-                data = home.overview(db, dp, settings, engine, trend_account=aid, trend_days=days)
+                data = home.overview(db, dp, settings, engine, trend_account=aid, trend_days=days, focus=focus)
             except Exception:  # noqa: BLE001 - shown as "could not be read", and tried again at the next tick
                 log.exception("the home screen could not be read")
                 data = None
@@ -980,6 +983,7 @@ class DashboardPage(Page):
                 _set(c.value, str(t["value"]))
                 _set(c.trend, t["note"])
                 c.trend.setVisible(bool(t["note"]))   # an empty note must not take half the tile from the caption
+                c.set_status(t.get("status"))          # good, to look at, or wrong: a coloured edge and number
         self.tiles["attention"].setToolTip("\n".join(data["attention"]) or tr("Nothing needs your attention."))
         self._subtitle(data)
         for s in self.skeletons:

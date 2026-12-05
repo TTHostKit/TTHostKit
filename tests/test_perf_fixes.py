@@ -785,9 +785,9 @@ def test_the_new_indexes_are_there_and_are_used(tmp_path):
     assert not NEW_INDEXES & {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='index'")}
     c.close()
     upgraded = Database(old)
-    assert dbm.SCHEMA_VERSION == 3 and set(dbm.MIGRATIONS) == {1, 2}
+    assert dbm.SCHEMA_VERSION == 4 and set(dbm.MIGRATIONS) == {1, 2, 3}   # 3 -> 4 added comments and shares
     for db in (fresh, upgraded):
-        assert db.schema_version() == 3
+        assert db.schema_version() == 4
         assert NEW_INDEXES <= {r[0] for r in db.q("SELECT name FROM sqlite_master WHERE type='index'")}
         aid = db.add_account("orion")
         find = plan(db, "SELECT user_id, handle, nickname FROM users_cache WHERE handle LIKE ? OR nickname LIKE ? ORDER BY last_seen DESC LIMIT 30", ("%a%", "%a%"))

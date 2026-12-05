@@ -278,11 +278,12 @@ class ImportDialog(QDialog):
         self.table.setAccessibleName(tr("Columns in the file and what each is stored as"))
         hh = self.table.horizontalHeader()
         hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        # a form, one row per column of the file in the file's order: not sorted, but every column but the
+        # first (which takes the room that is left) can be dragged wider or narrower
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
-        hh.setSectionResizeMode(1, QHeaderView.Stretch)
-        hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(3, QHeaderView.Fixed)
-        self.table.setColumnWidth(3, 230)
+        for c_, w_ in ((1, 280), (2, 90), (3, 230)):
+            hh.setSectionResizeMode(c_, QHeaderView.Interactive)
+            self.table.setColumnWidth(c_, w_)
         card.add(self.table)
         v.addWidget(card, 1)
         self.first_days = label("", "small", wrap=True, sel=True)

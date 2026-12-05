@@ -328,7 +328,7 @@ def normalize_entry(e: dict, handle: str) -> dict:
     return {"id": str(e["id"]), "url": url, "title": e.get("title") or e.get("description") or "",
             "thumb_url": thumbs[-1] if thumbs else "",
             "created_ts": ts, "duration": e.get("duration"), "views": e.get("view_count"),
-            "likes": e.get("like_count"), "kind": kind}
+            "likes": e.get("like_count"), "comments": e.get("comment_count"), "shares": e.get("repost_count"), "kind": kind}
 
 
 RELATION_SCENE = {"following": "21", "followers": "67"}
@@ -369,7 +369,8 @@ def parse_stories(data: list, handle: str) -> list[dict]:
         s = out.setdefault(sid, {"id": sid, "kind": "story", "media": "video", "created_ts": ts,
                                  "title": (m.get("desc") or "").strip() or "Story",   # stored, and compared in engine_posts: stays English
                                  "duration": video.get("duration") or None, "views": stats.get("playCount"),
-                                 "likes": stats.get("diggCount"), "thumb_url": video.get("cover") or "",
+                                 "likes": stats.get("diggCount"), "comments": stats.get("commentCount"),
+                                 "shares": stats.get("shareCount"), "thumb_url": video.get("cover") or "",
                                  "url": f"https://www.tiktok.com/@{handle}/video/{sid}"})
         if e[0] == 3 and m.get("type") == "image":
             s["media"] = "photo"

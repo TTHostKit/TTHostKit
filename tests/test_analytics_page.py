@@ -191,9 +191,14 @@ def test_the_lens_rows_are_made_from_the_list_of_lenses(app, monkeypatch):
     assert tabs.value() == page_mod.summary_key(page_mod.LENSES[0][0])         # the page opens on a summary
     for lens, _name, own in page_mod.LENSES:
         strip = tabs.rows[lens]
+        assert tabs.tabs_of(lens) == list(own)
+        if lens in page_mod.NO_SUMMARY:                                         # Explore opens straight on its view
+            assert list(strip.buttons) == [k for k, _n in own]
+            continue
         assert list(strip.buttons) == [page_mod.summary_key(lens)] + [k for k, _n in own]
         assert strip.buttons[page_mod.summary_key(lens)].text().strip() == "Summary"
-        assert tabs.tabs_of(lens) == list(own)
+    tabs.lens.buttons["explore"].click()
+    assert tabs.value() == "explore" and tabs.rows["explore"].isHidden()     # one view and no summary: no second row
     got = []
     tabs.changed.connect(got.append)
     tabs.go("funnel")
@@ -333,7 +338,11 @@ def test_every_lens_says_what_will_appear_when_there_is_nothing_yet(app, tmp_pat
         def said(panel) -> str:
             return " ".join(lab.text() for es in panel.findChildren(EmptyState) for lab in es.findChildren(type(page.header.title)))
 
+        page.tab.go("explore")                                                 # a lens with no summary says it too
+        assert page.stack.currentWidget() is page.empty and "No account added yet" in said(page.empty)
         for lens, _n, _t in page_mod.LENSES:                                   # no account at all
+            if lens in page_mod.NO_SUMMARY:
+                continue
             page.tab.go(page_mod.summary_key(lens))
             assert page.stack.currentWidget() is page.sumpanel and page.sumpanel.state == "empty"
             assert "No account added yet" in said(page.sumpanel)

@@ -17,11 +17,19 @@ def version_1(path: Path) -> None:
     """A database as version 1 of the schema made it: the same tables, without what later versions added."""
     c = sqlite3.connect(path)
     ddl = dbm.DDL
+    columns = []                                     # (table, column) a later version added with ALTER TABLE
     for steps in dbm.MIGRATIONS.values():            # every index a later version added is missing from a version-1 file
         for sql in steps:
+            if sql.startswith("ALTER TABLE"):
+                words = sql.split()
+                columns.append((words[2], words[5]))
+                continue
             assert sql + ";" in ddl, sql             # and a new database is born with each of them
             ddl = ddl.replace(sql + ";", "")
     c.executescript(ddl)
+    for table, col in columns:                       # a new database is born with each added column too
+        assert col in [r[1] for r in c.execute(f"PRAGMA table_info({table})")], (table, col)
+        c.execute(f"ALTER TABLE {table} DROP COLUMN {col}")
     c.execute("INSERT INTO meta VALUES('schema_version', '1')")
     c.execute("INSERT INTO accounts(handle, nickname) VALUES('nova', 'Nova')")
     c.execute("INSERT INTO sightings(session_id, host_handle, ts, user_id) VALUES(1, 'nova', 5, 'u1')")
@@ -49,7 +57,7 @@ def test_an_older_database_is_copied_then_upgraded_and_keeps_its_rows(tmp_path):
              "ix_posts_id"}
     assert not before & added                                           # the version-1 file really is without them
     db = Database(p)
-    assert db.schema_version() == dbm.SCHEMA_VERSION == 3 and added <= indexes(db)
+    assert db.schema_version() == dbm.SCHEMA_VERSION == 4 and added <= indexes(db)
     assert [a["handle"] for a in db.accounts()] == ["nova"]
     copy = tmp_path / f"a.before-v{dbm.SCHEMA_VERSION}.sqlite3"
     assert copy.exists()

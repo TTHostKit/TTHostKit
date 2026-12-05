@@ -19,7 +19,7 @@ from typing import Any, Callable, Iterable
 
 log = logging.getLogger("tthostkit.db")
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SEARCH_NEWEST = 20000  # a search box looks through this many of the newest activity rows (Database.events)
 
 # What turns a database of version N into version N + 1. Additive statements only (see the note above).
@@ -33,6 +33,12 @@ MIGRATIONS: dict[int, list[str]] = {
         "CREATE INDEX IF NOT EXISTS ix_sightings_host ON sightings(host_handle)",                   # removing an account
         "CREATE INDEX IF NOT EXISTS ix_guests_host ON guests(host_handle)",                         # removing an account
         "CREATE INDEX IF NOT EXISTS ix_posts_id ON posts(id)",                                      # a post looked up by its id alone
+    ],
+    3: [  # comments and shares of a post, from the same listing that gives its views and likes
+        "ALTER TABLE posts ADD COLUMN comments INTEGER",
+        "ALTER TABLE posts ADD COLUMN shares INTEGER",
+        "ALTER TABLE post_samples ADD COLUMN comments INTEGER",
+        "ALTER TABLE post_samples ADD COLUMN shares INTEGER",
     ],
 }
 
@@ -59,7 +65,7 @@ CREATE TABLE IF NOT EXISTS posts(
   id TEXT NOT NULL, account_id INTEGER NOT NULL, created_ts REAL, seen_ts REAL,
   title TEXT, url TEXT, kind TEXT, duration REAL, views INTEGER, likes INTEGER,
   thumb_path TEXT, file_path TEXT, info_path TEXT, downloaded INTEGER DEFAULT 0,
-  baseline INTEGER DEFAULT 0, error TEXT, PRIMARY KEY(account_id, id));
+  baseline INTEGER DEFAULT 0, error TEXT, comments INTEGER, shares INTEGER, PRIMARY KEY(account_id, id));
 CREATE INDEX IF NOT EXISTS ix_posts_seen ON posts(seen_ts);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, account_id INTEGER,
@@ -86,7 +92,8 @@ CREATE TABLE IF NOT EXISTS relations(
   avatar TEXT, followers INTEGER, verified INTEGER DEFAULT 0, first_seen REAL, last_seen REAL, gone_ts REAL,
   PRIMARY KEY(account_id, kind, user_id));
 CREATE TABLE IF NOT EXISTS post_samples(
-  account_id INTEGER NOT NULL, post_id TEXT NOT NULL, ts REAL NOT NULL, views INTEGER, likes INTEGER);
+  account_id INTEGER NOT NULL, post_id TEXT NOT NULL, ts REAL NOT NULL, views INTEGER, likes INTEGER,
+  comments INTEGER, shares INTEGER);
 CREATE INDEX IF NOT EXISTS ix_post_samples ON post_samples(account_id, post_id, ts);
 CREATE TABLE IF NOT EXISTS studio_metrics(
   account_id INTEGER NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL, source_file TEXT, imported_ts REAL,
@@ -197,7 +204,12 @@ class Database:
             c.execute("BEGIN IMMEDIATE")
             for v in range(have, SCHEMA_VERSION):
                 for sql in MIGRATIONS.get(v, []):
-                    c.execute(sql)
+                    try:
+                        c.execute(sql)
+                    except sqlite3.OperationalError as e:
+                        # a column that is already there: nothing to add
+                        if not (sql.startswith("ALTER TABLE") and "duplicate column" in str(e)):
+                            raise
             c.execute("INSERT OR REPLACE INTO meta VALUES('schema_version', ?)", (str(SCHEMA_VERSION),))
             c.commit()
         except sqlite3.Error as e:
@@ -446,9 +458,10 @@ class Database:
 
     def add_post(self, account_id: int, p: dict, baseline: bool) -> None:
         self.x("""INSERT OR IGNORE INTO posts(id, account_id, created_ts, seen_ts, title, url, kind, duration,
-                  views, likes, baseline) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                  views, likes, baseline, comments, shares) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                (p["id"], account_id, p.get("created_ts"), time.time(), p.get("title"), p.get("url"),
-                p.get("kind", "video"), p.get("duration"), p.get("views"), p.get("likes"), 1 if baseline else 0))
+                p.get("kind", "video"), p.get("duration"), p.get("views"), p.get("likes"), 1 if baseline else 0,
+                p.get("comments"), p.get("shares")))
 
     def update_post(self, account_id: int, post_id: str, **fields: Any) -> None:
         cols = ", ".join(f"{k}=?" for k in fields)
@@ -626,9 +639,9 @@ class Database:
 
     # -- housekeeping ------------------------------------------------------------
     # -- post performance ----------------------------------------------------------
-    def add_post_sample(self, account_id: int, post_id: str, ts: float, views, likes) -> None:
-        self.x("INSERT INTO post_samples(account_id, post_id, ts, views, likes) VALUES(?,?,?,?,?)",
-               (account_id, post_id, ts, views, likes))
+    def add_post_sample(self, account_id: int, post_id: str, ts: float, views, likes, comments=None, shares=None) -> None:
+        self.x("INSERT INTO post_samples(account_id, post_id, ts, views, likes, comments, shares) VALUES(?,?,?,?,?,?,?)",
+               (account_id, post_id, ts, views, likes, comments, shares))
 
     def last_sample_times(self, account_id: int) -> dict[str, float]:
         return {r["post_id"]: r["t"] for r in self.q(
@@ -636,7 +649,7 @@ class Database:
 
     def post_samples(self, account_id: int) -> list[dict]:
         return [dict(r) for r in self.q(
-            "SELECT post_id, ts, views, likes FROM post_samples WHERE account_id=? ORDER BY post_id, ts", (account_id,))]
+            "SELECT post_id, ts, views, likes, comments, shares FROM post_samples WHERE account_id=? ORDER BY post_id, ts", (account_id,))]
 
     # -- private notes about viewers ---------------------------------------------------
     def viewer_note(self, user_key: str) -> str:

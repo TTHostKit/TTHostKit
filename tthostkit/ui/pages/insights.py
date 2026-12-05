@@ -496,7 +496,10 @@ LENSES = [
                                   ("shared", N_("Shared audience")), ("studio", N_("From TikTok Studio"))]),
     ("reports", N_("Reports"), [("reports", N_("Reports")), ("hosts", N_("Hosts side by side")), ("rival", N_("Rival")),
                                 ("income", N_("Income by month"))]),
+    # i18n: the lens where you slice the lives any way you like (pick what to count, rows and columns)
+    ("explore", N_("Explore"), [("explore", N_("Explore"))]),
 ]
+NO_SUMMARY = {"explore"}   # lenses that open straight on their one view: a summary of a slice you build has nothing to say
 VIEW_TABS = {"overview", "goals", "repeat", "length", "battles", "topics", "timing", "lifecycle", "winback", "funnel", "cohorts",
              "followers_back", "shared", "hosts", "forecast", "postlive", "rival", "giving", "postscore", "postgrowth", "posttimes"}
 VIEWS_KEPT = 120  # views and summaries kept ready (a summary keeps each view of its lens, so 'See more' opens at once)
@@ -549,6 +552,19 @@ class LensTabs(QWidget):
         self.rows: dict[str, TabStrip] = {}
         self.buttons: dict[str, object] = {}
         for k, n, tabs in LENSES:
+            if k in NO_SUMMARY:
+                seg = TabStrip([(t_, tr(n_)) for t_, n_ in tabs], tabs[0][0])
+                seg.setAccessibleName(tr("Views of {lens}", lens=tr(n)))
+                seg.changed.connect(lambda tab, lens=k: self._picked(lens, tab))
+                seg.setVisible(False)
+                self.rows[k] = seg
+                self.buttons.update(seg.buttons)
+                row = QHBoxLayout()
+                row.setContentsMargins(0, 0, 0, 0)
+                row.addWidget(seg)
+                row.addStretch(1)
+                v.addLayout(row)
+                continue
             seg = TabStrip([(summary_key(k), tr("Summary"))] + [(t_, tr(n_)) for t_, n_ in tabs], summary_key(k),
                            icons_for={summary_key(k): "sparkles"})
             # i18n: {lens} is the name of a lens: Overview, Host, Posts, Gifters, Audience, Reports
@@ -565,18 +581,23 @@ class LensTabs(QWidget):
             v.addLayout(row)
         self.set(current or summary_key(LENSES[0][0]))
 
+    def _shows_row(self, k: str, lens: str) -> bool:
+        """A lens's row of views is on show while it is the lens; a lens with one view and no summary needs none."""
+        return k == lens and not (k in NO_SUMMARY and len(self.rows[k].buttons) <= 1)
+
     def _picked(self, lens: str, tab: str) -> None:
         """A view was chosen: make sure its lens is the one on show, then say so."""
         if self.lens.value() != lens:
             self.lens.set(lens)
             for k, seg in self.rows.items():
-                seg.setVisible(k == lens)
+                seg.setVisible(self._shows_row(k, lens))
         self.changed.emit(tab)
 
     def _lens_changed(self, key: str) -> None:
-        self.rows[key].set(summary_key(key))   # a lens opens on its summary
+        first = next(iter(self.rows[key].buttons)) if key in NO_SUMMARY else summary_key(key)
+        self.rows[key].set(first)   # a lens opens on its summary (a lens without one, on its first view)
         for k, seg in self.rows.items():
-            seg.setVisible(k == key)
+            seg.setVisible(self._shows_row(k, key))
         self.changed.emit(self.value())
 
     def value(self) -> str:
@@ -600,7 +621,7 @@ class LensTabs(QWidget):
         k = self.lens_of(tab)
         self.lens.set(k)
         for kk, seg in self.rows.items():
-            seg.setVisible(kk == k)
+            seg.setVisible(self._shows_row(kk, k))
         self.rows[k].set(tab)
 
     def go(self, tab: str) -> None:
@@ -678,6 +699,7 @@ class InsightsPage(Page):
         self.cur_recs: list[tuple[Path, float]] = []
         self.blist: list[dict] = []
         self.acc.currentIndexChanged.connect(lambda _i: self.refresh(force=True))
+        self.pick_sets_focus(self.acc)   # an account picked here is the focus of every page
         self.tab.changed.connect(lambda _k: (self.scroll_top(), self.refresh(force=True)))
         self.job_done.connect(self._job_done)
         self.reel_done.connect(self._reel_done)
@@ -692,6 +714,8 @@ class InsightsPage(Page):
         self.panels = {"scorecard": scorecards.ScorecardPanel(), "gifters": scorecards.GifterBoardPanel(),
                        "gifts": hosttools.GiftPanel(), "followers": hosttools.FollowerPanel(),
                        "posts": hosttools.PostPerfPanel(), "guests": hosttools.GuestPanel()}
+        from ..explore import ExplorePanel
+        self.panels["explore"] = ExplorePanel()
         for w in self.panels.values():
             self.stack.addWidget(w)
         from ..viewpanel import ViewPanel
@@ -955,6 +979,20 @@ class InsightsPage(Page):
                 self.period.currentData(), self.compare.currentData(), rate, sym, self.span.currentData(), self.step.currentData(),
                 i18n.language())   # a view holds built text: one made in another language is not this one
 
+    def nav_state(self) -> dict:
+        return dict(super().nav_state(), account=self.acc.currentData(), tab=self.tab.value())
+
+    def restore_nav(self, state: dict) -> None:
+        """The account and the view that were on show, as dive.goto_insights opens them."""
+        self.refresh(force=True)
+        i = self.acc.findData(state.get("account"))
+        if i >= 0 and i != self.acc.currentIndex():
+            self.acc.setCurrentIndex(i)
+        tab = state.get("tab")
+        if tab and tab != self.tab.value() and tab in self.tab.buttons:
+            self.tab.go(tab)
+        super().restore_nav(state)
+
     def refresh(self, force: bool = False):
         from ... import hostdata
         rows = self.db.sessions(5000)
@@ -975,6 +1013,7 @@ class InsightsPage(Page):
             if cur in ids:
                 self.acc.setCurrentIndex(ids.index(cur))
             self.acc.blockSignals(False)
+        self.follow_focus(self.acc)   # the account focus picks the account here too (under All, the last one stays)
         aid = self.acc.currentData()
         self.acc.setVisible(len(ids) > 1)
         every = ins.group_broadcasts([r for r in rows if r["account_id"] == aid]) if aid else []

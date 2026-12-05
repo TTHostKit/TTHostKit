@@ -410,6 +410,7 @@ class LibraryPanel(QWidget):
         self.rec = AutoTable(0, 4)
         self.rec.setHorizontalHeaderLabels([tr("Recording"), tr("Account"), tr("Size"), tr("Date")])
         self.rec.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.rec.horizontalHeader().setToolTip(tr("Click a heading to sort. Drag the edge of a heading to size the column."))
         self.rec.verticalHeader().hide()
         self.rec.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.rec.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -585,17 +586,20 @@ class LibraryPanel(QWidget):
             files = newest_first(f for f in found if f.suffix.lower() in (".mp4", ".mkv", ".ts", ".flv"))
             if q:
                 files = [(f, st) for f, st in files if q in f.name.lower()]
+            from ..widgets import SortItem
+            self.rec.setSortingEnabled(False)   # filled first, then sorted: a sorted table moves rows while it is filled
             self.rec.setRowCount(len(files))
             for i, (f, st) in enumerate(files):
-                it = QTableWidgetItem(icons.icon("video", theme.current().text2), f.name)
+                it = SortItem(icons.icon("video", theme.current().text2), f.name)
                 it.setData(Qt.UserRole, str(f))
                 self.rec.setItem(i, 0, it)
                 live = any(r.ts_path == f for r in self.engine.recorders.values())
                 # i18n: an account whose live is being recorded right now
-                self.rec.setItem(i, 1, QTableWidgetItem(tr("@{handle} (recording)", handle=f.parent.name) if live
-                                                        else "@" + f.parent.name))
-                self.rec.setItem(i, 2, QTableWidgetItem(fmt_size(st.st_size)))
-                self.rec.setItem(i, 3, QTableWidgetItem(i18n.strftime("%d %b %Y %H:%M", st.st_mtime)))
+                self.rec.setItem(i, 1, SortItem(tr("@{handle} (recording)", handle=f.parent.name) if live
+                                                else "@" + f.parent.name))
+                self.rec.setItem(i, 2, SortItem(fmt_size(st.st_size), key=st.st_size))          # by bytes, not by "412 MB"
+                self.rec.setItem(i, 3, SortItem(i18n.strftime("%d %b %Y %H:%M", st.st_mtime), key=st.st_mtime))
+            self.rec.setSortingEnabled(True)   # a click on a heading sorts; each row keeps its file in its first cell
             self.summary.setText(" · ".join((ntr("{n} recording", "{n} recordings", len(files), n=len(files)),
                                              fmt_size(sum(st.st_size for _f, st in files)))))
             self.rec_empty.setVisible(not files)

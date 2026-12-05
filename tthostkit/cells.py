@@ -85,6 +85,32 @@ def tone_of(cell) -> str | None:
     return tones.get(head) if head != s else None
 
 
+_MARKED = re.compile(r"^(.*\S)\s*\(([^()]+)\)$")            # "1,234 (above)": a figure with its mark in brackets
+_CHANGE = re.compile(r"^([+\-−])\s?\d[\d,.  ]*\s?%")   # "+12%", "−8%": a change against before
+TAKING_OFF = "taking off"
+
+
+def status_tone(cell) -> str | None:
+    """The status a cell carries beside its figure, as a tone, so a table can colour it; None for a plain cell.
+    '1,234 (above)' is the tone of 'above'; '3.2 times, taking off' is success; '+12%' and '+12% on the period before'
+    are success, '−8%' danger. The words always stay: the colour only repeats what they say."""
+    s = " ".join(str(cell if cell is not None else "").split())
+    if not s or tone_of(s) is not None:     # a category on its own is a chip, drawn elsewhere
+        return None
+    m = _MARKED.match(s)
+    if m:
+        t = tone_of(m.group(2))
+        if t is not None:
+            return t
+    low = s.lower()
+    if low.endswith(TAKING_OFF) or low.endswith(" ".join(i18n.tr(TAKING_OFF).lower().split())):
+        return "success"
+    c = _CHANGE.match(s)
+    if c:
+        return "success" if c.group(1) == "+" else "danger"
+    return None
+
+
 def kinds_for(headers: list, rows: list, people: list | None = None, person_col: int | None = None,
               hints: dict | None = None, sample: int = 200) -> dict[int, str]:
     """{column: kind} for every column of a table.

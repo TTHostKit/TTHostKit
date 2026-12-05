@@ -17,7 +17,7 @@ import time
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QModelIndex, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, SIGNAL
-from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QIcon, QPainter, QPen
+from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QIcon, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QListWidget, QStyle, QStyledItemDelegate,
                                QStyleOptionViewItem, QTableView, QTableWidget, QToolTip, QTreeWidget)
 
@@ -65,6 +65,20 @@ def chip_colors(tone: str, t: theme.Theme | None = None) -> tuple[QColor, QColor
         k += 0.1
         out = _mix(fg, QColor(t.text), k)
     return out, bg
+
+
+def status_text_color(tone: str, t: theme.Theme | None = None) -> QColor:
+    """The colour of a figure that carries a status (above, below, +12%...), readable on the table's own
+    background: pushed towards the theme's text colour until it reads at 4.5 to 1 or better."""
+    t = t or theme.current()
+    surface = QColor(t.surface)
+    fg = QColor({"success": t.success, "warning": t.warning, "danger": t.danger, "live": t.live, "info": t.info,
+                 "accent": t.accent}.get(tone, t.text2))
+    out, k = fg, 0.0
+    while _contrast(out, surface) < 4.5 and k < 1.0:
+        k += 0.1
+        out = _mix(fg, QColor(t.text), k)
+    return out
 
 
 def _base_receivers(view) -> int:
@@ -432,7 +446,8 @@ class RowLook(QStyledItemDelegate):
         names = self._row_buttons(index.row()) if last else []
         zone = self._zone_width() if last else 0
         custom = (kind == cells.CHIP and cells.tone_of(text) is not None) or (kind == cells.PERSON and bool(text.strip()))
-        if not custom and not zone:
+        status = None if custom else cells.status_tone(text)   # "1,234 (above)", "+12%": the figure in its status colour
+        if not custom and not zone and not status:
             super().paint(painter, option, index)
             return
         opt = QStyleOptionViewItem(option)
@@ -461,6 +476,10 @@ class RowLook(QStyledItemDelegate):
             try:
                 shrunk = QStyleOptionViewItem(option)
                 shrunk.rect = inner
+                if status:
+                    fg = status_text_color(status, t)
+                    for role in (QPalette.Text, QPalette.HighlightedText, QPalette.WindowText):
+                        shrunk.palette.setColor(role, fg)
                 super().paint(painter, shrunk, index)
             finally:
                 self._plain = False
@@ -570,4 +589,4 @@ def row_look(view: QAbstractItemView, kinds: dict | None = None, primary: Callab
     return look
 
 
-__all__ = ["RowLook", "chip_colors", "row_look"]
+__all__ = ["RowLook", "chip_colors", "row_look", "status_text_color"]

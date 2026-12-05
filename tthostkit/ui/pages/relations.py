@@ -168,8 +168,9 @@ class RelationsPanel(QWidget):
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         hh = self.table.horizontalHeader()
         hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        hh.setSectionResizeMode(0, QHeaderView.Stretch)  # the two name columns share the room that is left
-        hh.setSectionResizeMode(1, QHeaderView.Stretch)
+        hh.setSectionResizeMode(0, QHeaderView.Stretch)  # the name takes the room that is left
+        hh.setSectionResizeMode(1, QHeaderView.Interactive)   # every other column can be dragged wider or narrower
+        hh.resizeSection(1, 170)
         hh.setSectionResizeMode(2, QHeaderView.Interactive)  # not sized to contents: that would read every row
         hh.setSectionResizeMode(3, QHeaderView.Interactive)
         hh.resizeSection(2, 110)

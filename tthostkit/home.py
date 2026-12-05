@@ -179,9 +179,12 @@ VERDICT_WORDS = {"above": N_("above usual"), "below": N_("below usual"), "usual"
 
 # -- the facts every section draws on, each read once per answer -----------------------------------
 class _Facts:
-    def __init__(self, db, dp, settings, engine, now: float):
+    def __init__(self, db, dp, settings, engine, now: float, focus: int | None = None):
         self.db, self.dp, self.settings, self.engine, self.now = db, dp, settings, engine, now
+        self.focus = focus   # the account focus: one account id, or None for all of them
         self.accounts = account_order([dict(a) for a in db.accounts()], db)
+        if focus is not None:
+            self.accounts = [a for a in self.accounts if a["id"] == focus]
         self.enabled = [a for a in self.accounts if a.get("enabled")]
         self._lives: dict[int, list[dict]] = {}
         self._memo: dict[str, Any] = {}
@@ -256,7 +259,7 @@ class _Facts:
                             "when": day_text(ts, self.now) if ts else "", "kind": kind,
                             "what": tr(MISSED_WORDS.get(kind, MISSED_WORDS["not_recorded"])), "reason": str(m.get("reason") or "")})
             out.sort(key=lambda m: -m["ts"])
-            return out
+            return [m for m in out if m["account_id"] == self.focus] if self.focus is not None else out
         return self.once("missed", make) or []
 
     def recordings(self) -> list[dict]:
@@ -287,7 +290,7 @@ class _Facts:
                             "account_id": acc["id"] if acc else None, "ts": began if began is not None else st.st_mtime,
                             "seconds": seconds, "bytes": int(st.st_size), "now": on})
             out.sort(key=lambda r: -r["ts"])
-            return out
+            return [r for r in out if r["account_id"] == self.focus] if self.focus is not None else out
         return self.once("recordings", make) or []
 
     # -- disk ---------------------------------------------------------------------------------------
@@ -576,7 +579,7 @@ def _trend(f: _Facts, account_id: int | None, days: int) -> dict | None:
 
 
 def _activity(f: _Facts) -> dict | None:
-    evs = [dict(e) for e in f.db.events(limit=ACTIVITY_SHOWN)]
+    evs = [dict(e) for e in f.db.events(account_id=f.focus, limit=ACTIVITY_SHOWN)]
     if not evs:
         return None
     rows = [{"id": e["id"], "ts": e["ts"], "kind": e["kind"], "title": e.get("title") or "", "body": e.get("body") or "",
@@ -613,18 +616,27 @@ def _tiles(f: _Facts, attention: list[str]) -> list[dict]:
     n_today = sum(1 for r in recs if r["ts"] >= today)
     n_week = sum(1 for r in recs if r["ts"] >= week)
     try:
-        posts = int(f.db.one("SELECT COUNT(*) n FROM posts WHERE baseline=0 AND seen_ts>=?", (week,))["n"])
+        if f.focus is None:
+            posts = int(f.db.one("SELECT COUNT(*) n FROM posts WHERE baseline=0 AND seen_ts>=?", (week,))["n"])
+        else:
+            posts = int(f.db.one("SELECT COUNT(*) n FROM posts WHERE baseline=0 AND seen_ts>=? AND account_id=?", (week, f.focus))["n"])
     except Exception:  # noqa: BLE001
         posts = 0
     n_rec = len(getattr(f.engine, "recorders", {}) or {}) if f.engine is not None else 0
     return [
         {"id": "live", "label": tr("Live right now"), "icon": "radio", "tone": "live", "value": len(live),
+         "status": "live" if live else "",
          "note": tr("recording {n}", n=n_rec) if n_rec else ""},  # i18n: how many lives are being recorded now: "recording 2"
         {"id": "recorded", "label": tr("Recorded · 7 days"), "icon": "video", "tone": "accent", "value": n_week,
+         "status": "success" if n_week else "",
          "note": tr("{n} today", n=n_today) if n_today else ""},  # i18n: how many recordings were made today: "3 today"
-        {"id": "posts", "label": tr("New posts · 7 days"), "icon": "film", "tone": "info", "value": posts, "note": ""},
+        {"id": "posts", "label": tr("New posts · 7 days"), "icon": "film", "tone": "info", "value": posts, "note": "",
+         "status": "info" if posts else ""},
         {"id": "attention", "label": tr("Needs attention"), "icon": "alert", "tone": "warning" if attention else "success",
-         "value": len(attention), "note": "" if attention else tr("all good")},
+         "value": len(attention), "note": "" if attention else tr("all good"),
+         # an account that cannot be checked, or a live missed, is red; anything else to look at is amber
+         "status": ("danger" if any(a.get("last_error") for a in f.enabled) or any(m["ts"] >= f.now - DAY for m in f.missed())
+                    else "warning") if attention else "success"},
     ]
 
 
@@ -633,14 +645,14 @@ BUILDERS = {"live": _live, "recorded": _recorded, "usual": _usual, "week": _week
 
 
 def overview(db, dp, settings, engine=None, *, now: float | None = None, trend_account: int | None = None,
-             trend_days: int = 7) -> dict:
+             trend_days: int = 7, focus: int | None = None) -> dict:
     """Everything the home screen shows:
     {"now", "accounts": how many are watched, "enabled", "tiles": [...], "attention": [sentences],
      "layout": {"order", "hidden"}, "sections": [{"id", "title", "icon", "tone", "summary", ...}]}.
     trend_account / trend_days: which account and range the follower trend is for (the first account and
-    seven days unless said)."""
+    seven days unless said). focus: the account focus, one account id (every section shows only it) or None."""
     now = now or time.time()
-    f = _Facts(db, dp, settings, engine, now)
+    f = _Facts(db, dp, settings, engine, now, focus)
     lay = layout(db)
     out = []
     for sid in lay["order"]:

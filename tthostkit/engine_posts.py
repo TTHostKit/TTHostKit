@@ -116,7 +116,7 @@ class PostsMixin:
             if p.get("views") is None or p.get("kind") == "story":
                 continue
             if should_sample(last.get(p["id"]), p.get("created_ts"), now, days, every):
-                self.db.add_post_sample(acc["id"], p["id"], now, p.get("views"), p.get("likes"))
+                self.db.add_post_sample(acc["id"], p["id"], now, p.get("views"), p.get("likes"), p.get("comments"), p.get("shares"))
 
     async def check_posts(self, acc: dict) -> None:
         if acc.get("private"):

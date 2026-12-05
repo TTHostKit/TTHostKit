@@ -12,7 +12,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QIcon, QLinearGr
                            QPixmap)
 from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QAbstractSlider, QAbstractSpinBox, QApplication,
                                QBoxLayout, QComboBox, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QLayout, QLineEdit, QListWidget, QProgressBar, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QVBoxLayout, QWidget, QButtonGroup)
+                               QLayout, QLineEdit, QListWidget, QProgressBar, QPushButton, QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QButtonGroup)
 
 from . import icons, rtl, theme
 from ..logic import human_count
@@ -453,6 +453,41 @@ class StatCard(Card):
         self.value.setText(str(value))
         self.trend.setText(trend)
 
+    STATUS = ("success", "warning", "danger", "live", "info", "accent")
+
+    def set_status(self, status: str | None) -> None:
+        """How the number stands, shown as a coloured bar along the card's starting edge and the number in that
+        colour: success (good), warning, danger (bad), live, info. None or "" shows no judgement. The words on
+        the card always say the same thing, so nothing rests on the colour alone."""
+        status = status if status in self.STATUS else ""
+        if status == getattr(self, "_status", ""):
+            return
+        self._status = status
+        self.setProperty("status", status)
+        self.value.setStyleSheet(f"color: {status_color(status)};" if status else "")
+        self.update()
+
+    def paintEvent(self, e) -> None:
+        super().paintEvent(e)
+        status = getattr(self, "_status", "")
+        if not status:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(status_color(status)))
+        w, inset = 3.0, 8.0
+        x = self.width() - 1.5 - w if rtl.is_rtl(self) else 1.5
+        p.drawRoundedRect(QRectF(x, inset, w, max(4.0, self.height() - 2 * inset)), w / 2, w / 2)
+        p.end()
+
+
+def status_color(status: str) -> str:
+    """The colour of a status (a tone) in the current theme."""
+    t = T()
+    return {"success": t.success, "warning": t.warning, "danger": t.danger, "live": t.live, "info": t.info,
+            "accent": t.accent}.get(status, t.text2)
+
 
 class WrapLabel(QLabel):
     """Wrapped text that always has the height its words need at the width it was given, however narrow
@@ -620,6 +655,22 @@ class AutoList(QListWidget):
         return QSize(0, min(self.content_height(), 120))
 
 
+class SortItem(QTableWidgetItem):
+    """A table cell that sorts the way a person reads it: by `key` when one is given (bytes, a time), else by
+    its text read as the app's lists read it (numbers as numbers, empty last; insights.sort_key)."""
+
+    def __init__(self, *args, key=None):
+        super().__init__(*args)
+        self.key = key
+
+    def __lt__(self, other) -> bool:
+        a, b = getattr(self, "key", None), getattr(other, "key", None)
+        if a is not None and b is not None:
+            return a < b
+        from .pages.insights import sort_key
+        return sort_key(self.text()) < sort_key(other.text())
+
+
 class AutoTable(QTableWidget):
     """A table as tall as its rows (plus header); scrolls only when space runs out."""
 
@@ -658,7 +709,7 @@ SEG_ICONS = {  # segment key -> icon, so every tab bar carries icons
     "funnel": "filter", "cohorts": "users", "followers_back": "user-plus", "shared": "eye", "hosts": "users",
     "grid": "grid", "list": "list", "forecast": "trending-up", "postlive": "film", "rival": "users",
     "postlens": "film", "postscore": "list", "postgrowth": "trending-up", "posttimes": "clock",
-    "giving": "chart", "thanks": "send", "studio": "smartphone", "income": "chart",
+    "giving": "chart", "thanks": "send", "studio": "smartphone", "income": "chart", "explore": "sliders",
 }
 
 

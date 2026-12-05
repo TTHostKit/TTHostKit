@@ -206,7 +206,9 @@ def main(argv: list[str] | None = None) -> int:
     # -- single instance --------------------------------------------------------
     server = None
     if not args.screenshots:
-        for name in (SERVER_NAME, OLD_SERVER_NAME):  # this version, or one from before the rename
+        # a demo copy (TTHOSTKIT_DEMO) has a name of its own: it runs beside the real app and never talks to it
+        own = SERVER_NAME + "-demo" if paths.env("DEMO") else SERVER_NAME
+        for name in ((own,) if own != SERVER_NAME else (SERVER_NAME, OLD_SERVER_NAME)):  # this version, or one from before the rename
             sock = QLocalSocket()
             sock.connectToServer(name)
             if sock.waitForConnected(400):
@@ -215,9 +217,9 @@ def main(argv: list[str] | None = None) -> int:
                 sock.waitForBytesWritten(400)
                 sock.disconnectFromServer()
                 return 0
-        QLocalServer.removeServer(SERVER_NAME)
+        QLocalServer.removeServer(own)
         server = QLocalServer()
-        server.listen(SERVER_NAME)
+        server.listen(own)
 
     from .db import Database
     from .settings import Settings

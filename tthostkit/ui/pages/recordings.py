@@ -447,6 +447,7 @@ class RecordingsPage(Page):
         self.folder_btn.clicked.connect(lambda: self.win.open_path(self.engine.dp.recordings))
         self.search.textChanged.connect(lambda _t: self._apply())
         self.acc.currentIndexChanged.connect(lambda _i: self._apply())
+        self.acc.activated.connect(self._picked_account)
 
         self._all: list[dict] = []
         self._names: dict[str, str] = {}      # folder key -> "Nickname (@handle)"
@@ -716,8 +717,30 @@ class RecordingsPage(Page):
         self.acc.setCurrentIndex(max(0, i))
         self.acc.blockSignals(False)
 
+    def _picked_account(self, i: int) -> None:
+        """An account picked here becomes the focus of every page. Its drop-down is keyed by folder: a folder
+        of a watched account is that account; All, or a folder no account is watched in now, is no focus."""
+        key = self.acc.itemData(i) or ""
+        acc = next((a for a in self.db.accounts() if folder_key(a["handle"]) == key), None) if key else None
+        self.win.set_focus(acc["id"] if acc else None)
+
+    def _follow_focus(self) -> None:
+        """Show the recordings of the account in focus (MainWindow.set_focus), or all of them when there is none."""
+        fid = getattr(self.win, "focus_id", None)
+        acc = self.db.account(fid) if fid is not None else None
+        key = folder_key(acc["handle"]) if acc else ""
+        cur = self.acc.currentData() or ""
+        if fid is None and cur and any(folder_key(a["handle"]) == cur for a in self.db.accounts()):
+            key = ""            # the focus went back to all accounts: so does this page (a not-watched folder stays picked)
+        elif fid is None:
+            return
+        i = self.acc.findData(key)
+        if i >= 0 and i != self.acc.currentIndex():
+            self.acc.setCurrentIndex(i)   # filters the list (currentIndexChanged -> _apply)
+
     def refresh(self, force: bool = False) -> None:
         self._accounts()
+        self._follow_focus()
         if self.status_card is not None:
             try:
                 self.status_card.refresh()

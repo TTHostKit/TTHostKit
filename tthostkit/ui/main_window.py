@@ -18,6 +18,7 @@ from .tray import STATE_TEXT, Tray
 from .widgets import Toast, fit_to_screen, frozen, label, repolish
 from .. import i18n
 from ..i18n import N_, ntr, tr
+from ..navhistory import NavHistory
 
 log = logging.getLogger("tthostkit.ui")
 
@@ -181,6 +182,7 @@ class NavButton(QPushButton):
 
 class MainWindow(QMainWindow):
     _settings_moved = Signal(object)  # settings can change on another thread (the phone app); handled on this one
+    focus_changed = Signal(object)     # the account focus: an account id, or None for all accounts
 
     def __init__(self, app, settings, db, engine):
         super().__init__()
@@ -192,6 +194,10 @@ class MainWindow(QMainWindow):
         set_people_pictures(engine.dp)  # lists of people draw their saved pictures
         self._quitting = False
         self._hint_shown = False
+        self.history = NavHistory()      # where the window has been: Back, Forward and the trail (see ui/navbar.py)
+        self.current_key: str | None = None
+        self._restoring = False
+        self.focus_id: int | None = self._saved_focus(db)   # the account every page shows, or None: all of them
         self.setWindowTitle(f"{APP_NAME} — {BYLINE}" + (" · Mac beta" if plat.IS_MAC else ""))
         self.setWindowIcon(QIcon(str(paths.APP_ICON)))
         fit_to_screen(self, 1320, 860, 1040, 680)
@@ -240,6 +246,8 @@ class MainWindow(QMainWindow):
     def _apply_areas(self) -> None:
         for key, b in self.nav.items():
             b.setVisible(not self.page_hidden(key))
+            if self.page_hidden(key):
+                self.history.drop_page(key)
         cur = self.stack.currentWidget()
         key = next((k for k, v in self.pages.items() if v is cur), None)
         if key and self.page_hidden(key):
@@ -381,6 +389,11 @@ class MainWindow(QMainWindow):
         from .widgets import button
         self.pin_btn = button("", "pin", "ghost", "")
         self.pin_btn.clicked.connect(self.toggle_sidebar_pin)
+        # beside the pin: the menu to the other edge of the window (Settings → General → Sidebar side)
+        self.side_btn = button("", "panel-left", "ghost", "")
+        self.side_btn.setAccessibleName(tr("Move the menu to the other side"))
+        self.side_btn.clicked.connect(self.toggle_sidebar_side)
+        brand.addWidget(self.side_btn, 0, Qt.AlignTop)
         brand.addWidget(self.pin_btn, 0, Qt.AlignTop)
         sv.addLayout(brand)
         sv.addSpacing(12)
@@ -460,8 +473,20 @@ class MainWindow(QMainWindow):
         self.rail_dot.setFixedSize(10, 10)
         self.rail_dot.hide()
 
+        # the page area: the navigation bar (trail, Back, Forward) over the page on show
+        content = QWidget()
+        cv = QVBoxLayout(content)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+        from .navbar import NavBar
+        self.navbar = NavBar(self)
+        cv.addWidget(self.navbar)   # in its place before it is shown: shown first, it flashed up as a window of its own
+        self.navbar.setVisible(bool(self.settings.get("general.nav_bar")))
+        self.navbar.fill_focus()
         self.stack = QStackedWidget()
-        h.addWidget(self.stack, 1)
+        cv.addWidget(self.stack, 1)
+        h.addWidget(content, 1)
+        self.root_lay = h
         self.pages: dict = {}
         self.setCentralWidget(root)
         # A window that gets its first web view after it is on screen has to be torn down and made again
@@ -490,14 +515,24 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("F5"), self, activated=lambda: (self.engine.check_now(), self.toast(tr("Checking all accounts…"))))
         QShortcut(QKeySequence("Ctrl+W"), self, activated=self.hide)
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
+        QShortcut(QKeySequence("Alt+Left"), self, activated=self.nav_back)
+        QShortcut(QKeySequence("Alt+Right"), self, activated=self.nav_forward)
+        QShortcut(QKeySequence(QKeySequence.Back), self, activated=self.nav_back)
+        QShortcut(QKeySequence(QKeySequence.Forward), self, activated=self.nav_forward)
+        QApplication.instance().installEventFilter(self)   # the mouse's side buttons go back and forward
         from .capture import Hotkeys
         self._capture_keys = Hotkeys(self)
 
     # -- sidebar: pinned open, or auto-hide to an icon rail ---------------------
+    def toggle_sidebar_side(self):
+        """The button beside the pin: the menu to the other edge. Saved as Settings → General → Sidebar side."""
+        self.settings.set("general.sidebar_side", "left" if self.side_right() else "right")
+
     def toggle_sidebar_pin(self):
         self.settings.set("general.sidebar", "auto" if self.sidebar_mode == "pinned" else "pinned")
 
     def _apply_sidebar_mode(self, animate: bool = True):
+        self._apply_side()
         pinned = self.sidebar_mode == "pinned"
         self.side_spacer.setFixedWidth(SIDE_OPEN if pinned else SIDE_RAIL)
         from .widgets import set_icon
@@ -534,7 +569,7 @@ class MainWindow(QMainWindow):
         if open_ and self.sidebar_mode == "auto":
             eff = QGraphicsDropShadowEffect(self.side)
             eff.setBlurRadius(36)
-            eff.setOffset(6, 0)
+            eff.setOffset(-6 if self.side_right() else 6, 0)
             eff.setColor(QColor(0, 0, 0, 110))
             self.side.setGraphicsEffect(eff)
         else:
@@ -584,6 +619,7 @@ class MainWindow(QMainWindow):
         for w in self.brand_text + self.section_labels:
             w.setVisible(not rail)
         self.pin_btn.setVisible(not rail)
+        self.side_btn.setVisible(not rail)
         self.status_text.setVisible(not rail)
         self.status_sub.setVisible(not rail)
         if rail:
@@ -604,10 +640,34 @@ class MainWindow(QMainWindow):
         super().resizeEvent(e)
         self._fit_sidebar()
 
-    def _side_x(self, width: int) -> int:
-        """Where the sidebar starts: the left edge, or the right edge in a right-to-left language."""
+    def side_right(self) -> bool:
+        """Is the sidebar at the right edge of the window? Settings → General → Sidebar side: left, right, or
+        following the language (the right edge in a right-to-left language, the left in every other)."""
         from . import rtl
-        if rtl.is_rtl() and hasattr(self, "root"):
+        side = self.settings.get("general.sidebar_side") or "auto"
+        if side in ("left", "right"):
+            return side == "right"
+        return rtl.is_rtl()
+
+    def _apply_side(self) -> None:
+        """Put the sidebar, and the room the page leaves for it, at the side the setting asks for."""
+        if not hasattr(self, "root_lay"):
+            return
+        from . import rtl
+        right = self.side_right()
+        lay = self.root_lay
+        lay.removeWidget(self.side_spacer)
+        # a layout runs from the start of the reading direction: index 0 is the left edge, or the right one
+        # in a right-to-left language
+        lay.insertWidget(0 if right == rtl.is_rtl() else lay.count(), self.side_spacer)
+        self.side.setProperty("edge", "right" if right else "left")
+        repolish(self.side)
+        self.side_btn.setToolTip(tr("Move the menu to the left") if right else tr("Move the menu to the right"))
+        self._fit_sidebar()
+
+    def _side_x(self, width: int) -> int:
+        """Where the sidebar starts: the left edge, or the right edge (see side_right)."""
+        if self.side_right() and hasattr(self, "root"):
             return max(0, self.root.width() - width)
         return 0
 
@@ -673,6 +733,7 @@ class MainWindow(QMainWindow):
         self._refresh_timer.timeout.connect(self._refresh_current)
         for sig in (e.accounts_changed, e.account_updated, e.event_added, e.live_changed, e.recording_changed):
             sig.connect(self.schedule_refresh)
+        e.accounts_changed.connect(self._accounts_changed)
         e.state_changed.connect(self.refresh_state)
         e.live_changed.connect(lambda *_: self.refresh_state())
         e.live_changed.connect(self._maybe_auto_copilot)
@@ -687,6 +748,12 @@ class MainWindow(QMainWindow):
         tick = QTimer(self)
         tick.timeout.connect(self._tick)
         tick.start(15000)
+
+    def _accounts_changed(self) -> None:
+        """An account was added or removed: the focus list follows, and a removed account in focus ends the focus."""
+        if self.focus_id is not None and not self.db.account(self.focus_id):
+            self.set_focus(None)
+        self.navbar.fill_focus()
 
     def _tick(self):
         self.refresh_state()
@@ -710,12 +777,106 @@ class MainWindow(QMainWindow):
     def go(self, key: str):
         if key not in self.PAGE_KEYS:
             return
+        if not self._restoring and self.current_key and self.current_key != key:
+            self.history.leave(self._snapshot())     # Back comes here again, as it was left
         self.nav[HOME_OF.get(key, key)].setChecked(True)
         page = self.page(key)
         with frozen(self.stack):  # fill the page before it is shown: no half-drawn frame
             if hasattr(page, "refresh"):
                 page.refresh()
             self.stack.setCurrentWidget(page)
+        self.current_key = key
+        self.navbar.update_state()
+
+    # -- the account focus: one account on every page, or all of them -------------------------
+    @staticmethod
+    def _saved_focus(db) -> int | None:
+        from .widgets import ui_state
+        fid = ui_state().get("account_focus")
+        try:
+            return fid if isinstance(fid, int) and db.account(fid) else None
+        except Exception:  # noqa: BLE001 - a focus that cannot be checked is no focus
+            return None
+
+    def set_focus(self, account_id) -> None:
+        """Show this account on every page (None: all accounts). Remembered between runs."""
+        from .widgets import save_ui_state, ui_state
+        fid = account_id if isinstance(account_id, int) and self.db.account(account_id) else None
+        if fid == self.focus_id:
+            self.navbar.show_focus()
+            return
+        self.focus_id = fid
+        ui_state()["account_focus"] = fid
+        save_ui_state()
+        self.navbar.show_focus()
+        self.focus_changed.emit(fid)
+        w = self.stack.currentWidget()
+        if hasattr(w, "refresh"):
+            with frozen(w):
+                w.refresh()
+
+    def focus_accounts(self, accounts: list) -> list:
+        """The accounts a page shows: the one in focus, or all of them."""
+        if self.focus_id is None:
+            return list(accounts)
+        return [a for a in accounts if a["id"] == self.focus_id]
+
+    # -- Back and Forward -------------------------------------------------------------
+    def page_name(self, key: str) -> str:
+        """A page's name as the menu shows it."""
+        name = next((n for item in NAV if item is not None for k, n, _i in [item] if k == key), None)
+        return tr(name) if name else {"logs": tr("Logs")}.get(key, key)
+
+    def _snapshot(self) -> dict | None:
+        """The screen on show as a history entry: its page and what the page needs to come back as it is now."""
+        if not self.current_key:
+            return None
+        page = self.pages.get(self.current_key)
+        try:
+            state = page.nav_state() if page is not None and hasattr(page, "nav_state") else None
+        except Exception:  # noqa: BLE001 - a page that cannot say comes back as it is
+            log.debug("nav_state of %s", self.current_key, exc_info=True)
+            state = None
+        return self.history.entry(self.current_key, state)
+
+    def _restore(self, e: dict | None) -> None:
+        if not e or e.get("page") not in self.PAGE_KEYS or self.page_hidden(e["page"]):
+            self.navbar.update_state()
+            return
+        self._restoring = True
+        try:
+            self.go(e["page"])
+            page = self.pages.get(e["page"])
+            if page is not None and e.get("state") is not None and hasattr(page, "restore_nav"):
+                try:
+                    page.restore_nav(e["state"])
+                except Exception:  # noqa: BLE001 - the page is on show; only its old place is lost
+                    log.debug("restore_nav of %s", e["page"], exc_info=True)
+        finally:
+            self._restoring = False
+        self.navbar.update_state()
+
+    def nav_back(self) -> None:
+        self._restore(self.history.back(self._snapshot()))
+
+    def nav_forward(self) -> None:
+        self._restore(self.history.forward(self._snapshot()))
+
+    def nav_jump(self, steps: int) -> None:
+        """Go back several screens at once (a click on the trail)."""
+        self._restore(self.history.jump(steps, self._snapshot()))
+
+    def eventFilter(self, obj, e) -> bool:
+        """The mouse's back and forward side buttons, anywhere in this window. Browse keeps them for the web page."""
+        if e.type() == QEvent.MouseButtonPress and e.button() in (Qt.BackButton, Qt.ForwardButton):
+            try:
+                mine = isinstance(obj, QWidget) and obj.window() is self
+            except RuntimeError:
+                mine = False
+            if mine and self.current_key != "browse":
+                self.nav_back() if e.button() == Qt.BackButton else self.nav_forward()
+                return True
+        return super().eventFilter(obj, e)
 
     def show_page_named(self, key: str):
         def _f():
@@ -804,9 +965,11 @@ class MainWindow(QMainWindow):
             self._capture_keys.apply()
         if any(k.startswith("areas.") for k in keys):
             self._apply_areas()
-        if "general.sidebar" in keys:
+        if "general.sidebar" in keys or "general.sidebar_side" in keys:
             self.sidebar_mode = self.settings.get("general.sidebar")
             self._apply_sidebar_mode()
+        if "general.nav_bar" in keys:
+            self.navbar.setVisible(bool(self.settings.get("general.nav_bar")))
         if "general.language" in keys:
             self.apply_language()
         elif "general.theme" in keys:
@@ -870,6 +1033,7 @@ class MainWindow(QMainWindow):
     def _apply_theme(self):
         cur = self.stack.currentWidget()
         key = next((k for k, v in self.pages.items() if v is cur), "dashboard")
+        here = self._snapshot()   # the pages are built again: the one on show comes back where it was
         # Drop the old pages BEFORE restyling: restyling re-polishes every live widget, so
         # doing it with thousands of soon-to-be-deleted widgets made a theme switch take seconds.
         for p in list(self.pages.values()):
@@ -893,10 +1057,15 @@ class MainWindow(QMainWindow):
                      (self.theme_btn, "sun" if theme.current().dark else "moon")):
             set_icon(b, n)
         set_icon(self.pin_btn, "pin-off" if self.sidebar_mode == "pinned" else "pin")
+        set_icon(self.side_btn, "panel-left")
         set_icon(self.jump_btn, "search")
         self._toast.deleteLater()
         self._toast = Toast(self.stack)
-        self.go(key)
+        self.navbar.back_btn.setText(tr("Back"))
+        if here and here.get("page") == key:
+            self._restore(here)
+        else:
+            self.go(key)
         self.refresh_state()
 
     def on_toast_action(self, arg: str):

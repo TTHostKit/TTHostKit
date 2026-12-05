@@ -137,6 +137,9 @@ Sign out again from the same place.
 
 ## 2. Accounts
 
+### How do I see only one account everywhere?
+Pick it in the account switch at the top of any page, beside Back. Every page then shows only that account, until you press the **✕** beside the switch or pick **All accounts**. Alerts still come for every account. See [One account, or all of them](user-guide.md#one-account-or-all-of-them).
+
 ### How do I add an account to watch?
 1. Open **Accounts** and press **Add account**.
 2. Paste an @username or a profile link. You can paste several at once.

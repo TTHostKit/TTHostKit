@@ -260,6 +260,15 @@ QToolTip {{ background: {t.surface2}; color: {t.text}; border: 1px solid {t.bord
 
 /* ---------- sidebar ---------- */
 #Sidebar {{ background: {t.sidebar}; border-right: 1px solid {t.border}; }}
+#Sidebar[edge="right"] {{ border-right: none; border-left: 1px solid {t.border}; }}
+#Sidebar[edge="left"] {{ border-left: none; border-right: 1px solid {t.border}; }}
+
+/* ---------- the navigation bar over every page: the trail, Back and Forward ---------- */
+#NavBar {{ background: transparent; }}
+QPushButton[kind="crumb"] {{ background: transparent; border: none; border-radius: 6px; padding: 2px 6px; color: {t.muted}; font-size: 11px; }}
+QPushButton[kind="crumb"]:hover {{ background: {t.hover}; color: {t.text}; }}
+#NavHere {{ color: {t.text2}; font-weight: 600; padding: 2px 6px; }}
+QComboBox#FocusPick[focused="true"] {{ border: 1px solid {t.accent}; background: {t.accent_soft}; }}
 #Brand {{ font-size: 14px; font-weight: 600; letter-spacing: 0.2px; }}
 #BrandSub {{ color: {t.muted}; font-size: 11px; }}
 #NavButton {{ background: transparent; text-align: left; padding: 4px 10px; border: none; border-radius: 7px; color: {t.text2}; font-size: 12px; font-weight: 400; }}

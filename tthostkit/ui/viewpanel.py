@@ -9,7 +9,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-from .. import views
+from .. import cells, views
 from . import rtl, theme
 from .widgets import AreaChart, Card, CardHeader, StatCard, TileLayout, flatten, label
 from ..i18n import tr
@@ -146,6 +146,7 @@ class ViewPanel(QWidget):
             for tl in view.tiles:
                 c = StatCard(tl.icon, tl.label, tl.tone)
                 c.set(tl.value, tl.note)
+                c.set_status(getattr(tl, "status", "") or cells.status_tone(tl.note))   # "+12% on the period before" is good
                 tiles.addWidget(c)
             self.v.addWidget(host)
         def draw(chart) -> None:
