@@ -356,7 +356,9 @@ SCHEMA: list[Section] = [
         _f("brand.hashtags", "str", "#tiktoklive #live", "Hashtags for captions", "Added to every drafted caption.", per_account=True, group="Brand kit"),
     ]),
     Section("account", "TikTok account", "user", [
-        _f("account.use_login", "bool", False, "Use my sign-in for checks"),
+        _f("account.use_login", "bool", False, "Use my sign-in for checks", per_account=True),
+        _f("account.pause_while_browsing", "bool", True, "Pause other checks while I browse"),
+        _f("account.browse_pause_minutes", "int", 15, "Longest pause while browsing", "", 1, 240, 1, " min"),
     ]),
     Section("network", "Network", "globe", [
         _f("network.proxy", "str", "", "Proxy", "Empty = system route (including a VPN). e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080", restart=True),
@@ -569,6 +571,8 @@ HELP: dict[str, str] = {
     "notify.quiet_mode": "What happens during quiet hours: alerts arrive silently, are held back, or only lives get through.",
     "notify.mute_minutes": "How long the Mute button on a pop-up silences alerts.",
     # TikTok account
+    "account.pause_while_browsing": "Live checks and recordings go on. Other checks wait while Browse is open, up to the longest pause after your last page.",
+    "account.browse_pause_minutes": "How long other checks wait after the last page you opened in Browse. Then they go on, even if Browse stays open.",
     "account.use_login": "Lets checks and downloads see what your account can see. Off is safest: TikTok may limit accounts used by tools.",
     # Network
     "network.proxy": "Leave empty if your VPN covers the whole PC. Only fill this in if you use a proxy app.",

@@ -225,6 +225,8 @@ class ChecksMixin:
         while True:
             while not self._resume.is_set():  # paused
                 await asyncio.sleep(0.5)
+            while kind != "live" and self.browsing():  # the person is using Browse: only live checks go on
+                await asyncio.sleep(2)
             acc = self.db.account(w.account_id)
             if not acc or not acc["enabled"]:
                 return

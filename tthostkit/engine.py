@@ -75,6 +75,7 @@ class Engine(QObject, ChecksMixin, PostsMixin, LiveMixin, RecordMixin, ServicesM
         # not `self.thread`: that name is QObject.thread(), which Qt and anyone holding an engine may call
         self.loop_thread = threading.Thread(target=self._run_loop, name="engine-loop", daemon=True)
         self.paused = False
+        self.browse_until = 0.0  # Browse in use until then: checks other than live wait
         self.offline = False
         self.last_error = ""
         self.workers: dict[int, AccountWorker] = {}
@@ -241,9 +242,11 @@ class Engine(QObject, ChecksMixin, PostsMixin, LiveMixin, RecordMixin, ServicesM
                 await self._close_handle(h)
 
     # -- helpers -----------------------------------------------------------------
-    def client(self) -> TikTokClient:
+    def client(self, acc: dict | None = None) -> TikTokClient:
+        """The TikTok client. With an account: its own "Use my sign-in for checks" (off for an account that
+        blocked you, so it is never read as you)."""
         cookies = ""
-        if self.settings.get("account.use_login"):
+        if self.settings.get("account.use_login") and (acc is None or self.acc_get(acc, "account.use_login")):
             from .session import cookie_file
             cookies = str(cookie_file(self.dp.cache))
         return TikTokClient(self.settings.get("network.proxy"), self.settings.get("network.impersonate"),
@@ -317,6 +320,18 @@ class Engine(QObject, ChecksMixin, PostsMixin, LiveMixin, RecordMixin, ServicesM
         """(what one diamond is worth, currency symbol) for this account: its own values if set, else the app's."""
         a = dict(acc) if acc else {}
         return float(self.acc_get(a, "insights.diamond_value")), str(self.acc_get(a, "insights.currency") or "$")
+
+    def note_browsing(self, active: bool = True) -> None:
+        """Browse is being used (a page opened there), or was left. While it is in use, every check but the
+        live check waits, so TikTok sees one person browsing and not a tool besides (see account.pause_while_browsing).
+        It ends by itself a while after the last page (account.browse_pause_minutes, 15 at first)."""
+        was = self.browsing()
+        self.browse_until = time.time() + 60 * float(self.settings.get("account.browse_pause_minutes")) if active else 0.0
+        if was != self.browsing():
+            log.info("browsing: %s", "other checks wait; live checks go on" if not was else "checks go on again")
+
+    def browsing(self) -> bool:
+        return time.time() < self.browse_until and bool(self.settings.get("account.pause_while_browsing"))
 
     def set_paused(self, paused: bool) -> None:
         self.paused = paused

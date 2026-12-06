@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.2 - 2026-12-06
+
+The window stays put when the app opens, quieter browsing, and a sign-in you can keep away from accounts that blocked you.
+
+- **The window no longer vanishes and comes back** a few seconds after the app opens. Opening Browse the first time does not flash either.
+- **Checks wait while you browse.** While Browse is in use, profile, posts, story and follower-list checks wait, so TikTok sees one person browsing and not a tool besides. Live checks and recordings go on. The pause ends by itself after your last page: 15 minutes at first, set in Settings → TikTok account → **Longest pause while browsing**; **Pause other checks while I browse** switches it off.
+- **The browser gives TikTok the same name Chrome does,** without Qt's own word in it. Any "are you human" check TikTok shows is still yours to answer.
+- **Use my sign-in for checks, per account.** In an account's Overrides, switch it off for an account that has blocked you: that account is read without your sign-in, the others with it.
+- **The sign-in is known from the start.** After a restart, checks did not use your sign-in until Browse or Settings had been opened, so the setting seemed to do nothing. The app now reads it as it starts.
+- **A failed tool update is tried again in 30 minutes,** not a day later. It failed when a tool was running at that moment (Windows will not replace a running program), and the failure was counted as done.
+
 ## 2.3.1 - 2026-12-05
 
 Smoother, clearer and easier to use with the keyboard: nothing blinks or jumps when the app refreshes, one account picker, and the review's fixes.

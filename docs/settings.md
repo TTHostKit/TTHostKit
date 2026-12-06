@@ -321,7 +321,9 @@ Every setting lives on the **Settings** page and saves as you change it. This pa
 
 | Setting | Default | Notes |
 |---|---|---|
-| Use my sign-in for checks | Off | Lets checks and downloads see what your account can see. Off is safest: TikTok may limit accounts used by tools. |
+| Use my sign-in for checks | Off | Lets checks and downloads see what your account can see. Off is safest: TikTok may limit accounts used by tools. _(per-account)_ |
+| Pause other checks while I browse | On | Live checks and recordings go on. Other checks wait while Browse is open, up to the longest pause after your last page. |
+| Longest pause while browsing | 15 min | How long other checks wait after the last page you opened in Browse. Then they go on, even if Browse stays open. |
 
 ## Network
 

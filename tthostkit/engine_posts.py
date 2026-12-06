@@ -23,7 +23,7 @@ class PostsMixin:
 
     # -- profile -----------------------------------------------------------------
     async def check_profile(self, acc: dict) -> None:
-        p = await self.client().fetch_profile(acc["handle"])
+        p = await self.client(acc).fetch_profile(acc["handle"])
         now = time.time()
         for ev in logic.profile_changes(acc, p, int(self.acc_get(acc, "monitor.follower_milestone"))):
             image = ""
@@ -121,7 +121,7 @@ class PostsMixin:
     async def check_posts(self, acc: dict) -> None:
         if acc.get("private"):
             return
-        listed = await self.client().list_posts(acc["handle"], int(self.settings.get("posts.list_limit")))
+        listed = await self.client(acc).list_posts(acc["handle"], int(self.settings.get("posts.list_limit")))
         known = self.db.known_post_ids(acc["id"])
         fresh, baseline = logic.new_posts(known, listed, bool(acc.get("posts_baselined")))
         if baseline and not listed:
@@ -202,7 +202,7 @@ class PostsMixin:
                             tr("Reading @{handle}'s following list · {read}", **said))
                 self._busy_set(acc, "relations:" + kind, text, got["read"], want)  # also redraws the list as it grows
             try:
-                users, complete = await self.client().list_relations(acc["handle"], acc["sec_uid"], kind, cap, delay,
+                users, complete = await self.client(acc).list_relations(acc["handle"], acc["sec_uid"], kind, cap, delay,
                                                                      self._sem, keep)
             except Hidden:
                 self.db.x("INSERT OR REPLACE INTO meta VALUES(?, ?)", (flag, str(time.time())))
@@ -237,7 +237,7 @@ class PostsMixin:
     async def check_stories(self, acc: dict) -> None:
         """Stories vanish after 24 hours, so every story found is saved (when auto-download is on).
         The first check is silent; later ones alert."""
-        listed = await self.client().list_stories(acc["handle"])
+        listed = await self.client(acc).list_stories(acc["handle"])
         known = self.db.known_post_ids(acc["id"])
         fresh = [s for s in listed if s["id"] not in known]
         flag = f"stories_baselined:{acc['id']}"
@@ -281,7 +281,7 @@ class PostsMixin:
                 folder = self.post_folder(acc["handle"], p.get("created_ts"))
                 if p.get("kind") == "story":
                     folder = folder / "Stories"
-                res = await self.client().download_post(
+                res = await self.client(acc).download_post(
                     p["url"], folder, self.settings.get("posts.format"),
                     int(self.settings.get("posts.download_timeout")), bool(self.settings.get("posts.gallery_fallback")))
                 self.db.update_post(acc["id"], p["id"], downloaded=1, file_path=res["file"], thumb_path=res.get("thumb", ""),

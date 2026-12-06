@@ -213,6 +213,8 @@ The report names viewers and what they gave. Send it only to people who should s
 ## Browse
 A full TikTok browser inside the app, built on Chromium. Your watched accounts are on the left; click one to open their profile, then switch between profile, videos and live. Click a video to play it in the panel on the right, where you can also save it. The address bar takes any TikTok link.
 
+While you browse, the app's other checks (profiles, posts, stories and follower lists) wait, so TikTok sees one person browsing instead of a person and a tool at once. Live checks and recordings go on. The pause ends by itself after the last page you opened: 15 minutes at first, set in Settings → TikTok account → **Longest pause while browsing**. **Pause other checks while I browse** switches it off. The browser also gives TikTok the same name Chrome does. If TikTok asks you to show you are human, you answer that yourself; the app never does.
+
 ## Accounts
 ![Accounts](images/dark_accounts.png)
 
@@ -693,7 +695,9 @@ The number of a page you have hidden does nothing; the other numbers stay as the
 
 ## Signing in to TikTok (optional)
 
-Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TT HostKit never sees your password. **Sign out** forgets the session. **Use my sign-in for checks** makes downloads and checks use your session; it is off by default.
+Everything works without signing in. If you want Browse to show what your own account can see, go to **Settings → TikTok account** and press **Sign in to TikTok**. You sign in on TikTok's own page; TT HostKit never sees your password. **Sign out** forgets the session. **Use my sign-in for checks** makes downloads and checks use your session; it is off by default. The app knows your sign-in from the moment it starts, not only once Browse has been opened.
+
+An account can be left out: on its page, **More → Overrides…**, switch off **Use my sign-in for checks** for that account. Do this for an account that has blocked you, so it is never read as you; the others still use your sign-in.
 
 ## What the numbers do and do not cover
 

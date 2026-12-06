@@ -4,7 +4,7 @@
   "name": "English",
   "english": "English",
   "about": "The list of every text in the app. Written by scripts/i18n_extract.py: do not edit by hand.",
-  "count": 4925
+  "count": 4929
  },
  "strings": {
   "  Jump to…   Ctrl+K": {
@@ -7562,6 +7562,11 @@
     "tthostkit/settings_schema.py"
    ]
   },
+  "How long other checks wait after the last page you opened in Browse. Then they go on, even if Browse stays open.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "How long should a live be?": {
    "files": [
     "tthostkit/views.py"
@@ -8897,6 +8902,11 @@
     "tthostkit/settings_schema.py"
    ]
   },
+  "Live checks and recordings go on. Other checks wait while Browse is open, up to the longest pause after your last page.": {
+   "files": [
+    "tthostkit/settings_schema.py"
+   ]
+  },
   "Live co-pilot": {
    "files": [
     "tthostkit/settings_schema.py"
@@ -9144,6 +9154,11 @@
   "Longest": {
    "files": [
     "tthostkit/views.py"
+   ]
+  },
+  "Longest pause while browsing": {
+   "files": [
+    "tthostkit/settings_schema.py"
    ]
   },
   "Look at what happened {clock} in: viewers fell from {value} to {to}.": {
@@ -12632,6 +12647,11 @@
   "Pause or resume monitoring": {
    "files": [
     "tthostkit/ui/main_window.py"
+   ]
+  },
+  "Pause other checks while I browse": {
+   "files": [
+    "tthostkit/settings_schema.py"
    ]
   },
   "Pause, check now, record, mark a moment, add an account. Off = the phone can only look.": {

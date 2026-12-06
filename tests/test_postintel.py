@@ -182,7 +182,7 @@ def test_the_posts_check_raises_one_alert_through_the_usual_path(tmp_path, monke
         async def list_posts(self, _handle, _limit):
             return listed
 
-    monkeypatch.setattr(eng, "client", lambda: Client())
+    monkeypatch.setattr(eng, "client", lambda acc=None: Client())
     acc = db.account(aid)
     asyncio.run(eng.check_posts(acc))                                               # notes 2,100 views at 5.25 hours: 4 times the usual
     ev = db.events(["post_takeoff"])

@@ -130,6 +130,7 @@ Connect the VPN and the app uses it. If you use a proxy instead, enter it in Set
 1. Go to Settings → **TikTok account** and press **Sign in to TikTok**.
 2. Sign in on TikTok's own page, which opens inside the app. The app never sees or stores your password.
 3. Optional: switch on **Use my sign-in for checks** so downloads and checks use your session.
+4. Optional: for an account that has blocked you, open it, **More → Overrides…**, and switch **Use my sign-in for checks** off there. That account is then read without your sign-in.
 
 Sign out again from the same place.
 

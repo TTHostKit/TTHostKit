@@ -235,6 +235,9 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(paths.APP_ICON)))
         fit_to_screen(self, 1320, 860, 1040, 680)
         self._build()
+        # the TikTok sign-in is read when the app starts, not when Browse or Settings is first opened:
+        # checks that use it ("Use my sign-in for checks") need its file from the start
+        QTimer.singleShot(4000, self, self._start_sign_in)
         self.tray = Tray(self)
         self._wire()
         self.refresh_state()
@@ -369,6 +372,13 @@ class MainWindow(QMainWindow):
         acc = self.db.account(account_id)
         if mine and acc and acc["handle"] == mine:
             self.open_copilot(mine)
+
+    def _start_sign_in(self):
+        from .tiktok_session import get_session
+        try:
+            get_session(self.settings, self.engine.dp)
+        except Exception:  # noqa: BLE001 - no web engine: checks run without the sign-in, as before
+            log.exception("TikTok sign-in")
 
     def sign_in(self):
         """Open TikTok's own sign-in page in the in-app browser."""
@@ -527,13 +537,15 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         # A window that gets its first web view after it is on screen has to be torn down and made again
         # for the graphics the web view needs, which shows as a flash the first time Browse opens. One
-        # empty, one-pixel web view from the start means the window is made the right way once.
+        # one-pixel Qt Quick view from the start means the window is made the right way once, before it is
+        # shown. (Up to 2.3.1 this was an empty web view: its graphics came seconds after the window was up,
+        # so the window vanished and came back just after the app opened.)
         # Windows only: on a Mac the window needs no such help, and a web view placed inside it this way stopped the app.
         try:
             if not plat.IS_WIN:
                 raise RuntimeError("not needed here")
-            from PySide6.QtWebEngineWidgets import QWebEngineView
-            self._surface_keeper = QWebEngineView(root)
+            from PySide6.QtQuickWidgets import QQuickWidget
+            self._surface_keeper = QQuickWidget(root)
             self._surface_keeper.setGeometry(0, 0, 1, 1)
             self._surface_keeper.setFocusPolicy(Qt.NoFocus)
             self._surface_keeper.setAttribute(Qt.WA_TransparentForMouseEvents, True)

@@ -65,5 +65,31 @@ def read_cookie_file(path: Path) -> dict[str, str]:
     return out
 
 
+def read_profile_cookies(cookies_db: Path) -> list[dict]:
+    """The TikTok cookies the in-app browser saved (its Chromium "Cookies" file), read without changing it.
+    Qt announces saved cookies only as pages use them, so after a restart the sign-in was unknown until
+    Browse had been used. A cookie whose value is stored encrypted is left out."""
+    import sqlite3
+    if not cookies_db.exists():
+        return []
+    try:
+        con = sqlite3.connect(f"file:{cookies_db.as_posix()}?mode=ro&immutable=1", uri=True)
+        try:
+            rows = con.execute("SELECT host_key, path, name, value, is_secure, is_httponly, expires_utc, has_expires "
+                               "FROM cookies").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    out = []
+    for host, path, name, value, secure, http_only, exp, has_exp in rows:
+        if not is_tiktok_domain(host) or not value:
+            continue
+        expires = int(exp / 1_000_000 - 11_644_473_600) if has_exp and exp else 0   # Chromium counts from 1601
+        out.append({"domain": host, "path": path or "/", "name": name, "value": value, "secure": bool(secure),
+                    "http_only": bool(http_only), "expires": max(0, expires)})
+    return out
+
+
 def cookie_file(cache_dir: Path) -> Path:
     return cache_dir / "web" / "tiktok_cookies.txt"

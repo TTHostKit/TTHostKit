@@ -31,6 +31,11 @@ LIVE_RE = re.compile(r"tiktok\.com/@([^/?#]+)/live")
 _PROFILE = None
 
 
+def plain_chrome(agent: str) -> str:
+    """The browser's name as Chrome itself gives it: Qt's own "QtWebEngine/6.x" word taken out."""
+    return re.sub(r"\s*QtWebEngine/\S+", "", agent or "").strip()
+
+
 def web_profile(storage_dir: str):
     """One persistent Chromium profile (cookies, cache) shared by every browser view."""
     global _PROFILE
@@ -40,6 +45,9 @@ def web_profile(storage_dir: str):
         p.setPersistentStoragePath(storage_dir)
         p.setCachePath(storage_dir + "/cache")
         p.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies)
+        # say "Chrome" as Chrome does, without the "QtWebEngine/6.x" word Qt adds; the person still answers
+        # any check TikTok shows, nothing here answers or skips one
+        p.setHttpUserAgent(plain_chrome(p.httpUserAgent()))
         s = p.settings()
         s.setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
         s.setAttribute(QWebEngineSettings.WebAttribute.FullScreenSupportEnabled, True)
@@ -386,6 +394,8 @@ class BrowsePage(Page):
 
     def _url_changed(self, u: QUrl):
         s = u.toString()
+        if self.isVisible():
+            self.engine.note_browsing(True)   # other checks than live wait while the person browses
         self.url.setText(s[:120])
         m = VIDEO_RE.search(s)
         if m:
@@ -512,6 +522,7 @@ class BrowsePage(Page):
 
     def hideEvent(self, e):
         # stop sound when the user leaves the page
+        self.engine.note_browsing(False)
         self.player.pause()
         if self.view is not None:
             self.view.page().runJavaScript("document.querySelectorAll('video,audio').forEach(m=>m.pause())")

@@ -188,7 +188,7 @@ def test_live_ends_only_when_still_not_live_after_the_grace(tmp_path, monkeypatc
     for k in ("live.auto_connect", "live.auto_record", "live.auto_open"):
         s.set(k, False)
     answers: list[bool] = []
-    monkeypatch.setattr(eng, "client", lambda: types.SimpleNamespace(is_live=lambda h: _async(answers.pop(0))))
+    monkeypatch.setattr(eng, "client", lambda acc=None: types.SimpleNamespace(is_live=lambda h: _async(answers.pop(0))))
     w = eng.workers[aid] = AccountWorker(aid)
     db.update_account(aid, is_live=1, live_since=time.time() - 600)
 
@@ -615,7 +615,7 @@ def test_partial_list_read_keeps_earlier_gone_marks(tmp_path, monkeypatch):
     async def list_relations(handle, sec_uid, kind, cap, delay, sem, keep):
         return ([u[0], u[2]], True) if kind == "followers" else ([], True)   # 2 of 1000: only a part
 
-    monkeypatch.setattr(eng, "client", lambda: types.SimpleNamespace(list_relations=list_relations))
+    monkeypatch.setattr(eng, "client", lambda acc=None: types.SimpleNamespace(list_relations=list_relations))
     asyncio.run(eng.check_relations(db.account(aid)))
     gone = {r["user_id"]: r["gone_ts"] is not None for r in db.q("SELECT user_id, gone_ts FROM relations WHERE kind='followers'")}
     assert gone == {"1": False, "2": False, "3": False, "4": True}   # 3 was seen again; 4 is still gone; 2 not marked
@@ -661,7 +661,7 @@ def test_post_alerts(tmp_path, monkeypatch):
     async def list_posts(handle, limit):
         return list(listing)
 
-    monkeypatch.setattr(eng, "client", lambda: types.SimpleNamespace(list_posts=list_posts))
+    monkeypatch.setattr(eng, "client", lambda acc=None: types.SimpleNamespace(list_posts=list_posts))
 
     def post(i: int) -> dict:
         return {"id": str(i), "created_ts": 1000.0 * i, "url": f"https://example.invalid/{i}", "title": f"post {i}", "kind": "video"}
@@ -783,3 +783,43 @@ def test_lists_can_be_read_while_they_change(tmp_path, monkeypatch):
     eng.recorders["nova"] = types.SimpleNamespace(ts_path=tmp_path / "r.ts")
     assert eng.busy_files() == {str(tmp_path / "c.jsonl"), str(tmp_path / "r.ts")}
     assert eng._overlay_account()["handle"] == "nova"
+
+
+def test_an_account_set_not_to_use_the_sign_in_is_read_without_it(tmp_path, monkeypatch):
+    """An account that blocked you is never read as you, while the others are."""
+    eng, s, db, dp, ids = make_engine(tmp_path, monkeypatch)
+    from tthostkit.session import cookie_file
+    f = cookie_file(dp.cache)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    s.set("account.use_login", True)
+    acc = db.account(ids[0])
+    assert eng.client(acc).cookies_file and eng.client().cookies_file
+    db.update_account(acc["id"], overrides={"account.use_login": False})
+    assert eng.client(db.account(acc["id"])).cookies_file == ""
+    s.set("account.use_login", False)                       # off for the app: off for every account
+    db.update_account(acc["id"], overrides={"account.use_login": True})
+    assert eng.client(db.account(acc["id"])).cookies_file == ""
+
+
+def test_checks_other_than_live_wait_while_browse_is_used(tmp_path, monkeypatch):
+    eng, s, db, dp, _ids = make_engine(tmp_path, monkeypatch)
+    assert not eng.browsing()
+    eng.note_browsing(True)
+    assert eng.browsing() and 890 < eng.browse_until - time.time() <= 900   # ends by itself after 15 minutes
+    s.set("account.browse_pause_minutes", 5)
+    eng.note_browsing(True)
+    assert 290 < eng.browse_until - time.time() <= 300
+    s.set("account.pause_while_browsing", False)
+    assert not eng.browsing()
+    s.set("account.pause_while_browsing", True)
+    eng.note_browsing(False)
+    assert not eng.browsing()
+
+
+def test_the_browser_says_chrome_without_the_qt_word():
+    from tthostkit.ui.pages.browse import plain_chrome
+    qt = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+          "QtWebEngine/6.140.0 Chrome/140.0.0.0 Safari/537.36")
+    assert plain_chrome(qt) == ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                                "Chrome/140.0.0.0 Safari/537.36")

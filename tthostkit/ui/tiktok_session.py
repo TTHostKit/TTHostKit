@@ -29,6 +29,11 @@ class TikTokSession(QObject):
         store.cookieAdded.connect(self._added)
         store.cookieRemoved.connect(self._removed)
         store.loadAllCookies()
+        # what the browser saved before this run: Qt only reports those once a page uses them
+        from pathlib import Path
+        for d in session.read_profile_cookies(Path(self.profile.persistentStoragePath()) / "Cookies"):
+            self.cookies.setdefault((d["domain"], d["path"], d["name"]), d)
+        QTimer.singleShot(0, self, self._apply)
         settings.on_change(lambda keys: "account.use_login" in keys and QTimer.singleShot(0, self, self._apply))
 
     @staticmethod

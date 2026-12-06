@@ -3,7 +3,7 @@
 Until version 2.0.0 the app was called TikTok Watch, and until 2.0.1 this package was called
 tiktokwatch. The database and log files had that name up to 2.1; paths.adopt_names renames them at the first start."""
 
-__version__ = "2.3.1"
+__version__ = "2.3.2"
 APP_NAME = "TT HostKit"
 APP_ID = "TTHostKit"
 AUMID = "Local.TTHostKit.App"

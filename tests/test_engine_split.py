@@ -26,7 +26,7 @@ METHODS = {
     "engine": (
         "__init__", "_run_loop", "start", "_warm_live_library", "_reset_live_state", "_remove_part_files", "submit", "call",
         "loop_of", "submit_for", "_spawn", "_close_handle", "shutdown", "_shutdown", "client", "who", "acc_get", "_busy_set",
-        "_busy_clear", "activity", "doing_for", "relations_state", "money", "set_paused", "check_now", "emit_event",
+        "_busy_clear", "activity", "doing_for", "relations_state", "money", "note_browsing", "browsing", "set_paused", "check_now", "emit_event",
         "_on_toast_action", "state"),
     "engine_checks": (
         "_start_worker", "_stop_worker", "_supervisor", "_wait", "_relations_due_in", "_relations_throttled", "_save_backoff",
@@ -111,7 +111,7 @@ def test_the_family_is_exactly_these_files():
 
 def test_every_method_is_still_a_method_of_engine_and_lives_where_the_table_says():
     from tthostkit.engine import Engine
-    assert sum(len(v) for v in METHODS.values()) == 94
+    assert sum(len(v) for v in METHODS.values()) == 96
     for part, names in METHODS.items():
         for name in names:
             fn = _raw(Engine, name)
