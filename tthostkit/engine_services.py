@@ -322,7 +322,8 @@ class ServicesMixin:
             if proxy:
                 args += ["--proxy", proxy]
             code, out, err = await run_proc(args, timeout=900)
-            self.db.x("INSERT OR REPLACE INTO meta VALUES('last_update', ?)", (str(time.time()),))
+            if code == 0:   # a failed update (a tool busy at that moment, no network) is tried again in 30 minutes
+                self.db.x("INSERT OR REPLACE INTO meta VALUES('last_update', ?)", (str(time.time()),))
             upgraded = [l.split("Successfully installed", 1)[1].strip() for l in out.splitlines() if "Successfully installed" in l]
             msg = tr("Updated: {names}", names=", ".join(upgraded)) if upgraded else (tr("Up to date") if code == 0 else tr("Update failed: {err}", err=err.strip()[-200:]))
             self.update_log.append(time.strftime("%Y-%m-%d %H:%M ") + msg)

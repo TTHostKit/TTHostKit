@@ -753,6 +753,23 @@ def test_updating_note_is_cleared_when_the_update_fails(tmp_path, monkeypatch):
     assert notes and notes[0] != "" and notes[-1] == ""
 
 
+def test_a_failed_tool_update_is_tried_again_soon(tmp_path, monkeypatch):
+    """A tool that was running when the update came (Windows will not replace it) must not wait a whole day."""
+    eng, s, db, dp, _ids = make_engine(tmp_path, monkeypatch)
+    s.set("updates.yt_dlp", True)
+    answer = [(1, "", "ERROR: [WinError 5] Access is denied: 'gallery-dl.exe'")]
+
+    async def pip(args, timeout=0, cwd=None):
+        return answer[0]
+
+    monkeypatch.setattr("tthostkit.engine_services.run_proc", pip)
+    assert "Access is denied" in asyncio.run(eng.run_updates())
+    assert db.one("SELECT value FROM meta WHERE key='last_update'") is None   # not counted as done
+    answer[0] = (0, "Successfully installed gallery-dl-9.9", "")
+    asyncio.run(eng.run_updates())
+    assert db.one("SELECT value FROM meta WHERE key='last_update'") is not None
+
+
 def test_gifter_pictures_are_still_noted_after_many_gifters(tmp_path, monkeypatch):
     eng, s, db, dp, _ids = make_engine(tmp_path, monkeypatch)
     eng._pic_seen.update(str(i) for i in range(20001))
